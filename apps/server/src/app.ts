@@ -1,0 +1,28 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { Hono } from 'hono';
+import type { AppContext } from './context';
+import { healthRoutes } from './routes/health';
+import { sessionRoutes } from './routes/session';
+import { accessLog, securityMiddleware } from './security';
+
+export function createApp(ctx: AppContext): Hono {
+  const app = new Hono();
+  app.use('*', accessLog(ctx.logger));
+  app.use('*', securityMiddleware(ctx.config));
+
+  app.route('/', healthRoutes);
+  app.route('/', sessionRoutes(ctx));
+  app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
+
+  // Front estático, com fallback de SPA para index.html em todo GET fora de /api.
+  app.use('*', serveStatic({ root: ctx.config.webDist }));
+  app.get('*', (c) => c.html(readFileSync(join(ctx.config.webDist, 'index.html'), 'utf8')));
+
+  app.onError((err, c) => {
+    ctx.logger.error({ err: { name: err.name, message: err.message } }, 'erro não tratado');
+    return c.json({ error: 'internal' }, 500);
+  });
+  return app;
+}

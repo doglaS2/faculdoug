@@ -1,0 +1,59 @@
+import { formatTz } from '@faculdoug/core';
+import { describe, expect, it } from 'vitest';
+import { APP_URL, axe, click, count, evalJs, open, reload, snap, theme, viewport, wait } from './support/ab';
+
+async function firstDeadline(): Promise<{ eventId: number; dueAt: string }> {
+  const res = await fetch(`${APP_URL}/api/dashboard`, { headers: { 'X-Faculdoug': '1' } });
+  const body = (await res.json()) as { upcoming: { eventId: number; dueAt: string }[] };
+  return body.upcoming[0]!;
+}
+
+describe('Calendário', () => {
+  it('o prazo aparece no dia certo e o painel do dia lista o prazo', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    const d = await firstDeadline();
+    const date = formatTz(new Date(d.dueAt), 'yyyy-MM-dd');
+    await open('/app/calendario');
+    await wait('[data-calendar-day]');
+    if ((await evalJs<string>("document.querySelector('[data-calendar-month]').getAttribute('data-calendar-month')")) !== date.slice(0, 7)) {
+      await click('[data-calendar-next]');
+      await wait(`[data-calendar-day="${date}"]`);
+    }
+    const n = await evalJs<string>(`document.querySelector('[data-calendar-day="${date}"]').getAttribute('data-deadline-count')`);
+    expect(Number(n)).toBeGreaterThanOrEqual(1);
+    await click(`[data-calendar-day="${date}"]`);
+    await wait(`[data-day-deadline="${d.eventId}"]`);
+    expect(await count(`[data-day-deadline="${d.eventId}"]`)).toBe(1);
+  });
+
+  it('a semana começa no domingo e há um dia por data do mês', async () => {
+    await viewport(1440, 900);
+    await open('/app/calendario');
+    await wait('[data-calendar-day]');
+    const headers = await evalJs<string[]>("[...document.querySelectorAll('[role=columnheader]')].map(e => e.textContent)");
+    expect(headers[0]).toBe('dom');
+    const month = await evalJs<string>("document.querySelector('[data-calendar-month]').getAttribute('data-calendar-month')");
+    const [y, m] = month.split('-').map(Number) as [number, number];
+    expect(await count('[data-calendar-day]')).toBe(new Date(Date.UTC(y, m, 0)).getUTCDate());
+    await click('[data-calendar-prev]');
+    await wait(300);
+    expect(await evalJs<string>("document.querySelector('[data-calendar-month]').getAttribute('data-calendar-month')")).not.toBe(month);
+    await click('[data-calendar-today]');
+    await wait(300);
+    expect(await evalJs<string>("document.querySelector('[data-calendar-month]').getAttribute('data-calendar-month')")).toBe(month);
+  });
+
+  it('screenshots nos dois temas e axe', async () => {
+    await viewport(1440, 900);
+    await open('/app/calendario');
+    await wait('[data-calendar-day]');
+    await snap('calendario', { settleMs: 1200 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait('[data-calendar-day]');
+      await axe();
+    }
+  });
+});

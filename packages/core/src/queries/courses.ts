@@ -1,4 +1,4 @@
-import type { Activity, AssignmentStatus, AttendanceSummary, CourseCard, Note } from '../api-types';
+import type { AssignmentStatus, CourseCard, CourseDetail } from '../api-types';
 import { listCourses, getCourse, type CourseRow } from '../db/repositories/courses';
 import { listSections } from '../db/repositories/contents';
 import type { AssignmentStatusRow } from '../db/repositories/assignment-status';
@@ -7,17 +7,6 @@ import { displayCourseName } from '../domain/text';
 import { unixToIso } from '../domain/time';
 import { activitiesWithIsNew } from './activities';
 import { courseColor, loadCurrentTerm, toApiTerm, type Reader } from './common';
-
-export interface CourseDetail {
-  course: CourseCard;
-  sections: { id: number; title: string; activities: Activity[] }[];
-  assignments: AssignmentStatus[];
-  attendance: {
-    summary: AttendanceSummary;
-    records: { date: string; modalidade: string | null; tipo: string | null; conteudo: string | null; status: string }[];
-  } | null;
-  notes: Note[];
-}
 
 /** Prazos da cadeira cuja tarefa não está `submitted = 1` (design.md §7.4). */
 async function pendingCounts(db: Reader): Promise<Map<number, number>> {

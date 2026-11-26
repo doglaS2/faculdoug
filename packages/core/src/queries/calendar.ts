@@ -1,12 +1,8 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays, endOfMonth } from 'date-fns';
-import type { Deadline, Note } from '../api-types';
+import type { CalendarResponse, Deadline } from '../api-types';
 import { formatTz, TZ } from '../domain/time';
 import { DEADLINE_SELECT, toDeadline, type DeadlineJoinRow, type Reader } from './common';
-
-export interface CalendarResponse {
-  days: { date: string; deadlines: Deadline[]; notes: Note[] }[];
-}
 
 /** `GET /api/calendar?month=YYYY-MM`: um item por dia do mês, no fuso de São Paulo. */
 export async function calendarQuery(db: Reader, month: string): Promise<CalendarResponse | null> {

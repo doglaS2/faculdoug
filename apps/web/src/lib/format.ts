@@ -1,0 +1,51 @@
+// Formatação de datas da interface; todo cálculo com fuso passa por `core/domain/time.ts`.
+import { formatTz, nowInTz } from '@faculdoug/core';
+
+const WEEKDAY_SHORT = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Contagem regressiva textual: "em 1 dia e 3 h", "em 5 h e 30 min", "em 12 min". */
+export function countdownText(due: Date, now: Date = new Date()): string {
+  const ms = due.getTime() - now.getTime();
+  if (ms <= 0) return 'prazo encerrado';
+  const totalMin = Math.floor(ms / 60000);
+  if (totalMin < 1) return 'em menos de 1 min';
+  const days = Math.floor(totalMin / 1440);
+  const hours = Math.floor((totalMin % 1440) / 60);
+  const mins = totalMin % 60;
+  if (days > 0) return `em ${plural(days, 'dia', 'dias')}${hours > 0 ? ` e ${hours} h` : ''}`;
+  if (hours > 0) return `em ${hours} h${mins > 0 ? ` e ${mins} min` : ''}`;
+  return `em ${mins} min`;
+}
+
+export const dateKey = (d: Date | number): string => formatTz(d, 'yyyy-MM-dd');
+
+/** "Hoje", "Amanhã" ou "sex., 28 nov.". */
+export function dayLabel(d: Date, now: Date = new Date()): string {
+  const key = dateKey(d);
+  if (key === dateKey(now)) return 'Hoje';
+  const tomorrow = nowInTz(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (key === dateKey(tomorrow)) return 'Amanhã';
+  return `${WEEKDAY_SHORT[nowInTz(d).getDay()]}, ${nowInTz(d).getDate()} ${formatTz(d, 'MMM')}.`;
+}
+
+export const timeLabel = (d: Date): string => formatTz(d, 'HH:mm');
+
+/** "quinta-feira, 26 de novembro". */
+export const todayLongLabel = (now: Date = new Date()): string => formatTz(now, "EEEE, d 'de' MMMM");
+
+export const shortDateTime = (d: Date): string => formatTz(d, "dd/MM 'às' HH:mm");
+
+export function groupByDay<T>(items: T[], at: (item: T) => string, now: Date = new Date()) {
+  const groups: { key: string; label: string; items: T[] }[] = [];
+  for (const item of items) {
+    const d = new Date(at(item));
+    const key = dateKey(d);
+    const last = groups.at(-1);
+    if (last?.key === key) last.items.push(item);
+    else groups.push({ key, label: dayLabel(d, now), items: [item] });
+  }
+  return groups;
+}

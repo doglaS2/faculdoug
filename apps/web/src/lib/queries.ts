@@ -1,12 +1,57 @@
-import { useQuery } from '@tanstack/react-query';
-import { getSession, getSyncStatus } from './api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
+import { getCalendar, getCourse, getCourses, getDashboard, getNotifications, getSession, getSyncStatus } from './api';
 
 export const queryKeys = {
   session: ['session'] as const,
   syncStatus: ['sync-status'] as const,
+  dashboard: ['dashboard'] as const,
+  courses: (scope: 'current' | 'past') => ['courses', scope] as const,
+  course: (id: string) => ['course', id] as const,
+  calendar: (month: string) => ['calendar', month] as const,
+  notifications: (unread: boolean) => ['notifications', unread ? 'unread' : 'all'] as const,
 };
+
+/** Chaves dos dados que mudam depois de uma sincronização. */
+export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications']] as const;
 
 export const useSession = () => useQuery({ queryKey: queryKeys.session, queryFn: getSession });
 
+/** Status a cada 60 s; enquanto há sincronização em curso, a cada 1 s, para a pill e os dados acompanharem. */
 export const useSyncStatus = () =>
-  useQuery({ queryKey: queryKeys.syncStatus, queryFn: getSyncStatus, refetchInterval: 60_000 });
+  useQuery({
+    queryKey: queryKeys.syncStatus,
+    queryFn: getSyncStatus,
+    refetchInterval: (q) => (q.state.data?.running ? 1000 : 60_000),
+  });
+
+/** Quando uma sincronização termina, recarrega os dados da tela. */
+export function useRefreshAfterSync() {
+  const queryClient = useQueryClient();
+  const { data } = useSyncStatus();
+  const wasRunning = useRef(false);
+  const lastFinished = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!data) return;
+    const finished = data.lastRun.moodle?.finishedAt ?? null;
+    const changed = lastFinished.current !== undefined && finished !== lastFinished.current;
+    if ((wasRunning.current && !data.running) || changed) {
+      for (const key of DATA_KEYS) void queryClient.invalidateQueries({ queryKey: key });
+    }
+    wasRunning.current = data.running;
+    lastFinished.current = finished;
+  }, [data, queryClient]);
+}
+
+export const useDashboard = () => useQuery({ queryKey: queryKeys.dashboard, queryFn: getDashboard });
+
+export const useCourses = (scope: 'current' | 'past') =>
+  useQuery({ queryKey: queryKeys.courses(scope), queryFn: () => getCourses(scope) });
+
+export const useCourse = (id: string) => useQuery({ queryKey: queryKeys.course(id), queryFn: () => getCourse(id) });
+
+export const useCalendar = (month: string) =>
+  useQuery({ queryKey: queryKeys.calendar(month), queryFn: () => getCalendar(month) });
+
+export const useNotifications = (unread: boolean) =>
+  useQuery({ queryKey: queryKeys.notifications(unread), queryFn: () => getNotifications(unread), refetchInterval: 60_000 });

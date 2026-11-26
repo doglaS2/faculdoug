@@ -1,6 +1,16 @@
 // ÚNICO ponto de acesso a dados do front (design.md §8.2). Toda chamada leva `X-Faculdoug: 1`.
 // Na Fase 6, com VITE_RUNTIME=mobile, este módulo passa a reexportar api.mobile.ts.
-import type { SessionCreated, SessionResponse, SyncStatus } from '@faculdoug/core';
+import type {
+  CalendarResponse,
+  CourseCard,
+  CourseDetail,
+  DashboardResponse,
+  Notification,
+  SessionCreated,
+  SessionResponse,
+  Settings,
+  SyncStatus,
+} from '@faculdoug/core';
 
 export class ApiError extends Error {
   constructor(
@@ -38,3 +48,19 @@ export const getSyncStatus = () => request<SyncStatus>('GET', '/api/sync/status'
 export const startSync = () => request<{ started: true }>('POST', '/api/sync');
 
 export const resumeSync = (source: 'guri') => request<{ started: true }>('POST', '/api/sync/resume', { source });
+
+export const getDashboard = () => request<DashboardResponse>('GET', '/api/dashboard');
+
+export const getCourses = (scope: 'current' | 'past') => request<CourseCard[]>('GET', `/api/courses?scope=${scope}`);
+
+export const getCourse = (id: string) => request<CourseDetail>('GET', `/api/courses/${encodeURIComponent(id)}`);
+
+export const getCalendar = (month: string) => request<CalendarResponse>('GET', `/api/calendar?month=${month}`);
+
+export const getNotifications = (unread: boolean) =>
+  request<Notification[]>('GET', `/api/notifications?unread=${unread ? 1 : 0}`);
+
+export const markNotificationsRead = (target: number[] | 'all') =>
+  request<void>('POST', '/api/notifications/read', target === 'all' ? { all: true } : { ids: target });
+
+export const getSettings = () => request<Settings>('GET', '/api/settings');

@@ -186,7 +186,7 @@ export async function axe(): Promise<void> {
     `window.axe ? true : new Promise((res, rej) => { const s = document.createElement('script'); s.src = '${MOCK_URL}/__axe.js'; s.onload = () => res(true); s.onerror = () => rej(new Error('axe não carregou')); document.head.appendChild(s); })`,
   );
   const ids = await evalJs<string[]>(
-    "axe.run().then(r => r.violations.filter(v => ['serious','critical'].includes(v.impact)).map(v => v.id))",
+    "axe.run().then(r => r.violations.filter(v => ['serious','critical'].includes(v.impact)).map(v => v.id + ' em ' + v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')))",
   );
   if (ids.length > 0) throw new Error(`axe: violações serious/critical: ${ids.join(', ')}`);
 }

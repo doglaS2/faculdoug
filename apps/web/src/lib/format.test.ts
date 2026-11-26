@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { countdownText, dayLabel, groupByDay, timeLabel, todayLongLabel } from './format';
+
+// TZ=UTC no processo; tudo é calculado em America/Sao_Paulo.
+const now = new Date('2026-11-26T15:00:00Z'); // quinta, 26/11, 12:00 em São Paulo
+
+describe('countdownText', () => {
+  it('dias e horas, horas e minutos, minutos e vencido', () => {
+    expect(countdownText(new Date(now.getTime() + (27 * 60 + 10) * 60000), now)).toBe('em 1 dia e 3 h');
+    expect(countdownText(new Date(now.getTime() + 48 * 3600000), now)).toBe('em 2 dias');
+    expect(countdownText(new Date(now.getTime() + (5 * 60 + 30) * 60000), now)).toBe('em 5 h e 30 min');
+    expect(countdownText(new Date(now.getTime() + 3 * 3600000), now)).toBe('em 3 h');
+    expect(countdownText(new Date(now.getTime() + 59_000), now)).toBe('em menos de 1 min');
+    expect(countdownText(new Date(now.getTime() + 12 * 60000), now)).toBe('em 12 min');
+    expect(countdownText(new Date(now.getTime() - 1000), now)).toBe('prazo encerrado');
+  });
+});
+
+describe('rótulos de dia', () => {
+  it('Hoje, Amanhã e "sex., 28 nov."', () => {
+    expect(dayLabel(new Date('2026-11-27T02:30:00Z'), now)).toBe('Hoje'); // 26/11 23:30 local
+    expect(dayLabel(new Date('2026-11-27T03:30:00Z'), now)).toBe('Amanhã');
+    expect(dayLabel(new Date('2026-11-28T15:00:00Z'), now)).toBe('sáb., 28 nov.');
+    expect(dayLabel(new Date('2026-12-04T15:00:00Z'), now)).toBe('sex., 4 dez.');
+  });
+  it('horário e data longa', () => {
+    expect(timeLabel(new Date('2026-11-27T03:00:00Z'))).toBe('00:00');
+    expect(todayLongLabel(now)).toBe('quinta-feira, 26 de novembro');
+  });
+  it('groupByDay agrupa na ordem, pelo dia local', () => {
+    const items = [
+      { id: 1, dueAt: '2026-11-26T20:00:00Z' },
+      { id: 2, dueAt: '2026-11-27T02:00:00Z' },
+      { id: 3, dueAt: '2026-11-27T04:00:00Z' },
+    ];
+    expect(groupByDay(items, (i) => i.dueAt, now)).toEqual([
+      { key: '2026-11-26', label: 'Hoje', items: [items[0], items[1]] },
+      { key: '2026-11-27', label: 'Amanhã', items: [items[2]] },
+    ]);
+  });
+});

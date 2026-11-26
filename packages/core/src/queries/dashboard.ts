@@ -1,20 +1,9 @@
-import type { Deadline, Notification, Term } from '../api-types';
-import type { AttendanceSummary, Note } from '../api-types';
+import type { DashboardResponse, Deadline } from '../api-types';
 import { getMeta } from '../db/repositories/meta';
 import { DEADLINE_SELECT, loadCurrentTerm, toApiTerm, toDeadline, type DeadlineJoinRow, type Reader } from './common';
 import { notificationsQuery } from './notifications';
 
 const FOURTEEN_DAYS = 14 * 86400;
-
-export interface DashboardResponse {
-  firstName: string | null;
-  term: Term;
-  nextDeadline: Deadline | null;
-  upcoming: Deadline[];
-  attendance: AttendanceSummary[];
-  recent: Notification[];
-  pinnedNotes: Note[];
-}
 
 /** Prazos com `due_at` entre agora e agora + 14 dias, em ordem crescente. */
 export async function upcomingDeadlines(db: Reader, now: number): Promise<Deadline[]> {

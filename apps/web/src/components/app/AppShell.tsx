@@ -9,10 +9,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { startSync } from '@/lib/api';
-import { queryKeys } from '@/lib/queries';
+import { queryKeys, useRefreshAfterSync } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { MAIN_NAV, MORE_NAV, NOTIFICATIONS_NAV, PAGE_TITLES, SETTINGS_NAV, type NavItem } from './nav';
 import { NotificationBell } from './NotificationBell';
+import { NotificationToaster } from './NotificationToaster';
 import { ShellBanners } from './ShellBanners';
 import { SyncPill } from './SyncPill';
 import { ThemeToggle } from './ThemeToggle';
@@ -131,7 +132,7 @@ function Topbar({ title }: { title: string }) {
     <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b border-border bg-bg/85 px-4 backdrop-blur lg:px-6">
       <h1 className="min-w-0 flex-1 truncate text-lg font-semibold text-text">{title}</h1>
       <SyncPill />
-      <Button variant="outline" onClick={() => void sync()} disabled={busy}>
+      <Button variant="outline" onClick={() => void sync()} disabled={busy} data-sync-button>
         <RefreshCw className={cn('size-4', busy && 'animate-spin')} aria-hidden />
         <span className="hidden sm:inline">Sincronizar</span>
         <span className="sr-only sm:hidden">Sincronizar</span>
@@ -144,7 +145,9 @@ function Topbar({ title }: { title: string }) {
 /** Shell de `/app/*` (design.md §8.4). */
 export function AppShell() {
   const { pathname } = useLocation();
-  const title = PAGE_TITLES[pathname.replace(/\/+$/, '') || '/app'] ?? 'faculdoug';
+  useRefreshAfterSync();
+  const path = pathname.replace(/\/+$/, '') || '/app';
+  const title = PAGE_TITLES[path] ?? (path.startsWith('/app/cadeiras/') ? 'Cadeiras' : 'faculdoug');
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider>
@@ -167,6 +170,7 @@ export function AppShell() {
           <BottomNav />
         </div>
         <Toaster />
+        <NotificationToaster />
       </TooltipProvider>
     </MotionConfig>
   );

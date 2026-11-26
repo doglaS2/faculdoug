@@ -137,6 +137,12 @@ describe('mock GURI', () => {
 });
 
 describe('controle', () => {
+  it('serve o axe-core em /__axe.js', async () => {
+    const res = await http.send({ method: 'GET', url: `${mock.url}/__axe.js` });
+    expect(res.headers['content-type']).toContain('javascript');
+    expect(res.text()).toContain('axe');
+  });
+
   it('recusa cenário desconhecido e aceita /__clock', async () => {
     const bad = await scenario('nao-existe');
     expect(bad.status).toBe(400);

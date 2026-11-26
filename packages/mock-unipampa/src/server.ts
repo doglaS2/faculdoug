@@ -1,6 +1,7 @@
 // Servidor que imita o Moodle e o GURI da Unipampa com dados 100% fictícios (design.md §9).
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
@@ -13,6 +14,7 @@ const fixture = (path: string) => readFileSync(fixturesDir + path, 'utf8');
 const fill = (tpl: string, vars: Record<string, string | number>) =>
   tpl.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars[k] ?? ''));
 const token = () => randomBytes(16).toString('hex');
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 function latin1(c: Context, html: string, status: 200 | 404 = 200) {
   return c.body(new Uint8Array(Buffer.from(html, 'latin1')), status, { 'content-type': 'text/html; charset=ISO-8859-1' });
@@ -47,6 +49,8 @@ export function createMockApp(state: MockState = createState()) {
     return c.json({ now: new Date(now).toISOString() });
   });
   app.get('/__state', (c) => c.json({ scenario: state.scenario, counters: state.counters }));
+  // axe-core para a auditoria de acessibilidade do E2E (design.md §10.1)
+  app.get('/__axe.js', (c) => c.body(readFileSync(axePath, 'utf8'), 200, { 'content-type': 'application/javascript; charset=utf-8' }));
 
   // ---------- Moodle ----------
   const moodleSession = (c: Context) => {

@@ -1,0 +1,84 @@
+// globalSetup do Vitest E2E: sobe o mock e o servidor em modo mock (design.md §10 e §10.1).
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { APP_URL, MOCK_URL, REPO_ROOT } from './ab';
+
+const API_HEADERS = { 'X-Faculdoug': '1' };
+
+export function webDistForE2E(): string {
+  const dist = join(REPO_ROOT, 'apps', 'web', 'dist');
+  return existsSync(join(dist, 'index.html')) ? dist : join(REPO_ROOT, 'apps', 'web', 'e2e', 'fixtures', 'blank');
+}
+
+async function responds(url: string, headers: Record<string, string> = {}): Promise<boolean> {
+  try {
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(1000) });
+    return res.status < 500;
+  } catch {
+    return false;
+  }
+}
+
+async function waitFor(url: string, headers: Record<string, string>, timeoutMs: number, what: string) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await responds(url, headers)) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`${what} não respondeu em ${timeoutMs / 1000} s (${url})`);
+}
+
+function killTree(child: ChildProcess | undefined) {
+  if (!child?.pid || child.exitCode !== null) return;
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else child.kill('SIGTERM');
+}
+
+export default async function setup() {
+  if (await responds(`${MOCK_URL}/__state`)) throw new Error('Porta 4400 já ocupada: encerre o mock antes do E2E.');
+  if (await responds(`${APP_URL}/api/health`, API_HEADERS)) {
+    throw new Error('Porta 4317 já ocupada: encerre o faculdoug antes do E2E.');
+  }
+
+  const dataDir = mkdtempSync(join(tmpdir(), 'faculdoug-e2e-'));
+  const webDist = webDistForE2E();
+  const children: ChildProcess[] = [];
+  const teardown = () => {
+    for (const c of children) killTree(c);
+    rmSync(dataDir, { recursive: true, force: true });
+  };
+
+  try {
+    children.push(
+      process.platform === 'win32'
+        ? spawn('pnpm mock', { cwd: REPO_ROOT, stdio: 'ignore', shell: true })
+        : spawn('pnpm', ['mock'], { cwd: REPO_ROOT, stdio: 'ignore' }),
+    );
+    await waitFor(`${MOCK_URL}/__state`, {}, 30000, 'mock');
+
+    children.push(
+      spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
+        cwd: join(REPO_ROOT, 'apps', 'server'),
+        stdio: 'ignore',
+        env: {
+          ...process.env,
+          FACULDOUG_PORT: '4317',
+          FACULDOUG_CREDENTIALS: 'memory',
+          FACULDOUG_DATA_DIR: dataDir,
+          FACULDOUG_WEB_DIST: webDist,
+          FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS: '0',
+          MOODLE_BASE_URL: `${MOCK_URL}/moodle`,
+          GURI_BASE_URL: `${MOCK_URL}/guri/`,
+          NODE_ENV: 'production',
+        },
+      }),
+    );
+    await waitFor(`${APP_URL}/api/health`, API_HEADERS, 30000, 'servidor');
+  } catch (err) {
+    teardown();
+    throw err;
+  }
+  return teardown;
+}

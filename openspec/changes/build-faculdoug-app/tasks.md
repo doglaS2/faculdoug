@@ -34,7 +34,7 @@
 
 **Ordem de execução desta fase:** F0.1, F0.2, F0.3, F0.4, F0.5, F0.6, **F0.10**, F0.7, F0.8, F0.9, F0.11, F0.12. A F0.10 (infraestrutura E2E) vem antes das telas porque F0.7–F0.9 são verificadas por E2E.
 
-- [ ] F0.1 Inicializar o repositório e o workspace.
+- [x] F0.1 Inicializar o repositório e o workspace.
   - Covers: `local-runtime :: Local Data Directory`
   - Touch: design.md §3, §4, §15
   - Passos:
@@ -46,7 +46,7 @@
     6. Criar `.gitignore` com a lista de §15, `.secretlintrc.json` com o preset recommend, `README.md` (seção 0.12) e `LICENSE` MIT em nome de Douglas.
   - Verify: `pnpm install` sem erro; `pnpm lint` e `pnpm typecheck` verdes no repositório vazio.
 
-- [ ] F0.2 Criar `packages/core`: HttpClient, fetch-client com tough-cookie, throttle.
+- [x] F0.2 Criar `packages/core`: HttpClient, fetch-client com tough-cookie, throttle.
   - Covers: `local-runtime :: Polite Outbound Traffic`
   - Touch: design.md §6.1
   - Verify: `packages/core/src/http/*.test.ts`, com um servidor HTTP local de teste, cobrindo:
@@ -59,7 +59,7 @@
     - intervalo ≥ 400 ms entre 3 requisições ao mesmo host;
     - decodificação `iso-8859-1` de "Aulas lançadas".
 
-- [ ] F0.3 Criar `DbAdapter`, o runner de migrations e a migration M1.
+- [x] F0.3 Criar `DbAdapter`, o runner de migrations e a migration M1.
   - Covers: `local-runtime :: Local Data Directory`
   - Touch: design.md §6.10
   - Verify: `packages/core/src/db/migrations.test.ts` com o adaptador better-sqlite3 em memória:
@@ -68,7 +68,7 @@
     - rodar de novo não reaplica;
     - fila do adaptador: com duas tarefas concorrentes (uma `transaction` lenta e um `get` externo), as operações não se intercalam e o `get` externo só roda depois do commit.
 
-- [ ] F0.4 Criar `packages/mock-unipampa`.
+- [x] F0.4 Criar `packages/mock-unipampa`.
   - Covers: base de teste de todas as capabilities
   - Touch: design.md §9, Apêndice A
   - Passos:
@@ -79,7 +79,7 @@
     5. As demais rotas entram nas fases seguintes.
   - Verify: `packages/mock-unipampa/src/server.test.ts`: login válido e inválido nos dois sistemas.
 
-- [ ] F0.5 Criar `MoodleClient.login`, `ajax` e `withSession`, e `GuriClient.login` com a detecção de sessão.
+- [x] F0.5 Criar `MoodleClient.login`, `ajax` e `withSession`, e `GuriClient.login` com a detecção de sessão.
   - Covers: `moodle-integration :: Moodle Web Session Login`, `guri-integration :: GURI Login And Session Detection`
   - Touch: design.md §6.3, §6.6
   - Verify: testes de integração contra o mock cobrindo:
@@ -90,7 +90,7 @@
     - painel com título "GURI - Login" e sem input de senha tratado como logado;
     - página pós-login inesperada no Moodle gera `login_unexpected`, e não `invalid_credentials`.
 
-- [ ] F0.6 Criar `apps/server`: config, adaptador `db-node.ts`, middleware de segurança, credenciais, `GET /api/health` e `/api/session` (GET/POST/DELETE), servir estático do front, instância única e `--open`. Criar também a fixture versionada `apps/web/e2e/fixtures/blank/index.html`, com `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>faculdoug</title></head><body><main><h1>faculdoug</h1></main></body></html>`.
+- [x] F0.6 Criar `apps/server`: config, adaptador `db-node.ts`, middleware de segurança, credenciais, `GET /api/health` e `/api/session` (GET/POST/DELETE), servir estático do front, instância única e `--open`. Criar também a fixture versionada `apps/web/e2e/fixtures/blank/index.html`, com `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>faculdoug</title></head><body><main><h1>faculdoug</h1></main></body></html>`.
   - Covers: `local-runtime :: Loopback-Only Local Server`, `:: API Request Guarding`, `:: Credential Storage In OS Keyring`
   - Touch: design.md §4 (Execução e build), §5, §7.1–§7.4, §7.6 (instância única)
   - Servir estático: os arquivos de `FACULDOUG_WEB_DIST` (via `serveStatic` de `@hono/node-server/serve-static`) e o fallback de SPA para `index.html` em toda rota GET fora de `/api`. Se a pasta não existir no início, imprime "Rode `pnpm build` primeiro." e sai com código 1.
@@ -141,7 +141,7 @@
     - usuário autenticado em `/login` é redirecionado para `/app`;
     - screenshots do login nos dois temas (helper `snap`) e axe sem violações `serious` ou `critical`.
 
-- [ ] F0.10 Criar `pnpm e2e` com agent-browser no WSL (design.md §10 e §10.1): `vitest.e2e.config.ts`, `global-setup.ts` e o helper `ab.ts` com `snap`, `axe` e `record`. **Sem Playwright.**
+- [x] F0.10 Criar `pnpm e2e` com agent-browser no WSL (design.md §10 e §10.1): `vitest.e2e.config.ts`, `global-setup.ts` e o helper `ab.ts` com `snap`, `axe` e `record`. **Sem Playwright.**
   - Touch: design.md §10, §10.1
   - Passos:
     0. Script raiz `"e2e": "node scripts/e2e.mjs"`. O `scripts/e2e.mjs` faz duas coisas: (a) se `apps/web/package.json` existe, roda `pnpm --filter @faculdoug/web build` e, se o build falhar, sai com o código dele; (b) roda `pnpm exec vitest run -c vitest.e2e.config.ts`, repassando os argumentos recebidos (ex.: `pnpm e2e smoke`). O `global-setup.ts` define o diretório servido sem variável manual: `apps/web/dist` se `apps/web/dist/index.html` existir, senão `apps/web/e2e/fixtures/blank`. Esse valor vai como `FACULDOUG_WEB_DIST` no ambiente do servidor que ele sobe. Antes de tudo, o script confere se o agent-browser responde, reaproveitando `resolveAgentBrowser()` do `ab.ts` (design.md §10.1) e chamando `--version` do jeito que o helper chama; se não responder, sai com código 3 e a mensagem "agent-browser não encontrado no WSL. Veja o README."

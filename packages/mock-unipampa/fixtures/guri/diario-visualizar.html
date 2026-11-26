@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head><meta charset="iso-8859-1"><title>GURI - Login</title></head>
+<body>
+<div class="container">
+  <h3>Diário de Classe - {{componente}}</h3>
+  <table class="table table-bordered"><tr><th></th><th>Teórica</th><th>Prática</th><th>Semipresencial</th><th>Outros</th><th>Total</th></tr>
+  <tr><td></td><td>{{chTeorica}}</td><td>0</td><td>0</td><td>0</td><td>{{chTotal}}</td></tr></table>
+  <table class="table"><tr><td>Aluno</td><td> ALUNO TESTE </td><td>Matricula: </td><td> 0000000000 </td></tr></table>
+  <div class="legenda">
+  <p><img src='{{base}}imgs/ok_16.png' alt="Presença" title="Presença"/> - Presença</p>
+  <p><img src='{{base}}imgs/ok_16_disabled.png' alt="Falta Justificada" title="Falta Justificada" /> - Aula Recuperada/Falta Justificada</p>
+  <p><img src='{{base}}imgs/delete_16.png' alt="Falta" title="Falta" /> - Falta</p>
+  </div>
+  <table class="table table-striped"><tr><th>Aulas lançadas:{{aulas}}</th><th>Presenças + Aulas recuperadas/Faltas Justificadas: {{pmj}}</th></tr>
+  <tr><th>Data da aula</th><th>Modalidade</th><th>Tipo</th><th>Conteúdo</th><th>Presença</th><th></th></tr>
+{{rows}}
+  </table>
+</div>
+</body>
+</html>

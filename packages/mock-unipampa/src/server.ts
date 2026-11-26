@@ -15,6 +15,7 @@ import {
   popupNotificationsData,
   updatesSinceData,
 } from './moodle-data';
+import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
 const fixturesDir = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -217,6 +218,13 @@ export function createMockApp(state: MockState = createState()) {
   });
 
   app.get('/guri/pta/painel', (c) => latin1(c, fill(fixture('guri/painel.html'), { base: guriBase(c) })));
+  app.get('/guri/pta/painel/meusHorarios/', (c) => latin1(c, currentTermHtml()));
+  app.get('/guri/pta/diario/', (c) => latin1(c, diaryListHtml(guriBase(c))));
+  app.get('/guri/pta/diario/visualizar/:id', (c) => {
+    const html = diaryHtml(state, guriBase(c), Number(c.req.param('id')));
+    return html === null ? latin1(c, '<h3>Plano não encontrado</h3>', 404) : latin1(c, html);
+  });
+  app.get('/guri/pta/aproveitamento', (c) => latin1(c, hoursHtml()));
 
   return app;
 }

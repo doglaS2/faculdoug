@@ -173,6 +173,38 @@ describe('mock GURI', () => {
   });
 });
 
+describe('mock GURI: páginas da Fase 2', () => {
+  it('serve meusHorarios, diario, visualizar e aproveitamento em ISO-8859-1', async () => {
+    await guriLogin('0000000000', 'senha-teste');
+    const horarios = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/painel/meusHorarios/` });
+    expect(horarios.headers['content-type']).toContain('ISO-8859-1');
+    expect(horarios.text('iso-8859-1')).toContain(`<option value="102" selected='selected'>2. Semestre</option>`);
+    // "ç" de "Presença" sai como um byte só (0xE7), não como UTF-8.
+    const diario = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/diario/visualizar/100101` });
+    expect([...diario.bytes].includes(0xe7)).toBe(true);
+    expect(diario.text('iso-8859-1')).toContain('Aulas lançadas:59');
+    expect(diario.text('iso-8859-1')).toContain('Presenças + Aulas recuperadas/Faltas Justificadas: 51');
+    const lista = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/diario/` });
+    expect(lista.text('iso-8859-1').match(/<tr id="linha_/g)).toHaveLength(6);
+    const horas = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/aproveitamento` });
+    expect(horas.text('iso-8859-1')).toContain('ACEE - Unipampa Cidadã');
+    const missing = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/diario/visualizar/1` });
+    expect(missing.status).toBe(404);
+  });
+
+  it('new-absence soma 1 falta em AL9001 (60/51) e attendance-risk soma 2 em AL9003 (22/16)', async () => {
+    await guriLogin('0000000000', 'senha-teste');
+    const header = async (plano: number) => {
+      const t = (await http.send({ method: 'GET', url: `${mock.url}/guri/pta/diario/visualizar/${plano}` })).text('iso-8859-1');
+      return [/Aulas lançadas:(\d+)/.exec(t)?.[1], /Justificadas: (\d+)/.exec(t)?.[1]];
+    };
+    await scenario('new-absence');
+    expect(await header(100101)).toEqual(['60', '51']);
+    await scenario('attendance-risk');
+    expect(await header(100103)).toEqual(['22', '16']);
+  });
+});
+
 describe('controle', () => {
   it('serve o axe-core em /__axe.js', async () => {
     const res = await http.send({ method: 'GET', url: `${mock.url}/__axe.js` });

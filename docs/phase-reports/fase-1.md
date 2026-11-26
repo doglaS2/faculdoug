@@ -2,7 +2,7 @@
 
 - **Branch:** `fase-1-moodle`, criada a partir de `main` (`3485681`).
 - **Change:** `build-faculdoug-app`.
-- **Fingerprint aprovado vigente:** `sha256:465d3ffc00a03672f007833921157b4ecdf3d55b2fd4ff3aba9e35fec4712f2a`.
+- **Fingerprint aprovado vigente:** `sha256:e13e3d516416c11d9f3564c435dd4d3bdd09baa26f8bbb937eb10dfee3ad8758`, depois da emenda da auditoria (`67a859c`). O anterior era `465d3ffc…`.
   - Recalculei sobre o working tree antes de começar e antes do commit final, com resultado idêntico. O método é o do contrato: arquivos do diretório da change em ordem, caminho **relativo ao diretório da change**, `[x]` normalizado para `[ ]` no `tasks.md`, manifesto `<sha>  <path>\n`.
   - `npx openspec validate build-faculdoug-app --strict --no-interactive` responde "Change 'build-faculdoug-app' is valid".
 - **Status:** tasks F1.1–F1.10 concluídas e gate verde (F1.G1). F1.G2 (critérios de aceite) fica para o auditor e o aprovador.
@@ -93,6 +93,33 @@ Rodei um `readonly-checker` fresco e read-only sobre o diff da fase, contra §6�
 
 **Não corrigido:** o revisor sugeriu fechar a linha de `sync_runs` como `aborted` quando a execução é abortada. Não fiz porque §7.4 manda a sincronização abortada "parar sem gravar". O efeito é que, depois de um `stop()` no encerramento do servidor, a última execução pode aparecer sem `finishedAt` até a próxima rodar.
 
+## Correções da auditoria
+
+A auditoria aprovou AC1.1–AC1.6 e re-rodou os gates. Antes do merge, pediu a task F1.11 e quatro correções, feitas nesta branch.
+
+**Spec emendada (`67a859c`):** recalculei o fingerprint sobre o working tree antes de começar: `sha256:e13e3d516416c11d9f3564c435dd4d3bdd09baa26f8bbb937eb10dfee3ad8758`, idêntico ao aprovado. Depois de marcar F1.11 o valor continua o mesmo, e `openspec validate --strict` segue válido.
+
+**F1.11 (`75cf15f`, com TDD: os 4 testes falharam antes da implementação):**
+- `displayCourseName` mantém `ao aos na no nas nos` em minúsculas, exceto na primeira palavra: "INTRODUCAO AO PROCESSAMENTO DE IMAGENS DIGITAIS" vira "Introducao ao Processamento de Imagens Digitais".
+- `parseActionEvents`: `name` vem de `activityname` quando presente e não vazio; senão de `name` sem o sufixo " está marcado(a) para esta data". Testes com `activityname` presente, vazio e ausente, com e sem o sufixo.
+- `parseAssignView`: se `dueText` ficar `null` depois da tabela, lê o primeiro `[data-region="activity-dates"] > div` cujo `strong` normalizado seja igual a `VENCIMENTO` ou `DUE`, e inclui `dueText` em `matchedLabels` uma vez só. Fixture nova `fixtures/moodle/assign-view-dates.html`, com `Aberto:`/`Vencimento:` e sem linha de data na tabela.
+
+**Correções de código (`e4bf9b9`), cada uma com teste:**
+- a. **Início durante a primeira sincronização:** `neverSynced` fica verdadeiro enquanto `lastRun.moodle?.finishedAt` não existe, então aparecem os skeletons e "Buscando seus dados no Moodle…". Teste: E2E em `home.spec.ts`, que faz login no cenário `slow` e confere o carregamento.
+- b. **`GET /api/sync/status`:** `lastRun` é a última execução com `finished_at` não nulo (`lastFinishedSyncRun`). A linha aberta de uma execução em curso ou abortada não conta. O "abortar sem gravar" do engine não mudou. Teste em `sync.test.ts`: com uma linha aberta inserida depois de uma execução terminada, `lastRun.moodle` continua sendo a terminada.
+- c. **`smoke-live.ts`:** o código de saída vem só de `moodle.login` e das asserções de AC1.1; `guri.login` continua impresso. Teste em `smoke-output.test.ts`: com o cenário `captcha` do mock, sai com 0 e imprime `guri.login=fail`.
+- d. **Só http(s):** `lib/url.ts` (`safeHttpUrl`, `isInternalPath`) é aplicado em `useOpenNotification` e nos `href` de prazo, atividade e cadeira em `HomePage`, `CalendarPage` e `CourseDetailPage`. URL com outro esquema não vira link nem abre aba. Teste em `url.test.ts` com `javascript:`, `data:`, `file:`, `//host` e relativos.
+
+**Revisão:** um `readonly-checker` fresco revisou F1.11 e as correções. Veredito PASS, com 2 MINOR contra o texto de §6.5, que corrigi em `b981c06` com teste:
+- o fallback agora roda quando o valor de `dueText` da tabela é `null`, inclusive com a linha de data presente e vazia;
+- só o `strong` do rótulo é removido, e um `strong` dentro do texto da data é preservado.
+
+**Decisões do auditor registradas, sem mudança:** `"sideEffects": false` no core; sem `PUT /api/settings` até a Fase 2; `sync_runs` não é fechado no abort (resolvido pela correção b). A dependência de data do E2E se resolve na Fase 2, com o termo vindo do GURI, e vou confirmar isso lá.
+
+**Gate depois das correções** (sobre `b981c06`): `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e && pnpm check:secrets` saiu com código 0.
+- `pnpm test`: 18 arquivos e **260 testes**, todos passaram. Cobertura do core em 98,71% de linhas e 92,3% de branches.
+- `pnpm e2e`: 9 specs e **45 testes**, todos passaram. Os screenshots de `docs/phase-reports/fase-1/` foram regravados nessa execução.
+
 ## Critérios de aceite (F1.G2), para o auditor
 
 | AC | Situação |
@@ -127,4 +154,4 @@ b2c7d43 feat(core): add moodle json and html parsers with phase 1 mock fixtures
 <este commit> docs: add fase 1 phase report
 ```
 
-Sem push e sem merge. Marquei F1.1–F1.10 e F1.G1; F1.G2 fica para o auditor.
+Sem push e sem merge. Marquei F1.1–F1.11 e F1.G1; F1.G2 fica para o auditor.

@@ -5,6 +5,11 @@ import { Hono } from 'hono';
 import type { AppContext } from './context';
 import { healthRoutes } from './routes/health';
 import { sessionRoutes } from './routes/session';
+import { calendarRoutes } from './routes/calendar';
+import { coursesRoutes } from './routes/courses';
+import { dashboardRoutes } from './routes/dashboard';
+import { notificationsRoutes } from './routes/notifications';
+import { settingsRoutes } from './routes/settings';
 import { syncRoutes } from './routes/sync';
 import { accessLog, securityMiddleware } from './security';
 
@@ -16,6 +21,11 @@ export function createApp(ctx: AppContext): Hono {
   app.route('/', healthRoutes);
   app.route('/', sessionRoutes(ctx));
   app.route('/', syncRoutes(ctx));
+  app.route('/', dashboardRoutes(ctx));
+  app.route('/', coursesRoutes(ctx));
+  app.route('/', calendarRoutes(ctx));
+  app.route('/', notificationsRoutes(ctx));
+  app.route('/', settingsRoutes());
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
 
   // Front estático, com fallback de SPA para index.html em todo GET fora de /api.

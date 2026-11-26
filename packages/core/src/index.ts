@@ -30,3 +30,8 @@ export * from './domain/notification-rules';
 export * from './sync/moodle-sync';
 export * from './sync/engine';
 export * from './queries/activities';
+export * from './queries/common';
+export * from './queries/notifications';
+export * from './queries/dashboard';
+export * from './queries/courses';
+export * from './queries/calendar';

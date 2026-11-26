@@ -1,7 +1,29 @@
 // Saída do smoke:live: só chaves de uma allowlist e valores number | boolean | 'ok' | 'fail'.
 // Nunca imprime HTML, nome, matrícula, cookie ou mensagem de erro do servidor.
 
-export const SMOKE_KEYS = ['moodle.login', 'guri.login'] as const;
+export const ASSIGN_FIELDS = [
+  'submissionStatus',
+  'gradingStatus',
+  'dueText',
+  'timeRemainingText',
+  'files',
+  'grade',
+  'feedbackText',
+] as const;
+
+export const SMOKE_KEYS = [
+  'moodle.login',
+  'guri.login',
+  'moodle.courses.all',
+  'moodle.courses.current',
+  'moodle.deadlines',
+  'moodle.notifications',
+  'moodle.contents.current_with_sections',
+  'moodle.assign.read',
+  'moodle.assign.with_submission_status',
+  ...ASSIGN_FIELDS.map((f) => `moodle.assign.matchedLabels.${f}` as const),
+  'moodle.firstName.found',
+] as const;
 export type SmokeKey = (typeof SMOKE_KEYS)[number];
 export type SmokeValue = number | boolean | 'ok' | 'fail';
 

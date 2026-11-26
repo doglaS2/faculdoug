@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { openNodeDb } from '../../../../apps/server/src/db-node';
 import { createLock } from './adapter';
@@ -39,6 +42,23 @@ describe('migrations', () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db);
     await expect(db.run("INSERT INTO sync_runs (source, started_at) VALUES ('outro', 1)")).rejects.toThrow();
+    db.close();
+  });
+});
+
+describe('adaptador better-sqlite3', () => {
+  it('liga foreign_keys e usa WAL em arquivo', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'faculdoug-pragma-'));
+    const db = openNodeDb(join(dir, 'faculdoug.db'));
+    expect(await db.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 });
+    expect(await db.get('PRAGMA journal_mode')).toEqual({ journal_mode: 'wal' });
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('em memória também liga foreign_keys', async () => {
+    const db = openNodeDb(':memory:');
+    expect(await db.get('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 });
     db.close();
   });
 });

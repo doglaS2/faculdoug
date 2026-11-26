@@ -24,8 +24,12 @@ export class CredentialStore {
   private memory: Credential | null = null;
   private entry: KeyringEntry | null;
   private keyringOk: boolean;
+  private readonly configured: 'keyring' | 'memory';
+  private readonly factory: EntryFactory;
 
   constructor(mode: 'keyring' | 'memory', factory: EntryFactory = defaultEntryFactory) {
+    this.configured = mode;
+    this.factory = factory;
     this.keyringOk = mode === 'keyring';
     this.entry = null;
     if (this.keyringOk) {
@@ -61,13 +65,24 @@ export class CredentialStore {
     }
   }
 
+  /**
+   * Apaga da memória e do chaveiro. Entrada inexistente devolve `false` (não é erro). Uma falha
+   * real do chaveiro é relançada, para "Sair e apagar dados" nunca responder sucesso com a
+   * credencial ainda guardada. Mesmo depois de cair para `memory`, tenta apagar o que foi gravado.
+   */
   clear(): void {
     this.memory = null;
-    if (!this.keyringOk || !this.entry) return;
-    try {
+    if (this.configured !== 'keyring') return;
+    if (this.keyringOk && this.entry) {
       this.entry.deletePassword();
+      return;
+    }
+    // Chaveiro caiu para `memory`: tenta apagar o que possa ter sido gravado antes da falha.
+    // Chaveiro inteiramente indisponível (Linux sem Secret Service) não pode travar o logout.
+    try {
+      this.factory().deletePassword();
     } catch {
-      // nada guardado no chaveiro: não há o que apagar
+      // indisponível: no próximo início a leitura também falha, e nada é carregado
     }
   }
 

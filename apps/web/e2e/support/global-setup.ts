@@ -51,10 +51,12 @@ export default async function setup() {
   };
 
   try {
+    // Mesmo comando de `pnpm mock`, chamado direto no node para o teardown encerrar o processo certo.
     children.push(
-      process.platform === 'win32'
-        ? spawn('pnpm mock', { cwd: REPO_ROOT, stdio: 'ignore', shell: true })
-        : spawn('pnpm', ['mock'], { cwd: REPO_ROOT, stdio: 'ignore' }),
+      spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
+        cwd: join(REPO_ROOT, 'packages', 'mock-unipampa'),
+        stdio: 'ignore',
+      }),
     );
     await waitFor(`${MOCK_URL}/__state`, {}, 30000, 'mock');
 

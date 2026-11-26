@@ -22,6 +22,8 @@ export interface StartOptions {
 
 export interface RunningServer {
   url: string;
+  /** Endereço real do socket em escuta. */
+  address: { address: string; port: number };
   ctx: AppContext;
   close(): Promise<void>;
 }
@@ -95,8 +97,10 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
   }
   print(`faculdoug rodando em ${url}`);
   if (opts.open) open(url);
+  const bound = server.address() as { address: string; port: number };
   return {
     url,
+    address: { address: bound.address, port: bound.port },
     ctx,
     close: () =>
       new Promise<void>((resolve) => {

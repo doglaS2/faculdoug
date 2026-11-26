@@ -51,7 +51,7 @@ describe('mock Moodle', () => {
     expect(res.text()).toMatch(/"sesskey":"[^"]+"/);
     expect(res.text()).toContain('"userId":2');
     const profile = await http.send({ method: 'GET', url: `${mock.url}/moodle/user/profile.php` });
-    expect(profile.text()).toMatch(/<header id="page-header"[\s\S]*<h1[^>]*>ALUNO TESTE<\/h1>/);
+    expect(profile.text()).toMatch(/<div id="page-header"[\s\S]*<h1[^>]*>ALUNO TESTE<\/h1>/);
   });
 
   it('login inválido volta a /login/index.php com loginerrormessage', async () => {

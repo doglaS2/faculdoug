@@ -218,17 +218,68 @@ describe('sessão', () => {
     for (const f of DB_FILES) expect(existsSync(join(dir, f))).toBe(false);
     rmSync(dir, { recursive: true, force: true });
 
+  });
+
+  it('DELETE segue a ordem de §7.4: trava, fecha, apaga os arquivos, apaga credencial e cookies, zera, reabre, destrava', async () => {
     await login();
     const order: string[] = [];
+    const filesPresent = () => DB_FILES.filter((f) => existsSync(join(dataDir, f))).join(',') || 'nenhum';
+    const oldDb = ctx.db;
+    const close = oldDb.close.bind(oldDb);
+    oldDb.close = () => {
+      order.push('close');
+      close();
+    };
+    const clearCred = ctx.credentials.clear.bind(ctx.credentials);
+    ctx.credentials.clear = () => {
+      order.push(`clear-credential(arquivos:${filesPresent()})`);
+      clearCred();
+    };
+    const clearCookies = ctx.moodle.http.clearCookies.bind(ctx.moodle.http);
+    ctx.moodle.http.clearCookies = () => {
+      order.push('clear-cookies');
+      return clearCookies();
+    };
+    ctx.authProblem = { moodle: 'invalid_credentials', guri: null };
     ctx.syncGate = {
       lockAndWait: () => {
         order.push('lock');
         return Promise.resolve();
       },
-      unlock: () => void order.push('unlock'),
+      unlock: () => {
+        order.push(`unlock(authProblem:${String(ctx.authProblem.moodle)},db:${ctx.db === oldDb ? 'antigo' : 'novo'})`);
+      },
     };
     expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
-    expect(order).toEqual(['lock', 'unlock']);
+    expect(order).toEqual([
+      'lock',
+      'close',
+      'clear-credential(arquivos:nenhum)',
+      'clear-cookies',
+      'unlock(authProblem:null,db:novo)',
+    ]);
+    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+  });
+
+  it('falha no chaveiro ao apagar: DELETE não responde 204 e o banco continua utilizável', async () => {
+    await login();
+    ctx.credentials.clear = () => {
+      throw new Error('chaveiro negou');
+    };
+    const res = await req('/api/session', { method: 'DELETE', headers: MUT });
+    expect(res.status).toBe(500);
+    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+    expect((await req('/api/session', { headers: API })).status).toBe(200);
+  });
+
+  it('dois DELETE concorrentes não se atropelam', async () => {
+    await login();
+    const [a, b] = await Promise.all([
+      req('/api/session', { method: 'DELETE', headers: MUT }),
+      req('/api/session', { method: 'DELETE', headers: MUT }),
+    ]);
+    expect([a.status, b.status]).toEqual([204, 204]);
+    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
   });
 
   it('POST com matrícula diferente da gravada apaga os dados anteriores antes de gravar', async () => {
@@ -358,6 +409,55 @@ describe('chaveiro', () => {
     expect(stored).toBeNull();
     expect(ctx.credentials.load()).toBeNull();
   });
+
+  it('falha real do chaveiro ao apagar faz o DELETE falhar em vez de responder 204', async () => {
+    ctx.db.close();
+    await build(
+      { credentials: 'keyring' },
+      entry({
+        deletePassword: () => {
+          throw new Error('acesso negado');
+        },
+      }),
+    );
+    await login();
+    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(500);
+  });
+
+  it('depois de cair para memory, o DELETE ainda tenta apagar o que foi gravado no chaveiro', async () => {
+    ctx.db.close();
+    let stored: string | null = JSON.stringify({ username: '0000000000', password: 'senha-teste' });
+    let writes = 0;
+    await build(
+      { credentials: 'keyring' },
+      entry({
+        getPassword: () => stored,
+        setPassword: () => {
+          writes++;
+          throw new Error('negado');
+        },
+        deletePassword: () => {
+          stored = null;
+          return true;
+        },
+      }),
+    );
+    await login();
+    expect(writes).toBe(1);
+    expect(ctx.credentials.keyring).toBe('unavailable');
+    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    expect(stored).toBeNull();
+  });
+
+  it('chaveiro inteiramente indisponível não trava o DELETE', async () => {
+    ctx.db.close();
+    await build({ credentials: 'keyring' }, () => {
+      throw new Error('sem Secret Service');
+    });
+    await login();
+    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    expect(ctx.credentials.load()).toBeNull();
+  });
 });
 
 describe('inicialização', () => {
@@ -394,6 +494,7 @@ describe('inicialização', () => {
     const running = await startServer({ config, logger: captureLogger(), print: () => undefined });
     if (typeof running === 'number') throw new Error('não subiu');
     try {
+      expect(running.address).toEqual({ address: '127.0.0.1', port: 47318 });
       const res = await fetch('http://127.0.0.1:47318/api/health', { headers: { 'X-Faculdoug': '1' } });
       expect(((await res.json()) as { app: string }).app).toBe('faculdoug');
     } finally {

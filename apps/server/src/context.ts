@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  createLock,
   GuriClient,
   isAuthCode,
   MoodleClient,
@@ -86,19 +87,28 @@ export async function createContext({ config, logger, entryFactory }: ContextOpt
  * Rotina de `DELETE /api/session`, na ordem de design.md §7.4: trava o agendador, fecha o banco,
  * apaga os arquivos, apaga a credencial e os cookies, zera `authProblem`, reabre e destrava.
  */
-export async function wipeData(ctx: AppContext): Promise<void> {
-  await ctx.syncGate.lockAndWait();
-  try {
-    ctx.db.close();
-    deleteDbFiles(ctx.config.dataDir);
-    ctx.credentials.clear();
-    ctx.moodle.forget();
-    ctx.guri.forget();
-    await ctx.moodle.http.clearCookies();
-    await ctx.guri.http.clearCookies();
-    ctx.authProblem = { moodle: null, guri: null };
-    ctx.db = await openDatabase(ctx.config.dataDir);
-  } finally {
-    ctx.syncGate.unlock();
-  }
+const wipeLock = createLock();
+
+export function wipeData(ctx: AppContext): Promise<void> {
+  return wipeLock(async () => {
+    await ctx.syncGate.lockAndWait();
+    let closed = false;
+    try {
+      ctx.db.close();
+      closed = true;
+      deleteDbFiles(ctx.config.dataDir);
+      ctx.credentials.clear();
+      ctx.moodle.forget();
+      ctx.guri.forget();
+      await ctx.moodle.http.clearCookies();
+      await ctx.guri.http.clearCookies();
+      ctx.authProblem = { moodle: null, guri: null };
+      ctx.db = await openDatabase(ctx.config.dataDir);
+      closed = false;
+    } finally {
+      // Falhou no meio: reabre o banco para o servidor não ficar sem conexão.
+      if (closed) ctx.db = await openDatabase(ctx.config.dataDir);
+      ctx.syncGate.unlock();
+    }
+  });
 }

@@ -1,0 +1,188 @@
+// DTOs da API local, compartilhados com o front (design.md §7.4).
+import type { AuthCode } from './errors';
+
+export type ISO = string;
+
+export interface Term {
+  year: number;
+  period: 1 | 2 | 3;
+  label: string;
+}
+export interface Deadline {
+  eventId: number;
+  cmid: number | null;
+  courseId: number;
+  courseName: string;
+  courseColor: number;
+  name: string;
+  modname: string;
+  dueAt: ISO;
+  overdue: boolean;
+  submitted: boolean | null;
+  url: string;
+}
+export interface Notification {
+  id: number;
+  kind: string;
+  title: string;
+  body: string;
+  url: string | null;
+  courseId: number | null;
+  createdAt: ISO;
+  readAt: ISO | null;
+}
+export interface AttendanceSummary {
+  guriPlanoId: number;
+  courseName: string;
+  aulasLancadas: number;
+  presencas: number | null;
+  justificadas: number | null;
+  faltas: number;
+  frequencia: number | null;
+  status: 'ok' | 'atencao' | 'risco';
+}
+export interface CourseCard {
+  id: string;
+  moodleCourseId: number | null;
+  guriPlanoId: number | null;
+  name: string;
+  color: number;
+  term: Term | null;
+  moodleUrl: string | null;
+  pendingCount: number;
+  attendance: AttendanceSummary | null;
+  badges: 'sem-moodle'[];
+}
+export interface Activity {
+  cmid: number;
+  name: string;
+  modname: string;
+  url: string | null;
+  isNew: boolean;
+}
+export interface AssignmentStatus {
+  cmid: number;
+  name: string;
+  submissionStatus: string | null;
+  gradingStatus: string | null;
+  dueText: string | null;
+  timeRemainingText: string | null;
+  files: string[];
+  grade: string | null;
+  feedbackText: string | null;
+  submitted: boolean;
+  checkedAt: ISO;
+}
+export interface Note {
+  id: number;
+  text: string;
+  color: 'amarelo' | 'rosa' | 'lilas' | 'verde' | 'azul' | 'pessego';
+  x: number;
+  y: number;
+  z: number;
+  courseId: number | null;
+  dueDate: string | null;
+  pinned: boolean;
+  createdAt: ISO;
+  updatedAt: ISO;
+}
+/** POST exige text, color, x, y; PATCH aceita qualquer subconjunto; z é calculado pelo servidor. */
+export interface NoteInput {
+  text?: string;
+  color?: Note['color'];
+  x?: number;
+  y?: number;
+  courseId?: number | null;
+  dueDate?: string | null;
+  pinned?: boolean;
+}
+export interface GuriClassRef {
+  planoId: number;
+  code: string;
+  name: string;
+  term: Term | null;
+}
+export interface MoodleCourseRef {
+  id: number;
+  name: string;
+  term: Term | null;
+}
+export interface LinkRow {
+  moodleCourseId: number;
+  moodleName: string;
+  guriPlanoId: number | null;
+  guriName: string | null;
+  source: 'auto' | 'manual' | 'none';
+}
+export interface LinksResponse {
+  links: LinkRow[];
+  guriUnlinked: GuriClassRef[];
+  moodleUnlinked: MoodleCourseRef[];
+}
+export interface HourGroup {
+  grupo: string;
+  periodo: string;
+  chSolicitada: number;
+  chAprovada: number;
+}
+export interface HourRequest {
+  codigo: string;
+  titulo: string;
+  cargaSolicitada: number;
+  status: string;
+  cargaAprovada: number | null;
+}
+export interface HoursResponse {
+  groups: HourGroup[];
+  requests: HourRequest[];
+  targets: Record<string, number>;
+}
+export interface Settings {
+  hourTargets: Record<string, number>;
+}
+export interface WhatsAppState {
+  state: 'disconnected' | 'qr' | 'connecting' | 'connected';
+  qrDataUrl: string | null;
+  destination: string | null;
+  enabled: boolean;
+}
+
+export interface AuthProblemState {
+  moodle: AuthCode | null;
+  guri: AuthCode | null;
+}
+
+export interface HealthResponse {
+  ok: true;
+  app: 'faculdoug';
+  version: string;
+}
+
+export interface SessionResponse {
+  authenticated: boolean;
+  username?: string;
+  firstName?: string;
+  keyring: 'available' | 'unavailable';
+  authProblem: AuthProblemState;
+}
+
+export interface SessionCreated {
+  authenticated: true;
+  firstName: string | null;
+}
+
+export type SessionError = 'invalid_credentials' | 'moodle_unreachable' | 'moodle_unexpected' | 'invalid_body';
+
+export interface SyncRun {
+  startedAt: ISO;
+  finishedAt: ISO | null;
+  ok: boolean | null;
+  errorCode: string | null;
+}
+
+export interface SyncStatus {
+  running: boolean;
+  lastRun: { moodle?: SyncRun; guri?: SyncRun };
+  nextRunAt: ISO | null;
+  authProblem: AuthProblemState;
+}

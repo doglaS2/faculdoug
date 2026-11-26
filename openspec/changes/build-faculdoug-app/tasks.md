@@ -34,7 +34,7 @@
 
 **Ordem de execução desta fase:** F0.1, F0.2, F0.3, F0.4, F0.5, F0.6, **F0.10**, F0.7, F0.8, F0.9, F0.11, F0.12. A F0.10 (infraestrutura E2E) vem antes das telas porque F0.7–F0.9 são verificadas por E2E.
 
-- [ ] F0.1 Inicializar o repositório e o workspace.
+- [x] F0.1 Inicializar o repositório e o workspace.
   - Covers: `local-runtime :: Local Data Directory`
   - Touch: design.md §3, §4, §15
   - Passos:
@@ -46,7 +46,7 @@
     6. Criar `.gitignore` com a lista de §15, `.secretlintrc.json` com o preset recommend, `README.md` (seção 0.12) e `LICENSE` MIT em nome de Douglas.
   - Verify: `pnpm install` sem erro; `pnpm lint` e `pnpm typecheck` verdes no repositório vazio.
 
-- [ ] F0.2 Criar `packages/core`: HttpClient, fetch-client com tough-cookie, throttle.
+- [x] F0.2 Criar `packages/core`: HttpClient, fetch-client com tough-cookie, throttle.
   - Covers: `local-runtime :: Polite Outbound Traffic`
   - Touch: design.md §6.1
   - Verify: `packages/core/src/http/*.test.ts`, com um servidor HTTP local de teste, cobrindo:
@@ -59,7 +59,7 @@
     - intervalo ≥ 400 ms entre 3 requisições ao mesmo host;
     - decodificação `iso-8859-1` de "Aulas lançadas".
 
-- [ ] F0.3 Criar `DbAdapter`, o runner de migrations e a migration M1.
+- [x] F0.3 Criar `DbAdapter`, o runner de migrations e a migration M1.
   - Covers: `local-runtime :: Local Data Directory`
   - Touch: design.md §6.10
   - Verify: `packages/core/src/db/migrations.test.ts` com o adaptador better-sqlite3 em memória:
@@ -68,7 +68,7 @@
     - rodar de novo não reaplica;
     - fila do adaptador: com duas tarefas concorrentes (uma `transaction` lenta e um `get` externo), as operações não se intercalam e o `get` externo só roda depois do commit.
 
-- [ ] F0.4 Criar `packages/mock-unipampa`.
+- [x] F0.4 Criar `packages/mock-unipampa`.
   - Covers: base de teste de todas as capabilities
   - Touch: design.md §9, Apêndice A
   - Passos:
@@ -79,7 +79,7 @@
     5. As demais rotas entram nas fases seguintes.
   - Verify: `packages/mock-unipampa/src/server.test.ts`: login válido e inválido nos dois sistemas.
 
-- [ ] F0.5 Criar `MoodleClient.login`, `ajax` e `withSession`, e `GuriClient.login` com a detecção de sessão.
+- [x] F0.5 Criar `MoodleClient.login`, `ajax` e `withSession`, e `GuriClient.login` com a detecção de sessão.
   - Covers: `moodle-integration :: Moodle Web Session Login`, `guri-integration :: GURI Login And Session Detection`
   - Touch: design.md §6.3, §6.6
   - Verify: testes de integração contra o mock cobrindo:
@@ -90,7 +90,7 @@
     - painel com título "GURI - Login" e sem input de senha tratado como logado;
     - página pós-login inesperada no Moodle gera `login_unexpected`, e não `invalid_credentials`.
 
-- [ ] F0.6 Criar `apps/server`: config, adaptador `db-node.ts`, middleware de segurança, credenciais, `GET /api/health` e `/api/session` (GET/POST/DELETE), servir estático do front, instância única e `--open`. Criar também a fixture versionada `apps/web/e2e/fixtures/blank/index.html`, com `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>faculdoug</title></head><body><main><h1>faculdoug</h1></main></body></html>`.
+- [x] F0.6 Criar `apps/server`: config, adaptador `db-node.ts`, middleware de segurança, credenciais, `GET /api/health` e `/api/session` (GET/POST/DELETE), servir estático do front, instância única e `--open`. Criar também a fixture versionada `apps/web/e2e/fixtures/blank/index.html`, com `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>faculdoug</title></head><body><main><h1>faculdoug</h1></main></body></html>`.
   - Covers: `local-runtime :: Loopback-Only Local Server`, `:: API Request Guarding`, `:: Credential Storage In OS Keyring`
   - Touch: design.md §4 (Execução e build), §5, §7.1–§7.4, §7.6 (instância única)
   - Servir estático: os arquivos de `FACULDOUG_WEB_DIST` (via `serveStatic` de `@hono/node-server/serve-static`) e o fallback de SPA para `index.html` em toda rota GET fora de `/api`. Se a pasta não existir no início, imprime "Rode `pnpm build` primeiro." e sai com código 1.
@@ -108,7 +108,7 @@
     - teste de redação de log: login com a senha `senha-teste` e busca de `senha-teste` em todo o log capturado retornam 0 ocorrências;
     - teste da lógica de fallback do chaveiro com `Entry` mockado lançando erro, que leva a `keyring:'unavailable'`.
 
-- [ ] F0.7 Criar `apps/web`: base, tokens, fontes, tema, shadcn e Magic UI.
+- [x] F0.7 Criar `apps/web`: base, tokens, fontes, tema, shadcn e Magic UI.
   - Covers: `visual-system :: Dual Theme Tokens`, `:: Theme Selection Without Flash`, `:: Typography And Shape`
   - Touch: design.md §4, §8.3
   - Passos:
@@ -122,7 +122,7 @@
     - `apps/web/src/styles/tokens.test.ts`: contraste ≥ 4.5 em todos os pares de §8.3, paridade entre `tokens.css` e `tokens.ts` e contraste do texto do painel de vidro composto sobre cada cor do mesh, nos dois temas;
     - E2E `theme.spec.ts`: escolher Escuro, recarregar e conferir a classe `dark` antes do primeiro paint via `evalJs` (agent-browser) lendo `document.documentElement.classList` num script inline marcado no `index.html`, que registra a classe antes do primeiro paint em `window.__themeAtFirstPaint`.
 
-- [ ] F0.8 Criar `src/lib/api.ts`, o roteamento com guarda de sessão e o shell de §8.4 com páginas vazias de título.
+- [x] F0.8 Criar `src/lib/api.ts`, o roteamento com guarda de sessão e o shell de §8.4 com páginas vazias de título.
   - Covers: `visual-system :: Application Shell`
   - Touch: design.md §8.1, §8.2, §8.4
   - Verify: E2E `shell.spec.ts`:
@@ -131,7 +131,7 @@
     - a pill de sincronização mostra o estado vindo de `/api/sync/status` (stub de servidor definido em design.md §7.5, criado nesta task, com o texto "Ainda não sincronizado");
     - screenshots do shell nos dois temas (helper `snap`) e axe sem violações `serious` ou `critical`.
 
-- [ ] F0.9 Criar a tela de Login de §8.5, com GSAP SplitText, `MeshGradient`, os cards flutuantes e o mapeamento de erros.
+- [x] F0.9 Criar a tela de Login de §8.5, com GSAP SplitText, `MeshGradient`, os cards flutuantes e o mapeamento de erros.
   - Covers: `visual-system :: Animated Login Screen`, `:: Motion Discipline`
   - Touch: design.md §8.5 (Login), §8.3 (Movimento)
   - Verify: E2E `login.spec.ts` contra o mock:
@@ -141,7 +141,7 @@
     - usuário autenticado em `/login` é redirecionado para `/app`;
     - screenshots do login nos dois temas (helper `snap`) e axe sem violações `serious` ou `critical`.
 
-- [ ] F0.10 Criar `pnpm e2e` com agent-browser no WSL (design.md §10 e §10.1): `vitest.e2e.config.ts`, `global-setup.ts` e o helper `ab.ts` com `snap`, `axe` e `record`. **Sem Playwright.**
+- [x] F0.10 Criar `pnpm e2e` com agent-browser no WSL (design.md §10 e §10.1): `vitest.e2e.config.ts`, `global-setup.ts` e o helper `ab.ts` com `snap`, `axe` e `record`. **Sem Playwright.**
   - Touch: design.md §10, §10.1
   - Passos:
     0. Script raiz `"e2e": "node scripts/e2e.mjs"`. O `scripts/e2e.mjs` faz duas coisas: (a) se `apps/web/package.json` existe, roda `pnpm --filter @faculdoug/web build` e, se o build falhar, sai com o código dele; (b) roda `pnpm exec vitest run -c vitest.e2e.config.ts`, repassando os argumentos recebidos (ex.: `pnpm e2e smoke`). O `global-setup.ts` define o diretório servido sem variável manual: `apps/web/dist` se `apps/web/dist/index.html` existir, senão `apps/web/e2e/fixtures/blank`. Esse valor vai como `FACULDOUG_WEB_DIST` no ambiente do servidor que ele sobe. Antes de tudo, o script confere se o agent-browser responde, reaproveitando `resolveAgentBrowser()` do `ab.ts` (design.md §10.1) e chamando `--version` do jeito que o helper chama; se não responder, sai com código 3 e a mensagem "agent-browser não encontrado no WSL. Veja o README."
@@ -154,7 +154,7 @@
     - o helper `snap` grava `docs/phase-reports/fase-<n>/smoke-{light,dark}.png` da página servida em `/`;
     - o helper `axe` roda nessa página sem violações `serious` ou `critical`.
 
-- [ ] F0.11 Criar `pnpm smoke:live`, no modo Fase 0.
+- [x] F0.11 Criar `pnpm smoke:live`, no modo Fase 0.
   - Touch: design.md §10
   - Passos:
     1. Ler a credencial do chaveiro. Sem credencial: imprimir "Sem credencial no chaveiro. Faça login no app primeiro." e sair com código 2.
@@ -162,7 +162,7 @@
     3. Imprimir só `moodle.login=ok|fail` e `guri.login=ok|fail`.
   - Verify: teste unitário garantindo que a função de saída só aceita chaves de uma allowlist e valores `number | boolean | 'ok' | 'fail'`.
 
-- [ ] F0.12 Escrever o README, versão Fase 0.
+- [x] F0.12 Escrever o README, versão Fase 0.
   - Conteúdo, em pt-BR:
     - o que é e o aviso de que não é oficial;
     - requisitos: Node 24 e pnpm 10;
@@ -172,7 +172,7 @@
 
 ### Gate da Fase 0
 
-- [ ] F0.G1 Gate de toda fase verde. Relatório `docs/phase-reports/fase-0.md` escrito.
+- [x] F0.G1 Gate de toda fase verde. Relatório `docs/phase-reports/fase-0.md` escrito.
 - [ ] F0.G2 Critérios de aceite (o auditor confere):
   - AC0.1 `pnpm start` abre o navegador em `http://127.0.0.1:4317`, com a tela de login nos dois temas fiel a §8.5 (screenshots).
   - AC0.2 Login real feito pelo aprovador grava a credencial no chaveiro do SO. `pnpm smoke:live` imprime `moodle.login=ok` e `guri.login=ok`.

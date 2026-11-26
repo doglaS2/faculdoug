@@ -1,0 +1,66 @@
+export const SCENARIOS = ['default', 'invalid-credentials', 'captcha', 'expired-session', 'login-unexpected'] as const;
+export type ScenarioName = (typeof SCENARIOS)[number];
+
+export function isScenario(name: unknown): name is ScenarioName {
+  return typeof name === 'string' && (SCENARIOS as readonly string[]).includes(name);
+}
+
+/** Dados fictícios fixos do aluno de teste. */
+export const TEST_STUDENT = {
+  username: '0000000000',
+  password: 'senha-teste',
+  fullName: 'ALUNO TESTE',
+  moodleUserId: 2,
+} as const;
+
+export interface MockState {
+  scenario: ScenarioName;
+  /** Instante (ms) usado pelo mock para prazos relativos; `null` = relógio real. */
+  clockNow: number | null;
+  moodleSessions: Map<string, { sesskey: string; authenticated: boolean; logintoken: string }>;
+  guriSessions: Map<string, { authenticated: boolean }>;
+  /** `expired-session`: a próxima chamada AJAX do Moodle devolve `servicerequireslogin`. */
+  moodleExpireNextAjax: boolean;
+  /** `expired-session`: a próxima página `/pta/*` do GURI redireciona para `mensagemNaoLogado`. */
+  guriExpireNextPage: boolean;
+  /** Contadores para os testes conferirem quantos logins foram tentados. */
+  counters: { moodleLoginPosts: number; guriLoginPosts: number };
+}
+
+export function createState(): MockState {
+  return {
+    scenario: 'default',
+    clockNow: null,
+    moodleSessions: new Map(),
+    guriSessions: new Map(),
+    moodleExpireNextAjax: false,
+    guriExpireNextPage: false,
+    counters: { moodleLoginPosts: 0, guriLoginPosts: 0 },
+  };
+}
+
+export function resetState(state: MockState): void {
+  Object.assign(state, createState());
+}
+
+/** Troca o cenário com a semântica de design.md §9. */
+export function applyScenario(state: MockState, name: ScenarioName): void {
+  state.scenario = name;
+  state.moodleExpireNextAjax = false;
+  state.guriExpireNextPage = false;
+  switch (name) {
+    case 'expired-session':
+    case 'invalid-credentials':
+      state.moodleSessions.clear();
+      state.guriSessions.clear();
+      state.moodleExpireNextAjax = true;
+      state.guriExpireNextPage = true;
+      break;
+    case 'captcha':
+      state.guriSessions.clear();
+      state.guriExpireNextPage = true;
+      break;
+    default:
+      break;
+  }
+}

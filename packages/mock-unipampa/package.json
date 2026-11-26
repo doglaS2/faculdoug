@@ -1,0 +1,17 @@
+{
+  "name": "@faculdoug/mock-unipampa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --import tsx src/server.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.19",
+    "hono": "^4.13.22"
+  },
+  "devDependencies": {
+    "@faculdoug/core": "workspace:*"
+  }
+}

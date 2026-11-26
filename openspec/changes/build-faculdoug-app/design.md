@@ -95,7 +95,7 @@ Use pnpm. Instale com `pnpm add`, fixando o **major** indicado (`^`), exceto ond
 
 **packages/mock-unipampa:** `hono@^4`, `@hono/node-server@^1`.
 
-**apps/server:** `hono@^4`, `@hono/node-server@^1`, `better-sqlite3@^12`, `@types/better-sqlite3`, `@napi-rs/keyring@^1`, `env-paths@^3`, `zod@^4`, `pino@^9`. Na Fase 6 entram também `baileys`, com a **versão exata** (sem `^`) da tag `latest` do npm no momento da instalação fixada no `package.json` e registrada no relatório, e `qrcode@^1`.
+**apps/server:** `hono@^4`, `@hono/node-server@^1`, `better-sqlite3@^12`, `@types/better-sqlite3`, `@napi-rs/keyring@^1`, `env-paths@^3`, `zod@^4`, `pino@^9`. Na Fase 6 entram também `baileys`, com a **versão exata** (sem `^`) da tag `latest` do npm no momento da instalação fixada no `package.json` e registrada no relatório, `qrcode@^1` e, como dev, `@types/qrcode@^1` (o `qrcode` não publica tipos próprios).
 
 **apps/web:**
 - base: `react@^19`, `react-dom@^19`, `react-router@^7`, `@tanstack/react-query@^5`;
@@ -104,6 +104,7 @@ Use pnpm. Instale com `pnpm add`, fixando o **major** indicado (`^`), exceto ond
 - shader: `@paper-design/shaders-react`, com a **versão exata** resolvida na instalação fixada no `package.json`;
 - utilitários: `@dnd-kit/core@^6`, `@dnd-kit/utilities@^3`, `date-fns@^4`, `@date-fns/tz@^1`, `lucide-react`, `sonner@^2`, `clsx`, `tailwind-merge`, `class-variance-authority`;
 - fontes: `@fontsource-variable/geist`, `@fontsource/instrument-serif`.
+- tipos (dev): `@types/react@^19`, `@types/react-dom@^19` (o React 19 não publica tipos próprios).
 
 **Execução e build (sem bundler de servidor):**
 - Os pacotes do workspace se chamam `@faculdoug/core`, `@faculdoug/mock-unipampa`, `@faculdoug/server`, `@faculdoug/web` e, na Fase 6, `@faculdoug/mobile`. Todos com `"type": "module"`.

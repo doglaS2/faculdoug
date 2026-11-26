@@ -1,0 +1,39 @@
+{
+  "name": "faculdoug",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit -p . && pnpm -r --if-present run typecheck",
+    "test": "vitest run --coverage",
+    "build": "pnpm --filter @faculdoug/web build",
+    "e2e": "node scripts/e2e.mjs",
+    "check:secrets": "secretlint \"**/*\" --secretlintignore .gitignore",
+    "dev": "concurrently -n server,web \"pnpm --filter @faculdoug/server dev\" \"pnpm --filter @faculdoug/web dev\"",
+    "start": "pnpm --filter @faculdoug/server start",
+    "mock": "pnpm --filter @faculdoug/mock-unipampa start",
+    "smoke:live": "pnpm --filter @faculdoug/server smoke:live",
+    "service:install": "pnpm --filter @faculdoug/server service:install",
+    "service:uninstall": "pnpm --filter @faculdoug/server service:uninstall",
+    "service:status": "pnpm --filter @faculdoug/server service:status"
+  },
+  "devDependencies": {
+    "@secretlint/secretlint-rule-preset-recommend": "^9.3.4",
+    "@types/node": "^24.19.4",
+    "@vitest/coverage-v8": "^3.2.7",
+    "axe-core": "^4.14.1",
+    "concurrently": "^9.2.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "prettier": "^3.10.1",
+    "secretlint": "^9.3.4",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^3.2.7"
+  }
+}

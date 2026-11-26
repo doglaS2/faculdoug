@@ -1,0 +1,211 @@
+// Servidor que imita o Moodle e o GURI da Unipampa com dados 100% fictícios (design.md §9).
+import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import type { AddressInfo } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { serve } from '@hono/node-server';
+import { Hono, type Context } from 'hono';
+import { getCookie, setCookie } from 'hono/cookie';
+import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
+
+const fixturesDir = fileURLToPath(new URL('../fixtures/', import.meta.url));
+const fixture = (path: string) => readFileSync(fixturesDir + path, 'utf8');
+const fill = (tpl: string, vars: Record<string, string | number>) =>
+  tpl.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars[k] ?? ''));
+const token = () => randomBytes(16).toString('hex');
+const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+
+function latin1(c: Context, html: string, status: 200 | 404 = 200) {
+  return c.body(new Uint8Array(Buffer.from(html, 'latin1')), status, { 'content-type': 'text/html; charset=ISO-8859-1' });
+}
+
+function ajaxError(errorcode: string) {
+  return [{ error: true, exception: { message: errorcode, errorcode, link: '', moreinfourl: '' } }];
+}
+
+export function createMockApp(state: MockState = createState()) {
+  const app = new Hono();
+  const origin = (c: Context) => new URL(c.req.url).origin;
+  const wwwroot = (c: Context) => `${origin(c)}/moodle`;
+  const guriBase = (c: Context) => `${origin(c)}/guri/`;
+
+  // ---------- controle ----------
+  app.post('/__scenario', async (c) => {
+    const body = await c.req.json<{ name?: unknown }>().catch(() => ({ name: undefined }));
+    if (!isScenario(body.name)) return c.json({ error: 'unknown_scenario' }, 400);
+    applyScenario(state, body.name);
+    return c.json({ scenario: state.scenario });
+  });
+  app.post('/__reset', (c) => {
+    resetState(state);
+    return c.json({ scenario: state.scenario });
+  });
+  app.post('/__clock', async (c) => {
+    const body = await c.req.json<{ now?: unknown }>().catch(() => ({ now: undefined }));
+    const now = typeof body.now === 'string' || typeof body.now === 'number' ? new Date(body.now).getTime() : NaN;
+    if (Number.isNaN(now)) return c.json({ error: 'invalid_now' }, 400);
+    state.clockNow = now;
+    return c.json({ now: new Date(now).toISOString() });
+  });
+  app.get('/__state', (c) => c.json({ scenario: state.scenario, counters: state.counters }));
+  // axe-core para a auditoria de acessibilidade do E2E (design.md §10.1)
+  app.get('/__axe.js', (c) => c.body(readFileSync(axePath, 'utf8'), 200, { 'content-type': 'application/javascript; charset=utf-8' }));
+
+  // ---------- Moodle ----------
+  const moodleSession = (c: Context) => {
+    const id = getCookie(c, 'MoodleSession');
+    return id ? { id, s: state.moodleSessions.get(id) } : undefined;
+  };
+
+  app.get('/moodle/login/index.php', (c) => {
+    const current = moodleSession(c);
+    if (current?.s?.authenticated) return c.redirect(`${wwwroot(c)}/`, 303);
+    const id = current?.s ? current.id : token();
+    const logintoken = token();
+    state.moodleSessions.set(id, { sesskey: token().slice(0, 10), authenticated: false, logintoken });
+    setCookie(c, 'MoodleSession', id, { path: '/moodle/', httpOnly: true });
+    const error = c.req.query('errorcode') ? fixture('moodle/login-error.html') : '';
+    return c.html(fill(fixture('moodle/login.html'), { wwwroot: wwwroot(c), logintoken, error }));
+  });
+
+  app.post('/moodle/login/index.php', async (c) => {
+    state.counters.moodleLoginPosts++;
+    const form = await c.req.parseBody();
+    const current = moodleSession(c);
+    if (state.scenario === 'login-unexpected') {
+      return c.html('<!DOCTYPE html><html><head><title>Aviso</title></head><body><h2>Site em manutenção</h2></body></html>');
+    }
+    const ok =
+      state.scenario !== 'invalid-credentials' &&
+      current?.s !== undefined &&
+      form.logintoken === current.s.logintoken &&
+      form.username === TEST_STUDENT.username &&
+      form.password === TEST_STUDENT.password;
+    if (!ok) return c.redirect(`${wwwroot(c)}/login/index.php?errorcode=3`, 303);
+    state.moodleSessions.delete(current.id);
+    const id = token();
+    state.moodleSessions.set(id, { sesskey: token().slice(0, 10), authenticated: true, logintoken: '' });
+    setCookie(c, 'MoodleSession', id, { path: '/moodle/', httpOnly: true });
+    return c.redirect(`${wwwroot(c)}/`, 303);
+  });
+
+  const requireMoodle = (c: Context) => {
+    const current = moodleSession(c);
+    return current?.s?.authenticated ? current.s : undefined;
+  };
+
+  app.get('/moodle/', (c) => {
+    const s = requireMoodle(c);
+    if (!s) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
+    return c.html(fill(fixture('moodle/dashboard.html'), { wwwroot: wwwroot(c), sesskey: s.sesskey, userid: TEST_STUDENT.moodleUserId }));
+  });
+
+  app.get('/moodle/user/profile.php', (c) => {
+    if (!requireMoodle(c)) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
+    return c.html(fixture('moodle/profile.html'));
+  });
+
+  app.post('/moodle/lib/ajax/service.php', async (c) => {
+    const current = moodleSession(c);
+    if (state.moodleExpireNextAjax) {
+      state.moodleExpireNextAjax = false;
+      if (current) state.moodleSessions.delete(current.id);
+      return c.json(ajaxError('servicerequireslogin'));
+    }
+    if (!current?.s?.authenticated) return c.json(ajaxError('servicerequireslogin'));
+    if (c.req.query('sesskey') !== current.s.sesskey) return c.json(ajaxError('invalidsesskey'));
+    const calls = await c.req.json<{ index: number; methodname: string; args: unknown }[]>().catch(() => []);
+    return c.json(
+      calls.map((call) => {
+        switch (call.methodname) {
+          case 'core_course_get_enrolled_courses_by_timeline_classification':
+            return { error: false, data: { courses: [], nextoffset: 0 } };
+          default:
+            return ajaxError('servicenotavailable')[0];
+        }
+      }),
+    );
+  });
+
+  // ---------- GURI ----------
+  const guriSession = (c: Context) => {
+    let id = getCookie(c, 'PHPSESSID');
+    if (!id) {
+      id = token();
+      setCookie(c, 'PHPSESSID', id, { path: '/' });
+    }
+    let s = state.guriSessions.get(id);
+    if (!s) {
+      s = { authenticated: false };
+      state.guriSessions.set(id, s);
+    }
+    return s;
+  };
+
+  app.get('/guri/', (c) => {
+    guriSession(c);
+    return latin1(c, fixture('guri/login.html'));
+  });
+
+  app.post('/guri/ptl/sistema/login', async (c) => {
+    state.counters.guriLoginPosts++;
+    const s = guriSession(c);
+    const form = await c.req.parseBody();
+    if (state.scenario === 'captcha') {
+      return latin1(c, 'É necessário informar o captcha para continuar.');
+    }
+    const ok =
+      state.scenario !== 'invalid-credentials' &&
+      form.login === TEST_STUDENT.username &&
+      form.senha === TEST_STUDENT.password;
+    if (!ok) return latin1(c, 'Usuário ou senha inválidos.');
+    s.authenticated = true;
+    return latin1(c, `Location:${guriBase(c)}pta/painel`);
+  });
+
+  app.get('/guri/ptl/sistema/mensagemNaoLogado/*', (c) => latin1(c, fill(fixture('guri/nao-logado.html'), { base: guriBase(c) })));
+
+  app.use('/guri/pta/*', async (c: Context, next) => {
+    const s = guriSession(c);
+    if (state.guriExpireNextPage) {
+      state.guriExpireNextPage = false;
+      s.authenticated = false;
+    }
+    if (!s.authenticated) return c.redirect(`${guriBase(c)}ptl/sistema/mensagemNaoLogado/normal`, 302);
+    await next();
+  });
+
+  app.get('/guri/pta/painel', (c) => latin1(c, fill(fixture('guri/painel.html'), { base: guriBase(c) })));
+
+  return app;
+}
+
+export interface RunningMock {
+  url: string;
+  state: MockState;
+  close(): Promise<void>;
+}
+
+export async function startMock({ port = 4400 }: { port?: number } = {}): Promise<RunningMock> {
+  const state = createState();
+  const app = createMockApp(state);
+  return new Promise((resolve) => {
+    const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port }, (info: AddressInfo) => {
+      resolve({
+        url: `http://127.0.0.1:${info.port}`,
+        state,
+        close: () =>
+          new Promise<void>((done) => {
+            (server as import("node:http").Server).closeAllConnections();
+            server.close(() => done());
+          }),
+      });
+    });
+  });
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const mock = await startMock();
+  console.log(`mock-unipampa em ${mock.url} (Moodle em /moodle, GURI em /guri)`);
+}

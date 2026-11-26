@@ -1,0 +1,27 @@
+{
+  "name": "@faculdoug/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --import tsx src/main.ts --open",
+    "dev": "node --import tsx --watch src/dev.ts",
+    "smoke:live": "node --import tsx scripts/smoke-live.ts",
+    "service:install": "node --import tsx scripts/service.ts install",
+    "service:uninstall": "node --import tsx scripts/service.ts uninstall",
+    "service:status": "node --import tsx scripts/service.ts status",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@faculdoug/core": "workspace:*",
+    "@hono/node-server": "^1.19.19",
+    "@napi-rs/keyring": "^1.3.0",
+    "@types/better-sqlite3": "^9.6.0",
+    "better-sqlite3": "^12.11.1",
+    "env-paths": "^3.0.0",
+    "hono": "^4.13.22",
+    "pino": "^9.14.0",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  }
+}

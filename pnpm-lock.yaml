@@ -96,6 +96,19 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2
 
+  packages/mock-unipampa:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^1.19.19
+        version: 1.19.19(hono@4.13.22)
+      hono:
+        specifier: ^4.13.22
+        version: 4.13.22
+    devDependencies:
+      '@faculdoug/core':
+        specifier: workspace:*
+        version: link:../core
+
 packages:
 
   '@ampproject/remapping@2.3.0':

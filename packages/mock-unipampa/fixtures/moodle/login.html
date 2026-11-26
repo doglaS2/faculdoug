@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="pt-br" xml:lang="pt-br">
+<head><title>Moodle: Acesse a sua conta neste site</title></head>
+<body id="page-login-index" class="format-site path-login pagelayout-login lang-pt_br">
+<div id="page-wrapper"><div id="page" class="container-fluid pt-5 mt-0"><div id="page-content">
+<div class="login-container">
+  <h1 class="login-heading mb-4">Acessar</h1>
+  {{error}}
+  <form class="login-form" action="{{wwwroot}}/login/index.php" method="post" id="login">
+    <input id="anchor" type="hidden" name="anchor" value="">
+    <input type="hidden" name="logintoken" value="{{logintoken}}">
+    <div class="login-form-username mb-3">
+      <label for="username" class="sr-only">Identificação de usuário</label>
+      <input type="text" name="username" id="username" class="form-control form-control-lg" value="" placeholder="Identificação de usuário" autocomplete="username">
+    </div>
+    <div class="login-form-password mb-3">
+      <label for="password" class="sr-only">Senha</label>
+      <input type="password" name="password" id="password" value="" class="form-control form-control-lg" placeholder="Senha" autocomplete="current-password">
+    </div>
+    <div class="login-form-submit mb-3"><button class="btn btn-primary btn-lg" type="submit" id="loginbtn">Acessar</button></div>
+  </form>
+</div>
+</div></div></div>
+</body>
+</html>

@@ -1,0 +1,199 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createFetchHttpClient } from './fetch-client';
+import { startTestServer, type TestServer } from './test-server';
+import { HttpTransportError, userAgentFor } from './types';
+
+let srv: TestServer | undefined;
+afterEach(async () => {
+  await srv?.close();
+  srv = undefined;
+});
+
+const ua = userAgentFor('0.0.0-test');
+
+describe('createFetchHttpClient', () => {
+  it('grava o cookie de um 302 e reenvia no salto seguinte', async () => {
+    srv = await startTestServer((req, res) => {
+      if (req.url === '/start') {
+        res.writeHead(302, { location: '/next', 'set-cookie': 'SID=abc; Path=/' });
+        res.end();
+      } else {
+        res.writeHead(200, { 'content-type': 'text/plain' });
+        res.end(`cookie=${req.headers.cookie ?? ''}`);
+      }
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    const res = await client.send({ method: 'GET', url: `${srv.base}/start` });
+    expect(res.status).toBe(200);
+    expect(res.url).toBe(`${srv.base}/next`);
+    expect(res.text()).toBe('cookie=SID=abc');
+    expect(srv.hits[1]?.cookie).toBe('SID=abc');
+  });
+
+  it('mantém cookies entre requisições e limpa com clearCookies', async () => {
+    srv = await startTestServer((req, res) => {
+      if (req.url === '/set') res.writeHead(200, { 'set-cookie': 'A=1; Path=/' });
+      else res.writeHead(200);
+      res.end();
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    await client.send({ method: 'GET', url: `${srv.base}/set` });
+    await client.send({ method: 'GET', url: `${srv.base}/x` });
+    expect(srv.hits[1]?.cookie).toBe('A=1');
+    await client.clearCookies();
+    await client.send({ method: 'GET', url: `${srv.base}/y` });
+    expect(srv.hits[2]?.cookie).toBeUndefined();
+  });
+
+  it('envia o User-Agent configurado', async () => {
+    let seen = '';
+    srv = await startTestServer((req, res) => {
+      seen = req.headers['user-agent'] ?? '';
+      res.end();
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    await client.send({ method: 'GET', url: srv.base });
+    expect(seen).toBe(ua);
+  });
+
+  it('troca POST por GET sem corpo após 303', async () => {
+    srv = await startTestServer((req, res) => {
+      if (req.url === '/form') {
+        res.writeHead(303, { location: '/done' });
+        res.end();
+      } else {
+        res.end(`${req.method}`);
+      }
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    const res = await client.send({
+      method: 'POST',
+      url: `${srv.base}/form`,
+      body: new URLSearchParams({ a: '1' }),
+    });
+    expect(res.text()).toBe('GET');
+    expect(srv.hits[0]).toMatchObject({ method: 'POST', body: 'a=1' });
+    expect(srv.hits[1]).toMatchObject({ method: 'GET', body: '' });
+  });
+
+  it('troca POST por GET após 302 e preserva POST após 307', async () => {
+    srv = await startTestServer((req, res) => {
+      if (req.url === '/a') {
+        res.writeHead(302, { location: '/end' });
+        res.end();
+      } else if (req.url === '/b') {
+        res.writeHead(307, { location: '/end' });
+        res.end();
+      } else {
+        res.end(req.method);
+      }
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    expect((await client.send({ method: 'POST', url: `${srv.base}/a`, body: 'x' })).text()).toBe('GET');
+    expect((await client.send({ method: 'POST', url: `${srv.base}/b`, body: 'x' })).text()).toBe('POST');
+    expect(srv.hits[3]).toMatchObject({ method: 'POST', body: 'x' });
+  });
+
+  it('segue no máximo 10 redirects', async () => {
+    srv = await startTestServer((req, res) => {
+      const n = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('n') ?? '0');
+      res.writeHead(302, { location: `/r?n=${n + 1}` });
+      res.end();
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    await expect(client.send({ method: 'GET', url: `${srv.base}/r?n=0` })).rejects.toMatchObject({
+      kind: 'too_many_redirects',
+    });
+    // 1 requisição original + 10 redirects seguidos
+    expect(srv.hits).toHaveLength(11);
+  });
+
+  it('aceita exatamente 10 redirects', async () => {
+    srv = await startTestServer((req, res) => {
+      const n = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('n') ?? '0');
+      if (n < 10) {
+        res.writeHead(302, { location: `/r?n=${n + 1}` });
+        res.end();
+      } else res.end('fim');
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    const res = await client.send({ method: 'GET', url: `${srv.base}/r?n=0` });
+    expect(res.text()).toBe('fim');
+  });
+
+  it('aplica o timeout do cliente e o da requisição', async () => {
+    srv = await startTestServer((req, res) => {
+      setTimeout(() => res.end('tarde'), 400);
+    });
+    const client = createFetchHttpClient({ userAgent: ua, timeoutMs: 100 });
+    const err = await client.send({ method: 'POST', url: srv.base }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HttpTransportError);
+    expect((err as HttpTransportError).kind).toBe('timeout');
+    const ok = await client.send({ method: 'POST', url: srv.base, timeoutMs: 2000 });
+    expect(ok.text()).toBe('tarde');
+  });
+
+  it('repete GET uma vez após timeout', async () => {
+    srv = await startTestServer((req, res) => {
+      if (srv!.hits.length === 1) setTimeout(() => res.end('lento'), 400);
+      else res.end('rapido');
+    });
+    const client = createFetchHttpClient({ userAgent: ua, timeoutMs: 150 });
+    const res = await client.send({ method: 'GET', url: srv.base });
+    expect(res.text()).toBe('rapido');
+    expect(srv.hits).toHaveLength(2);
+  });
+
+  it('repete GET só uma vez após erro de rede', async () => {
+    srv = await startTestServer((req, res) => {
+      res.socket?.destroy();
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    const err = await client.send({ method: 'GET', url: srv.base }).catch((e: unknown) => e);
+    expect((err as HttpTransportError).kind).toBe('network');
+    expect(srv.hits).toHaveLength(2);
+  });
+
+  it('nunca repete POST', async () => {
+    srv = await startTestServer((req, res) => {
+      res.socket?.destroy();
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    const err = await client.send({ method: 'POST', url: srv.base, body: 'x' }).catch((e: unknown) => e);
+    expect((err as HttpTransportError).kind).toBe('network');
+    expect(srv.hits).toHaveLength(1);
+  });
+
+  it('nunca repete POST após timeout', async () => {
+    srv = await startTestServer((req, res) => {
+      setTimeout(() => res.end(), 300);
+    });
+    const client = createFetchHttpClient({ userAgent: ua, timeoutMs: 80 });
+    const err = await client.send({ method: 'POST', url: srv.base, body: 'x' }).catch((e: unknown) => e);
+    expect((err as HttpTransportError).kind).toBe('timeout');
+    expect(srv.hits).toHaveLength(1);
+  });
+
+  it('decodifica iso-8859-1', async () => {
+    srv = await startTestServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=ISO-8859-1' });
+      res.end(Buffer.from('Aulas lançadas:59', 'latin1'));
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    const res = await client.send({ method: 'GET', url: srv.base });
+    expect(res.bytes).toBeInstanceOf(Uint8Array);
+    expect(res.text('iso-8859-1')).toBe('Aulas lançadas:59');
+    expect(res.text()).not.toBe('Aulas lançadas:59');
+  });
+
+  it('devolve headers em minúsculas e status de erro sem lançar', async () => {
+    srv = await startTestServer((req, res) => {
+      res.writeHead(500, { 'X-Thing': 'y' });
+      res.end();
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    const res = await client.send({ method: 'GET', url: srv.base });
+    expect(res.status).toBe(500);
+    expect(res.headers['x-thing']).toBe('y');
+  });
+});

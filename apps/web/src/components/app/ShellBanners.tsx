@@ -38,11 +38,9 @@ export function ShellBanners() {
   };
   const { data: session } = useSession();
   const { data: sync } = useSyncStatus();
-  // Mescla por fonte: vale o código de qualquer uma das duas respostas.
-  const problem = {
-    moodle: sync?.authProblem.moodle ?? session?.authProblem.moodle ?? null,
-    guri: sync?.authProblem.guri ?? session?.authProblem.guri ?? null,
-  };
+  // O status da sincronização é o mais recente (refaz a cada 60 s, ou 1 s durante uma execução);
+  // a sessão só vale enquanto ele ainda não chegou. Assim o aviso some quando a pausa termina.
+  const problem = sync?.authProblem ?? session?.authProblem ?? { moodle: null, guri: null };
 
   return (
     <>

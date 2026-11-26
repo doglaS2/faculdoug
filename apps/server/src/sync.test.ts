@@ -81,6 +81,24 @@ describe('Scheduler (fake timers, executor simulado)', () => {
     await scheduler.stop();
   });
 
+  it('sem credencial, manual não inicia nada e não consome o intervalo', async () => {
+    let cred = false;
+    const runs: number[] = [];
+    const scheduler = new Scheduler({
+      runner: () => {
+        runs.push(1);
+        return Promise.resolve();
+      },
+      hasCredential: () => cred,
+      manualMinIntervalMs: 60000,
+    });
+    expect(scheduler.manual()).toBe('already_running');
+    cred = true;
+    expect(scheduler.manual()).toBe('started');
+    expect(runs).toHaveLength(1);
+    await scheduler.stop();
+  });
+
   it('intervalo mínimo 0 desliga o too_soon', async () => {
     const { scheduler } = make({ minMs: 0, runMs: 10 });
     expect(scheduler.manual()).toBe('started');
@@ -275,6 +293,25 @@ describe('pausa por fonte', () => {
     expect(s.lastRun.moodle).toMatchObject({ ok: true });
   });
 
+  it('login durante uma execução com a senha velha: a execução é abortada e não regrava a pausa', async () => {
+    await login();
+    await ctx.scheduler.idle();
+    await scenario('slow');
+    ctx.db.close();
+    await build({ manualSyncMinIntervalMs: 0 });
+    ctx.credentials.save({ username: '0000000000', password: 'senha-velha' });
+    expect((await manualSync()).status).toBe(202);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(ctx.scheduler.running).toBe(true);
+    await fetch(`${mock.url}/__reset`, { method: 'POST' });
+    expect((await login()).status).toBe(200);
+    await ctx.scheduler.idle();
+    expect(ctx.authProblem.moodle).toBeNull();
+    expect(await getMeta(ctx.db, 'auth_problem_moodle')).toBe('');
+    expect(await ctx.db.all("SELECT * FROM notifications WHERE kind = 'sync_error'")).toHaveLength(0);
+    expect((await status()).lastRun.moodle).toMatchObject({ ok: true });
+  });
+
   it('pausa persistida: captcha_required em meta.auth_problem_guri sobrevive ao reinício sem login no GURI', async () => {
     await login();
     await ctx.scheduler.idle();
@@ -320,6 +357,8 @@ describe('Sair durante uma sincronização', () => {
       authenticated: false,
     });
     // o agendador foi destravado
+    expect(ctx.scheduler.manual()).toBe('already_running'); // sem credencial, nada inicia
+    ctx.credentials.save({ username: '0000000000', password: 'senha-teste' });
     expect(ctx.scheduler.manual()).toBe('started');
   });
 });

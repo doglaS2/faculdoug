@@ -81,8 +81,9 @@ export class Scheduler {
     if (this.running || this.locked) return 'already_running';
     const t = this.now();
     if (this.lastManualAt !== null && t - this.lastManualAt < this.opts.manualMinIntervalMs) return 'too_soon';
+    // Sem credencial não há o que sincronizar: nada inicia e o intervalo manual não é consumido.
+    if (!this.trigger('manual')) return 'already_running';
     this.lastManualAt = t;
-    this.trigger('manual');
     return 'started';
   }
 

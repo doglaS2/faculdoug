@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { startSync } from '@/lib/api';
-import { queryKeys, useRefreshAfterSync } from '@/lib/queries';
+import { queryKeys, useNotifications, useRefreshAfterSync } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { MAIN_NAV, MORE_NAV, NOTIFICATIONS_NAV, PAGE_TITLES, SETTINGS_NAV, type NavItem } from './nav';
 import { NotificationBell } from './NotificationBell';
@@ -18,7 +18,7 @@ import { ShellBanners } from './ShellBanners';
 import { SyncPill } from './SyncPill';
 import { ThemeToggle } from './ThemeToggle';
 
-function SidebarLink({ item }: { item: NavItem }) {
+function SidebarLink({ item, badge = 0 }: { item: NavItem; badge?: number }) {
   return (
     <NavLink
       to={item.to}
@@ -35,6 +35,15 @@ function SidebarLink({ item }: { item: NavItem }) {
           {isActive ? <span className="absolute inset-y-2 left-0 w-0.5 rounded-pill bg-brand-accent" aria-hidden /> : null}
           <item.Icon className="size-4" aria-hidden />
           {item.label}
+          {badge > 0 ? (
+            <span
+              data-sidebar-unread
+              className="ml-auto rounded-pill bg-primary px-1.5 py-0.5 text-[11px] leading-none font-semibold text-primary-fg"
+            >
+              {badge > 99 ? '99+' : badge}
+              <span className="sr-only"> não lidas</span>
+            </span>
+          ) : null}
         </>
       )}
     </NavLink>
@@ -42,6 +51,7 @@ function SidebarLink({ item }: { item: NavItem }) {
 }
 
 function Sidebar() {
+  const { data: unread } = useNotifications(true);
   return (
     <aside
       data-shell-sidebar
@@ -49,9 +59,10 @@ function Sidebar() {
     >
       <div className="px-3 pb-6 font-serif text-2xl leading-none text-text">faculdoug</div>
       <nav aria-label="Principal" className="flex flex-col gap-1">
-        {[...MAIN_NAV, NOTIFICATIONS_NAV].map((item) => (
+        {MAIN_NAV.map((item) => (
           <SidebarLink key={item.to} item={item} />
         ))}
+        <SidebarLink item={NOTIFICATIONS_NAV} badge={unread?.length ?? 0} />
       </nav>
       <div className="mt-auto flex flex-col gap-3">
         <SidebarLink item={SETTINGS_NAV} />

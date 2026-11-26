@@ -52,6 +52,8 @@ export function sessionRoutes(ctx: AppContext) {
       };
       await saveAuthProblem(ctx);
       ctx.logger.info({ event: 'session_created' }, 'login no Moodle aceito');
+      // Login aceito encerra a pausa do Moodle e dispara uma execução imediata (design.md §6.11).
+      ctx.scheduler.trigger('session');
       return c.json({ authenticated: true, firstName: await getMeta(ctx.db, 'first_name') });
     })
     .delete('/api/session', async (c) => {

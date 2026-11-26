@@ -49,14 +49,19 @@ function captureLogger() {
   );
 }
 
+// A sincronização disparada pelo login é testada em sync.test.ts; aqui o executor é um no-op.
 async function build(over: Partial<Config> = {}, entryFactory?: () => KeyringEntry) {
-  ctx = await createContext({ config: testConfig(over), logger: captureLogger(), entryFactory });
+  ctx = await createContext({ config: testConfig(over), logger: captureLogger(), entryFactory, syncRunner: () => Promise.resolve() });
   app = createApp(ctx);
 }
 
 const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
-const login = (username = '0000000000', password = 'senha-teste') =>
-  req('/api/session', { method: 'POST', headers: MUT, body: JSON.stringify({ username, password }) });
+/** Login via API; espera a sincronização que o login dispara terminar, para o teste seguir determinístico. */
+const login = async (username = '0000000000', password = 'senha-teste') => {
+  const res = await req('/api/session', { method: 'POST', headers: MUT, body: JSON.stringify({ username, password }) });
+  await ctx.scheduler.idle();
+  return res;
+};
 const scenario = (name: string) =>
   fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name }), headers: { 'content-type': 'application/json' } });
 
@@ -71,7 +76,8 @@ beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'faculdoug-test-'));
   await build();
 });
-afterEach(() => {
+afterEach(async () => {
+  await ctx.scheduler.stop();
   ctx.db.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
@@ -132,8 +138,8 @@ describe('segurança da API', () => {
   });
 });
 
-describe('sync/status (stub até a F1.5)', () => {
-  it('devolve o status fixo de §7.5', async () => {
+describe('sync/status sem sincronização', () => {
+  it('antes de qualquer execução: lastRun vazio e agendador parado', async () => {
     const res = await req('/api/sync/status', { headers: API });
     expect(await res.json()).toEqual({ running: false, lastRun: {}, nextRunAt: null, authProblem: { moodle: null, guri: null } });
   });

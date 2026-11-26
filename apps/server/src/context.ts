@@ -7,17 +7,20 @@ import {
   MoodleClient,
   getMeta,
   runMigrations,
+  runSync,
   setMeta,
   type AuthCode,
+  type SyncSource,
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
 import { userAgent, type Config } from './config';
 import { CredentialStore, type EntryFactory } from './credentials';
 import { openNodeDb, type NodeDb } from './db-node';
+import { Scheduler, type SyncRunner } from './scheduler';
 
 export type AuthProblem = { moodle: AuthCode | null; guri: AuthCode | null };
 
-/** Gancho do agendador para `DELETE /api/session` (o agendador real entra na F1.5). */
+/** Gancho do agendador para `DELETE /api/session`: trava, aborta e espera a sincronização em curso. */
 export interface SyncGate {
   lockAndWait(): Promise<void>;
   unlock(): void;
@@ -31,7 +34,9 @@ export interface AppContext {
   moodle: MoodleClient;
   guri: GuriClient;
   authProblem: AuthProblem;
+  /** O `Scheduler` implementa o `SyncGate`; os testes podem trocar só o gate. */
   syncGate: SyncGate;
+  scheduler: Scheduler;
   createMoodleClient(): MoodleClient;
 }
 
@@ -65,22 +70,61 @@ export interface ContextOptions {
   config: Config;
   logger: Logger;
   entryFactory?: EntryFactory;
+  /** Só para testes: troca o executor da sincronização. */
+  syncRunner?: SyncRunner;
+  /** Só para testes: troca a fábrica do cliente Moodle (ex.: sem throttle). */
+  createMoodleClient?: () => MoodleClient;
 }
 
-export async function createContext({ config, logger, entryFactory }: ContextOptions): Promise<AppContext> {
+/**
+ * Uma execução de sincronização com o estado atual do contexto. Fonte pausada é pulada pelo core;
+ * um novo código de pausa é aplicado só à fonte que o devolveu.
+ */
+export async function performSync(ctx: AppContext, opts: { sources?: SyncSource[]; signal: AbortSignal }): Promise<void> {
+  const credentials = ctx.credentials.load();
+  if (!credentials) return;
+  const result = await runSync({
+    db: ctx.db,
+    moodle: ctx.moodle,
+    now: Math.floor(Date.now() / 1000),
+    credentials,
+    authProblem: { ...ctx.authProblem },
+    sources: opts.sources,
+    signal: opts.signal,
+  });
+  if (result.aborted) return;
+  if (result.moodle.authCode) ctx.authProblem = { ...ctx.authProblem, moodle: result.moodle.authCode };
+  ctx.logger.info(
+    { event: 'sync_finished', moodle: result.moodle.ran ? (result.moodle.errorCode ?? 'ok') : 'skipped' },
+    'sincronização terminada',
+  );
+}
+
+export async function createContext(opts: ContextOptions): Promise<AppContext> {
+  const { config, logger, entryFactory } = opts;
   const db = await openDatabase(config.dataDir);
-  const createMoodleClient = () => new MoodleClient({ baseUrl: config.moodleBaseUrl, userAgent: userAgent() });
-  return {
+  const createMoodleClient =
+    opts.createMoodleClient ?? (() => new MoodleClient({ baseUrl: config.moodleBaseUrl, userAgent: userAgent() }));
+  const credentials = new CredentialStore(config.credentials, entryFactory);
+  const ctx = {
     config,
     logger,
-    credentials: new CredentialStore(config.credentials, entryFactory),
+    credentials,
     db,
     moodle: createMoodleClient(),
     guri: new GuriClient({ baseUrl: config.guriBaseUrl, userAgent: userAgent() }),
     authProblem: await loadAuthProblem(db),
-    syncGate: { lockAndWait: () => Promise.resolve(), unlock: () => undefined },
     createMoodleClient,
-  };
+  } as AppContext;
+  ctx.scheduler = new Scheduler({
+    runner: opts.syncRunner ?? ((run) => performSync(ctx, run)),
+    hasCredential: () => ctx.credentials.load() !== null,
+    manualMinIntervalMs: config.manualSyncMinIntervalMs,
+    onError: (err) =>
+      logger.error({ err: { name: (err as Error).name, message: (err as Error).message } }, 'erro na sincronização'),
+  });
+  ctx.syncGate = ctx.scheduler;
+  return ctx;
 }
 
 /**

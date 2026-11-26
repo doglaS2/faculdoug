@@ -1,0 +1,121 @@
+// Agendador de sincronização (design.md §7.5): 5 s após iniciar, depois a cada 30 min, uma execução
+// por vez. Também é o `SyncGate` de `DELETE /api/session`: trava, aborta e espera a execução em curso.
+import type { SyncSource } from '@faculdoug/core';
+
+export const FIRST_RUN_DELAY_MS = 5000;
+export const SYNC_INTERVAL_MS = 1_800_000;
+
+export type RunReason = 'auto' | 'manual' | 'session' | 'resume';
+
+/** Executa uma sincronização; deve conferir o `signal` entre requisições e nunca lançar. */
+export type SyncRunner = (opts: { sources?: SyncSource[]; signal: AbortSignal }) => Promise<void>;
+
+export interface SchedulerOptions {
+  runner: SyncRunner;
+  /** Há credencial? Sem ela, o ciclo não faz nada. */
+  hasCredential: () => boolean;
+  manualMinIntervalMs: number;
+  now?: () => number;
+  onError?: (err: unknown) => void;
+}
+
+export type ManualResult = 'started' | 'already_running' | 'too_soon';
+
+export class Scheduler {
+  private current: Promise<void> | null = null;
+  private controller: AbortController | null = null;
+  private locked = false;
+  private timeout: ReturnType<typeof setTimeout> | null = null;
+  private interval: ReturnType<typeof setInterval> | null = null;
+  private lastManualAt: number | null = null;
+  private nextAt: number | null = null;
+  private readonly now: () => number;
+
+  constructor(private readonly opts: SchedulerOptions) {
+    this.now = opts.now ?? (() => Date.now());
+  }
+
+  get running(): boolean {
+    return this.current !== null;
+  }
+
+  /** Próxima execução automática (ms), ou `null` se o agendador não está ativo. */
+  get nextRunAt(): number | null {
+    return this.nextAt;
+  }
+
+  start(): void {
+    this.stopTimers();
+    const started = this.now();
+    if (this.opts.hasCredential()) {
+      this.nextAt = started + FIRST_RUN_DELAY_MS;
+      this.timeout = setTimeout(() => {
+        this.timeout = null;
+        this.nextAt = started + SYNC_INTERVAL_MS;
+        this.trigger('auto');
+      }, FIRST_RUN_DELAY_MS);
+    } else {
+      this.nextAt = started + SYNC_INTERVAL_MS;
+    }
+    this.interval = setInterval(() => {
+      this.nextAt = this.now() + SYNC_INTERVAL_MS;
+      this.trigger('auto');
+    }, SYNC_INTERVAL_MS);
+  }
+
+  /** Para os timers, aborta a execução em curso e espera ela terminar. */
+  async stop(): Promise<void> {
+    this.stopTimers();
+    this.nextAt = null;
+    this.controller?.abort();
+    await this.idle();
+  }
+
+  /** Espera a execução em curso (se houver) terminar. */
+  async idle(): Promise<void> {
+    while (this.current) await this.current;
+  }
+
+  /** `POST /api/sync`: 409 durante execução, 429 abaixo do intervalo mínimo entre execuções manuais. */
+  manual(): ManualResult {
+    if (this.running || this.locked) return 'already_running';
+    const t = this.now();
+    if (this.lastManualAt !== null && t - this.lastManualAt < this.opts.manualMinIntervalMs) return 'too_soon';
+    this.lastManualAt = t;
+    this.trigger('manual');
+    return 'started';
+  }
+
+  /** Dispara uma execução (se nenhuma estiver rodando). Devolve `false` quando não iniciou. */
+  trigger(_reason: RunReason, sources?: SyncSource[]): boolean {
+    if (this.running || this.locked || !this.opts.hasCredential()) return false;
+    const controller = new AbortController();
+    this.controller = controller;
+    this.current = this.opts
+      .runner({ sources, signal: controller.signal })
+      .catch((err: unknown) => this.opts.onError?.(err))
+      .finally(() => {
+        this.current = null;
+        if (this.controller === controller) this.controller = null;
+      });
+    return true;
+  }
+
+  // ---- SyncGate ----
+  async lockAndWait(): Promise<void> {
+    this.locked = true;
+    this.controller?.abort();
+    await this.idle();
+  }
+
+  unlock(): void {
+    this.locked = false;
+  }
+
+  private stopTimers(): void {
+    if (this.timeout) clearTimeout(this.timeout);
+    if (this.interval) clearInterval(this.interval);
+    this.timeout = null;
+    this.interval = null;
+  }
+}

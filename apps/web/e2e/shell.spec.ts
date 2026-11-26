@@ -40,10 +40,10 @@ describe('shell de /app', () => {
     expect(await evalJs<string>('location.pathname')).toBe('/login');
   });
 
-  it('a pill mostra o estado de /api/sync/status: "Ainda não sincronizado"', async () => {
+  it('a pill mostra o estado de /api/sync/status: depois da sincronização do login, "Atualizado há {x}"', async () => {
     await viewport(1440, 900);
     await openApp();
-    expect(await text('[data-sync-pill]')).toBe('Ainda não sincronizado');
+    expect(await text('[data-sync-pill]')).toMatch(/^Atualizado há /);
   });
 
   it('o título da página vem da rota', async () => {

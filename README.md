@@ -25,6 +25,17 @@ navegador.
 
 O servidor escuta **somente** em `127.0.0.1`: nada fica acessível para outras máquinas da rede.
 
+Com o servidor no ar, a sincronização com o Moodle roda 5 segundos depois de iniciar e, depois, a cada
+30 minutos. O botão "Sincronizar" da barra superior pede uma execução na hora.
+
+### Iniciar junto com o computador
+
+| Comando | O que faz |
+|---|---|
+| `pnpm service:install` | Windows: grava um launcher oculto em `<dados>launcher.vbs` e o valor `faculdoug` na chave `HKCUSoftwareMicrosoftWindowsCurrentVersionRun` (não pede administrador). Linux: cria e habilita `~/.config/systemd/user/faculdoug.service` |
+| `pnpm service:status` | Informa se está instalado e se o servidor está rodando |
+| `pnpm service:uninstall` | Desfaz tudo o que o `install` criou |
+
 ## Onde ficam os seus dados
 
 Todos os dados sincronizados (cadeiras, prazos, notificações, frequência) ficam num banco SQLite,
@@ -37,7 +48,7 @@ Todos os dados sincronizados (cadeiras, prazos, notificações, frequência) fic
 
 Para usar outro diretório, defina a variável de ambiente `FACULDOUG_DATA_DIR` antes de `pnpm start`.
 
-Sair e apagar dados (`DELETE /api/session`; o botão entra na tela Configurações) apaga o banco e a credencial.
+O botão "Sair e apagar dados", em Configurações, apaga o banco e a credencial.
 
 ## Onde fica a sua senha
 

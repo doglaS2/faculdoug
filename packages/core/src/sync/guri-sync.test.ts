@@ -147,11 +147,40 @@ describe('termo atual do GURI e a data do relógio', () => {
     const current = await coursesQuery(db, 'current', later);
     expect(current.map((c) => c.id).sort()).toEqual(['g100001', 'm101', 'm102', 'm103', 'm104']);
     expect(current.find((c) => c.id === 'm101')?.attendance).toMatchObject({ frequencia: 86.4 });
-    // Resíduo: na primeira execução o Moodle roda antes do GURI (§6.11) e usa o termo da data (2027/1),
-    // então o conteúdo das cadeiras de 2026/2 só é lido a partir da segunda execução.
-    expect(await db.get('SELECT COUNT(*) AS n FROM sections')).toEqual({ n: 0 });
+    // F2.7 (§6.11, passo 8 do GURI): o Moodle rodou antes com o termo da data (2027/1); o GURI trouxe
+    // 2026/2 e o conteúdo dessas cadeiras é lido já nesta primeira execução, sem new_activity.
+    const withSections = await db.all<{ course_id: number }>('SELECT DISTINCT course_id FROM sections ORDER BY course_id');
+    expect(withSections.map((r) => r.course_id)).toEqual([101, 102, 103, 104]);
+    const assigns = await db.all<{ cmid: number }>("SELECT a.cmid FROM activities a WHERE a.modname = 'assign'");
+    expect(assigns.length).toBeGreaterThan(0);
+    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM assignment_status'))!.n).toBe(assigns.length);
+    expect(await byKind('new_activity')).toEqual([]);
+    expect(await byKind('new_assignment')).toEqual([]);
+    // A releitura grava uma segunda linha do Moodle, depois da do GURI.
+    expect(await db.all("SELECT source, ok FROM sync_runs ORDER BY id")).toEqual([
+      { source: 'moodle', ok: 1 },
+      { source: 'guri', ok: 1 },
+      { source: 'moodle', ok: 1 },
+    ]);
+    // A segunda execução não relê nada que gere notificação.
+    const before = (await notifications()).length;
     await sync({ now: later + 60 });
-    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sections'))!.n).toBeGreaterThan(0);
+    expect((await notifications()).length).toBe(before);
+  });
+
+  it('sem mudança de termo, o conteúdo do Moodle não é lido duas vezes na mesma execução', async () => {
+    await setMeta(db, 'current_term', '2026-2');
+    await setMeta(db, 'current_term_source', 'guri');
+    await sync();
+    expect(await db.all("SELECT source FROM sync_runs ORDER BY id")).toEqual([{ source: 'moodle' }, { source: 'guri' }]);
+  });
+
+  it('com o Moodle pausado, a mudança de termo não dispara a releitura do conteúdo', async () => {
+    const later = Date.parse('2027-03-10T15:00:00Z') / 1000;
+    mock.state.clockNow = later * 1000;
+    await sync({ now: later, authProblem: { moodle: 'invalid_credentials', guri: null } });
+    expect(await getMeta(db, 'current_term')).toBe('2026-2');
+    expect(await db.get('SELECT COUNT(*) AS n FROM sections')).toEqual({ n: 0 });
   });
 });
 

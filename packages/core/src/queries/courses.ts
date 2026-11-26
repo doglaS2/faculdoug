@@ -92,7 +92,9 @@ function guriCard(g: GuriClassRow, current: boolean): CourseCard {
   };
 }
 
-const termOrder = (c: CourseCard) => (c.term ? c.term.year * 10 + c.term.period : -1);
+/** Posição cronológica do período no ano: 1º semestre, Inverno (3) e 2º semestre (§7.4). */
+const PERIOD_RANK: Record<number, number> = { 1: 1, 3: 2, 2: 3 };
+const termOrder = (c: CourseCard) => (c.term ? c.term.year * 10 + (PERIOD_RANK[c.term.period] ?? 0) : -1);
 
 /** `scope=current`: só o termo atual. `past`: o resto, termo decrescente, termo nulo por último. */
 export async function coursesQuery(db: Reader, scope: 'current' | 'past', now: number): Promise<CourseCard[]> {

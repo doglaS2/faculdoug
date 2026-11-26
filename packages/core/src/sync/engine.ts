@@ -1,16 +1,17 @@
 // Orquestra a sincronização por fonte (design.md §6.11): Moodle e depois GURI. As fontes são
 // independentes: a falha de uma não impede a outra, e cada uma grava a sua linha em `sync_runs`.
 import type { DbAdapter } from '../db/adapter';
-import { setMeta } from '../db/repositories/meta';
+import { getMeta, setMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
 import { finishSyncRun, startSyncRun, type SyncSource } from '../db/repositories/sync-runs';
 import { syncErrorNotification } from '../domain/notification-rules';
+import { currentTerm, isSameTerm, type TermValue } from '../domain/semester';
 import { AuthError, MoodleAjaxError, ParseError, SessionExpired, type AuthCode } from '../errors';
 import type { GuriClient } from '../guri/client';
 import { HttpTransportError } from '../http/types';
 import type { MoodleClient } from '../moodle/client';
 import { syncGuri } from './guri-sync';
-import { syncMoodle, SyncAborted } from './moodle-sync';
+import { resyncMoodleContents, syncMoodle, SyncAborted } from './moodle-sync';
 
 export type AuthProblems = Record<SyncSource, AuthCode | null>;
 
@@ -92,8 +93,14 @@ export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
   const wanted = (s: SyncSource) => (opts.sources ?? ['moodle', 'guri']).includes(s);
   const result: RunSyncResult = { aborted: false, moodle: SKIPPED, guri: SKIPPED, authProblem };
 
+  // Termo usado pelo Moodle nesta execução; só é preenchido se a sincronização dele terminou.
+  let moodleTerm: TermValue | null = null;
   if (wanted('moodle') && authProblem.moodle === null) {
-    const r = await runSource('moodle', opts, authProblem, () => syncMoodle({ db, moodle: opts.moodle, now, credentials, signal }));
+    const r = await runSource('moodle', opts, authProblem, async () => {
+      const m = await syncMoodle({ db, moodle: opts.moodle, now, credentials, signal });
+      moodleTerm = m.term;
+      return m;
+    });
     if (r === 'aborted') return { ...result, aborted: true };
     result.moodle = r;
   }
@@ -102,6 +109,14 @@ export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
     const r = await runSource('guri', opts, authProblem, () => syncGuri({ db, guri, now, credentials, signal }));
     if (r === 'aborted') return { ...result, aborted: true };
     result.guri = r;
+
+    // F2.7 (§6.11, passo 8 do GURI): o GURI mudou o termo depois que o Moodle já tinha lido o conteúdo.
+    const term = currentTerm({ currentTerm: await getMeta(db, 'current_term'), source: await getMeta(db, 'current_term_source') }, now * 1000);
+    const usedTerm: TermValue | null = moodleTerm;
+    if (usedTerm !== null && !isSameTerm(usedTerm, term) && authProblem.moodle === null) {
+      const again = await runSource('moodle', opts, authProblem, () => resyncMoodleContents({ db, moodle: opts.moodle, now, signal }, term));
+      if (again === 'aborted') return { ...result, aborted: true };
+    }
   }
   return result;
 }

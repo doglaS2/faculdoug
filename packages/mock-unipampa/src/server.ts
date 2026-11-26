@@ -218,7 +218,7 @@ export function createMockApp(state: MockState = createState()) {
   });
 
   app.get('/guri/pta/painel', (c) => latin1(c, fill(fixture('guri/painel.html'), { base: guriBase(c) })));
-  app.get('/guri/pta/painel/meusHorarios/', (c) => latin1(c, currentTermHtml()));
+  app.get('/guri/pta/painel/meusHorarios/', (c) => latin1(c, state.guri.currentTermOverride ?? currentTermHtml()));
   app.get('/guri/pta/diario/', (c) => latin1(c, diaryListHtml(guriBase(c))));
   app.get('/guri/pta/diario/visualizar/:id', (c) => {
     const html = diaryHtml(state, guriBase(c), Number(c.req.param('id')));

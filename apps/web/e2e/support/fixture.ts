@@ -1,5 +1,5 @@
 // Sequência de antes de cada teste (design.md §10): reset do mock, logout, login via API e, a partir
-// da F1.5, a espera da sincronização ociosa disparada pelo login.
+// da F1.5, a espera da sincronização ociosa disparada pelo login (com o GURI a partir da Fase 2).
 import { afterAll, beforeEach } from 'vitest';
 import { APP_URL, close, MOCK_URL } from './ab';
 
@@ -33,12 +33,12 @@ export async function getSyncStatus(): Promise<SyncStatusBody> {
   return (await res.json()) as SyncStatusBody;
 }
 
-/** Polling de `GET /api/sync/status` (250 ms, até 30 s) até `running = false` e `lastRun.moodle` presente. */
+/** Polling de `GET /api/sync/status` (250 ms, até 30 s) até `running = false` e `lastRun.moodle` e `lastRun.guri` presentes (Fase 2). */
 export async function waitSyncIdle(timeoutMs = 30000): Promise<void> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const s = await getSyncStatus();
-    if (!s.running && s.lastRun.moodle !== undefined) return;
+    if (!s.running && s.lastRun.moodle !== undefined && s.lastRun.guri !== undefined) return;
     await new Promise((r) => setTimeout(r, 250));
   }
   throw new Error('a sincronização não ficou ociosa em 30 s');

@@ -52,7 +52,11 @@ export interface MockState {
     submittedCms: Set<number>;
   };
   /** Dados do GURI: faltas extras por turma, ligadas pelos cenários `new-absence` e `attendance-risk`. */
-  guri: { extraFaltas: Map<number, number> };
+  guri: {
+    extraFaltas: Map<number, number>;
+    /** Gancho só dos testes de integração: troca o HTML de `meusHorarios`. */
+    currentTermOverride: string | null;
+  };
   /** Contadores para os testes conferirem quantos logins foram tentados. */
   counters: { moodleLoginPosts: number; guriLoginPosts: number };
 }
@@ -67,7 +71,7 @@ export function createState(): MockState {
     guriExpireNextPage: false,
     slow: false,
     moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set() },
-    guri: { extraFaltas: new Map() },
+    guri: { extraFaltas: new Map(), currentTermOverride: null },
     counters: { moodleLoginPosts: 0, guriLoginPosts: 0 },
   };
 }

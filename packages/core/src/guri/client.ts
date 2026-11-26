@@ -72,6 +72,11 @@ export class GuriClient {
     return second;
   }
 
+  /** Há login feito nesta instância? O cookie `PHPSESSID` é reaproveitado entre sincronizações. */
+  get loggedIn(): boolean {
+    return this.credential !== null;
+  }
+
   forget(): void {
     this.credential = null;
   }

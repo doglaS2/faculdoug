@@ -109,3 +109,47 @@ export function syncErrorNotification(source: 'moodle' | 'guri', code: AuthCode,
     created_at: now,
   };
 }
+
+/** Frequência para texto, em pt-BR com 1 casa ("86,4"). */
+export function formatFrequencia(freq: number | null): string {
+  return (freq ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+
+export interface GuriNotificationTarget {
+  planoId: number;
+  courseName: string;
+  /** Cadeira do Moodle vinculada, quando houver. */
+  moodleCourseId: number | null;
+}
+
+/** Rota interna do detalhe: `m<moodleId>` com vínculo, senão `g<planoId>`. */
+const detailUrl = (t: GuriNotificationTarget) => `/app/cadeiras/${t.moodleCourseId !== null ? `m${t.moodleCourseId}` : `g${t.planoId}`}`;
+
+export function newAbsenceNotification(t: GuriNotificationTarget, faltas: number, freq: number | null, now: number): NewNotification {
+  return {
+    kind: 'new_absence',
+    title: `Falta registrada em ${t.courseName}`,
+    body: `Frequência até agora: ${formatFrequencia(freq)}%`,
+    url: detailUrl(t),
+    course_id: t.moodleCourseId,
+    dedupe_key: `abs:${t.planoId}:${faltas}`,
+    created_at: now,
+  };
+}
+
+export function attendanceRiskNotification(
+  t: GuriNotificationTarget,
+  status: 'atencao' | 'risco',
+  freq: number | null,
+  now: number,
+): NewNotification {
+  return {
+    kind: 'attendance_risk',
+    title: status === 'atencao' ? `Frequência em atenção em ${t.courseName}` : `Frequência em risco em ${t.courseName}`,
+    body: `${formatFrequencia(freq)}% · o mínimo é 75%`,
+    url: detailUrl(t),
+    course_id: t.moodleCourseId,
+    dedupe_key: `risk:${t.planoId}:${status}`,
+    created_at: now,
+  };
+}

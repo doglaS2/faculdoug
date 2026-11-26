@@ -47,6 +47,9 @@ export function sessionRoutes(ctx: AppContext) {
       // pausa depois deste login. A execução nova é disparada logo abaixo.
       await ctx.syncGate.lockAndWait();
       try {
+        const before = ctx.credentials.load();
+        // Senha nova: a sessão do GURI em memória é da credencial antiga; a próxima execução refaz o login.
+        if (!before || before.username !== username || before.password !== password) ctx.guri.forget();
         ctx.credentials.save({ username, password });
         ctx.moodle = moodle;
         await setMeta(ctx.db, 'username', username);

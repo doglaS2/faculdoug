@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, formatTz, MoodleClient, setMeta } from '@faculdoug/core';
+import { createFetchHttpClient, GuriClient, formatTz, MoodleClient, setMeta } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
@@ -174,6 +174,7 @@ beforeEach(async () => {
     config,
     logger: createLogger({ write: () => undefined }),
     createMoodleClient: () => new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
+    createGuriClient: () => new GuriClient({ baseUrl: config.guriBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
   });
   app = createApp(ctx);
   // Fixa o termo atual em 2026/2 (o das fixtures), independente da data em que o teste roda.

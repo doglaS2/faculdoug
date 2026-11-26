@@ -187,6 +187,16 @@ describe('parseHours', () => {
     expect(h.groups).toEqual([]);
   });
 
+  it('tabela de layout externa não é confundida com a de grupos', () => {
+    const nested = `<table><tr><td><table><tr><th>Grupo</th><th>Ch. Solicitada</th><th>Ch. Aprovada</th><th>Ano/Período</th></tr>
+      <tr><td>ACG - Ensino</td><td>10h</td><td>5h</td><td>2025/2</td></tr></table>
+      <table><tr><th>Código</th><th>Título da Atividade</th><th>Carga Solicitada</th><th>Status</th><th>Carga Aprovada</th></tr>
+      <tr><td>C3</td><td>Monitoria fictícia</td><td>10h</td><td>Deferido</td><td>5h</td></tr></table></td></tr></table>`;
+    const h = parseHours(nested);
+    expect(h.groups).toEqual([{ grupo: 'ACG - Ensino', chSolicitada: 10, chAprovada: 5, periodo: '2025/2' }]);
+    expect(h.requests.map((r) => r.codigo)).toEqual(['C3']);
+  });
+
   it('página sem as tabelas lança ParseError', () => {
     expect(() => parseHours('<html><body>nada</body></html>')).toThrow(ParseError);
   });

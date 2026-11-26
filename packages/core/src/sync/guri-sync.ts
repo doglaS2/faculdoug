@@ -18,6 +18,7 @@ import { attendanceRiskNotification, newAbsenceNotification } from '../domain/no
 import { isSameTerm, termKey, toTerm } from '../domain/semester';
 import { displayCourseName } from '../domain/text';
 import { ParseError } from '../errors';
+import { HttpTransportError } from '../http/types';
 import type { GuriClient } from '../guri/client';
 import { parseCurrentTerm } from '../guri/parsers/current-term';
 import { parseDiary } from '../guri/parsers/diary';
@@ -65,8 +66,13 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
   if (!guri.loggedIn) await guri.login(credentials.username, credentials.password);
   check();
 
-  // 2. Termo atual. Se a leitura falhar, mantém o valor anterior.
-  const term = parseCurrentTerm(await page('/pta/painel/meusHorarios/'));
+  // 2. Termo atual. Se a leitura falhar (rede ou estrutura), mantém o valor anterior e segue.
+  let term: ReturnType<typeof parseCurrentTerm> = null;
+  try {
+    term = parseCurrentTerm(await page('/pta/painel/meusHorarios/'));
+  } catch (err) {
+    if (!(err instanceof HttpTransportError)) throw err;
+  }
   if (term) {
     await db.transaction(async (tx) => {
       await setMeta(tx, 'current_term', termKey(term));

@@ -75,6 +75,27 @@ describe('vínculo GURI↔Moodle (design.md §6.9)', () => {
     ).toEqual([]);
   });
 
+  it('turma ambígua (casa com duas cadeiras) também conta: a outra turma que casaria com uma delas fica sem vínculo', () => {
+    // C1 casa "FISICA I" (shortname) e "FISICA I TEORICA" (fullname); C2 casa só "FISICA I TEORICA".
+    const courses = [
+      { id: 501, shortname: 'FISICA I', fullname: 'FISICA I TEORICA' },
+      { id: 502, shortname: 'FISICA I TEORICA', fullname: '' },
+    ];
+    // Sozinha, B casa só com C1 e é vinculada.
+    expect(autoLinks([{ planoId: 2, name: 'Física I' }], courses, [])).toEqual([{ moodleCourseId: 501, guriPlanoId: 2 }]);
+    // A (ambígua: C1 e C2) também casaria com C1: nenhuma das duas recebe vínculo.
+    expect(
+      autoLinks(
+        [
+          { planoId: 1, name: 'FÍSICA I TEÓRICA' },
+          { planoId: 2, name: 'Física I' },
+        ],
+        courses,
+        [],
+      ),
+    ).toEqual([]);
+  });
+
   it('vínculo manual existente é preservado: a turma e a cadeira não entram de novo', () => {
     const existing: ExistingLink[] = [{ moodleCourseId: 104, guriPlanoId: 9, source: 'manual' }];
     expect(autoLinks([{ planoId: 9, name: 'RESOLUÇÃO DE PROBLEMAS VI' }], moodle, existing)).toEqual([]);

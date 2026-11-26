@@ -30,14 +30,15 @@ export function autoLinks(
   const linkedCourses = new Set(existing.map((l) => l.moodleCourseId));
   const candidates = moodle.filter((c) => !linkedCourses.has(c.id));
   const proposals: { moodleCourseId: number; guriPlanoId: number }[] = [];
+  /** Quantas turmas casariam com cada cadeira (inclusive as ambíguas). */
+  const perCourse = new Map<number, number>();
   for (const g of guri) {
     if (linkedPlanos.has(g.planoId)) continue;
     const key = normalizeName(g.name);
     if (key === '') continue;
     const matches = candidates.filter((c) => normalizeName(c.shortname) === key || normalizeName(c.fullname) === key);
+    for (const m of matches) perCourse.set(m.id, (perCourse.get(m.id) ?? 0) + 1);
     if (matches.length === 1) proposals.push({ moodleCourseId: matches[0]!.id, guriPlanoId: g.planoId });
   }
-  const perCourse = new Map<number, number>();
-  for (const p of proposals) perCourse.set(p.moodleCourseId, (perCourse.get(p.moodleCourseId) ?? 0) + 1);
   return proposals.filter((p) => perCourse.get(p.moodleCourseId) === 1);
 }

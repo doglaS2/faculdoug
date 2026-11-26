@@ -1,6 +1,6 @@
 // Configurações da Fase 2: Vínculos GURI↔Moodle e Metas de horas (design.md §8.5).
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -116,9 +116,16 @@ export function HourTargetsSettings() {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
+  const lastTargets = useRef<string | null>(null);
 
+  // Só reescreve o rascunho quando as metas salvas mudam de fato: o refetch de cada sincronização
+  // não apaga o que está sendo digitado.
   useEffect(() => {
-    if (hours) setDraft(Object.fromEntries(Object.entries(hours.targets).map(([k, v]) => [k, String(v)])));
+    if (!hours) return;
+    const key = JSON.stringify(hours.targets);
+    if (key === lastTargets.current) return;
+    lastTargets.current = key;
+    setDraft(Object.fromEntries(Object.entries(hours.targets).map(([k, v]) => [k, String(v)])));
   }, [hours]);
 
   if (!hours) return <p className="text-sm text-text-muted">Carregando grupos de horas…</p>;

@@ -180,6 +180,9 @@ export async function courseDetailQuery(db: Reader, id: string, now: number): Pr
   if (g) {
     const row = await getGuriClass(db, Number(g[1]));
     if (!row) return null;
+    // Turma já vinculada: o detalhe é o da cadeira do Moodle (links antigos, como os de notificação).
+    const link = (await listCourseLinks(db)).find((l) => l.guri_plano_id === row.plano_id);
+    if (link) return courseDetailQuery(db, `m${link.moodle_course_id}`, now);
     const term = await loadCurrentTerm(db, now);
     const card = guriCard(row, isSameTerm(guriTerm(row), term));
     // Anotação só se liga a cadeira do Moodle: a turma só do GURI não tem seções, tarefas nem notas.

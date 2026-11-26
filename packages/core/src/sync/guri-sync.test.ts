@@ -8,7 +8,7 @@ import { getMeta, setMeta } from '../db/repositories/meta';
 import type { NotificationRow } from '../db/repositories/notifications';
 import { GuriClient } from '../guri/client';
 import { createFetchHttpClient } from '../http/fetch-client';
-import type { HttpClient } from '../http/types';
+import { HttpTransportError, type HttpClient } from '../http/types';
 import { MoodleClient } from '../moodle/client';
 import { coursesQuery } from '../queries/courses';
 import { runSync, type RunSyncOptions } from './engine';
@@ -143,6 +143,26 @@ describe('termo atual do GURI e a data do relógio', () => {
     expect(await db.get('SELECT COUNT(*) AS n FROM sections')).toEqual({ n: 0 });
     await sync({ now: later + 60 });
     expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sections'))!.n).toBeGreaterThan(0);
+  });
+});
+
+describe('syncGuri: falha só em meusHorarios', () => {
+  it('erro de rede em meusHorarios mantém o termo anterior e o resto da sincronização segue', async () => {
+    await setMeta(db, 'current_term', '2026-2');
+    await setMeta(db, 'current_term_source', 'guri');
+    const http = countingHttp();
+    guri = new GuriClient({
+      baseUrl: `${mock.url}/guri`,
+      http: {
+        send: (req) => (req.url.includes('meusHorarios') ? Promise.reject(new HttpTransportError('timeout', 'lento')) : http.send(req)),
+        clearCookies: () => http.clearCookies(),
+      },
+    });
+    const r = await sync({ sources: ['guri'] });
+    expect(r.guri).toMatchObject({ ran: true, errorCode: 'parse_meus_horarios' });
+    expect(await getMeta(db, 'current_term')).toBe('2026-2');
+    expect(await guriClass(100101)).toMatchObject({ faltas: 8 });
+    expect(await getMeta(db, 'last_guri_sync_at')).toBe(String(NOW));
   });
 });
 

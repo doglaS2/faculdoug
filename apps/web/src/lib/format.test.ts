@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absencesLine, countdownText, dayLabel, groupByDay, percentLabel, timeLabel, todayLongLabel } from './format';
+import { absencesLine, aggregateHourGroups, countdownText, dayLabel, groupByDay, percentLabel, timeLabel, todayLongLabel } from './format';
 
 // TZ=UTC no processo; tudo é calculado em America/Sao_Paulo.
 const now = new Date('2026-11-26T15:00:00Z'); // quinta, 26/11, 12:00 em São Paulo
@@ -51,5 +51,20 @@ describe('frequência', () => {
     expect(absencesLine(8, 59)).toBe('8 faltas · 59 aulas lançadas');
     expect(absencesLine(1, 1)).toBe('1 falta · 1 aula lançada');
     expect(absencesLine(0, 40)).toBe('0 faltas · 40 aulas lançadas');
+  });
+});
+
+describe('aggregateHourGroups', () => {
+  it('soma o mesmo grupo de períodos diferentes num card só', () => {
+    expect(
+      aggregateHourGroups([
+        { grupo: 'ACG', periodo: '2025/2', chSolicitada: 10, chAprovada: 5 },
+        { grupo: 'ACEE', periodo: '2026/1', chSolicitada: 60, chAprovada: 60 },
+        { grupo: 'ACG', periodo: '2026/1', chSolicitada: 20, chAprovada: 20 },
+      ]),
+    ).toEqual([
+      { grupo: 'ACG', periodos: ['2025/2', '2026/1'], chSolicitada: 30, chAprovada: 25 },
+      { grupo: 'ACEE', periodos: ['2026/1'], chSolicitada: 60, chAprovada: 60 },
+    ]);
   });
 });

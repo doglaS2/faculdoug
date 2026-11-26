@@ -372,6 +372,10 @@ describe('GET /api/courses/:id', () => {
     expect(d.attendance?.records).toHaveLength(30);
     // Turma antiga: sem frequência.
     expect((await getJson('/api/courses/g90002', CourseDetail)).attendance).toBeNull();
+    // Turma já vinculada (AL9001↔101): g<id> devolve o detalhe da cadeira do Moodle.
+    const linked = await getJson('/api/courses/g100101', CourseDetail);
+    expect(linked.course).toMatchObject({ id: 'm101', badges: [] });
+    expect(linked.sections.length).toBeGreaterThan(0);
   });
 
   it('404 para cadeira inexistente, turma inexistente e id malformado', async () => {

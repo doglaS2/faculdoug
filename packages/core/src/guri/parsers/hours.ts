@@ -4,21 +4,22 @@ import { cleanText, intIn, load, type CheerioAPI } from './util';
 
 type Table = ReturnType<CheerioAPI>;
 
-/** Linhas de dados (com `td`) da primeira tabela cujo cabeçalho contém `header`. */
+/**
+ * Linhas de dados (com `td`) da tabela cujo cabeçalho contém `header`. Só contam `th` e `tr` da
+ * própria tabela (`closest('table')`), para uma tabela de layout externa não casar no lugar dela.
+ */
 function tableRows($: CheerioAPI, header: string): string[][] | null {
+  const own = (t: Table, sel: string) =>
+    t
+      .find(sel)
+      .toArray()
+      .filter((el) => $(el).closest('table').get(0) === t.get(0));
   const table = $('table')
     .toArray()
     .map((t) => $(t) as Table)
-    .find((t) =>
-      t
-        .find('th')
-        .toArray()
-        .some((th) => cleanText($(th).text()) === header),
-    );
+    .find((t) => own(t, 'th').some((th) => cleanText($(th).text()) === header));
   if (!table) return null;
-  return table
-    .find('tr')
-    .toArray()
+  return own(table, 'tr')
     .filter((tr) => $(tr).children('td').length > 0)
     .map((tr) =>
       $(tr)

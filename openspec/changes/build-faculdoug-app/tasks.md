@@ -186,7 +186,7 @@
 
 ## Fase 1 — Moodle (branch `fase-1-moodle`)
 
-- [ ] F1.1 Criar `domain/text.ts` e `domain/semester.ts`.
+- [x] F1.1 Criar `domain/text.ts` e `domain/semester.ts`.
   - Covers: `moodle-integration :: Semester Derived From Category`
   - Touch: design.md §6.2
   - Verify: tabela de casos em `semester.test.ts`:
@@ -202,7 +202,7 @@
     - `displayCourseName("447686-METODOLOGIA DA PESQUISA ACADEMICA")` = "Metodologia da Pesquisa Academica";
     - `"RESOLUCAO DE PROBLEMAS VI"` mantém "VI".
 
-- [ ] F1.2 Criar os parsers Moodle (`parseCourses`, `parseActionEvents`, `parseCourseState`, `parseNotifications`, `parseUpdatesSince`) e o parser de perfil.
+- [x] F1.2 Criar os parsers Moodle (`parseCourses`, `parseActionEvents`, `parseCourseState`, `parseNotifications`, `parseUpdatesSince`) e o parser de perfil.
   - Covers: `moodle-integration :: Deadline Snapshot`, `:: Course Contents`, `:: Moodle Notifications Import`, `:: Student First Name`
   - Touch: design.md §6.3, §6.4, Apêndice A
   - Verify: testes com fixtures JSON e HTML do mock, incluindo:
@@ -211,12 +211,12 @@
     - `smallmessage` truncado em 200;
     - "ALUNO TESTE" vira firstName "Aluno".
 
-- [ ] F1.3 Criar o parser de status de tarefa.
+- [x] F1.3 Criar o parser de status de tarefa.
   - Covers: `moodle-integration :: Assignment Status And Feedback`
   - Touch: design.md §6.5
   - Verify: três fixtures (rascunho sem feedback; enviado para avaliação com nota e comentário; rótulos em inglês). Para cada uma, conferir os campos, `submitted`, `feedbackHash` estável e `matchedLabels`.
 
-- [ ] F1.4 Criar a migration M2, os repositórios e `sync/moodle-sync.ts`, exatamente na ordem de §6.11, com as regras de notificação e os textos de §6.12.
+- [x] F1.4 Criar a migration M2, os repositórios e `sync/moodle-sync.ts`, exatamente na ordem de §6.11, com as regras de notificação e os textos de §6.12.
   - Covers: `moodle-integration :: *`, `in-app-notifications :: Deterministic Notification Rules`
   - Touch: design.md §6.10–§6.12
   - Verify: testes de integração (core + mock + SQLite em memória) cobrindo:
@@ -233,7 +233,7 @@
     - `isNew` falso para as atividades da primeira sincronização e verdadeiro para a nova;
     - tudo com `TZ=UTC` e relógio em America/Sao_Paulo via `domain/time.ts`.
 
-- [ ] F1.5 Criar o agendador, as rotas `sync/status`, `sync` e `sync/resume`, a pausa por fonte (`authProblem.{moodle,guri}`), a notificação `sync_error` e o cenário `slow` no mock (design.md §9).
+- [x] F1.5 Criar o agendador, as rotas `sync/status`, `sync` e `sync/resume`, a pausa por fonte (`authProblem.{moodle,guri}`), a notificação `sync_error` e o cenário `slow` no mock (design.md §9).
   - Covers: `local-runtime :: Scheduled Synchronization`, `in-app-notifications :: Authentication Problem Notice`, `local-runtime :: Credential Storage In OS Keyring` (cenário Sair durante uma sincronização)
   - Touch: design.md §6.11 (erros de autenticação), §7.5
   - Verify: testes com fake timers cobrindo:
@@ -249,7 +249,7 @@
     - `DELETE /api/session` durante uma sincronização (cenário `slow`) aborta sem gravar, apaga `faculdoug.db`, `-wal` e `-shm` e recria o banco;
     - a fixture E2E passa a esperar a sincronização ociosa (design.md §10).
 
-- [ ] F1.6 Criar as queries e rotas `dashboard`, `courses`, `courses/:id`, `calendar`, `notifications` e `settings` (o tema fica no cliente; `hourTargets` só a partir da Fase 2).
+- [x] F1.6 Criar as queries e rotas `dashboard`, `courses`, `courses/:id`, `calendar`, `notifications` e `settings` (o tema fica no cliente; `hourTargets` só a partir da Fase 2).
   - Covers: `academic-dashboard :: Home Screen`, `:: Courses Split By Term`, `:: Course Detail`, `:: Monthly Calendar`, `in-app-notifications :: Notification Surfaces`
   - Touch: design.md §7.4
   - Verify: testes de rota validando cada resposta contra o tipo de `api-types.ts` (schema zod espelho), mais:
@@ -259,7 +259,7 @@
     - `nextDeadline` ignora `submitted`;
     - `pendingCount` conforme §7.4.
 
-- [ ] F1.7 Criar as telas Início, Cadeiras, Detalhe da cadeira, Calendário e Notificações, o sino, o toast e o aviso de `authProblem`.
+- [x] F1.7 Criar as telas Início, Cadeiras, Detalhe da cadeira, Calendário e Notificações, o sino, o toast e o aviso de `authProblem`.
   - Covers: `academic-dashboard :: Home Screen`, `:: Courses Split By Term`, `:: Course Detail`, `:: Monthly Calendar`, `in-app-notifications :: Notification Surfaces`, `:: Authentication Problem Notice`, `visual-system :: Motion Discipline`
   - Touch: design.md §8.4, §8.5
   - Verify: E2E `home.spec.ts`, `courses.spec.ts`, `calendar.spec.ts` e `notifications.spec.ts`, contra o mock `default`, cobrindo:
@@ -275,16 +275,16 @@
     - axe nas 5 telas;
     - screenshots nos dois temas.
 
-- [ ] F1.8 Criar a tela Configurações, versão Fase 1 (tema, conta, sincronização).
+- [x] F1.8 Criar a tela Configurações, versão Fase 1 (tema, conta, sincronização).
   - Covers: `academic-dashboard :: Settings Screen`, `local-runtime :: Credential Storage In OS Keyring` (Sair e apagar dados)
   - Verify: E2E: "Sair e apagar dados" com confirmação leva a `/login`, e `GET /api/session` passa a `authenticated:false`.
 
-- [ ] F1.9 Criar `service:install`, `service:uninstall` e `service:status` para Windows e Linux.
+- [x] F1.9 Criar `service:install`, `service:uninstall` e `service:status` para Windows e Linux.
   - Covers: `local-runtime :: Login Autostart Service`
   - Touch: design.md §7.6
   - Verify: testes unitários das funções que geram o VBS, o comando `reg add` da chave Run e a unit systemd (snapshot do conteúdo, sem executar). O auditor executa de verdade no Windows (AC1.6).
 
-- [ ] F1.10 `smoke:live`, modo Fase 1: imprime
+- [x] F1.10 `smoke:live`, modo Fase 1: imprime
   - `moodle.courses.all`, `moodle.courses.current`;
   - `moodle.deadlines`;
   - `moodle.notifications`;
@@ -294,9 +294,14 @@
   - `moodle.firstName.found=true|false`.
   - Verify: teste da allowlist atualizado.
 
+- [x] F1.11 Ajustes vindos da auditoria com dados reais (emenda de design.md §6.2, §6.4 e §6.5): palavras `ao aos na no nas nos` em minúsculas no `displayCourseName`; `name` do prazo a partir de `activityname` (ou sem o sufixo); fallback de `dueText` em `activity-dates`.
+  - Covers: `moodle-integration :: Deadline Snapshot`, `moodle-integration :: Assignment Status And Feedback`, `academic-dashboard :: Courses Split By Term`
+  - Touch: design.md §6.2, §6.4, §6.5
+  - Verify: `semester.test.ts`/`text.test.ts`: `displayCourseName` de "INTRODUCAO AO PROCESSAMENTO DE IMAGENS DIGITAIS" dá "Introducao ao Processamento de Imagens Digitais"; `parsers.test.ts`: evento com `activityname` presente, vazio e ausente (com e sem o sufixo); fixture de assign com `activity-dates` (`Aberto:`/`Vencimento:`) e sem linha de data na tabela, com `dueText` preenchido e presente em `matchedLabels`.
+
 ### Gate da Fase 1
 
-- [ ] F1.G1 Gate verde. Relatório escrito.
+- [x] F1.G1 Gate verde. Relatório escrito.
 - [ ] F1.G2 Critérios de aceite:
   - AC1.1 `smoke:live` real com:
     - `moodle.courses.current ≥ 1`;

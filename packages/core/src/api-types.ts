@@ -186,3 +186,33 @@ export interface SyncStatus {
   nextRunAt: ISO | null;
   authProblem: AuthProblemState;
 }
+
+export interface DashboardResponse {
+  firstName: string | null;
+  term: Term;
+  nextDeadline: Deadline | null;
+  upcoming: Deadline[];
+  attendance: AttendanceSummary[];
+  recent: Notification[];
+  pinnedNotes: Note[];
+}
+
+export interface AttendanceRecord {
+  date: string;
+  modalidade: string | null;
+  tipo: string | null;
+  conteudo: string | null;
+  status: string;
+}
+
+export interface CourseDetail {
+  course: CourseCard;
+  sections: { id: number; title: string; activities: Activity[] }[];
+  assignments: AssignmentStatus[];
+  attendance: { summary: AttendanceSummary; records: AttendanceRecord[] } | null;
+  notes: Note[];
+}
+
+export interface CalendarResponse {
+  days: { date: string; deadlines: Deadline[]; notes: Note[] }[];
+}

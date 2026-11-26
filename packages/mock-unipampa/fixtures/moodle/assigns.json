@@ -1,0 +1,8 @@
+{
+  "5011": { "submissionStatus": "Nenhum envio foi feito ainda", "gradingStatus": "Não há notas", "dueOffsetSeconds": 43200, "files": [], "grade": null, "feedback": null },
+  "5012": { "submissionStatus": "Enviado para avaliação", "gradingStatus": "Avaliado", "dueText": "segunda-feira, 7 set. 2026, 23:59", "files": ["lista1-resolucao.pdf"], "grade": "8,50 / 10,00", "feedback": "Boa resolução. Revise a questão 4." },
+  "5013": { "submissionStatus": "Enviado para avaliação", "gradingStatus": "Não há notas", "dueText": "sexta-feira, 2 out. 2026, 23:59", "files": ["relatorio-lab.pdf"], "grade": null, "feedback": null },
+  "5021": { "submissionStatus": "Rascunho (não enviado)", "gradingStatus": "Não há notas", "dueOffsetSeconds": 172800, "files": ["lista3-parcial.pdf"], "grade": null, "feedback": null },
+  "5031": { "submissionStatus": "Nenhum envio foi feito ainda", "gradingStatus": "Não há notas", "dueOffsetSeconds": 864000, "files": [], "grade": null, "feedback": null },
+  "5029": { "submissionStatus": "Nenhum envio foi feito ainda", "gradingStatus": "Não há notas", "dueText": "segunda-feira, 14 dez. 2026, 23:59", "files": [], "grade": null, "feedback": null }
+}

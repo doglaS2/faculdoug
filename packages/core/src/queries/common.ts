@@ -1,0 +1,57 @@
+import type { Deadline, Term } from '../api-types';
+import type { DbAdapter } from '../db/adapter';
+import { getMeta } from '../db/repositories/meta';
+import { currentTerm, termLabel, type TermValue } from '../domain/semester';
+import { displayCourseName } from '../domain/text';
+import { unixToIso } from '../domain/time';
+
+export type Reader = Pick<DbAdapter, 'all' | 'get' | 'run'>;
+
+export const toApiTerm = (t: TermValue | null): Term | null => (t ? { ...t, label: termLabel(t) } : null);
+
+export const courseColor = (id: number): number => id % 8;
+
+/** Termo atual (design.md §6.2): `meta.current_term` do GURI ou a data. */
+export async function loadCurrentTerm(db: Reader, now: number): Promise<TermValue> {
+  return currentTerm(
+    { currentTerm: await getMeta(db, 'current_term'), source: await getMeta(db, 'current_term_source') },
+    now * 1000,
+  );
+}
+
+export interface DeadlineJoinRow {
+  event_id: number;
+  course_id: number;
+  cmid: number | null;
+  name: string;
+  modname: string;
+  due_at: number;
+  overdue: number;
+  url: string;
+  shortname: string | null;
+  fullname: string | null;
+  submitted: number | null;
+}
+
+export const DEADLINE_SELECT = `SELECT d.event_id, d.course_id, d.cmid, d.name, d.modname, d.due_at, d.overdue, d.url,
+  c.shortname, c.fullname, s.submitted
+  FROM deadlines d
+  LEFT JOIN courses c ON c.id = d.course_id
+  LEFT JOIN assignment_status s ON s.cmid = d.cmid`;
+
+export function toDeadline(r: DeadlineJoinRow): Deadline {
+  return {
+    eventId: r.event_id,
+    cmid: r.cmid,
+    courseId: r.course_id,
+    courseName: r.shortname !== null ? displayCourseName(r.shortname, r.fullname ?? '') : '',
+    courseColor: courseColor(r.course_id),
+    name: r.name,
+    modname: r.modname,
+    dueAt: unixToIso(r.due_at),
+    overdue: r.overdue === 1,
+    submitted: r.submitted === null ? null : r.submitted === 1,
+    url: r.url,
+  };
+}
+

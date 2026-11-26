@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { APP_URL, axe, click, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
+
+describe('Configurações', () => {
+  it('mostra tema, matrícula e a última sincronização', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    await open('/app/configuracoes');
+    await wait('[data-settings-section="conta"]');
+    expect(await text('[data-username]')).toBe('0000000000');
+    expect(await text('[data-last-sync]')).toMatch(/^\d{2}\/\d{2} às \d{2}:\d{2}$/);
+  });
+
+  it('"Sair e apagar dados" com confirmação leva a /login e a sessão deixa de existir', async () => {
+    await viewport(1440, 900);
+    await open('/app/configuracoes');
+    await wait('[data-sign-out]');
+    await click('[data-sign-out]');
+    await wait('[data-confirm-sign-out]');
+    await click('[data-confirm-sign-out]');
+    await wait('#matricula');
+    expect(await evalJs<string>('location.pathname')).toBe('/login');
+    const res = await fetch(`${APP_URL}/api/session`, { headers: { 'X-Faculdoug': '1' } });
+    expect(((await res.json()) as { authenticated: boolean }).authenticated).toBe(false);
+  });
+
+  it('screenshots nos dois temas e axe', async () => {
+    await viewport(1440, 900);
+    await open('/app/configuracoes');
+    await wait('[data-settings-section="conta"]');
+    await snap('configuracoes', { settleMs: 800 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait('[data-settings-section="conta"]');
+      await axe();
+    }
+  });
+});

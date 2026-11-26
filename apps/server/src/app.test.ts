@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
-import { getMeta, setMeta } from '@faculdoug/core';
+import { getMeta, MIGRATIONS, setMeta } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { createApp } from './app';
@@ -49,14 +49,19 @@ function captureLogger() {
   );
 }
 
+// A sincronização disparada pelo login é testada em sync.test.ts; aqui o executor é um no-op.
 async function build(over: Partial<Config> = {}, entryFactory?: () => KeyringEntry) {
-  ctx = await createContext({ config: testConfig(over), logger: captureLogger(), entryFactory });
+  ctx = await createContext({ config: testConfig(over), logger: captureLogger(), entryFactory, syncRunner: () => Promise.resolve() });
   app = createApp(ctx);
 }
 
 const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
-const login = (username = '0000000000', password = 'senha-teste') =>
-  req('/api/session', { method: 'POST', headers: MUT, body: JSON.stringify({ username, password }) });
+/** Login via API; espera a sincronização que o login dispara terminar, para o teste seguir determinístico. */
+const login = async (username = '0000000000', password = 'senha-teste') => {
+  const res = await req('/api/session', { method: 'POST', headers: MUT, body: JSON.stringify({ username, password }) });
+  await ctx.scheduler.idle();
+  return res;
+};
 const scenario = (name: string) =>
   fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name }), headers: { 'content-type': 'application/json' } });
 
@@ -71,7 +76,8 @@ beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'faculdoug-test-'));
   await build();
 });
-afterEach(() => {
+afterEach(async () => {
+  await ctx.scheduler.stop();
   ctx.db.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
@@ -132,8 +138,8 @@ describe('segurança da API', () => {
   });
 });
 
-describe('sync/status (stub até a F1.5)', () => {
-  it('devolve o status fixo de §7.5', async () => {
+describe('sync/status sem sincronização', () => {
+  it('antes de qualquer execução: lastRun vazio e agendador parado', async () => {
     const res = await req('/api/sync/status', { headers: API });
     expect(await res.json()).toEqual({ running: false, lastRun: {}, nextRunAt: null, authProblem: { moodle: null, guri: null } });
   });
@@ -211,7 +217,7 @@ describe('sessão', () => {
     expect(ctx.credentials.load()).toBeNull();
     expect(ctx.db).not.toBe(before);
     expect(existsSync(join(dataDir, 'faculdoug.db'))).toBe(true);
-    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
     expect(await getMeta(ctx.db, 'first_name')).toBeNull();
     expect(await getMeta(ctx.db, 'username')).toBeNull();
     expect(ctx.authProblem).toEqual({ moodle: null, guri: null });
@@ -264,7 +270,7 @@ describe('sessão', () => {
       'clear-cookies',
       'unlock(authProblem:null,db:novo)',
     ]);
-    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
   });
 
   it('falha no chaveiro ao apagar: DELETE não responde 204, termina a limpeza, destrava e o banco segue utilizável', async () => {
@@ -280,7 +286,7 @@ describe('sessão', () => {
     expect(unlocked).toEqual([true]);
     expect(ctx.moodle.currentSession).toBeNull();
     expect(ctx.authProblem).toEqual({ moodle: null, guri: null });
-    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
     expect((await req('/api/session', { headers: API })).status).toBe(200);
   });
 
@@ -291,7 +297,7 @@ describe('sessão', () => {
       req('/api/session', { method: 'DELETE', headers: MUT }),
     ]);
     expect([a.status, b.status]).toEqual([204, 204]);
-    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
   });
 
   it('POST com matrícula diferente da gravada apaga os dados anteriores antes de gravar', async () => {

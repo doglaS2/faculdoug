@@ -43,15 +43,24 @@ export function sessionRoutes(ctx: AppContext) {
       const previous = await getMeta(ctx.db, 'username');
       if (previous !== null && previous !== username) await wipeData(ctx);
 
-      ctx.credentials.save({ username, password });
-      ctx.moodle = moodle;
-      await setMeta(ctx.db, 'username', username);
-      ctx.authProblem = {
-        moodle: null,
-        guri: ctx.authProblem.guri === 'invalid_credentials' ? null : ctx.authProblem.guri,
-      };
-      await saveAuthProblem(ctx);
+      // Aborta e espera uma sincronização em curso com a credencial antiga: ela não pode regravar a
+      // pausa depois deste login. A execução nova é disparada logo abaixo.
+      await ctx.syncGate.lockAndWait();
+      try {
+        ctx.credentials.save({ username, password });
+        ctx.moodle = moodle;
+        await setMeta(ctx.db, 'username', username);
+        ctx.authProblem = {
+          moodle: null,
+          guri: ctx.authProblem.guri === 'invalid_credentials' ? null : ctx.authProblem.guri,
+        };
+        await saveAuthProblem(ctx);
+      } finally {
+        ctx.syncGate.unlock();
+      }
       ctx.logger.info({ event: 'session_created' }, 'login no Moodle aceito');
+      // Login aceito encerra a pausa do Moodle e dispara uma execução imediata (design.md §6.11).
+      ctx.scheduler.trigger('session');
       return c.json({ authenticated: true, firstName: await getMeta(ctx.db, 'first_name') });
     })
     .delete('/api/session', async (c) => {

@@ -1,0 +1,111 @@
+// Textos exatos das notificações (design.md §6.12) e as chaves de dedupe (§6.11).
+import type { AuthCode } from '../errors';
+import type { NewNotification } from '../db/repositories/notifications';
+import { formatTz } from './time';
+
+const MODNAME_LABEL: Record<string, string> = {
+  assign: 'Tarefa',
+  forum: 'Fórum',
+  resource: 'Arquivo',
+  folder: 'Pasta',
+  url: 'Link',
+  quiz: 'Questionário',
+  page: 'Página',
+};
+
+export function modnameLabel(modname: string): string {
+  return MODNAME_LABEL[modname] ?? 'Atividade';
+}
+
+/** Componentes/tipos de lembrete do próprio Moodle descartados na importação. */
+export function isIgnoredMoodleNotification(n: { component: string; eventType: string }): boolean {
+  return n.component === 'mod_assign' && ['assign_due_soon', 'assign_due_digest', 'assign_overdue'].includes(n.eventType);
+}
+
+/** `0 < delta ≤ 24 h` → `deadline_24h`; `24 h < delta ≤ 72 h` → `deadline_72h`; senão nenhum. */
+export function deadlineReminderKind(dueAt: number, now: number): 'deadline_24h' | 'deadline_72h' | null {
+  const delta = dueAt - now;
+  if (delta > 0 && delta <= 86400) return 'deadline_24h';
+  if (delta > 86400 && delta <= 259200) return 'deadline_72h';
+  return null;
+}
+
+export function deadlineNotification(
+  d: { event_id: number; name: string; due_at: number; url: string; course_id: number },
+  kind: 'deadline_24h' | 'deadline_72h',
+  courseName: string,
+  now: number,
+): NewNotification {
+  return {
+    kind,
+    title: kind === 'deadline_24h' ? `Vence em menos de 24 h: ${d.name}` : `Vence em até 3 dias: ${d.name}`,
+    body: `${courseName} · ${formatTz(d.due_at * 1000, "dd/MM 'às' HH:mm")}`,
+    url: d.url,
+    course_id: d.course_id,
+    dedupe_key: `${kind === 'deadline_24h' ? 'd24' : 'd72'}:${d.event_id}`,
+    created_at: now,
+  };
+}
+
+export function newActivityNotification(
+  a: { cmid: number; name: string; modname: string; url: string | null; course_id: number },
+  courseName: string,
+  now: number,
+): NewNotification {
+  const isAssign = a.modname === 'assign';
+  return {
+    kind: isAssign ? 'new_assignment' : 'new_activity',
+    title: isAssign ? `Nova tarefa em ${courseName}: ${a.name}` : `Novo em ${courseName}: ${a.name}`,
+    body: isAssign ? 'Abra para ver o prazo.' : modnameLabel(a.modname),
+    url: a.url,
+    course_id: a.course_id,
+    dedupe_key: `cm:${a.cmid}`,
+    created_at: now,
+  };
+}
+
+export function feedbackNotification(
+  a: { cmid: number; name: string; url: string | null; course_id: number; grade: string | null; hash: string },
+  courseName: string,
+  now: number,
+): NewNotification {
+  return {
+    kind: 'feedback',
+    title: `Feedback do professor: ${a.name}`,
+    body: a.grade ? `${courseName} · Nota: ${a.grade}` : courseName,
+    url: a.url,
+    course_id: a.course_id,
+    dedupe_key: `fb:${a.cmid}:${a.hash}`,
+    created_at: now,
+  };
+}
+
+export function moodleNotification(
+  n: { id: number; subject: string; text: string; url: string | null },
+  now: number,
+): NewNotification {
+  return {
+    kind: 'moodle_notification',
+    title: n.subject,
+    body: n.text,
+    url: n.url,
+    course_id: null,
+    dedupe_key: `mn:${n.id}`,
+    created_at: now,
+  };
+}
+
+export function syncErrorNotification(source: 'moodle' | 'guri', code: AuthCode, now: number): NewNotification {
+  const captcha = source === 'guri' && code === 'captcha_required';
+  return {
+    kind: 'sync_error',
+    title: captcha ? 'GURI pediu captcha' : `Não consegui entrar no ${source === 'moodle' ? 'Moodle' : 'GURI'}`,
+    body: captcha
+      ? 'Entre uma vez em guri.unipampa.edu.br pelo navegador e clique em Tentar de novo.'
+      : 'Entre de novo com sua senha para voltar a sincronizar.',
+    url: null,
+    course_id: null,
+    dedupe_key: `err:${source}:${formatTz(now * 1000, 'yyyy-MM-dd')}`,
+    created_at: now,
+  };
+}

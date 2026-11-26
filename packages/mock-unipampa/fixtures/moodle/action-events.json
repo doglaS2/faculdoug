@@ -1,0 +1,5 @@
+[
+  { "id": 9001, "courseid": 101, "cmid": 5011, "instance": 701, "name": "Trabalho de Listas Encadeadas", "modulename": "assign", "offsetSeconds": 43200 },
+  { "id": 9002, "courseid": 102, "cmid": 5021, "instance": 702, "name": "Lista de Exercícios 3", "modulename": "assign", "offsetSeconds": 172800 },
+  { "id": 9003, "courseid": 103, "cmid": 5031, "instance": 703, "name": "Documento de Requisitos", "modulename": "assign", "offsetSeconds": 864000 }
+]

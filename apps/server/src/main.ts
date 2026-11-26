@@ -95,6 +95,7 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
     }
     throw err;
   }
+  ctx.scheduler.start();
   print(`faculdoug rodando em ${url}`);
   if (opts.open) open(url);
   const bound = server.address() as { address: string; port: number };
@@ -102,14 +103,16 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
     url,
     address: { address: bound.address, port: bound.port },
     ctx,
-    close: () =>
-      new Promise<void>((resolve) => {
+    close: async () => {
+      await ctx.scheduler.stop();
+      await new Promise<void>((resolve) => {
         server.closeAllConnections();
         server.close(() => {
           ctx.db.close();
           resolve();
         });
-      }),
+      });
+    },
   };
 }
 

@@ -1,0 +1,172 @@
+import type { Deadline } from '@faculdoug/core';
+import { ArrowRight, ExternalLink } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { CourseDot } from '@/components/app/CourseDot';
+import { NotificationItem } from '@/components/app/NotificationItem';
+import { StaggerItem } from '@/components/app/Stagger';
+import { useOpenNotification } from '@/components/app/useOpenNotification';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { countdownText, groupByDay, timeLabel, todayLongLabel } from '@/lib/format';
+import { useDashboard, useSyncStatus } from '@/lib/queries';
+import { safeHttpUrl } from '@/lib/url';
+
+/** Relógio que muda a cada minuto, para a contagem regressiva. */
+function useMinuteClock(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+function NextDeadlineCard({ d }: { d: Deadline }) {
+  const now = useMinuteClock();
+  const href = safeHttpUrl(d.url);
+  return (
+    <section
+      aria-labelledby="vence-primeiro"
+      data-next-deadline={d.eventId}
+      className="rounded-card border border-l-4 border-border border-l-brand-accent bg-surface p-5 shadow-card"
+    >
+      <h2 id="vence-primeiro" className="text-xs font-semibold tracking-wide text-text-muted">
+        Vence primeiro
+      </h2>
+      <p className="mt-2 text-xl font-semibold text-text" data-next-deadline-name>
+        {d.name}
+      </p>
+      <p className="mt-1 flex items-center gap-2 text-sm text-text-muted">
+        <CourseDot color={d.courseColor} />
+        {d.courseName}
+      </p>
+      <p className="mt-3 text-lg font-medium text-text" data-countdown>
+        {countdownText(new Date(d.dueAt), now)}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button asChild>
+          <Link to={`/app/cadeiras/m${d.courseId}`}>
+            Ver detalhes
+            <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </Button>
+        {href ? (
+          <Button asChild variant="outline">
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              Abrir no Moodle
+              <ExternalLink className="size-4" aria-hidden />
+            </a>
+          </Button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function Upcoming({ items }: { items: Deadline[] }) {
+  if (items.length === 0) {
+    return <p className="rounded-card border border-border bg-surface p-5 text-sm text-text-muted">Nada vencendo nos próximos 14 dias.</p>;
+  }
+  let i = 0;
+  return (
+    <div className="flex flex-col gap-4">
+      {groupByDay(items, (d) => d.dueAt).map((group) => (
+        <div key={group.key} data-day-group={group.key}>
+          <h3 className="mb-1.5 text-sm font-semibold text-text">{group.label}</h3>
+          <ul className="flex flex-col divide-y divide-border rounded-card border border-border bg-surface">
+            {group.items.map((d) => (
+              <StaggerItem key={d.eventId} index={i++} data-upcoming-item={d.eventId} className="flex items-center gap-3 px-4 py-3">
+                <CourseDot color={d.courseColor} />
+                <span className="min-w-0 flex-1">
+                  {safeHttpUrl(d.url) ? (
+                    <a
+                      href={safeHttpUrl(d.url)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block truncate text-sm font-medium text-text hover:underline"
+                    >
+                      {d.name}
+                    </a>
+                  ) : (
+                    <span className="block truncate text-sm font-medium text-text">{d.name}</span>
+                  )}
+                  <span className="block truncate text-xs text-text-muted">{d.courseName}</span>
+                </span>
+                <span className="text-sm text-text-muted tabular-nums">{timeLabel(new Date(d.dueAt))}</span>
+              </StaggerItem>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function HomeSkeleton() {
+  return (
+    <div data-home-loading className="flex flex-col gap-4">
+      <p className="text-sm text-text-muted" role="status">
+        Buscando seus dados no Moodle…
+      </p>
+      <Skeleton className="h-44 rounded-card" />
+      <Skeleton className="h-24 rounded-card" />
+      <Skeleton className="h-24 rounded-card" />
+    </div>
+  );
+}
+
+/** Início (design.md §8.5). */
+export default function HomePage() {
+  const { data: sync } = useSyncStatus();
+  const { data, isPending } = useDashboard();
+  const open = useOpenNotification();
+  // Até existir uma execução do Moodle terminada, a tela mostra o carregamento (§8.5).
+  const neverSynced = sync !== undefined && !sync.lastRun.moodle?.finishedAt;
+
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-8">
+      <header>
+        <p className="font-serif text-[44px] leading-tight text-text" data-greeting>
+          {data?.firstName ? `Olá, ${data.firstName}` : 'Olá!'}
+        </p>
+        <p className="mt-1 text-sm text-text-muted first-letter:uppercase" data-today>
+          {todayLongLabel()}
+          {data ? ` · ${data.term.label}` : ''}
+        </p>
+      </header>
+
+      {neverSynced || isPending || !data ? (
+        <HomeSkeleton />
+      ) : (
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex flex-col gap-8">
+            {data.nextDeadline ? <NextDeadlineCard d={data.nextDeadline} /> : null}
+            <section aria-labelledby="proximos" data-upcoming>
+              <h2 id="proximos" className="mb-3 text-lg font-semibold text-text">
+                Próximos 14 dias
+              </h2>
+              <Upcoming items={data.upcoming} />
+            </section>
+          </div>
+          <section aria-labelledby="novidades" data-recent>
+            <h2 id="novidades" className="mb-3 text-lg font-semibold text-text">
+              Novidades
+            </h2>
+            {data.recent.length === 0 ? (
+              <p className="text-sm text-text-muted">Nenhuma novidade por enquanto.</p>
+            ) : (
+              <ul className="flex flex-col rounded-card border border-border bg-surface p-1">
+                {data.recent.map((n, i) => (
+                  <StaggerItem key={n.id} index={i}>
+                    <NotificationItem n={n} onOpen={(x) => void open(x)} />
+                  </StaggerItem>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

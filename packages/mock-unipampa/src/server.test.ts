@@ -61,20 +61,57 @@ describe('mock Moodle', () => {
     expect(res.text()).not.toContain('"sesskey"');
   });
 
-  it('AJAX responde cursos (lista vazia) e servicenotavailable para o resto', async () => {
+  type AjaxData = { courses: unknown[]; events: unknown[]; notifications: unknown[]; instances: unknown[] } & string;
+  it('AJAX responde as funções da Fase 1 e servicenotavailable para o resto', async () => {
     const dash = await moodleLogin('0000000000', 'senha-teste');
     const sesskey = /"sesskey":"([^"]+)"/.exec(dash.text())?.[1] ?? '';
-    const call = (methodname: string) =>
-      http.send({
-        method: 'POST',
-        url: `${mock.url}/moodle/lib/ajax/service.php?sesskey=${sesskey}&info=${methodname}`,
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify([{ index: 0, methodname, args: {} }]),
-      });
-    const courses = JSON.parse((await call('core_course_get_enrolled_courses_by_timeline_classification')).text()) as unknown;
-    expect(courses).toEqual([{ error: false, data: { courses: [], nextoffset: 0 } }]);
-    const other = JSON.parse((await call('core_x')).text()) as { exception: { errorcode: string } }[];
-    expect(other[0]?.exception.errorcode).toBe('servicenotavailable');
+    const call = async (methodname: string, args: Record<string, unknown> = {}) =>
+      (JSON.parse(
+        (
+          await http.send({
+            method: 'POST',
+            url: `${mock.url}/moodle/lib/ajax/service.php?sesskey=${sesskey}&info=${methodname}`,
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify([{ index: 0, methodname, args }]),
+          })
+        ).text(),
+      ) as { error: boolean; data: AjaxData; exception?: { errorcode: string } }[])[0]!;
+    expect((await call('core_course_get_enrolled_courses_by_timeline_classification')).data.courses).toHaveLength(10);
+    expect((await call('core_calendar_get_action_events_by_timesort', { limitnum: 2 })).data.events).toHaveLength(2);
+    expect((await call('core_calendar_get_action_events_by_timesort', { timesortfrom: 4102444800 })).data.events).toHaveLength(0);
+    expect((await call('message_popup_get_popup_notifications', { useridto: 2 })).data.notifications).toHaveLength(2);
+    const st = await call('core_courseformat_get_state', { courseid: 102 });
+    expect(typeof st.data).toBe('string');
+    expect((JSON.parse(st.data) as { cm: unknown[] }).cm).toHaveLength(3);
+    expect((await call('core_courseformat_get_state', { courseid: 999 })).exception?.errorcode).toBe('invalidrecord');
+    expect((await call('core_course_get_updates_since', { courseid: 101, since: 0 })).data.instances).toEqual([]);
+    expect((await call('core_x')).exception?.errorcode).toBe('servicenotavailable');
+
+    await scenario('new-activity');
+    const st2 = JSON.parse((await call('core_courseformat_get_state', { courseid: 102 })).data) as { cm: { id: string }[] };
+    expect(st2.cm.map((c) => c.id)).toContain('5029');
+    await scenario('feedback');
+    expect((await call('core_course_get_updates_since', { courseid: 101, since: 0 })).data.instances).toHaveLength(1);
+  });
+
+  it('página de tarefa: 200 para assign conhecido, 404 para o resto, login sem sessão', async () => {
+    const anon = await http.send({ method: 'GET', url: `${mock.url}/moodle/mod/assign/view.php?id=5012` });
+    expect(new URL(anon.url).pathname).toBe('/moodle/login/index.php');
+    await moodleLogin('0000000000', 'senha-teste');
+    const ok = await http.send({ method: 'GET', url: `${mock.url}/moodle/mod/assign/view.php?id=5012` });
+    expect(ok.status).toBe(200);
+    expect(ok.text()).toContain('submissionstatustable');
+    expect((await http.send({ method: 'GET', url: `${mock.url}/moodle/mod/assign/view.php?id=5001` })).status).toBe(404);
+  });
+
+  it('cenário slow atrasa as respostas, mas não as rotas de controle', async () => {
+    await scenario('slow');
+    let t = Date.now();
+    await http.send({ method: 'GET', url: `${mock.url}/__state` });
+    expect(Date.now() - t).toBeLessThan(1000);
+    t = Date.now();
+    await http.send({ method: 'GET', url: `${mock.url}/moodle/login/index.php` });
+    expect(Date.now() - t).toBeGreaterThanOrEqual(1400);
   });
 
   it('invalid-credentials invalida a sessão aberta e recusa novos logins', async () => {

@@ -282,6 +282,15 @@ describe('parseAssignView', () => {
     expect((await parseAssignView(page('<div><strong>Vencimento:</strong>  </div>'))).dueText).toBeNull();
   });
 
+  it('linha de data vazia na tabela também cai no activity-dates; strong dentro da data é preservado', async () => {
+    const v = await parseAssignView(
+      '<div class="submissionstatustable"><table><tr><th>Status de envio</th><td>Rascunho</td></tr><tr><th>Data de entrega</th><td> </td></tr></table></div>' +
+        '<div data-region="activity-dates"><div><strong>Vencimento:</strong> <strong>sexta-feira</strong>, 4 dez. 2026</div></div>',
+    );
+    expect(v.dueText).toBe('sexta-feira, 4 dez. 2026');
+    expect(v.matchedLabels.filter((l) => l === 'dueText')).toHaveLength(1);
+  });
+
   it('a linha da tabela vence o activity-dates', async () => {
     const html = assignViewHtml(createState(), 5012)!.replace('</body>', '<div data-region="activity-dates"><div><strong>Vencimento:</strong> outra data</div></div></body>');
     expect((await parseAssignView(html)).dueText).toBe('segunda-feira, 7 set. 2026, 23:59');

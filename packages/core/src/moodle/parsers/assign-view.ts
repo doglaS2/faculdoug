@@ -56,25 +56,28 @@ export async function parseAssignView(html: string): Promise<AssignView> {
   match(statusRows, STATUS_FIELDS);
   match(rows($, '.feedback tr'), FEEDBACK_FIELDS);
 
-  // Moodle real: a data de entrega fica em activity-dates, não na tabela de status (§6.5).
-  let dueFromDates: string | null = null;
-  if (!found.has('dueText')) {
-    for (const div of $('[data-region="activity-dates"] > div').toArray()) {
-      const strong = $(div).children('strong').first();
-      const label = normalizeName(strong.text());
-      if (label !== 'VENCIMENTO' && label !== 'DUE') continue;
-      const text = collapse($(div).clone().children('strong').remove().end().text());
-      dueFromDates = text === '' ? null : text;
-      break;
-    }
-  }
-
   const text = (field: AssignField): string | null => {
     const el = found.get(field);
     if (!el) return null;
     const t = collapse(el.text());
     return t === '' ? null : t;
   };
+
+  // Moodle real: a data de entrega fica em activity-dates, não na tabela de status (§6.5).
+  let dueFromDates: string | null = null;
+  if (text('dueText') === null) {
+    for (const div of $('[data-region="activity-dates"] > div').toArray()) {
+      const strong = $(div).children('strong').first();
+      const label = normalizeName(strong.text());
+      if (label !== 'VENCIMENTO' && label !== 'DUE') continue;
+      const copy = $(div).clone();
+      copy.children('strong').first().remove();
+      const text = collapse(copy.text());
+      dueFromDates = text === '' ? null : text;
+      break;
+    }
+  }
+
   const filesEl = found.get('files');
   const files = filesEl
     ? filesEl

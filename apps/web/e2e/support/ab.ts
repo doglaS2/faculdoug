@@ -160,14 +160,19 @@ function phaseDir(): string {
   return join(REPO_ROOT, 'docs', 'phase-reports', `fase-${phase}`);
 }
 
-/** Salva `docs/phase-reports/fase-<n>/<name>-{light,dark}.png`. Devolve os caminhos gravados. */
-export async function snap(name: string): Promise<string[]> {
+/**
+ * Salva `docs/phase-reports/fase-<n>/<name>-{light,dark}.png`. Devolve os caminhos gravados.
+ * `settleMs` espera animações de entrada (ex.: SplitText do login) antes de cada captura.
+ */
+export async function snap(name: string, { settleMs = 0 }: { settleMs?: number } = {}): Promise<string[]> {
   const dir = phaseDir();
   mkdirSync(dir, { recursive: true });
   const saved: string[] = [];
   for (const t of ['light', 'dark'] as const) {
     await theme(t);
     await reload();
+    await evalJs('document.fonts.ready.then(() => true)');
+    if (settleMs > 0) await sleep(settleMs);
     const file = join(dir, `${name}-${t}.png`);
     await ab(['screenshot', await toBrowserPath(file)]);
     saved.push(file);

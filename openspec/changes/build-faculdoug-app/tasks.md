@@ -391,6 +391,14 @@
   - `guri.hours.groups`;
   - `links.auto`, `links.pending`.
 
+- [ ] F2.7 Ajustes vindos da auditoria (emenda de design.md §6.11, §6.12 e §7.4): rodar de novo o conteúdo do Moodle quando o GURI muda o termo na mesma execução; `{freq}` com vírgula; ordem cronológica de Inverno em `past`.
+  - Covers: `guri-integration :: Current Term From GURI`, `moodle-integration :: Course Contents`, `in-app-notifications :: Deterministic Notification Rules`, `academic-dashboard :: Courses Split By Term`
+  - Touch: design.md §6.11, §6.12, §7.4
+  - Verify:
+    - `engine.test.ts`: banco novo, relógio em 2027-03 e GURI em 2026/2. As cadeiras de 2026/2 têm conteúdo já na 1ª execução, sem `new_activity`.
+    - `courses.test.ts`: `past` com 2025/2, Inverno de 2025 e 2025/1, nessa ordem.
+    - `courses.spec.ts` passa com o relógio em 2027.
+
 ### Gate da Fase 2
 
 - [x] F2.G1 Gate verde. Relatório escrito.

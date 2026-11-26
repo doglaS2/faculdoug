@@ -474,6 +474,7 @@ CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL CHE
 5. **Horas:** lê `aproveitamento` e substitui `hour_groups` e `hour_requests`.
 6. **Vínculos:** roda §6.9.
 7. Grava `meta.last_guri_sync_at`.
+8. **Termo novo:** se o termo atual depois do passo 2 for diferente do termo que o Moodle usou nesta execução, e o Moodle tiver rodado nela sem erro, o servidor roda de novo os passos 6 e 8 do Moodle só para as cadeiras do novo termo. O conteúdo inédito dessas cadeiras não gera `new_activity`, porque `contents_synced_at` delas ainda é nulo. Não há login extra no GURI.
 
 **Erros de autenticação, por fonte:** o servidor mantém `authProblem = { moodle: AuthCode | null, guri: AuthCode | null }`, com `AuthCode = 'invalid_credentials' | 'captcha_required'`. O valor fica persistido em `meta.auth_problem_moodle` e `meta.auth_problem_guri` e é carregado ao iniciar, para que reiniciar o servidor (inclusive pelo autostart) não provoque nova tentativa de login. Quando uma fonte devolve um desses códigos:
 - grava o código **só naquela fonte**;
@@ -506,6 +507,8 @@ O objetivo é não provocar bloqueio nem captcha repetido.
 | `sync_error` (senha inválida) | `Não consegui entrar no {Moodle|GURI}` | `Entre de novo com sua senha para voltar a sincronizar.` |
 | `sync_error` (captcha do GURI) | `GURI pediu captcha` | `Entre uma vez em guri.unipampa.edu.br pelo navegador e clique em Tentar de novo.` |
 | `sync_error` (WhatsApp, Fase 6; dedupe `wa:disc:<yyyy-mm-dd>`) | `WhatsApp desconectado` | `Reconecte em Configurações → WhatsApp.` |
+
+`{freq}` usa vírgula decimal e 1 casa (`86,4`). A API devolve o número (`86.4`).
 
 Tradução de `modname`:
 
@@ -598,7 +601,7 @@ interface WhatsAppState { state: 'disconnected' | 'qr' | 'connecting' | 'connect
 | `POST /api/sync/resume` | `{source: 'guri'}` | 202 `{started:true}`. Existe só para o GURI (captcha): limpa a pausa do GURI e dispara uma execução só dele. A pausa do Moodle termina apenas com `POST /api/session` |
 | `POST /api/sync` | — | 202 `{started:true}` · 409 `{error:'already_running'}` · 429 `{error:'too_soon'}` (menos de `FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS` desde a última execução manual) |
 | `GET /api/dashboard` | — | `{firstName: string\|null, term: Term, nextDeadline: Deadline\|null, upcoming: Deadline[], attendance: AttendanceSummary[], recent: Notification[], pinnedNotes: Note[]}` |
-| `GET /api/courses?scope=current\|past` | — | `CourseCard[]`. Em `past`, a ordem é termo decrescente, com termo `null` por último |
+| `GET /api/courses?scope=current\|past` | — | `CourseCard[]`. Em `past`, a ordem é termo decrescente em ordem cronológica: no mesmo ano, 2º semestre, Inverno e 1º semestre. Termo `null` fica por último |
 | `GET /api/courses/:id` | — | `{course: CourseCard, sections: {id, title, activities: Activity[]}[], assignments: AssignmentStatus[], attendance: {summary: AttendanceSummary, records: {date, modalidade, tipo, conteudo, status}[]}\|null, notes: Note[]}` |
 | `GET /api/calendar?month=YYYY-MM` | — | `{days: {date: 'YYYY-MM-DD', deadlines: Deadline[], notes: Note[]}[]}`, um item por dia do mês |
 | `GET /api/notifications?unread=0\|1` | — | `Notification[]` (máx. 200, mais novas primeiro) |

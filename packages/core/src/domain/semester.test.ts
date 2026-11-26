@@ -86,6 +86,14 @@ describe('displayCourseName', () => {
     expect(displayCourseName('447001-ESTRUTURAS DE DADOS II', '447001-ESTRUTURAS DE DADOS II')).toBe('Estruturas de Dados II');
     expect(displayCourseName('RP VI 2026.2', 'RP VI 2026.2')).toBe('Rp VI 2026.2');
   });
+  it('ao, aos, na, no, nas e nos ficam minúsculos (F1.11)', () => {
+    expect(displayCourseName('INTRODUCAO AO PROCESSAMENTO DE IMAGENS DIGITAIS', '')).toBe('Introducao ao Processamento de Imagens Digitais');
+    expect(displayCourseName('TOPICOS NA ENGENHARIA NOS DADOS NAS REDES NO SOLO AOS POUCOS', '')).toBe(
+      'Topicos na Engenharia nos Dados nas Redes no Solo aos Poucos',
+    );
+    expect(displayCourseName('AO VIVO', '')).toBe('Ao Vivo');
+  });
+
   it('conectivo na primeira palavra fica maiúsculo', () => {
     expect(displayCourseName('DA TERRA E DO MAR', '')).toBe('Da Terra e do Mar');
   });

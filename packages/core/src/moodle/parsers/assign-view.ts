@@ -56,6 +56,19 @@ export async function parseAssignView(html: string): Promise<AssignView> {
   match(statusRows, STATUS_FIELDS);
   match(rows($, '.feedback tr'), FEEDBACK_FIELDS);
 
+  // Moodle real: a data de entrega fica em activity-dates, não na tabela de status (§6.5).
+  let dueFromDates: string | null = null;
+  if (!found.has('dueText')) {
+    for (const div of $('[data-region="activity-dates"] > div').toArray()) {
+      const strong = $(div).children('strong').first();
+      const label = normalizeName(strong.text());
+      if (label !== 'VENCIMENTO' && label !== 'DUE') continue;
+      const text = collapse($(div).clone().children('strong').remove().end().text());
+      dueFromDates = text === '' ? null : text;
+      break;
+    }
+  }
+
   const text = (field: AssignField): string | null => {
     const el = found.get(field);
     if (!el) return null;
@@ -78,13 +91,13 @@ export async function parseAssignView(html: string): Promise<AssignView> {
   return {
     submissionStatus,
     gradingStatus: text('gradingStatus'),
-    dueText: text('dueText'),
+    dueText: dueFromDates ?? text('dueText'),
     timeRemainingText: text('timeRemainingText'),
     files,
     grade,
     feedbackText,
     submitted: normStatus.includes('ENVIADO PARA AVALIACAO') || normStatus.includes('SUBMITTED FOR GRADING'),
     feedbackHash: grade === null && feedbackText === null ? null : await sha256Hex(`${grade ?? ''}\n${feedbackText ?? ''}`),
-    matchedLabels: ORDER.filter((f) => found.has(f)),
+    matchedLabels: ORDER.filter((f) => found.has(f) || (f === 'dueText' && dueFromDates !== null)),
   };
 }

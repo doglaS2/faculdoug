@@ -12,6 +12,16 @@ export function cmidFromUrl(url: string): number | null {
   }
 }
 
+const NAME_SUFFIX = ' está marcado(a) para esta data';
+
+/** `activityname` quando presente e não vazio; senão `name` sem o sufixo que o Moodle real acrescenta. */
+function eventName(e: Record<string, unknown>): string {
+  const activity = str(e.activityname);
+  if (activity !== '') return activity;
+  const name = str(e.name);
+  return name.endsWith(NAME_SUFFIX) ? name.slice(0, -NAME_SUFFIX.length) : name;
+}
+
 /** `core_calendar_get_action_events_by_timesort` → prazos. */
 export function parseActionEvents(json: unknown): ActionEvent[] {
   return listAt(json, 'events', 'action_events').map((e) => {
@@ -21,7 +31,7 @@ export function parseActionEvents(json: unknown): ActionEvent[] {
       eventId: num(e.id, 'action_events'),
       courseId: num(isObj(e.course) ? e.course.id : undefined, 'action_events'),
       instance: optNum(e.instance),
-      name: str(e.name),
+      name: eventName(e),
       modname: str(e.modulename),
       eventType: str(e.eventtype),
       dueAt: num(e.timesort, 'action_events'),

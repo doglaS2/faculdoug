@@ -264,5 +264,8 @@ export function assignViewHtml(state: MockState, cmid: number): string | null {
   });
 }
 
+/** Fixture com a data em `activity-dates` e sem linha de data na tabela (como no Moodle real). */
+export const ASSIGN_VIEW_DATES_FIXTURE = fileURLToPath(new URL('../fixtures/moodle/assign-view-dates.html', import.meta.url));
+
 /** Fixture com rótulos em inglês, só para o teste do parser. */
 export const ASSIGN_VIEW_EN_FIXTURE = fileURLToPath(new URL('../fixtures/moodle/assign-view-en.html', import.meta.url));

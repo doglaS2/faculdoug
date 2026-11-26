@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   actionEventsData,
   assignViewHtml,
+  ASSIGN_VIEW_DATES_FIXTURE,
   ASSIGN_VIEW_EN_FIXTURE,
   courseStateData,
   coursesData,
@@ -83,6 +84,22 @@ describe('parseActionEvents', () => {
     expect(a!.actionable).toBe(false);
     expect(a!.courseId).toBe(7);
   });
+  it('name vem de activityname; sem ele, de name sem o sufixo do Moodle real (F1.11)', () => {
+    const base = { id: 1, modulename: 'assign', instance: 3, eventtype: 'due', timesort: 10, overdue: false, course: { id: 7 }, url: 'x' };
+    const [withActivity, emptyActivity, noActivitySuffix, noActivityPlain] = parseActionEvents({
+      events: [
+        { ...base, activityname: 'Trabalho Final', name: 'Trabalho Final está marcado(a) para esta data' },
+        { ...base, activityname: '', name: 'Lista 2 está marcado(a) para esta data' },
+        { ...base, name: 'Relatório está marcado(a) para esta data' },
+        { ...base, name: 'Prova parcial' },
+      ],
+    });
+    expect(withActivity!.name).toBe('Trabalho Final');
+    expect(emptyActivity!.name).toBe('Lista 2');
+    expect(noActivitySuffix!.name).toBe('Relatório');
+    expect(noActivityPlain!.name).toBe('Prova parcial');
+  });
+
   it('estrutura inesperada lança ParseError', () => {
     expect(() => parseActionEvents({ nada: 1 })).toThrow(ParseError);
   });
@@ -246,6 +263,28 @@ describe('parseAssignView', () => {
     expect(v.grade).toBeNull();
     expect(v.feedbackText).toBeNull();
     expect(v.matchedLabels).toEqual(['submissionStatus']);
+  });
+
+  it('sem data na tabela, dueText vem de activity-dates "Vencimento:" (F1.11)', async () => {
+    const v = await parseAssignView(readFileSync(ASSIGN_VIEW_DATES_FIXTURE, 'utf8'));
+    expect(v.dueText).toBe('sexta-feira, 4 dez. 2026, 23:59');
+    expect(v.matchedLabels).toEqual(['submissionStatus', 'gradingStatus', 'dueText', 'timeRemainingText']);
+    expect(v.matchedLabels.filter((l) => l === 'dueText')).toHaveLength(1);
+  });
+
+  it('activity-dates: "Due:" em inglês vale; "Aberto:" sozinho e texto vazio não', async () => {
+    const page = (dates: string) =>
+      `<div class="submissionstatustable"><table><tr><th>Submission status</th><td>Draft</td></tr></table></div><div data-region="activity-dates">${dates}</div>`;
+    expect((await parseAssignView(page('<div><strong>Opened:</strong> Monday</div><div><strong>Due:</strong>  Friday,  4 Dec </div>'))).dueText).toBe('Friday, 4 Dec');
+    const onlyOpen = await parseAssignView(page('<div><strong>Aberto:</strong> segunda</div>'));
+    expect(onlyOpen.dueText).toBeNull();
+    expect(onlyOpen.matchedLabels).not.toContain('dueText');
+    expect((await parseAssignView(page('<div><strong>Vencimento:</strong>  </div>'))).dueText).toBeNull();
+  });
+
+  it('a linha da tabela vence o activity-dates', async () => {
+    const html = assignViewHtml(createState(), 5012)!.replace('</body>', '<div data-region="activity-dates"><div><strong>Vencimento:</strong> outra data</div></div></body>');
+    expect((await parseAssignView(html)).dueText).toBe('segunda-feira, 7 set. 2026, 23:59');
   });
 
   it('página sem a tabela de status lança ParseError(assign_view)', async () => {

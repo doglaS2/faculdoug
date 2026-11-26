@@ -1,7 +1,7 @@
 // Normalização e exibição de nomes de cadeira (design.md §6.2).
 
 const CODE_PREFIX = /^\s*[A-Z]{0,3}\d{3,}\s*-\s*/i;
-const SMALL_WORDS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o', 'para', 'com']);
+const SMALL_WORDS = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'a', 'o', 'ao', 'aos', 'na', 'no', 'nas', 'nos', 'para', 'com']);
 const ROMAN = new Set(['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']);
 
 /** Chave de comparação: sem prefixo de código, sem acento, maiúsculas, só letras/dígitos e espaços. */

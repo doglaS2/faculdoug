@@ -65,9 +65,16 @@ export function createFetchHttpClient({ userAgent, timeoutMs = 20000 }: FetchHtt
       if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) {
         method = 'GET';
         body = undefined;
-        headers = Object.fromEntries(Object.entries(headers).filter(([k]) => k.toLowerCase() !== 'content-type'));
+        headers = Object.fromEntries(
+          Object.entries(headers).filter(([k]) => k.toLowerCase() !== 'content-type'),
+        );
       }
-      url = new URL(location, url).toString();
+      const next = new URL(location, url);
+      if ((res.status === 307 || res.status === 308) && next.origin !== new URL(url).origin) {
+        // 307/308 manteriam método e corpo: nunca reenviar para outra origem.
+        throw new HttpTransportError('unexpected_redirect', `${res.status} para outra origem`);
+      }
+      url = next.toString();
     }
   }
 
@@ -77,7 +84,12 @@ export function createFetchHttpClient({ userAgent, timeoutMs = 20000 }: FetchHtt
         return await once(req);
       } catch (err) {
         const first = toTransportError(err);
-        if (req.method !== 'GET' || first.kind === 'too_many_redirects') throw first;
+        if (
+          req.method !== 'GET' ||
+          first.kind === 'too_many_redirects' ||
+          first.kind === 'unexpected_redirect'
+        )
+          throw first;
         try {
           return await once(req);
         } catch (err2) {

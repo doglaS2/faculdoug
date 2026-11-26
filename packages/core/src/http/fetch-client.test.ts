@@ -94,6 +94,30 @@ describe('createFetchHttpClient', () => {
     expect(srv.hits[3]).toMatchObject({ method: 'POST', body: 'x' });
   });
 
+  it('307/308 para outra origem lança unexpected_redirect sem reenviar método nem corpo', async () => {
+    const other = await startTestServer((req, res) => res.end('outra origem'));
+    try {
+      srv = await startTestServer((req, res) => {
+        const status = req.url === '/p307' ? 307 : 308;
+        res.writeHead(status, { location: `${other.base}/destino` });
+        res.end();
+      });
+      const client = createFetchHttpClient({ userAgent: ua });
+      const post = await client
+        .send({ method: 'POST', url: `${srv.base}/p307`, body: 'segredo=1' })
+        .catch((e: unknown) => e);
+      expect(post).toBeInstanceOf(HttpTransportError);
+      expect((post as HttpTransportError).kind).toBe('unexpected_redirect');
+      const get = await client.send({ method: 'GET', url: `${srv.base}/g308` }).catch((e: unknown) => e);
+      expect((get as HttpTransportError).kind).toBe('unexpected_redirect');
+      // nada chegou à outra origem, e o GET não foi repetido
+      expect(other.hits).toHaveLength(0);
+      expect(srv.hits.map((h) => h.url)).toEqual(['/p307', '/g308']);
+    } finally {
+      await other.close();
+    }
+  });
+
   it('segue no máximo 10 redirects', async () => {
     srv = await startTestServer((req, res) => {
       const n = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('n') ?? '0');

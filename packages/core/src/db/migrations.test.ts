@@ -83,6 +83,21 @@ describe('fila do adaptador', () => {
     db.close();
   });
 
+  it('closeQueued fecha pela fila: espera a transação em curso e só então fecha', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db);
+    const log: string[] = [];
+    const tx = db.transaction(async (t) => {
+      await t.run("INSERT INTO meta (key, value) VALUES ('k', 'v')");
+      await new Promise((r) => setTimeout(r, 50));
+      log.push('tx:commit');
+    });
+    const closing = db.closeQueued().then(() => log.push('closed'));
+    await Promise.all([tx, closing]);
+    expect(log).toEqual(['tx:commit', 'closed']);
+    await expect(db.get('SELECT 1')).rejects.toThrow();
+  });
+
   it('libera o lock depois de rollback', async () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db);

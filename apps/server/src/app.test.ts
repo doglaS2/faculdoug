@@ -231,10 +231,10 @@ describe('sessão', () => {
     const order: string[] = [];
     const filesPresent = () => DB_FILES.filter((f) => existsSync(join(dataDir, f))).join(',') || 'nenhum';
     const oldDb = ctx.db;
-    const close = oldDb.close.bind(oldDb);
-    oldDb.close = () => {
+    const closeQueued = oldDb.closeQueued.bind(oldDb);
+    oldDb.closeQueued = () => {
       order.push('close');
-      close();
+      return closeQueued();
     };
     const clearCred = ctx.credentials.clear.bind(ctx.credentials);
     ctx.credentials.clear = () => {
@@ -459,6 +459,27 @@ describe('chaveiro', () => {
     expect(ctx.credentials.keyring).toBe('unavailable');
     expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
     expect(stored).toBeNull();
+  });
+
+  it('leitura ok, gravação cai para memory e exclusão falha: DELETE não responde 204', async () => {
+    ctx.db.close();
+    await build(
+      { credentials: 'keyring' },
+      entry({
+        getPassword: () => null,
+        setPassword: () => {
+          throw new Error('gravação negada');
+        },
+        deletePassword: () => {
+          throw new Error('exclusão negada');
+        },
+      }),
+    );
+    expect((await login()).status).toBe(200);
+    expect(ctx.credentials.keyring).toBe('unavailable');
+    const res = await req('/api/session', { method: 'DELETE', headers: MUT });
+    expect(res.status).not.toBe(204);
+    expect(res.status).toBe(500);
   });
 
   it('chaveiro inteiramente indisponível não trava o DELETE', async () => {

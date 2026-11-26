@@ -38,9 +38,13 @@ export function createLock(): <T>(fn: () => Promise<T>) => Promise<T> {
  * Monta um `DbAdapter` serializado a partir de primitivas que executam direto.
  * `exec` roda BEGIN, COMMIT e ROLLBACK na conexão.
  */
-export function createSerializedAdapter(direct: DbTx & { exec(sql: string): Promise<void> }): DbAdapter {
+export function createSerializedAdapter(
+  direct: DbTx & { exec(sql: string): Promise<void> },
+): DbAdapter & { exclusive: <T>(fn: () => Promise<T>) => Promise<T> } {
   const lock = createLock();
   return {
+    /** Roda `fn` na vez da fila, depois de tudo que já estava enfileirado (ex.: fechar a conexão). */
+    exclusive: (fn) => lock(fn),
     all: (sql, params) => lock(() => direct.all(sql, params)),
     get: (sql, params) => lock(() => direct.get(sql, params)),
     run: (sql, params) => lock(() => direct.run(sql, params)),

@@ -26,6 +26,8 @@ export class CredentialStore {
   private keyringOk: boolean;
   private readonly configured: 'keyring' | 'memory';
   private readonly factory: EntryFactory;
+  /** A leitura inicial do chaveiro funcionou: o chaveiro existe e pode guardar uma credencial. */
+  private readOk = false;
 
   constructor(mode: 'keyring' | 'memory', factory: EntryFactory = defaultEntryFactory) {
     this.configured = mode;
@@ -37,6 +39,7 @@ export class CredentialStore {
         this.entry = factory();
         const raw = this.entry.getPassword();
         if (raw) this.memory = parseCredential(raw);
+        this.readOk = true;
       } catch {
         this.fallBack();
       }
@@ -66,23 +69,23 @@ export class CredentialStore {
   }
 
   /**
-   * Apaga da memória e do chaveiro. Entrada inexistente devolve `false` (não é erro). Uma falha
-   * real do chaveiro é relançada, para "Sair e apagar dados" nunca responder sucesso com a
-   * credencial ainda guardada. Mesmo depois de cair para `memory`, tenta apagar o que foi gravado.
+   * Apaga da memória e do chaveiro. Entrada inexistente devolve `false` (não é erro).
+   * Uma falha real ao apagar é relançada sempre que o chaveiro já respondeu (leitura inicial ok),
+   * inclusive depois de `save()` cair para `memory`: "Sair e apagar dados" nunca responde sucesso
+   * com a credencial viva. Só quando a leitura inicial falhou (chaveiro nunca disponível, como no
+   * Linux sem Secret Service) o erro é ignorado, para não travar o logout.
    */
   clear(): void {
     this.memory = null;
     if (this.configured !== 'keyring') return;
-    if (this.keyringOk && this.entry) {
-      this.entry.deletePassword();
+    if (this.readOk) {
+      (this.entry ?? this.factory()).deletePassword();
       return;
     }
-    // Chaveiro caiu para `memory`: tenta apagar o que possa ter sido gravado antes da falha.
-    // Chaveiro inteiramente indisponível (Linux sem Secret Service) não pode travar o logout.
     try {
       this.factory().deletePassword();
     } catch {
-      // indisponível: no próximo início a leitura também falha, e nada é carregado
+      // chaveiro nunca disponível: no próximo início a leitura também falha, e nada é carregado
     }
   }
 

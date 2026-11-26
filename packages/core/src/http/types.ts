@@ -22,7 +22,7 @@ export interface HttpClient {
 /** Erro de transporte (rede ou timeout). Erros HTTP (4xx/5xx) não lançam: chegam como resposta. */
 export class HttpTransportError extends Error {
   constructor(
-    readonly kind: 'network' | 'timeout' | 'too_many_redirects',
+    readonly kind: 'network' | 'timeout' | 'too_many_redirects' | 'unexpected_redirect',
     message: string,
     options?: { cause?: unknown },
   ) {

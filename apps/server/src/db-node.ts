@@ -3,6 +3,8 @@ import { createSerializedAdapter, type DbAdapter } from '@faculdoug/core';
 
 export interface NodeDb extends DbAdapter {
   close(): void;
+  /** Fecha pela fila do adaptador: espera as operações já enfileiradas terminarem. */
+  closeQueued(): Promise<void>;
 }
 
 /** Abre o SQLite com better-sqlite3 (`:memory:` para testes) e devolve um `DbAdapter` serializado. */
@@ -24,5 +26,14 @@ export function openNodeDb(path: string): NodeDb {
     },
   });
 
-  return { ...adapter, close: () => db.close() };
+  const { exclusive, ...rest } = adapter;
+  return {
+    ...rest,
+    close: () => db.close(),
+    closeQueued: () =>
+      exclusive(() => {
+        db.close();
+        return Promise.resolve();
+      }),
+  };
 }

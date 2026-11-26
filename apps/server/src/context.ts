@@ -95,7 +95,7 @@ export function wipeData(ctx: AppContext): Promise<void> {
     let closed = false;
     let credentialError: Error | null = null;
     try {
-      ctx.db.close();
+      await ctx.db.closeQueued();
       closed = true;
       deleteDbFiles(ctx.config.dataDir);
       try {

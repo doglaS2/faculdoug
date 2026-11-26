@@ -138,6 +138,29 @@ Rodei duas revisões com `readonly-checker` fresco, read-only.
 - tema padrão `system` com `localStorage` vazio;
 - ausência da flutuação dos cards com movimento reduzido.
 
+## Correções da auditoria
+
+A auditoria re-rodou os gates (verdes) e o checker independente deu PASS. Antes do merge, o auditor pediu duas correções e uma opcional. Fiz as três, cada uma com teste:
+
+1. **`apps/server/src/credentials.ts`, `clear()`:** o erro de `deletePassword()` só é ignorado quando a leitura inicial do chaveiro falhou, ou seja, quando o chaveiro nunca esteve disponível. Se a leitura funcionou e depois `save()` caiu para `memory`, a falha na exclusão é relançada, e `DELETE /api/session` não responde 204 com a credencial viva.
+   - Teste novo em `app.test.ts`: leitura ok, `setPassword` lança, `deletePassword` lança, e `DELETE /api/session` responde 500 (não 204).
+   - Os testes anteriores seguem verdes: chaveiro totalmente indisponível não trava o logout, e a exclusão depois de cair para `memory` ainda acontece.
+2. **`packages/core/src/http/fetch-client.ts`:** um redirect 307/308 para origem diferente da atual não reenvia método nem corpo; lança `HttpTransportError` com o novo `kind` `'unexpected_redirect'`.
+   - Esse erro também não dispara a retentativa de GET.
+   - Teste novo em `fetch-client.test.ts`, com dois servidores locais: um POST 307 e um GET 308 para a outra origem lançam `unexpected_redirect`; a outra origem recebe 0 requisições, e o GET não é repetido. O 307 na mesma origem segue funcionando (teste já existente).
+3. **Opcional, `apps/server/src/context.ts`:** `wipeData` fecha o banco pela fila do adaptador, com `closeQueued()` em `db-node.ts`, que usa o novo `exclusive` de `createSerializedAdapter`. O fechamento espera as operações já enfileiradas.
+   - Teste novo em `migrations.test.ts`: com uma transação em curso, `closeQueued()` só fecha depois do commit.
+   - O teste de ordem do §7.4 passou a espiar `closeQueued()`.
+
+**Decisão de auditoria registrada:** o throttle de 400 ms por chamada a `send()`, incluindo os redirects, está conforme. Não mudei nada nele; o desvio 9 acima fica resolvido.
+
+**Gate depois das correções:** `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e && pnpm check:secrets` saiu com código 0.
+- `pnpm test`: 9 arquivos e **139 testes**, todos passaram; cobertura do core em 100% de linhas e 97,57% de branches.
+- `pnpm e2e`: 4 specs e **23 testes**, todos passaram.
+- O fingerprint continua `sha256:06037ce1…`.
+
+Para rodar o E2E, a porta 4317 precisou ficar livre. O aprovador encerrou a instância do login real do AC0.2, e a credencial segue no chaveiro.
+
 ## Critérios de aceite (F0.G2), para o auditor
 
 | AC | Situação |

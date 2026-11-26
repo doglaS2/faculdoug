@@ -233,6 +233,7 @@ function assignFixture(state: MockState, cmid: number): (AssignFixture & { name:
   if (cmid === FEEDBACK_CMID && state.moodle.feedback) {
     return { ...base, name: cm.name, gradingStatus: 'Avaliado', grade: FEEDBACK_GRADE, feedback: FEEDBACK_TEXT };
   }
+  if (state.moodle.submittedCms.has(cmid)) return { ...base, name: cm.name, submissionStatus: 'Enviado para avaliação' };
   return { ...base, name: cm.name };
 }
 

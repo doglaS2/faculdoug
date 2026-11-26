@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
-import { getMeta, setMeta } from '@faculdoug/core';
+import { getMeta, MIGRATIONS, setMeta } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { createApp } from './app';
@@ -211,7 +211,7 @@ describe('sessão', () => {
     expect(ctx.credentials.load()).toBeNull();
     expect(ctx.db).not.toBe(before);
     expect(existsSync(join(dataDir, 'faculdoug.db'))).toBe(true);
-    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
     expect(await getMeta(ctx.db, 'first_name')).toBeNull();
     expect(await getMeta(ctx.db, 'username')).toBeNull();
     expect(ctx.authProblem).toEqual({ moodle: null, guri: null });
@@ -264,7 +264,7 @@ describe('sessão', () => {
       'clear-cookies',
       'unlock(authProblem:null,db:novo)',
     ]);
-    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
   });
 
   it('falha no chaveiro ao apagar: DELETE não responde 204, termina a limpeza, destrava e o banco segue utilizável', async () => {
@@ -280,7 +280,7 @@ describe('sessão', () => {
     expect(unlocked).toEqual([true]);
     expect(ctx.moodle.currentSession).toBeNull();
     expect(ctx.authProblem).toEqual({ moodle: null, guri: null });
-    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
     expect((await req('/api/session', { headers: API })).status).toBe(200);
   });
 
@@ -291,7 +291,7 @@ describe('sessão', () => {
       req('/api/session', { method: 'DELETE', headers: MUT }),
     ]);
     expect([a.status, b.status]).toEqual([204, 204]);
-    expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
+    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
   });
 
   it('POST com matrícula diferente da gravada apaga os dados anteriores antes de gravar', async () => {

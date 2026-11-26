@@ -44,6 +44,8 @@ export interface MockState {
     hiddenEvents: Set<number>;
     removedCms: Set<number>;
     bulkAssigns: number;
+    /** Tarefas que aparecem como "Enviado para avaliação". */
+    submittedCms: Set<number>;
   };
   /** Contadores para os testes conferirem quantos logins foram tentados. */
   counters: { moodleLoginPosts: number; guriLoginPosts: number };
@@ -58,7 +60,7 @@ export function createState(): MockState {
     moodleExpireNextAjax: false,
     guriExpireNextPage: false,
     slow: false,
-    moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0 },
+    moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set() },
     counters: { moodleLoginPosts: 0, guriLoginPosts: 0 },
   };
 }

@@ -1,0 +1,299 @@
+// Integração: core + mock + SQLite em memória (design.md §6.11, tasks F1.4). TZ=UTC no processo.
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
+import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
+import { runMigrations } from '../db/migrations';
+import { getMeta } from '../db/repositories/meta';
+import type { NotificationRow } from '../db/repositories/notifications';
+import { createFetchHttpClient } from '../http/fetch-client';
+import type { HttpClient } from '../http/types';
+import { MoodleClient } from '../moodle/client';
+import { activitiesWithIsNew } from '../queries/activities';
+import { runSync, type RunSyncOptions } from './engine';
+import { MAX_ASSIGN_READS } from './moodle-sync';
+
+const NOW = Date.parse('2026-11-26T15:00:00Z') / 1000; // 12:00 em São Paulo, termo 2026/2
+const CRED = { username: '0000000000', password: 'senha-teste' };
+const NO_PAUSE = { moodle: null, guri: null } as const;
+
+let mock: RunningMock;
+let db: NodeDb;
+let moodle: MoodleClient;
+let requests: string[];
+
+function countingHttp(): HttpClient {
+  const inner = createFetchHttpClient({ userAgent: 'test' });
+  return {
+    send: (req) => {
+      requests.push(`${req.method} ${new URL(req.url).pathname}${new URL(req.url).search}`);
+      return inner.send(req);
+    },
+    clearCookies: () => inner.clearCookies(),
+  };
+}
+
+const scenario = (name: string) =>
+  fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name }), headers: { 'content-type': 'application/json' } });
+
+const sync = (over: Partial<RunSyncOptions> = {}) =>
+  runSync({ db, moodle, now: NOW, credentials: CRED, authProblem: { ...NO_PAUSE }, ...over });
+
+const notifications = () => db.all<NotificationRow>('SELECT * FROM notifications ORDER BY id');
+const kinds = async () => (await notifications()).map((n) => n.kind);
+const assignReads = () => requests.filter((r) => r.startsWith('GET /moodle/mod/assign/view.php')).length;
+
+beforeAll(async () => {
+  mock = await startMock({ port: 0 });
+});
+afterAll(async () => {
+  await mock.close();
+});
+beforeEach(async () => {
+  await fetch(`${mock.url}/__reset`, { method: 'POST' });
+  mock.state.clockNow = NOW * 1000;
+  requests = [];
+  db = openNodeDb(':memory:');
+  await runMigrations(db);
+  moodle = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http: countingHttp() });
+});
+afterEach(() => {
+  db.close();
+});
+
+describe('syncMoodle: primeira sincronização', () => {
+  it('roda com TZ=UTC no processo', () => {
+    expect(process.env.TZ).toBe('UTC');
+  });
+
+  it('grava cursos com termo, nome, prazos, conteúdo e status, sem enxurrada de new_activity', async () => {
+    const r = await sync();
+    expect(r.moodle).toEqual({ ran: true, errorCode: null, authCode: null });
+
+    const courses = await db.all<{ id: number; term_year: number | null; term_period: number | null }>(
+      'SELECT id, term_year, term_period FROM courses ORDER BY id',
+    );
+    expect(courses).toHaveLength(10);
+    expect(courses.find((c) => c.id === 104)).toEqual({ id: 104, term_year: 2026, term_period: 2 });
+    expect(courses.find((c) => c.id === 206)).toEqual({ id: 206, term_year: null, term_period: null });
+    expect(await getMeta(db, 'first_name')).toBe('Aluno');
+    expect(await getMeta(db, 'last_moodle_sync_at')).toBe(String(NOW));
+
+    expect((await db.all('SELECT event_id FROM deadlines')).length).toBe(3);
+    expect(await db.all('SELECT number, title FROM sections WHERE course_id = 101 ORDER BY number')).toHaveLength(3);
+    const acts = await db.all<{ modname: string }>('SELECT modname FROM activities WHERE course_id = 101');
+    expect(acts).toHaveLength(6);
+    expect(acts.some((a) => a.modname === 'label')).toBe(false);
+    // conteúdo só das 4 cadeiras atuais
+    const withContents = await db.all<{ id: number }>('SELECT id FROM courses WHERE contents_synced_at IS NOT NULL ORDER BY id');
+    expect(withContents.map((c) => c.id)).toEqual([101, 102, 103, 104]);
+
+    const status = await db.all<{ cmid: number; submitted: number; feedback_hash: string | null }>(
+      'SELECT cmid, submitted, feedback_hash FROM assignment_status ORDER BY cmid',
+    );
+    expect(status.map((s) => s.cmid)).toEqual([5011, 5012, 5013, 5021, 5031]);
+    expect(status.find((s) => s.cmid === 5012)).toMatchObject({ submitted: 1, feedback_hash: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown });
+
+    const ks = await kinds();
+    expect(ks).not.toContain('new_activity');
+    expect(ks).not.toContain('new_assignment');
+    expect(ks).not.toContain('feedback');
+  });
+
+  it('deadline_24h para o prazo de 12 h, deadline_72h para o de 48 h e nada para o de 10 dias, com os textos exatos', async () => {
+    await sync();
+    const list = await notifications();
+    const d24 = list.filter((n) => n.kind === 'deadline_24h');
+    const d72 = list.filter((n) => n.kind === 'deadline_72h');
+    expect(d24).toHaveLength(1);
+    expect(d72).toHaveLength(1);
+    // NOW + 12 h = 2026-11-27 03:00 UTC = 27/11 00:00 em São Paulo
+    expect(d24[0]).toMatchObject({
+      title: 'Vence em menos de 24 h: Trabalho de Listas Encadeadas',
+      body: 'Estruturas de Dados II · 27/11 às 00:00',
+      dedupe_key: 'd24:9001',
+      course_id: 101,
+    });
+    expect(d72[0]).toMatchObject({
+      title: 'Vence em até 3 dias: Lista de Exercícios 3',
+      body: 'Calculo Numerico · 28/11 às 12:00',
+      dedupe_key: 'd72:9002',
+    });
+    expect(list.some((n) => n.dedupe_key.endsWith(':9003'))).toBe(false);
+  });
+
+  it('importa a notificação do fórum e descarta assign_due_soon', async () => {
+    await sync();
+    await sync({ now: NOW + 60 });
+    const mn = (await notifications()).filter((n) => n.kind === 'moodle_notification');
+    expect(mn).toHaveLength(1);
+    expect(mn[0]).toMatchObject({ dedupe_key: 'mn:802', title: 'Novo tópico no fórum de Cálculo Numérico' });
+    expect(mn[0]!.body.length).toBeLessThanOrEqual(200);
+  });
+
+  it('prazo de tarefa já enviada para avaliação não gera lembrete', async () => {
+    mock.state.moodle.submittedCms.add(5011);
+    await sync();
+    const keys = (await notifications()).map((n) => n.dedupe_key);
+    expect(keys).not.toContain('d24:9001');
+    expect(keys).toContain('d72:9002');
+  });
+});
+
+describe('syncMoodle: idempotência e mudanças', () => {
+  it('segunda sincronização sem mudanças: zero notificações novas', async () => {
+    await sync();
+    const first = (await notifications()).length;
+    expect(first).toBeGreaterThan(0);
+    await sync({ now: NOW + 1800 });
+    expect((await notifications()).length).toBe(first);
+  });
+
+  it('cenário new-activity gera new_assignment com o texto exato', async () => {
+    await sync();
+    await scenario('new-activity');
+    await sync({ now: NOW + 1800 });
+    const na = (await notifications()).filter((n) => n.kind === 'new_assignment');
+    expect(na).toHaveLength(1);
+    expect(na[0]).toMatchObject({
+      title: 'Nova tarefa em Calculo Numerico: Trabalho Final',
+      body: 'Abra para ver o prazo.',
+      dedupe_key: 'cm:5029',
+      course_id: 102,
+    });
+    await sync({ now: NOW + 3600 });
+    expect((await notifications()).filter((n) => n.kind === 'new_assignment')).toHaveLength(1);
+  });
+
+  it('atividade nova que não é tarefa gera new_activity com o modname traduzido', async () => {
+    await sync();
+    await db.run('DELETE FROM activities WHERE cmid = 5022');
+    await sync({ now: NOW + 1800 });
+    const na = (await notifications()).filter((n) => n.kind === 'new_activity');
+    expect(na).toHaveLength(1);
+    expect(na[0]).toMatchObject({ title: 'Novo em Calculo Numerico: Calculadora online', body: 'Link', dedupe_key: 'cm:5022' });
+  });
+
+  it('cenário feedback gera feedback com nota', async () => {
+    await sync();
+    await scenario('feedback');
+    await sync({ now: NOW + 1800 });
+    const fb = (await notifications()).filter((n) => n.kind === 'feedback');
+    expect(fb).toHaveLength(1);
+    expect(fb[0]).toMatchObject({
+      title: 'Feedback do professor: Relatório de Laboratório',
+      body: 'Estruturas de Dados II · Nota: 9,0 / 10,0',
+      course_id: 101,
+    });
+    expect(fb[0]!.dedupe_key).toMatch(/^fb:5013:[0-9a-f]{64}$/);
+    await sync({ now: NOW + 3600 });
+    expect((await notifications()).filter((n) => n.kind === 'feedback')).toHaveLength(1);
+  });
+
+  it('prazo removido some de deadlines', async () => {
+    await sync();
+    mock.state.moodle.hiddenEvents.add(9002);
+    await sync({ now: NOW + 1800 });
+    const ids = (await db.all<{ event_id: number }>('SELECT event_id FROM deadlines ORDER BY event_id')).map((d) => d.event_id);
+    expect(ids).toEqual([9001, 9003]);
+  });
+
+  it('atividade removida do retrato é apagada, perde o status e não é lida', async () => {
+    await sync();
+    expect(await db.get('SELECT cmid FROM assignment_status WHERE cmid = 5013')).toBeDefined();
+    mock.state.moodle.removedCms.add(5013);
+    requests = [];
+    await sync({ now: NOW + 2 * 86400 }); // tudo vencido: todas as tarefas restantes seriam relidas
+    expect(await db.get('SELECT cmid FROM activities WHERE cmid = 5013')).toBeUndefined();
+    expect(await db.get('SELECT cmid FROM assignment_status WHERE cmid = 5013')).toBeUndefined();
+    expect(requests.some((r) => r.includes('view.php?id=5013'))).toBe(false);
+  });
+
+  it('isNew é falso para a primeira sincronização e verdadeiro para a atividade nova', async () => {
+    await sync();
+    expect((await activitiesWithIsNew(db, 102, NOW)).every((a) => !a.isNew)).toBe(true);
+    await scenario('new-activity');
+    await sync({ now: NOW + 3600 });
+    const acts = await activitiesWithIsNew(db, 102, NOW + 3600);
+    expect(acts.filter((a) => a.isNew).map((a) => a.cmid)).toEqual([5029]);
+    // passados 7 dias, deixa de ser nova
+    expect((await activitiesWithIsNew(db, 102, NOW + 3600 + 8 * 86400)).some((a) => a.isNew)).toBe(false);
+  });
+});
+
+describe('syncMoodle: limite de leituras de tarefa', () => {
+  it(`lê no máximo ${MAX_ASSIGN_READS} tarefas por execução (fixture com 40 assigns), priorizando os prazos`, async () => {
+    mock.state.moodle.bulkAssigns = 40;
+    await sync();
+    expect(assignReads()).toBe(MAX_ASSIGN_READS);
+    const read = (await db.all<{ cmid: number }>('SELECT cmid FROM assignment_status')).map((r) => r.cmid);
+    expect(read).toHaveLength(MAX_ASSIGN_READS);
+    expect(read).toEqual(expect.arrayContaining([5011, 5021, 5031]));
+    // a segunda execução lê as de prazo (3) e as 15 que ficaram sem linha
+    requests = [];
+    await sync({ now: NOW + 1800 });
+    expect(assignReads()).toBe(18);
+    expect(await db.all('SELECT cmid FROM assignment_status')).toHaveLength(45);
+  });
+});
+
+describe('runSync: erros e pausas', () => {
+  it('senha inválida: pausa o Moodle, grava sync_error e não tenta login enquanto pausado', async () => {
+    await scenario('invalid-credentials');
+    const r = await sync();
+    expect(r.moodle).toEqual({ ran: true, errorCode: 'invalid_credentials', authCode: 'invalid_credentials' });
+    expect(r.authProblem.moodle).toBe('invalid_credentials');
+    expect(await getMeta(db, 'auth_problem_moodle')).toBe('invalid_credentials');
+    const err = (await notifications()).filter((n) => n.kind === 'sync_error');
+    expect(err).toHaveLength(1);
+    expect(err[0]).toMatchObject({
+      title: 'Não consegui entrar no Moodle',
+      body: 'Entre de novo com sua senha para voltar a sincronizar.',
+      dedupe_key: 'err:moodle:2026-11-26',
+    });
+    const posts = mock.state.counters.moodleLoginPosts;
+    const again = await sync({ authProblem: r.authProblem });
+    expect(again.moodle.ran).toBe(false);
+    expect(mock.state.counters.moodleLoginPosts).toBe(posts);
+    const run = await db.get<{ ok: number; error_code: string }>('SELECT ok, error_code FROM sync_runs ORDER BY id DESC LIMIT 1');
+    expect(run).toEqual({ ok: 0, error_code: 'invalid_credentials' });
+  });
+
+  it('login_unexpected não pausa e entra em sync_runs', async () => {
+    await scenario('login-unexpected');
+    const r = await sync();
+    expect(r.moodle).toEqual({ ran: true, errorCode: 'login_unexpected', authCode: null });
+    expect(r.authProblem.moodle).toBeNull();
+    expect(await kinds()).not.toContain('sync_error');
+  });
+
+  it('sem rede: error_code network', async () => {
+    moodle = new MoodleClient({ baseUrl: 'http://127.0.0.1:1/moodle', http: createFetchHttpClient({ userAgent: 't', timeoutMs: 2000 }) });
+    const r = await sync();
+    expect(r.moodle.errorCode).toBe('network');
+  });
+
+  it('sessão expirada no meio: re-login uma vez e sucesso', async () => {
+    await sync();
+    await scenario('expired-session');
+    const posts = mock.state.counters.moodleLoginPosts;
+    const r = await sync({ now: NOW + 1800 });
+    expect(r.moodle.errorCode).toBeNull();
+    expect(mock.state.counters.moodleLoginPosts - posts).toBe(1);
+  });
+
+  it('abortada: para sem gravar e não fecha o sync_run', async () => {
+    const ctrl = new AbortController();
+    ctrl.abort();
+    const r = await sync({ signal: ctrl.signal });
+    expect(r.aborted).toBe(true);
+    expect(await db.all('SELECT * FROM courses')).toHaveLength(0);
+    const run = await db.get<{ finished_at: number | null }>('SELECT finished_at FROM sync_runs');
+    expect(run?.finished_at).toBeNull();
+  });
+
+  it('sources limita as fontes', async () => {
+    const r = await sync({ sources: ['guri'] });
+    expect(r.moodle.ran).toBe(false);
+    expect(await db.all('SELECT * FROM sync_runs')).toHaveLength(0);
+  });
+});

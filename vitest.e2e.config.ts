@@ -9,6 +9,6 @@ export default defineConfig({
     globals: true,
     globalSetup: 'apps/web/e2e/support/global-setup.ts',
     setupFiles: ['apps/web/e2e/support/fixture.ts'],
-    env: { FACULDOUG_PHASE: process.env.FACULDOUG_PHASE ?? '0' },
+    env: { FACULDOUG_PHASE: process.env.FACULDOUG_PHASE ?? '1' },
   },
 });

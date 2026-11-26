@@ -10,3 +10,6 @@ export * from './moodle/client';
 export * from './guri/types';
 export * from './guri/client';
 export type * from './api-types';
+export * from './domain/text';
+export * from './domain/time';
+export * from './domain/semester';

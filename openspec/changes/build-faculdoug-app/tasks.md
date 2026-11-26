@@ -108,7 +108,7 @@
     - teste de redação de log: login com a senha `senha-teste` e busca de `senha-teste` em todo o log capturado retornam 0 ocorrências;
     - teste da lógica de fallback do chaveiro com `Entry` mockado lançando erro, que leva a `keyring:'unavailable'`.
 
-- [ ] F0.7 Criar `apps/web`: base, tokens, fontes, tema, shadcn e Magic UI.
+- [x] F0.7 Criar `apps/web`: base, tokens, fontes, tema, shadcn e Magic UI.
   - Covers: `visual-system :: Dual Theme Tokens`, `:: Theme Selection Without Flash`, `:: Typography And Shape`
   - Touch: design.md §4, §8.3
   - Passos:
@@ -122,7 +122,7 @@
     - `apps/web/src/styles/tokens.test.ts`: contraste ≥ 4.5 em todos os pares de §8.3, paridade entre `tokens.css` e `tokens.ts` e contraste do texto do painel de vidro composto sobre cada cor do mesh, nos dois temas;
     - E2E `theme.spec.ts`: escolher Escuro, recarregar e conferir a classe `dark` antes do primeiro paint via `evalJs` (agent-browser) lendo `document.documentElement.classList` num script inline marcado no `index.html`, que registra a classe antes do primeiro paint em `window.__themeAtFirstPaint`.
 
-- [ ] F0.8 Criar `src/lib/api.ts`, o roteamento com guarda de sessão e o shell de §8.4 com páginas vazias de título.
+- [x] F0.8 Criar `src/lib/api.ts`, o roteamento com guarda de sessão e o shell de §8.4 com páginas vazias de título.
   - Covers: `visual-system :: Application Shell`
   - Touch: design.md §8.1, §8.2, §8.4
   - Verify: E2E `shell.spec.ts`:
@@ -131,7 +131,7 @@
     - a pill de sincronização mostra o estado vindo de `/api/sync/status` (stub de servidor definido em design.md §7.5, criado nesta task, com o texto "Ainda não sincronizado");
     - screenshots do shell nos dois temas (helper `snap`) e axe sem violações `serious` ou `critical`.
 
-- [ ] F0.9 Criar a tela de Login de §8.5, com GSAP SplitText, `MeshGradient`, os cards flutuantes e o mapeamento de erros.
+- [x] F0.9 Criar a tela de Login de §8.5, com GSAP SplitText, `MeshGradient`, os cards flutuantes e o mapeamento de erros.
   - Covers: `visual-system :: Animated Login Screen`, `:: Motion Discipline`
   - Touch: design.md §8.5 (Login), §8.3 (Movimento)
   - Verify: E2E `login.spec.ts` contra o mock:
@@ -154,7 +154,7 @@
     - o helper `snap` grava `docs/phase-reports/fase-<n>/smoke-{light,dark}.png` da página servida em `/`;
     - o helper `axe` roda nessa página sem violações `serious` ou `critical`.
 
-- [ ] F0.11 Criar `pnpm smoke:live`, no modo Fase 0.
+- [x] F0.11 Criar `pnpm smoke:live`, no modo Fase 0.
   - Touch: design.md §10
   - Passos:
     1. Ler a credencial do chaveiro. Sem credencial: imprimir "Sem credencial no chaveiro. Faça login no app primeiro." e sair com código 2.
@@ -162,7 +162,7 @@
     3. Imprimir só `moodle.login=ok|fail` e `guri.login=ok|fail`.
   - Verify: teste unitário garantindo que a função de saída só aceita chaves de uma allowlist e valores `number | boolean | 'ok' | 'fail'`.
 
-- [ ] F0.12 Escrever o README, versão Fase 0.
+- [x] F0.12 Escrever o README, versão Fase 0.
   - Conteúdo, em pt-BR:
     - o que é e o aviso de que não é oficial;
     - requisitos: Node 24 e pnpm 10;
@@ -172,7 +172,7 @@
 
 ### Gate da Fase 0
 
-- [ ] F0.G1 Gate de toda fase verde. Relatório `docs/phase-reports/fase-0.md` escrito.
+- [x] F0.G1 Gate de toda fase verde. Relatório `docs/phase-reports/fase-0.md` escrito.
 - [ ] F0.G2 Critérios de aceite (o auditor confere):
   - AC0.1 `pnpm start` abre o navegador em `http://127.0.0.1:4317`, com a tela de login nos dois temas fiel a §8.5 (screenshots).
   - AC0.2 Login real feito pelo aprovador grava a credencial no chaveiro do SO. `pnpm smoke:live` imprime `moodle.login=ok` e `guri.login=ok`.

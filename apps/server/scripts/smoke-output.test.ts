@@ -5,7 +5,7 @@ import { formatSmokeLine, SMOKE_KEYS } from './smoke-output';
 import { NO_CREDENTIAL_MESSAGE, runSmoke } from './smoke-live';
 
 describe('formatSmokeLine (allowlist do smoke:live)', () => {
-  it('allowlist da Fase 1: login, contagens, rótulos por campo e firstName', () => {
+  it('allowlist da Fase 2: login, contagens do Moodle, rótulos por campo, firstName, GURI e vínculos', () => {
     expect(SMOKE_KEYS).toEqual([
       'moodle.login',
       'guri.login',
@@ -24,6 +24,14 @@ describe('formatSmokeLine (allowlist do smoke:live)', () => {
       'moodle.assign.matchedLabels.grade',
       'moodle.assign.matchedLabels.feedbackText',
       'moodle.firstName.found',
+      'guri.term.found',
+      'guri.classes.all',
+      'guri.classes.current',
+      'guri.diary.parsed',
+      'guri.diary.count_mismatch',
+      'guri.hours.groups',
+      'links.auto',
+      'links.pending',
     ]);
     expect(formatSmokeLine('moodle.login', 'ok')).toBe('moodle.login=ok');
     for (const bad of ['moodle.username', 'moodle.firstName', 'moodle.assign.matchedLabels.x', '']) {
@@ -71,7 +79,7 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     expect(await run(null)).toEqual({ code: 2, lines: [NO_CREDENTIAL_MESSAGE] });
   });
 
-  it('credencial válida: contagens da Fase 1, só chaves da allowlist, sai com 0', async () => {
+  it('credencial válida: contagens das Fases 1 e 2, só chaves da allowlist, sai com 0', async () => {
     const { code, lines } = await run({ username: '0000000000', password: 'senha-teste' });
     expect(lines).toEqual([
       'moodle.login=ok',
@@ -91,21 +99,47 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
       'moodle.assign.matchedLabels.feedbackText=1',
       'moodle.firstName.found=true',
       'guri.login=ok',
+      'guri.term.found=true',
+      'guri.classes.all=6',
+      'guri.classes.current=4',
+      'guri.diary.parsed=4',
+      'guri.diary.count_mismatch=0',
+      'guri.hours.groups=1',
+      'links.auto=3',
+      'links.pending=1',
     ]);
     expect(code).toBe(0);
     const out = lines.join('\n');
-    for (const leak of ['ALUNO TESTE', 'Aluno', '0000000000', 'senha-teste', 'Lista 1', '<']) expect(out).not.toContain(leak);
+    for (const leak of ['ALUNO TESTE', 'Aluno', '0000000000', 'senha-teste', 'Lista 1', '<', 'AL9001', 'ACEE']) {
+      expect(out).not.toContain(leak);
+    }
   });
 
-  it('GURI recusando login não muda o código de saída da Fase 1 (só AC1.1), mas guri.login=fail é impresso', async () => {
-    await fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name: 'captcha' }), headers: { 'content-type': 'application/json' } });
-    const { code, lines } = await run({ username: '0000000000', password: 'senha-teste' });
-    expect(lines.at(-1)).toBe('guri.login=fail');
+  it('termo do GURI define as cadeiras atuais do Moodle, mesmo com o relógio em 2027', async () => {
+    const lines: string[] = [];
+    const code = await runSmoke({
+      credential: { username: '0000000000', password: 'senha-teste' },
+      moodleBaseUrl: `${mock.url}/moodle`,
+      guriBaseUrl: `${mock.url}/guri/`,
+      print: (l) => lines.push(l),
+      http: { moodle: createFetchHttpClient({ userAgent: 't' }), guri: createFetchHttpClient({ userAgent: 't' }) },
+      now: new Date('2027-03-10T12:00:00Z'),
+    });
     expect(lines).toContain('moodle.courses.current=4');
     expect(code).toBe(0);
   });
 
-  it('sem cadeira no termo atual: asserção da fase falha e sai com 1', async () => {
+  it('GURI recusando login: guri.login=fail, sem chaves do GURI, e AC2.1 falha (sai com 1)', async () => {
+    await fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name: 'captcha' }), headers: { 'content-type': 'application/json' } });
+    const { code, lines } = await run({ username: '0000000000', password: 'senha-teste' });
+    expect(lines.at(-1)).toBe('guri.login=fail');
+    expect(lines).toContain('moodle.courses.current=4');
+    expect(lines.some((l) => l.startsWith('guri.term') || l.startsWith('links.'))).toBe(false);
+    expect(code).toBe(1);
+  });
+
+  it('sem cadeira no termo atual (sem GURI e relógio em 2030): asserção da fase falha e sai com 1', async () => {
+    await fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name: 'captcha' }), headers: { 'content-type': 'application/json' } });
     const lines: string[] = [];
     const code = await runSmoke({
       credential: { username: '0000000000', password: 'senha-teste' },

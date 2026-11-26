@@ -1,8 +1,9 @@
-// `pnpm smoke:live` (modo Fase 1): só auditoria, manual. Lê a credencial do chaveiro e roda o core
+// `pnpm smoke:live` (modo Fase 2): só auditoria, manual. Lê a credencial do chaveiro e roda o core
 // contra o Moodle e o GURI reais, SOMENTE LEITURA. Imprime apenas contagens, booleanos e chaves de
 // rótulo (allowlist em smoke-output.ts). Sai com código ≠ 0 se uma asserção da fase falhar.
 import { fileURLToPath } from 'node:url';
 import {
+  autoLinks,
   firstNameFrom,
   GuriClient,
   isSameTerm,
@@ -13,9 +14,14 @@ import {
   parseCourseState,
   parseNotifications,
   parseProfileName,
+  parseCurrentTerm,
+  parseDiary,
+  parseDiaryList,
+  parseHours,
   termFromDate,
   termFromMoodle,
   type HttpClient,
+  type TermValue,
 } from '@faculdoug/core';
 import { loadConfig, userAgent } from '../src/config';
 import { CredentialStore, type Credential } from '../src/credentials';
@@ -44,10 +50,53 @@ interface MoodleCounts {
   assignWithStatus: number;
   matched: Record<(typeof ASSIGN_FIELDS)[number], number>;
   firstNameFound: boolean;
+  current: { id: number; shortname: string; fullname: string }[];
+}
+
+interface GuriCounts {
+  term: TermValue | null;
+  classesAll: number;
+  current: { planoId: number; name: string }[];
+  diaryParsed: number;
+  countMismatch: number;
+  hoursGroups: number;
+}
+
+/** Só GETs de leitura no GURI (o login é o único POST). */
+async function readGuri(guri: GuriClient, now: Date): Promise<GuriCounts> {
+  const term = parseCurrentTerm((await guri.page('/pta/painel/meusHorarios/')).html);
+  const list = parseDiaryList((await guri.page('/pta/diario/')).html);
+  const ref = term ?? termFromDate(now);
+  const current = list.filter((c) => isSameTerm(c.term, ref));
+  let diaryParsed = 0;
+  let countMismatch = 0;
+  for (const c of current) {
+    try {
+      const d = parseDiary((await guri.page(`/pta/diario/visualizar/${c.planoId}`)).html);
+      diaryParsed++;
+      if (d.warnings.includes('count_mismatch')) countMismatch++;
+    } catch {
+      // estrutura não reconhecida: não conta como lido
+    }
+  }
+  let hoursGroups = 0;
+  try {
+    hoursGroups = parseHours((await guri.page('/pta/aproveitamento')).html).groups.length;
+  } catch {
+    hoursGroups = 0;
+  }
+  return {
+    term,
+    classesAll: list.length,
+    current: current.map((c) => ({ planoId: c.planoId, name: c.name })),
+    diaryParsed,
+    countMismatch,
+    hoursGroups,
+  };
 }
 
 /** Só leituras: AJAX de consulta e GET de páginas. Nenhum POST além do login. */
-async function readMoodle(moodle: MoodleClient, now: Date): Promise<MoodleCounts> {
+async function readMoodle(moodle: MoodleClient, now: Date, term: TermValue): Promise<MoodleCounts> {
   const call = <T>(fn: () => Promise<T>) => moodle.withSession(fn);
   const courses = parseCourses(
     await call(() =>
@@ -59,7 +108,6 @@ async function readMoodle(moodle: MoodleClient, now: Date): Promise<MoodleCounts
       }),
     ),
   );
-  const term = termFromDate(now);
   const current = courses.filter((c) => isSameTerm(termFromMoodle(c), term));
   const nowSec = Math.floor(now.getTime() / 1000);
   const deadlines = parseActionEvents(
@@ -100,6 +148,7 @@ async function readMoodle(moodle: MoodleClient, now: Date): Promise<MoodleCounts
     assignWithStatus,
     matched,
     firstNameFound: full !== null && firstNameFrom(full) !== null,
+    current: current.map((c) => ({ id: c.id, shortname: c.shortname, fullname: c.fullname })),
   };
 }
 
@@ -116,6 +165,15 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
   const moodle = new MoodleClient({ baseUrl: opts.moodleBaseUrl, userAgent: userAgent(), http: opts.http?.moodle });
   const guri = new GuriClient({ baseUrl: opts.guriBaseUrl, userAgent: userAgent(), http: opts.http?.guri });
 
+  // O GURI vem primeiro: o termo atual dele define as cadeiras atuais do Moodle (Fase 2).
+  const now = opts.now ?? new Date();
+  const guriOk = await guri.login(username, password).then(
+    () => true,
+    () => false,
+  );
+  const guriCounts = guriOk ? await readGuri(guri, now).catch(() => null) : null;
+  const term = guriCounts?.term ?? termFromDate(now);
+
   const moodleOk = await moodle.login(username, password).then(
     () => true,
     () => false,
@@ -124,7 +182,7 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
 
   let counts: MoodleCounts | null = null;
   if (moodleOk) {
-    counts = await readMoodle(moodle, opts.now ?? new Date()).catch(() => null);
+    counts = await readMoodle(moodle, now, term).catch(() => null);
     if (counts) {
       emit('moodle.courses.all', counts.coursesAll);
       emit('moodle.courses.current', counts.coursesCurrent);
@@ -138,11 +196,21 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
     }
   }
 
-  const guriOk = await guri.login(username, password).then(
-    () => true,
-    () => false,
-  );
   emit('guri.login', guriOk ? 'ok' : 'fail');
+  if (guriCounts) {
+    emit('guri.term.found', guriCounts.term !== null);
+    emit('guri.classes.all', guriCounts.classesAll);
+    emit('guri.classes.current', guriCounts.current.length);
+    emit('guri.diary.parsed', guriCounts.diaryParsed);
+    emit('guri.diary.count_mismatch', guriCounts.countMismatch);
+    emit('guri.hours.groups', guriCounts.hoursGroups);
+  }
+  let linksAuto = 0;
+  if (guriCounts && counts) {
+    linksAuto = autoLinks(guriCounts.current, counts.current, []).length;
+    emit('links.auto', linksAuto);
+    emit('links.pending', guriCounts.current.length - linksAuto);
+  }
 
   const phaseOk =
     counts !== null &&
@@ -151,8 +219,14 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
     counts.contentsWithSections === counts.coursesCurrent &&
     (counts.assignRead === 0 || counts.assignWithStatus >= 1) &&
     counts.firstNameFound;
-  // Fase 1: o código de saída vem só das asserções de AC1.1; guri.login é informativo.
-  return moodleOk && phaseOk ? 0 : 1;
+  // Fase 2: AC1.1 e AC2.1.
+  const guriPhaseOk =
+    guriCounts !== null &&
+    guriCounts.term !== null &&
+    guriCounts.current.length >= 1 &&
+    guriCounts.diaryParsed === guriCounts.current.length &&
+    guriCounts.hoursGroups >= 1;
+  return moodleOk && phaseOk && guriPhaseOk ? 0 : 1;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -294,6 +294,11 @@
   - `moodle.firstName.found=true|false`.
   - Verify: teste da allowlist atualizado.
 
+- [ ] F1.11 Ajustes vindos da auditoria com dados reais (emenda de design.md §6.2, §6.4 e §6.5): palavras `ao aos na no nas nos` em minúsculas no `displayCourseName`; `name` do prazo a partir de `activityname` (ou sem o sufixo); fallback de `dueText` em `activity-dates`.
+  - Covers: `moodle-integration :: Deadline Snapshot`, `moodle-integration :: Assignment Status And Feedback`, `academic-dashboard :: Courses Split By Term`
+  - Touch: design.md §6.2, §6.4, §6.5
+  - Verify: `semester.test.ts`/`text.test.ts`: `displayCourseName` de "INTRODUCAO AO PROCESSAMENTO DE IMAGENS DIGITAIS" dá "Introducao ao Processamento de Imagens Digitais"; `parsers.test.ts`: evento com `activityname` presente, vazio e ausente (com e sem o sufixo); fixture de assign com `activity-dates` (`Aberto:`/`Vencimento:`) e sem linha de data na tabela, com `dueText` preenchido e presente em `matchedLabels`.
+
 ### Gate da Fase 1
 
 - [x] F1.G1 Gate verde. Relatório escrito.

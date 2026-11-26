@@ -180,7 +180,7 @@ Retentativa: 1 vez, só em erro de rede ou timeout e **só para GET**. POST nunc
 **`displayCourseName(shortname, fullname)`:**
 - usa o `fullname` se não estiver vazio, senão o `shortname`;
 - remove o prefixo de código;
-- converte para Title Case em pt-BR, mantendo em minúsculas as palavras `de da do das dos e em a o para com`, exceto na primeira palavra;
+- converte para Title Case em pt-BR, mantendo em minúsculas as palavras `de da do das dos e em a o ao aos na no nas nos para com`, exceto na primeira palavra;
 - mantém em maiúsculas os numerais romanos `I II III IV V VI VII VIII IX X`.
 
 **`Term`:** `{ year: number; period: 1 | 2 | 3 }`, onde 3 é o período especial de inverno. O rótulo é `"2º semestre de 2026"` (1 e 2) ou `"Inverno de 2026"` (3).
@@ -247,7 +247,7 @@ Funções puras: entrada é string ou JSON, saída é um tipo.
 **`parseCourses(json)`** retorna `{id, shortname, fullname, category, viewUrl, startdate, enddate}[]`, com `category` vindo de `coursecategory`.
 
 **`parseActionEvents(json)`:** para cada evento, retorna:
-- `eventId`, `courseId` (de `course.id`), `instance`, `name`;
+- `eventId`, `courseId` (de `course.id`), `instance`, `name` (de `activityname` quando presente e não vazio; senão de `name` sem o sufixo final ` está marcado(a) para esta data`, quando houver. No Moodle real, `name` vem com esse sufixo);
 - `modname` (de `modulename`), `eventType`, `dueAt` (de `timesort`), `overdue`;
 - `actionName`, `actionable`, `url`;
 - `cmid`: o parâmetro `id` de `url`, quando o caminho é `/mod/<x>/view.php`; senão `null`.
@@ -266,6 +266,7 @@ Funções puras: entrada é string ou JSON, saída é um tipo.
 Lê `/mod/assign/view.php?id=<cmid>` com cheerio:
 - **Linhas de status:** `.submissionstatustable tr`. Para cada linha, o rótulo é o texto do `th` (ou do primeiro `td`) normalizado com `normalizeName` aplicado ao rótulo.
 - **Feedback:** a seção `.feedback tr`, quando existir.
+- **Datas da atividade:** no Moodle real, a data de entrega não está na tabela de status. Ela fica em `[data-region="activity-dates"] > div`, onde cada `div` contém um `strong` com o rótulo (por exemplo `<strong>Vencimento:</strong>`) seguido do texto da data. Se `dueText` ficar `null` depois da tabela, o parser procura o primeiro desses `div` cujo `normalizeName(texto do strong)` seja **igual** a `VENCIMENTO` ou `DUE`. Então usa o texto do `div` sem o texto do `strong`, com espaços colapsados e trim, sem `normalizeName`, para preservar o texto da data (vazio vira `null`). Se achar texto, inclui `dueText` em `matchedLabels` uma vez só.
 
 Mapeamento por prefixo do rótulo normalizado:
 

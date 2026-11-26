@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdownText, dayLabel, groupByDay, timeLabel, todayLongLabel } from './format';
+import { absencesLine, countdownText, dayLabel, groupByDay, percentLabel, timeLabel, todayLongLabel } from './format';
 
 // TZ=UTC no processo; tudo é calculado em America/Sao_Paulo.
 const now = new Date('2026-11-26T15:00:00Z'); // quinta, 26/11, 12:00 em São Paulo
@@ -37,5 +37,19 @@ describe('rótulos de dia', () => {
       { key: '2026-11-26', label: 'Hoje', items: [items[0], items[1]] },
       { key: '2026-11-27', label: 'Amanhã', items: [items[2]] },
     ]);
+  });
+});
+
+describe('frequência', () => {
+  it('percentLabel em pt-BR com 1 casa', () => {
+    expect(percentLabel(86.4)).toBe('86,4%');
+    expect(percentLabel(80)).toBe('80,0%');
+    expect(percentLabel(100)).toBe('100,0%');
+  });
+
+  it('absencesLine no plural e no singular', () => {
+    expect(absencesLine(8, 59)).toBe('8 faltas · 59 aulas lançadas');
+    expect(absencesLine(1, 1)).toBe('1 falta · 1 aula lançada');
+    expect(absencesLine(0, 40)).toBe('0 faltas · 40 aulas lançadas');
   });
 });

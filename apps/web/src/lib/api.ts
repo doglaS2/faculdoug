@@ -5,6 +5,8 @@ import type {
   CourseCard,
   CourseDetail,
   DashboardResponse,
+  HoursResponse,
+  LinksResponse,
   Notification,
   SessionCreated,
   SessionResponse,
@@ -64,3 +66,12 @@ export const markNotificationsRead = (target: number[] | 'all') =>
   request<void>('POST', '/api/notifications/read', target === 'all' ? { all: true } : { ids: target });
 
 export const getSettings = () => request<Settings>('GET', '/api/settings');
+
+export const putSettings = (input: Partial<Settings>) => request<Settings>('PUT', '/api/settings', input);
+
+export const getHours = () => request<HoursResponse>('GET', '/api/hours');
+
+export const getLinks = () => request<LinksResponse>('GET', '/api/links');
+
+export const putLink = (moodleCourseId: number, guriPlanoId: number | null) =>
+  request<LinksResponse>('PUT', '/api/links', { moodleCourseId, guriPlanoId });

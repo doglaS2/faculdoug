@@ -1,11 +1,13 @@
 import type { CourseCard } from '@faculdoug/core';
 import { motion } from 'motion/react';
 import { Link } from 'react-router';
+import { STATUS_COLOR } from '@/components/app/AttendanceRing';
 import { courseColorOf } from '@/components/app/CourseDot';
 import { StaggerItem } from '@/components/app/Stagger';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { absencesLine, percentLabel } from '@/lib/format';
 import { useCourses } from '@/lib/queries';
 
 export const pendingLabel = (n: number): string =>
@@ -26,6 +28,14 @@ function Card({ c }: { c: CourseCard }) {
         <span className="text-sm text-text-muted" data-pending>
           {pendingLabel(c.pendingCount)}
         </span>
+        {c.attendance ? (
+          <span className="flex items-center gap-2 text-sm text-text-muted" data-attendance-mini={c.attendance.status}>
+            <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-full" style={{ backgroundColor: STATUS_COLOR[c.attendance.status] }} />
+            {c.attendance.frequencia === null
+              ? 'Sem aulas lançadas'
+              : `Frequência ${percentLabel(c.attendance.frequencia)} · ${absencesLine(c.attendance.faltas, c.attendance.aulasLancadas)}`}
+          </span>
+        ) : null}
         {c.badges.includes('sem-moodle') ? (
           <Badge variant="secondary" className="w-fit">
             Sem Moodle

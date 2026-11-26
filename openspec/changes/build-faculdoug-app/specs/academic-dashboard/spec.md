@@ -1,0 +1,95 @@
+## ADDED Requirements
+
+### Requirement: Home Screen
+
+A tela Início SHALL mostrar:
+- a saudação "Olá, {primeiro nome}" e o termo atual;
+- o card "Vence primeiro", com o prazo pendente mais próximo;
+- a lista dos próximos 14 dias agrupada por dia;
+- a seção de frequência por cadeira atual, quando houver dados do GURI;
+- as 10 notificações mais recentes;
+- até 3 anotações fixadas.
+
+#### Scenario: Vence primeiro
+
+- **GIVEN** os prazos pendentes em 12 h, 48 h e 10 dias
+- **WHEN** o Início carrega
+- **THEN** o card "Vence primeiro" mostra o prazo de 12 h, com contagem textual
+- **AND** a lista "Próximos 14 dias" mostra os três agrupados por dia
+
+#### Scenario: Sem prazos
+
+- **GIVEN** nenhum prazo nos próximos 14 dias
+- **WHEN** o Início carrega
+- **THEN** aparece "Nada vencendo nos próximos 14 dias."
+
+#### Scenario: Antes da primeira sincronização
+
+- **GIVEN** um banco sem cursos
+- **WHEN** o Início carrega
+- **THEN** aparecem skeletons e "Buscando seus dados no Moodle…"
+
+### Requirement: Courses Split By Term
+
+A tela Cadeiras SHALL ter as abas "Semestre atual" e "Anteriores". As cadeiras anteriores SHALL ser agrupadas por termo, em ordem decrescente, com "Sem semestre" por último.
+
+#### Scenario: Contagem de pendências
+
+- **GIVEN** uma cadeira com 2 prazos de ação, um deles com a tarefa já enviada para avaliação
+- **WHEN** Cadeiras abre
+- **THEN** o card mostra "1 pendência"
+
+#### Scenario: Turma antiga só no GURI
+
+- **GIVEN** uma turma do GURI de 2025/1 sem cadeira homônima no Moodle do mesmo termo, e outra turma de 2025/1 cuja homônima existe no Moodle
+- **WHEN** o usuário abre Anteriores
+- **THEN** a primeira aparece no grupo "1º semestre de 2025" sem selo e sem frequência
+- **AND** a segunda não aparece duplicada
+- **AND** uma turma antiga com vínculo manual de nome divergente também não aparece duplicada
+
+#### Scenario: Separação
+
+- **GIVEN** o termo atual 2026/2, com 3 cadeiras nesse termo e 25 em termos anteriores
+- **WHEN** o usuário abre Cadeiras
+- **THEN** a aba atual lista 3 cards
+- **AND** Anteriores lista 25, agrupados por termo
+
+### Requirement: Course Detail
+
+O detalhe da cadeira SHALL mostrar tarefas com status e feedback, conteúdo por seção, frequência com registros (quando vinculada ao GURI) e anotações ligadas.
+
+#### Scenario: Cadeira sem Moodle
+
+- **GIVEN** uma turma do GURI sem cadeira no Moodle
+- **WHEN** o usuário abre o detalhe dela
+- **THEN** aparecem só o cabeçalho e a frequência, com o selo "Sem Moodle"
+
+### Requirement: Monthly Calendar
+
+O Calendário SHALL mostrar a grade mensal, com prazos na cor da cadeira e anotações com data. O usuário SHALL poder navegar entre meses e abrir a lista de um dia.
+
+#### Scenario: Dia com prazo
+
+- **GIVEN** um prazo em 28/11
+- **WHEN** o usuário clica no dia 28
+- **THEN** o painel lateral lista o prazo, com cadeira, horário e link
+
+### Requirement: Hours Screen
+
+A tela Horas SHALL listar os grupos ACG/ACEE com as cargas aprovada e solicitada e a meta opcional, além da tabela de solicitações e do link "Lançar horas no GURI".
+
+#### Scenario: Sem meta definida
+
+- **GIVEN** um grupo sem meta em `hourTargets`
+- **WHEN** a tela Horas abre
+- **THEN** o card mostra só as cargas, sem barra de progresso
+
+### Requirement: Settings Screen
+
+Configurações SHALL oferecer tema, conta (matrícula e "Sair e apagar dados" com confirmação), estado da sincronização, vínculos GURI↔Moodle, metas de horas e, na Fase 6, WhatsApp.
+
+#### Scenario: Vínculo manual
+
+- **WHEN** o usuário escolhe, em Vínculos, a cadeira "RP VI 2026.2" para uma turma pendente
+- **THEN** `PUT /api/links` grava o vínculo `manual`
+- **AND** a frequência passa a aparecer no card da cadeira

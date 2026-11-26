@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-mobile/
+test-results/
+coverage/
+whatsapp-auth/
+*.db
+*.db-*
+.env*

@@ -1,4 +1,13 @@
-export const SCENARIOS = ['default', 'invalid-credentials', 'captcha', 'expired-session', 'login-unexpected'] as const;
+export const SCENARIOS = [
+  'default',
+  'invalid-credentials',
+  'captcha',
+  'expired-session',
+  'login-unexpected',
+  'new-activity',
+  'feedback',
+  'slow',
+] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
 export function isScenario(name: unknown): name is ScenarioName {
@@ -23,6 +32,19 @@ export interface MockState {
   moodleExpireNextAjax: boolean;
   /** `expired-session`: a próxima página `/pta/*` do GURI redireciona para `mensagemNaoLogado`. */
   guriExpireNextPage: boolean;
+  /** `slow`: toda resposta do mock atrasa 1500 ms. */
+  slow: boolean;
+  /**
+   * Dados do Moodle. `newActivity` e `feedback` são ligados pelos cenários de mesmo nome; os demais
+   * campos são ganchos que só os testes de integração mexem direto em `state`.
+   */
+  moodle: {
+    newActivity: boolean;
+    feedback: boolean;
+    hiddenEvents: Set<number>;
+    removedCms: Set<number>;
+    bulkAssigns: number;
+  };
   /** Contadores para os testes conferirem quantos logins foram tentados. */
   counters: { moodleLoginPosts: number; guriLoginPosts: number };
 }
@@ -35,6 +57,8 @@ export function createState(): MockState {
     guriSessions: new Map(),
     moodleExpireNextAjax: false,
     guriExpireNextPage: false,
+    slow: false,
+    moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0 },
     counters: { moodleLoginPosts: 0, guriLoginPosts: 0 },
   };
 }
@@ -59,6 +83,15 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
     case 'captcha':
       state.guriSessions.clear();
       state.guriExpireNextPage = true;
+      break;
+    case 'new-activity':
+      state.moodle.newActivity = true;
+      break;
+    case 'feedback':
+      state.moodle.feedback = true;
+      break;
+    case 'slow':
+      state.slow = true;
       break;
     default:
       break;

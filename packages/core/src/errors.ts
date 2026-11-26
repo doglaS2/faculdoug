@@ -28,3 +28,11 @@ export class MoodleAjaxError extends Error {
 export function isAuthCode(code: string): code is AuthCode {
   return code === 'invalid_credentials' || code === 'captcha_required';
 }
+
+/** A página ou resposta não tem a estrutura esperada (design.md §16: `error_code='parse_<página>'`). */
+export class ParseError extends Error {
+  constructor(readonly page: string) {
+    super(`parse_${page}`);
+    this.name = 'ParseError';
+  }
+}

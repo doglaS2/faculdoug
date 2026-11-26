@@ -1,0 +1,12 @@
+[
+  { "id": 101, "shortname": "447001-ESTRUTURAS DE DADOS II", "fullname": "447001-ESTRUTURAS DE DADOS II", "coursecategory": "2. SEMESTRE - 2026", "startdate": 1786244400, "enddate": 0 },
+  { "id": 102, "shortname": "447002-CALCULO NUMERICO", "fullname": "447002-CALCULO NUMERICO", "coursecategory": "2. SEMESTRE - 2026", "startdate": 1786244400, "enddate": 0 },
+  { "id": 103, "shortname": "447003-ENGENHARIA DE SOFTWARE I", "fullname": "447003-ENGENHARIA DE SOFTWARE I", "coursecategory": "2. SEMESTRE - 2026", "startdate": 1786244400, "enddate": 0 },
+  { "id": 104, "shortname": "RP VI 2026.2", "fullname": "RP VI 2026.2", "coursecategory": "Projetos de Ensino", "startdate": 1786244400, "enddate": 0 },
+  { "id": 201, "shortname": "445001-ALGORITMOS E PROGRAMACAO", "fullname": "445001-ALGORITMOS E PROGRAMACAO", "coursecategory": "1. SEMESTRE - 2025", "startdate": 1740884400, "enddate": 0 },
+  { "id": 202, "shortname": "445002-CALCULO I", "fullname": "445002-CALCULO I", "coursecategory": "1. SEMESTRE - 2025", "startdate": 1740884400, "enddate": 1752030000 },
+  { "id": 203, "shortname": "445101-ESTRUTURAS DE DADOS I", "fullname": "445101-ESTRUTURAS DE DADOS I", "coursecategory": "2. SEMESTRE - 2025", "startdate": 1754708400, "enddate": 0 },
+  { "id": 204, "shortname": "446001-BANCO DE DADOS", "fullname": "446001-BANCO DE DADOS", "coursecategory": "1. SEMESTRE - 2026", "startdate": 1772420400, "enddate": 0 },
+  { "id": 205, "shortname": "Algoritmos ES - 2024/1", "fullname": "Algoritmos ES - 2024/1", "coursecategory": "Diversos", "startdate": 1709262000, "enddate": 0 },
+  { "id": 206, "shortname": "MONITORIA GERAL", "fullname": "MONITORIA GERAL", "coursecategory": "Diversos", "startdate": 1709262000, "enddate": 0 }
+]

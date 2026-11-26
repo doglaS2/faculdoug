@@ -38,7 +38,7 @@ describe('MoodleClient (contra o mock)', () => {
     expect(s.userId).toBe(2);
     expect(m.currentSession).toEqual(s);
     const data = await m.ajax<{ courses: unknown[] }>(COURSES, coursesArgs);
-    expect(data.courses).toEqual([]);
+    expect(data.courses).toHaveLength(10);
   });
 
   it('senha errada lança invalid_credentials', async () => {
@@ -65,7 +65,7 @@ describe('MoodleClient (contra o mock)', () => {
     await scenario('expired-session');
     const before = mock.state.counters.moodleLoginPosts;
     const data = await m.withSession(() => m.ajax<{ courses: unknown[] }>(COURSES, coursesArgs));
-    expect(data.courses).toEqual([]);
+    expect(data.courses).toHaveLength(10);
     expect(mock.state.counters.moodleLoginPosts - before).toBe(1);
   });
 

@@ -7,6 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
+import {
+  actionEventsData,
+  assignViewHtml,
+  courseStateData,
+  coursesData,
+  popupNotificationsData,
+  updatesSinceData,
+} from './moodle-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
 const fixturesDir = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -29,6 +37,12 @@ export function createMockApp(state: MockState = createState()) {
   const origin = (c: Context) => new URL(c.req.url).origin;
   const wwwroot = (c: Context) => `${origin(c)}/moodle`;
   const guriBase = (c: Context) => `${origin(c)}/guri/`;
+
+  // `slow`: atrasa toda resposta fora das rotas de controle (/__*).
+  app.use('*', async (c, next) => {
+    if (state.slow && !c.req.path.startsWith('/__')) await new Promise((r) => setTimeout(r, 1500));
+    await next();
+  });
 
   // ---------- controle ----------
   app.post('/__scenario', async (c) => {
@@ -106,6 +120,12 @@ export function createMockApp(state: MockState = createState()) {
     return c.html(fixture('moodle/profile.html'));
   });
 
+  app.get('/moodle/mod/assign/view.php', (c) => {
+    if (!requireMoodle(c)) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
+    const html = assignViewHtml(state, Number(c.req.query('id')));
+    return html === null ? c.html('<h1>Módulo de curso incorreto</h1>', 404) : c.html(html);
+  });
+
   app.post('/moodle/lib/ajax/service.php', async (c) => {
     const current = moodleSession(c);
     if (state.moodleExpireNextAjax) {
@@ -115,12 +135,32 @@ export function createMockApp(state: MockState = createState()) {
     }
     if (!current?.s?.authenticated) return c.json(ajaxError('servicerequireslogin'));
     if (c.req.query('sesskey') !== current.s.sesskey) return c.json(ajaxError('invalidsesskey'));
-    const calls = await c.req.json<{ index: number; methodname: string; args: unknown }[]>().catch(() => []);
+    const calls = await c.req
+      .json<{ index: number; methodname: string; args?: Record<string, unknown> }[]>()
+      .catch(() => []);
+    const root = wwwroot(c);
     return c.json(
       calls.map((call) => {
+        const args = call.args ?? {};
         switch (call.methodname) {
           case 'core_course_get_enrolled_courses_by_timeline_classification':
-            return { error: false, data: { courses: [], nextoffset: 0 } };
+            return { error: false, data: coursesData(root) };
+          case 'core_calendar_get_action_events_by_timesort':
+            return {
+              error: false,
+              data: actionEventsData(state, root, {
+                timesortfrom: typeof args.timesortfrom === 'number' ? args.timesortfrom : undefined,
+                limitnum: typeof args.limitnum === 'number' ? args.limitnum : undefined,
+              }),
+            };
+          case 'message_popup_get_popup_notifications':
+            return { error: false, data: popupNotificationsData(state, root) };
+          case 'core_courseformat_get_state': {
+            const data = courseStateData(state, root, Number(args.courseid));
+            return data === null ? ajaxError('invalidrecord')[0] : { error: false, data };
+          }
+          case 'core_course_get_updates_since':
+            return { error: false, data: updatesSinceData(state, Number(args.courseid)) };
           default:
             return ajaxError('servicenotavailable')[0];
         }

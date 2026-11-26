@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="pt-br" xml:lang="pt-br">
+<head><title>{{name}}</title></head>
+<body id="page-mod-assign-view" class="path-mod path-mod-assign lang-pt_br">
+<div id="page-wrapper"><div id="page" class="container-fluid">
+<div id="page-header"><h1 class="h2">{{name}}</h1></div>
+<div id="page-content">
+<div class="submissionstatustable">
+  <h3>Status de envio</h3>
+  <div class="box py-3 boxaligncenter submissionsummarytable">
+    <table class="generaltable table-bordered">
+      <tbody>
+        <tr><th class="cell c0" scope="row">Status de envio</th><td class="cell c1 lastcol">{{submissionStatus}}</td></tr>
+        <tr><th class="cell c0" scope="row">Status da avaliação</th><td class="cell c1 lastcol">{{gradingStatus}}</td></tr>
+        <tr><th class="cell c0" scope="row">Data de entrega</th><td class="cell c1 lastcol">{{dueText}}</td></tr>
+        <tr><th class="cell c0" scope="row">Tempo restante</th><td class="cell c1 lastcol">{{timeRemaining}}</td></tr>
+        <tr><th class="cell c0" scope="row">Última modificação</th><td class="cell c1 lastcol">-</td></tr>
+        <tr><th class="cell c0" scope="row">Envios de arquivo</th><td class="cell c1 lastcol"><div class="fileuploadsubmission">{{files}}</div></td></tr>
+        <tr><th class="cell c0" scope="row">Comentários do envio</th><td class="cell c1 lastcol"><a href="#">Comentários (0)</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{{feedback}}
+</div>
+</div></div>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "101": {
+    "section": [
+      { "id": "1101", "section": 0, "number": 0, "title": "Geral", "visible": true },
+      { "id": "1102", "section": 1, "number": 1, "title": "Unidade 1 — Listas", "visible": true },
+      { "id": "1103", "section": 2, "number": 2, "title": "Unidade 2 — Árvores", "visible": true }
+    ],
+    "cm": [
+      { "id": "5001", "name": "Avisos", "sectionid": "1101", "module": "forum", "uservisible": true },
+      { "id": "5002", "name": "Bem-vindos à disciplina", "sectionid": "1101", "module": "label", "uservisible": true },
+      { "id": "5003", "name": "Slides da aula 1", "sectionid": "1102", "module": "resource", "uservisible": true },
+      { "id": "5012", "name": "Lista 1", "sectionid": "1102", "module": "assign", "uservisible": true },
+      { "id": "5013", "name": "Relatório de Laboratório", "sectionid": "1102", "module": "assign", "uservisible": true },
+      { "id": "5011", "name": "Trabalho de Listas Encadeadas", "sectionid": "1103", "module": "assign", "uservisible": true },
+      { "id": "5004", "name": "Material complementar", "sectionid": "1103", "module": "folder", "uservisible": true }
+    ]
+  },
+  "102": {
+    "section": [
+      { "id": "1201", "section": 0, "number": 0, "title": "Geral", "visible": true },
+      { "id": "1202", "section": 1, "number": 1, "title": "Interpolação", "visible": true }
+    ],
+    "cm": [
+      { "id": "5020", "name": "Fórum de dúvidas", "sectionid": "1201", "module": "forum", "uservisible": true },
+      { "id": "5022", "name": "Calculadora online", "sectionid": "1202", "module": "url", "uservisible": true },
+      { "id": "5021", "name": "Lista de Exercícios 3", "sectionid": "1202", "module": "assign", "uservisible": true }
+    ]
+  },
+  "103": {
+    "section": [
+      { "id": "1301", "section": 0, "number": 0, "title": "Geral", "visible": true },
+      { "id": "1302", "section": 1, "number": 1, "title": "Requisitos", "visible": true }
+    ],
+    "cm": [
+      { "id": "5030", "name": "Plano de ensino", "sectionid": "1301", "module": "page", "uservisible": true },
+      { "id": "5031", "name": "Documento de Requisitos", "sectionid": "1302", "module": "assign", "uservisible": true },
+      { "id": "5032", "name": "Questionário de revisão", "sectionid": "1302", "module": "quiz", "uservisible": true }
+    ]
+  },
+  "104": {
+    "section": [{ "id": "1401", "section": 0, "number": 0, "title": "Geral", "visible": true }],
+    "cm": [{ "id": "5040", "name": "Cronograma do projeto", "sectionid": "1401", "module": "resource", "uservisible": true }]
+  }
+}

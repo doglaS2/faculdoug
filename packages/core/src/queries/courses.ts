@@ -1,9 +1,11 @@
-import type { AssignmentStatus, CourseCard, CourseDetail } from '../api-types';
+import type { AssignmentStatus, AttendanceSummary, CourseCard, CourseDetail } from '../api-types';
 import { listCourses, getCourse, type CourseRow } from '../db/repositories/courses';
 import { listSections } from '../db/repositories/contents';
 import type { AssignmentStatusRow } from '../db/repositories/assignment-status';
-import { isSameTerm, toTerm } from '../domain/semester';
-import { displayCourseName } from '../domain/text';
+import { getGuriClass, listAttendance, listCourseLinks, listGuriClasses, type GuriClassRow } from '../db/repositories/guri';
+import { attendanceStatus, computeFrequencia } from '../domain/attendance';
+import { isSameTerm, toTerm, type TermValue } from '../domain/semester';
+import { displayCourseName, normalizeName } from '../domain/text';
 import { unixToIso } from '../domain/time';
 import { activitiesWithIsNew } from './activities';
 import { courseColor, loadCurrentTerm, toApiTerm, type Reader } from './common';
@@ -19,18 +21,74 @@ async function pendingCounts(db: Reader): Promise<Map<number, number>> {
   return new Map(rows.map((r) => [r.course_id, r.n]));
 }
 
-function toCard(c: CourseRow, pending: Map<number, number>): CourseCard {
+const guriTerm = (g: GuriClassRow): TermValue | null => toTerm(g.term_year, g.term_period);
+const moodleTerm = (c: CourseRow): TermValue | null => toTerm(c.term_year, c.term_period);
+
+/** Resumo de frequência (design.md §6.8); `null` enquanto a turma não teve o diário lido. */
+export function toAttendanceSummary(g: GuriClassRow, courseName: string): AttendanceSummary | null {
+  if (g.aulas_lancadas === null || g.presencas_mais_justificadas === null || g.faltas === null) return null;
+  const frequencia = computeFrequencia(g.aulas_lancadas, g.presencas_mais_justificadas);
+  return {
+    guriPlanoId: g.plano_id,
+    courseName,
+    aulasLancadas: g.aulas_lancadas,
+    presencas: g.presencas,
+    justificadas: g.justificadas,
+    faltas: g.faltas,
+    frequencia,
+    status: attendanceStatus(frequencia),
+  };
+}
+
+/** Turmas do GURI, vínculos e termo atual: o que as consultas de cadeira precisam. */
+async function loadGuri(db: Reader, now: number) {
+  const term = await loadCurrentTerm(db, now);
+  const classes = await listGuriClasses(db);
+  const links = await listCourseLinks(db);
+  const byPlano = new Map(classes.map((g) => [g.plano_id, g]));
+  /** Cadeira do Moodle → turma vinculada (`auto` ou `manual`). */
+  const classOfCourse = new Map<number, GuriClassRow>();
+  const linkedPlanos = new Set<number>();
+  for (const l of links) {
+    if (l.guri_plano_id === null) continue;
+    linkedPlanos.add(l.guri_plano_id);
+    const g = byPlano.get(l.guri_plano_id);
+    if (g) classOfCourse.set(l.moodle_course_id, g);
+  }
+  return { term, classes, classOfCourse, linkedPlanos };
+}
+
+function moodleCard(c: CourseRow, pending: Map<number, number>, linked: GuriClassRow | undefined, current: boolean): CourseCard {
+  const name = displayCourseName(c.shortname, c.fullname);
   return {
     id: `m${c.id}`,
     moodleCourseId: c.id,
-    guriPlanoId: null,
-    name: displayCourseName(c.shortname, c.fullname),
+    guriPlanoId: linked?.plano_id ?? null,
+    name,
     color: courseColor(c.id),
-    term: toApiTerm(toTerm(c.term_year, c.term_period)),
+    term: toApiTerm(moodleTerm(c)),
     moodleUrl: c.view_url,
     pendingCount: pending.get(c.id) ?? 0,
-    attendance: null,
+    // Frequência só no termo atual: em Anteriores a cadeira aparece sem frequência.
+    attendance: linked && current ? toAttendanceSummary(linked, name) : null,
     badges: [],
+  };
+}
+
+/** Turma só do GURI: no termo atual leva o selo "Sem Moodle" e a frequência; antes, nenhum dos dois. */
+function guriCard(g: GuriClassRow, current: boolean): CourseCard {
+  const name = displayCourseName(g.name);
+  return {
+    id: `g${g.plano_id}`,
+    moodleCourseId: null,
+    guriPlanoId: g.plano_id,
+    name,
+    color: courseColor(g.plano_id),
+    term: toApiTerm(guriTerm(g)),
+    moodleUrl: null,
+    pendingCount: 0,
+    attendance: current ? toAttendanceSummary(g, name) : null,
+    badges: current ? ['sem-moodle'] : [],
   };
 }
 
@@ -38,12 +96,47 @@ const termOrder = (c: CourseCard) => (c.term ? c.term.year * 10 + c.term.period 
 
 /** `scope=current`: só o termo atual. `past`: o resto, termo decrescente, termo nulo por último. */
 export async function coursesQuery(db: Reader, scope: 'current' | 'past', now: number): Promise<CourseCard[]> {
-  const term = await loadCurrentTerm(db, now);
+  const { term, classes, classOfCourse, linkedPlanos } = await loadGuri(db, now);
   const pending = await pendingCounts(db);
   const rows = await listCourses(db);
-  const inScope = rows.filter((c) => isSameTerm(toTerm(c.term_year, c.term_period), term) === (scope === 'current'));
-  const cards = inScope.map((c) => toCard(c, pending));
+  const isCurrent = scope === 'current';
+  const moodleInScope = rows.filter((c) => isSameTerm(moodleTerm(c), term) === isCurrent);
+  const cards = moodleInScope.map((c) => moodleCard(c, pending, classOfCourse.get(c.id), isCurrent));
+
+  for (const g of classes) {
+    if (isSameTerm(guriTerm(g), term) !== isCurrent) continue;
+    // Turma vinculada (`auto` ou `manual`, de qualquer termo) já aparece pela cadeira do Moodle.
+    if (linkedPlanos.has(g.plano_id)) continue;
+    if (!isCurrent) {
+      // Anteriores: omite a turma com homônima no Moodle do mesmo termo, para não duplicar.
+      const key = normalizeName(g.name);
+      const twin = rows.some(
+        (c) => isSameTerm(moodleTerm(c), guriTerm(g)) && (normalizeName(c.shortname) === key || normalizeName(c.fullname) === key),
+      );
+      if (twin) continue;
+    }
+    cards.push(guriCard(g, isCurrent));
+  }
   return cards.sort((a, b) => termOrder(b) - termOrder(a) || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** Frequência das turmas do termo atual com diário lido, para o Início. */
+export async function currentAttendance(db: Reader, now: number): Promise<AttendanceSummary[]> {
+  const { term, classes, linkedPlanos } = await loadGuri(db, now);
+  const links = await listCourseLinks(db);
+  const courses = new Map((await listCourses(db)).map((c) => [c.id, c]));
+  const courseOfPlano = new Map(
+    links.filter((l) => l.guri_plano_id !== null).map((l) => [l.guri_plano_id!, courses.get(l.moodle_course_id)]),
+  );
+  const list: AttendanceSummary[] = [];
+  for (const g of classes) {
+    if (!isSameTerm(guriTerm(g), term)) continue;
+    const course = linkedPlanos.has(g.plano_id) ? courseOfPlano.get(g.plano_id) : undefined;
+    const name = course ? displayCourseName(course.shortname, course.fullname) : displayCourseName(g.name);
+    const summary = toAttendanceSummary(g, name);
+    if (summary) list.push(summary);
+  }
+  return list.sort((a, b) => a.courseName.localeCompare(b.courseName, 'pt-BR'));
 }
 
 function toAssignment(s: AssignmentStatusRow & { name: string | null }): AssignmentStatus {
@@ -69,12 +162,35 @@ function toAssignment(s: AssignmentStatusRow & { name: string | null }): Assignm
   };
 }
 
-/** `GET /api/courses/:id`. Na Fase 1 só existe `m<moodleId>`; outro id devolve `null` (404). */
+async function attendanceDetail(db: Reader, card: CourseCard): Promise<CourseDetail['attendance']> {
+  if (!card.attendance) return null;
+  const records = (await listAttendance(db, card.attendance.guriPlanoId)).map((r) => ({
+    date: r.date,
+    modalidade: r.modalidade,
+    tipo: r.tipo,
+    conteudo: r.conteudo,
+    status: r.status,
+  }));
+  return { summary: card.attendance, records };
+}
+
+/** `GET /api/courses/:id`: `m<moodleId>` ou `g<planoId>`; outro id devolve `null` (404). */
 export async function courseDetailQuery(db: Reader, id: string, now: number): Promise<CourseDetail | null> {
+  const g = /^g(\d+)$/.exec(id);
+  if (g) {
+    const row = await getGuriClass(db, Number(g[1]));
+    if (!row) return null;
+    const term = await loadCurrentTerm(db, now);
+    const card = guriCard(row, isSameTerm(guriTerm(row), term));
+    // Anotação só se liga a cadeira do Moodle: a turma só do GURI não tem seções, tarefas nem notas.
+    return { course: card, sections: [], assignments: [], attendance: await attendanceDetail(db, card), notes: [] };
+  }
   const m = /^m(\d+)$/.exec(id);
   if (!m) return null;
   const row = await getCourse(db, Number(m[1]));
   if (!row) return null;
+  const { term, classOfCourse } = await loadGuri(db, now);
+  const card = moodleCard(row, await pendingCounts(db), classOfCourse.get(row.id), isSameTerm(moodleTerm(row), term));
   const activities = await activitiesWithIsNew(db, row.id, now);
   const sections = (await listSections(db, row.id)).map((s) => ({
     id: s.id,
@@ -90,10 +206,10 @@ export async function courseDetailQuery(db: Reader, id: string, now: number): Pr
     [row.id],
   );
   return {
-    course: toCard(row, await pendingCounts(db)),
+    course: card,
     sections,
     assignments: assignments.map(toAssignment),
-    attendance: null,
+    attendance: await attendanceDetail(db, card),
     notes: [],
   };
 }

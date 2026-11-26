@@ -10,6 +10,7 @@ import { GuriClient } from '../guri/client';
 import { createFetchHttpClient } from '../http/fetch-client';
 import type { HttpClient } from '../http/types';
 import { MoodleClient } from '../moodle/client';
+import { coursesQuery } from '../queries/courses';
 import { runSync, type RunSyncOptions } from './engine';
 
 const NOW = Date.parse('2026-11-26T15:00:00Z') / 1000;
@@ -125,6 +126,23 @@ describe('syncGuri: primeira sincronização', () => {
     expect(await getMeta(db, 'current_term')).toBe('2026-2');
     expect(r.guri.errorCode).toBe('parse_meus_horarios');
     expect(await guriClass(100101)).toMatchObject({ faltas: 8 });
+  });
+});
+
+describe('termo atual do GURI e a data do relógio', () => {
+  it('com o relógio em março de 2027, o termo atual continua 2026/2 (o do GURI do mock)', async () => {
+    const later = Date.parse('2027-03-10T15:00:00Z') / 1000;
+    mock.state.clockNow = later * 1000;
+    await sync({ now: later });
+    expect(await getMeta(db, 'current_term')).toBe('2026-2');
+    const current = await coursesQuery(db, 'current', later);
+    expect(current.map((c) => c.id).sort()).toEqual(['g100001', 'm101', 'm102', 'm103', 'm104']);
+    expect(current.find((c) => c.id === 'm101')?.attendance).toMatchObject({ frequencia: 86.4 });
+    // Resíduo: na primeira execução o Moodle roda antes do GURI (§6.11) e usa o termo da data (2027/1),
+    // então o conteúdo das cadeiras de 2026/2 só é lido a partir da segunda execução.
+    expect(await db.get('SELECT COUNT(*) AS n FROM sections')).toEqual({ n: 0 });
+    await sync({ now: later + 60 });
+    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sections'))!.n).toBeGreaterThan(0);
   });
 });
 

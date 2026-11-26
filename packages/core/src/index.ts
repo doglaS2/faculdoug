@@ -43,3 +43,5 @@ export * from './queries/notifications';
 export * from './queries/dashboard';
 export * from './queries/courses';
 export * from './queries/calendar';
+export * from './queries/hours';
+export * from './queries/links';

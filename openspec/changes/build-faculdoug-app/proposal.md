@@ -50,7 +50,7 @@ Projeto novo (repositório vazio). Sete fases, executadas e auditadas uma por ve
 - **Fase 6 — WhatsApp + Android:**
   - lembretes no WhatsApp pessoal via Baileys, usando um número secundário do aluno;
   - app Android (Capacitor) com sincronização ao abrir e lembretes locais agendados.
-- **Teste final de aceitação:** E2E completo no modo mock mais smoke real, só leitura, ao fim da Fase 6.
+- **Teste final de aceitação:** E2E completo no modo mock mais smoke real, só leitura, ao fim da Fase 5. A Fase 6 está adiada por decisão do aprovador e só roda com ordem explícita dele.
 
 ## Non-Goals
 

@@ -9,6 +9,7 @@
 - Execute **uma fase por vez**, na branch `fase-<n>-<slug>` criada a partir de `main`.
 - Ao terminar a fase, rode o gate, escreva `docs/phase-reports/fase-<n>.md` (design.md §14) e **pare**.
 - A fase seguinte só começa depois do veredito PASS do auditor.
+- **A Fase 6 está ADIADA** por decisão do aprovador: depois da Fase 5 vem direto o Teste final de aceitação. A Fase 6 só é executada com ordem explícita do aprovador, e então roda depois do Teste final.
 
 **Gate de toda fase:** `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e && pnpm check:secrets`, todos verdes.
 
@@ -528,7 +529,9 @@
 
 ---
 
-## Fase 6 — WhatsApp + Android (branch `fase-6-whatsapp-android`)
+## Fase 6 — WhatsApp + Android (branch `fase-6-whatsapp-android`) — ADIADA
+
+> **Adiada.** Não execute esta fase sem ordem explícita do aprovador. Até lá, nenhum código, dependência ou rota da Fase 6 entra no repositório (Baileys, `qrcode`, `apps/mobile`, rotas `/api/whatsapp`, `FACULDOUG_WHATSAPP`). As referências de design.md e dos delta specs marcadas "Fase 6", "na Fase 6" ou "a partir da Fase 6" ficam sem efeito até lá. Exceções, que entram normalmente porque são schema e higiene: a coluna `notifications.whatsapp_sent_at` e a entrada `whatsapp-auth/` no `.gitignore`.
 
 ### 6A WhatsApp
 
@@ -599,7 +602,7 @@
 
 ---
 
-## Teste final de aceitação (branch `aceitacao-final`, depois do merge da Fase 6)
+## Teste final de aceitação (branch `aceitacao-final`, depois do merge da Fase 5, com a Fase 6 adiada)
 
 - [ ] FINAL.1 Suite E2E completa (`pnpm e2e`), com todos os specs de todas as fases verdes numa só execução, mais axe em todas as rotas, nos dois temas.
 - [ ] FINAL.2 Jornada E2E ponta a ponta `journey.spec.ts` (nova, contra o mock):
@@ -619,8 +622,8 @@
   - `pnpm check:secrets` verde;
   - `git log -p` sem a senha, sem matrícula real e sem nomes reais (o auditor busca em memória);
   - fixtures só com "ALUNO TESTE".
-- [ ] FINAL.6 Revisão independente do repositório inteiro (`readonly-checker`) contra os delta specs: cada requirement com cenário coberto por teste ou AC registrado.
-- [ ] FINAL.7 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde e todas as tasks marcadas.
+- [ ] FINAL.6 Revisão independente do repositório inteiro (`readonly-checker`) contra os delta specs: cada requirement com cenário coberto por teste ou AC registrado. Com a Fase 6 adiada, os requirements de `whatsapp-reminders` e `android-app` ficam fora desta conferência.
+- [ ] FINAL.7 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde e todas as tasks marcadas, exceto as da Fase 6 adiada.
 
 ## Validação da spec
 

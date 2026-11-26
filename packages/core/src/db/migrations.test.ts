@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { openNodeDb } from '../../../../apps/server/src/db-node';
+import { createLock } from './adapter';
+import { getSchemaVersion, MIGRATIONS, runMigrations } from './migrations';
+import { getMeta } from './repositories/meta';
+
+describe('migrations', () => {
+  it('aplica M1 e grava schema_version = 1', async () => {
+    const db = openNodeDb(':memory:');
+    expect(await getSchemaVersion(db)).toBe(0);
+    expect(await runMigrations(db)).toBe(1);
+    expect(MIGRATIONS).toHaveLength(1);
+    expect(await getMeta(db, 'schema_version')).toBe('1');
+    const tables = await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name");
+    expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['meta', 'sync_runs']));
+    db.close();
+  });
+
+  it('rodar de novo não reaplica', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db);
+    await db.run("INSERT INTO sync_runs (source, started_at) VALUES ('moodle', 1)");
+    expect(await runMigrations(db)).toBe(1);
+    expect(await db.all('SELECT * FROM sync_runs')).toHaveLength(1);
+    db.close();
+  });
+
+  it('aplica só as pendentes e reverte migration com erro', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db);
+    const extra = [...MIGRATIONS, 'CREATE TABLE x (a INTEGER);\nCREATE TABLE x (a INTEGER);'];
+    await expect(runMigrations(db, extra)).rejects.toThrow();
+    expect(await getSchemaVersion(db)).toBe(1);
+    expect(await db.get("SELECT name FROM sqlite_master WHERE name = 'x'")).toBeUndefined();
+    db.close();
+  });
+
+  it('aplica o CHECK de sync_runs.source', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db);
+    await expect(db.run("INSERT INTO sync_runs (source, started_at) VALUES ('outro', 1)")).rejects.toThrow();
+    db.close();
+  });
+});
+
+describe('fila do adaptador', () => {
+  it('transação lenta e get externo não se intercalam; o get só roda depois do commit', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db);
+    const log: string[] = [];
+    const tx = db.transaction(async (t) => {
+      log.push('tx:start');
+      await t.run("INSERT INTO meta (key, value) VALUES ('k', 'v')");
+      // espera só para provar a fila; código de produção não aguarda timer dentro da transação
+      await new Promise((r) => setTimeout(r, 50));
+      log.push('tx:end');
+    });
+    const outside = db.get<{ value: string }>("SELECT value FROM meta WHERE key = 'k'").then((row) => {
+      log.push(`get:${row?.value ?? 'none'}`);
+    });
+    await Promise.all([tx, outside]);
+    expect(log).toEqual(['tx:start', 'tx:end', 'get:v']);
+    db.close();
+  });
+
+  it('libera o lock depois de rollback', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db);
+    await expect(
+      db.transaction(async (t) => {
+        await t.run("INSERT INTO meta (key, value) VALUES ('k', 'v')");
+        throw new Error('falhou');
+      }),
+    ).rejects.toThrow('falhou');
+    expect(await db.get("SELECT value FROM meta WHERE key = 'k'")).toBeUndefined();
+    db.close();
+  });
+
+  it('createLock serializa e segue depois de erro', async () => {
+    const lock = createLock();
+    const order: number[] = [];
+    const a = lock(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      order.push(1);
+    });
+    const b = lock(() => Promise.reject(new Error('x')));
+    const c = lock(async () => {
+      order.push(3);
+    });
+    await a;
+    await expect(b).rejects.toThrow('x');
+    await c;
+    expect(order).toEqual([1, 3]);
+  });
+});

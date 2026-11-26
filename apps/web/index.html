@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>faculdoug</title>
+    <script>
+      // Tema antes da primeira pintura (sem flash): light, dark ou system (padrão).
+      (function () {
+        try {
+          var t = localStorage.getItem('faculdoug-theme') || 'system';
+          var dark = t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+        } catch (e) {}
+      })();
+    </script>
+    <script data-theme-first-paint>
+      // Registro do tema no primeiro paint, lido pelo E2E (theme.spec.ts).
+      window.__themeAtFirstPaint = document.documentElement.className;
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

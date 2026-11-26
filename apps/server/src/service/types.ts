@@ -23,7 +23,7 @@ export interface ServiceEnv {
 export interface ServiceImpl {
   install(env: ServiceEnv): number;
   uninstall(env: ServiceEnv): number;
-  status(env: ServiceEnv): Promise<number>;
+  status(env: ServiceEnv): number | Promise<number>;
 }
 
 export const STATUS_TEXT = {

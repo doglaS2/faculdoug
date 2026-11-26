@@ -43,7 +43,7 @@ export const linuxService: ServiceImpl = {
     env.print('Inicialização automática removida.');
     return 0;
   },
-  async status(env) {
+  status(env) {
     const enabled = env.exec('systemctl', ['--user', 'is-enabled', UNIT_NAME]);
     if (enabled.code !== 0 || enabled.stdout.trim() !== 'enabled') {
       env.print(STATUS_TEXT.notInstalled);

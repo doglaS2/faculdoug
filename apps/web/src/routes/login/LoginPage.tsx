@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { SplitText } from 'gsap/SplitText';
 import { Eye, EyeOff, Lock } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { MeshBackground } from '@/components/app/MeshBackground';
 import { Button } from '@/components/ui/button';
@@ -12,17 +12,23 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError, login } from '@/lib/api';
 import { queryKeys, useSession } from '@/lib/queries';
+import { glassPanel } from '@/styles/tokens';
 
 gsap.registerPlugin(useGSAP, SplitText);
 
 const TITLE = 'Sua faculdade inteira, num lugar só.';
-const FLOATING_CARDS = ['Vence em 2 dias · Trabalho de Estruturas', 'Frequência 92%', 'Nova tarefa em Cálculo'];
+const FLOATING_CARDS = [
+  'Vence em 2 dias · Trabalho de Estruturas',
+  'Frequência 92%',
+  'Nova tarefa em Cálculo',
+];
 
 /** Mensagens exatas por código de resposta (design.md §8.5). */
 export function loginErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
     if (err.status === 401) return 'Matrícula ou senha incorretas.';
-    if (err.status === 502 && err.code === 'moodle_unreachable') return 'Não consegui falar com o Moodle. Verifique sua internet.';
+    if (err.status === 502 && err.code === 'moodle_unreachable')
+      return 'Não consegui falar com o Moodle. Verifique sua internet.';
     if (err.status === 502 && err.code === 'moodle_unexpected') {
       return 'O Moodle respondeu de um jeito inesperado. Tente de novo em alguns minutos.';
     }
@@ -30,10 +36,14 @@ export function loginErrorMessage(err: unknown): string {
   return 'Algo deu errado. Tente de novo.';
 }
 
-const glass =
-  'rounded-[14px] bg-[rgb(248_248_249/0.72)] text-text backdrop-blur-[16px] dark:bg-[rgb(20_15_34/0.6)]';
+/** Painel "vidro" de §8.3, com os valores de `glassPanel` (os mesmos do teste de contraste). */
+const glass = 'rounded-[14px] text-text backdrop-blur-[16px] bg-[var(--glass-bg)]';
+const glassVars = {
+  '--glass-light': `rgb(${glassPanel.light.rgb.join(' ')} / ${glassPanel.light.alpha})`,
+  '--glass-dark': `rgb(${glassPanel.dark.rgb.join(' ')} / ${glassPanel.dark.alpha})`,
+} as CSSProperties;
 
-function Hero({ compact }: { compact?: boolean }) {
+function Hero() {
   const scope = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion() ?? false;
 
@@ -46,7 +56,11 @@ function Hero({ compact }: { compact?: boolean }) {
       for (const ch of split.chars) ch.setAttribute('data-split-char', '');
       gsap.from(split.chars, { opacity: 0, yPercent: 40, stagger: 0.02, duration: 0.6, ease: 'power3.out' });
       gsap.utils.toArray<HTMLElement>('[data-floating-card]', scope.current).forEach((card, i) => {
-        gsap.fromTo(card, { y: -8 }, { y: 8, duration: 4, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: i * 1.3 });
+        gsap.fromTo(
+          card,
+          { y: -8 },
+          { y: 8, duration: 4, ease: 'sine.inOut', yoyo: true, repeat: -1, delay: i * 1.3 },
+        );
       });
       return () => split.revert();
     },
@@ -54,27 +68,30 @@ function Hero({ compact }: { compact?: boolean }) {
   );
 
   return (
-    <div ref={scope} className="relative flex h-full flex-col justify-center gap-8 p-6 lg:p-14">
+    <div
+      ref={scope}
+      style={glassVars}
+      className="relative flex h-full flex-col justify-center gap-8 p-6 [--glass-bg:var(--glass-light)] lg:p-14 dark:[--glass-bg:var(--glass-dark)]"
+    >
       <div className={`${glass} max-w-xl self-start px-6 py-5 lg:px-8 lg:py-7`}>
         <p className="mb-2 text-sm font-medium tracking-wide">faculdoug</p>
-        <h1 data-login-title className={compact ? 'font-serif text-2xl' : 'font-serif text-4xl'}>
+        <h1 data-login-title className="font-serif text-2xl lg:text-4xl">
           {TITLE}
         </h1>
       </div>
-      {compact ? null : (
-        <ul className="flex flex-col gap-4" aria-label="Exemplos do que aparece no faculdoug">
-          {FLOATING_CARDS.map((label, i) => (
-            <li
-              key={label}
-              data-floating-card
-              className={`${glass} w-fit px-4 py-3 text-sm font-medium shadow-[0_8px_24px_rgb(17_20_57/0.10)]`}
-              style={{ marginLeft: `${[0, 72, 24][i]}px` }}
-            >
-              {label}
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* Abaixo de 1024 px a faixa tem 200 px: os cards flutuantes ficam só no desktop. */}
+      <ul className="hidden flex-col gap-4 lg:flex" aria-label="Exemplos do que aparece no faculdoug">
+        {FLOATING_CARDS.map((label, i) => (
+          <li
+            key={label}
+            data-floating-card
+            className={`${glass} w-fit px-4 py-3 text-sm font-medium shadow-[0_8px_24px_rgb(17_20_57/0.10)]`}
+            style={{ marginLeft: `${[0, 72, 24][i]}px` }}
+          >
+            {label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -147,12 +164,20 @@ function LoginForm({ initialUsername }: { initialUsername: string }) {
               aria-pressed={showPassword}
               className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-[10px] text-text-muted hover:text-text"
             >
-              {showPassword ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+              {showPassword ? (
+                <EyeOff className="size-4" aria-hidden />
+              ) : (
+                <Eye className="size-4" aria-hidden />
+              )}
             </button>
           </div>
         </div>
         {error ? (
-          <p role="alert" data-login-error className="rounded-[10px] bg-surface-2 px-3 py-2 text-sm text-danger">
+          <p
+            role="alert"
+            data-login-error
+            className="rounded-[10px] bg-surface-2 px-3 py-2 text-sm text-danger"
+          >
             {error}
           </p>
         ) : null}
@@ -179,12 +204,12 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-svh flex-col bg-bg text-text lg:grid lg:grid-cols-[55%_45%]">
-      <section className="relative h-[200px] shrink-0 overflow-hidden lg:h-auto lg:min-h-svh" aria-label="Apresentação">
+      <section
+        className="relative h-[200px] shrink-0 overflow-hidden lg:h-auto lg:min-h-svh"
+        aria-label="Apresentação"
+      >
         <MeshBackground />
-        <div className="relative h-full lg:hidden">
-          <Hero compact />
-        </div>
-        <div className="relative hidden h-full lg:block">
+        <div className="relative h-full">
           <Hero />
         </div>
       </section>

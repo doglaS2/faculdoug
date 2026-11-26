@@ -33,11 +33,11 @@ Todos os dados sincronizados (cadeiras, prazos, notificações, frequência) fic
 | Sistema | Diretório padrão |
 |---|---|
 | Windows | `%LOCALAPPDATA%\faculdoug\Data` |
-| Linux | `~/.local/share/faculdoug` |
+| Linux | `~/.local/share/faculdoug` (ou `$XDG_DATA_HOME/faculdoug`) |
 
 Para usar outro diretório, defina a variável de ambiente `FACULDOUG_DATA_DIR` antes de `pnpm start`.
 
-"Sair e apagar dados", no app, apaga o banco e a credencial.
+Sair e apagar dados (`DELETE /api/session`; o botão entra na tela Configurações) apaga o banco e a credencial.
 
 ## Onde fica a sua senha
 

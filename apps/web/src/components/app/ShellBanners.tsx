@@ -7,7 +7,15 @@ import { queryKeys, useSession, useSyncStatus } from '@/lib/queries';
 
 const SOURCE_LABEL = { moodle: 'Moodle', guri: 'GURI' } as const;
 
-function Banner({ children, action, kind }: { children: React.ReactNode; action?: React.ReactNode; kind: string }) {
+function Banner({
+  children,
+  action,
+  kind,
+}: {
+  children: React.ReactNode;
+  action?: React.ReactNode;
+  kind: string;
+}) {
   return (
     <div
       role="alert"
@@ -30,12 +38,16 @@ export function ShellBanners() {
   };
   const { data: session } = useSession();
   const { data: sync } = useSyncStatus();
-  const problem = sync?.authProblem ?? session?.authProblem;
+  // Mescla por fonte: vale o código de qualquer uma das duas respostas.
+  const problem = {
+    moodle: sync?.authProblem.moodle ?? session?.authProblem.moodle ?? null,
+    guri: sync?.authProblem.guri ?? session?.authProblem.guri ?? null,
+  };
 
   return (
     <>
       {(['moodle', 'guri'] as const).map((source) =>
-        problem?.[source] === 'invalid_credentials' ? (
+        problem[source] === 'invalid_credentials' ? (
           <Banner
             key={source}
             kind={`invalid-${source}`}
@@ -50,14 +62,17 @@ export function ShellBanners() {
           </Banner>
         ) : null,
       )}
-      {problem?.guri === 'captcha_required' ? (
-        <Banner kind="captcha-guri" action={
+      {problem.guri === 'captcha_required' ? (
+        <Banner
+          kind="captcha-guri"
+          action={
             <Button size="sm" onClick={() => void retryGuri()}>
               Tentar de novo
             </Button>
-          }>
-          <ShieldAlert className="size-4 shrink-0 text-warning" aria-hidden />
-          O GURI pediu captcha. Entre uma vez em guri.unipampa.edu.br pelo navegador e depois clique em Tentar de novo.
+          }
+        >
+          <ShieldAlert className="size-4 shrink-0 text-warning" aria-hidden />O GURI pediu captcha. Entre uma
+          vez em guri.unipampa.edu.br pelo navegador e depois clique em Tentar de novo.
         </Banner>
       ) : null}
       {session?.keyring === 'unavailable' ? (

@@ -218,13 +218,12 @@ describe('sessão', () => {
     expect(ctx.moodle.currentSession).toBeNull();
   });
 
-  it('deleteDbFiles apaga faculdoug.db, -wal e -shm, e o DELETE trava e destrava o agendador', async () => {
+  it('deleteDbFiles apaga faculdoug.db, -wal e -shm', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'faculdoug-files-'));
     for (const f of DB_FILES) writeFileSync(join(dir, f), 'x');
     deleteDbFiles(dir);
     for (const f of DB_FILES) expect(existsSync(join(dir, f))).toBe(false);
     rmSync(dir, { recursive: true, force: true });
-
   });
 
   it('DELETE segue a ordem de §7.4: trava, fecha, apaga os arquivos, apaga credencial e cookies, zera, reabre, destrava', async () => {
@@ -268,13 +267,19 @@ describe('sessão', () => {
     expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
   });
 
-  it('falha no chaveiro ao apagar: DELETE não responde 204 e o banco continua utilizável', async () => {
+  it('falha no chaveiro ao apagar: DELETE não responde 204, termina a limpeza, destrava e o banco segue utilizável', async () => {
     await login();
+    ctx.authProblem = { moodle: 'invalid_credentials', guri: null };
+    const unlocked: boolean[] = [];
+    ctx.syncGate = { lockAndWait: () => Promise.resolve(), unlock: () => void unlocked.push(true) };
     ctx.credentials.clear = () => {
       throw new Error('chaveiro negou');
     };
     const res = await req('/api/session', { method: 'DELETE', headers: MUT });
     expect(res.status).toBe(500);
+    expect(unlocked).toEqual([true]);
+    expect(ctx.moodle.currentSession).toBeNull();
+    expect(ctx.authProblem).toEqual({ moodle: null, guri: null });
     expect(await getMeta(ctx.db, 'schema_version')).toBe('1');
     expect((await req('/api/session', { headers: API })).status).toBe(200);
   });

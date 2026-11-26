@@ -93,11 +93,17 @@ export function wipeData(ctx: AppContext): Promise<void> {
   return wipeLock(async () => {
     await ctx.syncGate.lockAndWait();
     let closed = false;
+    let credentialError: Error | null = null;
     try {
       ctx.db.close();
       closed = true;
       deleteDbFiles(ctx.config.dataDir);
-      ctx.credentials.clear();
+      try {
+        ctx.credentials.clear();
+      } catch (err) {
+        // Falha real do chaveiro: termina o resto da limpeza e só então relança (a rota não dá 204).
+        credentialError = err instanceof Error ? err : new Error(String(err));
+      }
       ctx.moodle.forget();
       ctx.guri.forget();
       await ctx.moodle.http.clearCookies();
@@ -106,9 +112,13 @@ export function wipeData(ctx: AppContext): Promise<void> {
       ctx.db = await openDatabase(ctx.config.dataDir);
       closed = false;
     } finally {
-      // Falhou no meio: reabre o banco para o servidor não ficar sem conexão.
-      if (closed) ctx.db = await openDatabase(ctx.config.dataDir);
-      ctx.syncGate.unlock();
+      try {
+        // Falhou no meio: reabre o banco para o servidor não ficar sem conexão.
+        if (closed) ctx.db = await openDatabase(ctx.config.dataDir);
+      } finally {
+        ctx.syncGate.unlock();
+      }
     }
+    if (credentialError) throw credentialError;
   });
 }

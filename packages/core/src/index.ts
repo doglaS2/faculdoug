@@ -9,3 +9,4 @@ export * from './moodle/types';
 export * from './moodle/client';
 export * from './guri/types';
 export * from './guri/client';
+export type * from './api-types';

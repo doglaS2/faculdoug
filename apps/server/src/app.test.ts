@@ -132,6 +132,13 @@ describe('segurança da API', () => {
   });
 });
 
+describe('sync/status (stub até a F1.5)', () => {
+  it('devolve o status fixo de §7.5', async () => {
+    const res = await req('/api/sync/status', { headers: API });
+    expect(await res.json()).toEqual({ running: false, lastRun: {}, nextRunAt: null, authProblem: { moodle: null, guri: null } });
+  });
+});
+
 describe('health e estático', () => {
   it('GET /api/health', async () => {
     const res = await req('/api/health', { headers: API });

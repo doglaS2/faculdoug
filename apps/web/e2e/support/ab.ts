@@ -90,6 +90,8 @@ export const press = (key: string) => ab(['press', key]);
 export const focus = (sel: string) => ab(['focus', sel]);
 export const drag = (src: string, dst: string) => ab(['drag', src, dst]);
 export const reload = () => ab(['reload']);
+/** Espera um seletor aparecer (ou um tempo em ms). */
+export const wait = (selOrMs: string | number) => ab(['wait', String(selOrMs)]);
 export const close = () => ab(['close']);
 export async function upload(sel: string, ...files: string[]) {
   return ab(['upload', sel, ...(await Promise.all(files.map(toBrowserPath)))]);

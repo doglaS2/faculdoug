@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api';
 import { useCourse } from '@/lib/queries';
+import { safeHttpUrl } from '@/lib/url';
 
 const ICONS: Record<string, LucideIcon> = {
   assign: ClipboardList,
@@ -77,11 +78,12 @@ function ActivityRow({ a, index }: { a: Activity; index: number }) {
       {a.isNew ? <Badge data-new-badge>Novo</Badge> : null}
     </>
   );
+  const href = safeHttpUrl(a.url);
   return (
     <StaggerItem index={index} data-activity={a.cmid}>
-      {a.url ? (
+      {href ? (
         <a
-          href={a.url}
+          href={href}
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-text hover:bg-surface-2"
@@ -118,9 +120,9 @@ export default function CourseDetailPage() {
         </h2>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-text-muted">
           <span>{course.term?.label ?? 'Sem semestre'}</span>
-          {course.moodleUrl ? (
+          {safeHttpUrl(course.moodleUrl) ? (
             <a
-              href={course.moodleUrl}
+              href={safeHttpUrl(course.moodleUrl)!}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-text underline-offset-4 hover:underline"

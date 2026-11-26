@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { axe, click, count, evalJs, fill, open, reload, snap, text, theme, viewport, wait } from './support/ab';
-import { mockScenario, syncNow } from './support/fixture';
+import { loginViaApi, logoutViaApi, mockScenario, syncNow, waitSyncIdle } from './support/fixture';
 
 const pathname = () => evalJs<string>('location.pathname');
 
@@ -16,6 +16,19 @@ describe('Início', () => {
     await openHome();
     expect(await text('[data-greeting]')).toBe('Olá, Aluno');
     expect(await text('[data-today]')).toMatch(/· \d{1}º semestre de \d{4}$/);
+  });
+
+  it('durante a primeira sincronização mostra os skeletons e "Buscando seus dados no Moodle…" (2a da auditoria)', async () => {
+    await viewport(1440, 900);
+    expect((await logoutViaApi()).status).toBe(204);
+    await mockScenario('slow');
+    expect((await loginViaApi()).status).toBe(200); // dispara a primeira sincronização, lenta
+    await open('/app');
+    await wait('[data-home-loading]');
+    expect(await text('[data-home-loading] [role="status"]')).toBe('Buscando seus dados no Moodle…');
+    expect(await count('[data-upcoming]')).toBe(0);
+    await fetch('http://127.0.0.1:4400/__reset', { method: 'POST' });
+    await waitSyncIdle(60000);
   });
 
   it('"Vence primeiro" é o prazo de 12 h, com contagem textual', async () => {

@@ -8,6 +8,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Skeleton } from '@/components/ui/skeleton';
 import { dateKey, timeLabel } from '@/lib/format';
 import { useCalendar } from '@/lib/queries';
+import { safeHttpUrl } from '@/lib/url';
 import { cn } from '@/lib/utils';
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -130,15 +131,17 @@ export default function CalendarPage() {
                   <CourseDot color={d.courseColor} />
                   {d.courseName} · {timeLabel(new Date(d.dueAt))}
                 </p>
-                <a
-                  href={d.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-text underline-offset-4 hover:underline"
-                >
-                  Abrir no Moodle
-                  <ExternalLink className="size-3.5" aria-hidden />
-                </a>
+                {safeHttpUrl(d.url) ? (
+                  <a
+                    href={safeHttpUrl(d.url)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-text underline-offset-4 hover:underline"
+                  >
+                    Abrir no Moodle
+                    <ExternalLink className="size-3.5" aria-hidden />
+                  </a>
+                ) : null}
               </li>
             ))}
           </ul>

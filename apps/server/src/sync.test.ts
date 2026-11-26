@@ -200,6 +200,18 @@ describe('rotas de sincronização', () => {
     expect((await ctx.db.all('SELECT * FROM courses')).length).toBe(10);
   });
 
+  it('lastRun ignora a linha aberta de uma execução abortada (2b da auditoria)', async () => {
+    await ctx.db.run("INSERT INTO sync_runs (source, started_at) VALUES ('moodle', 100)");
+    expect((await status()).lastRun.moodle).toBeUndefined();
+    await login();
+    await ctx.scheduler.idle();
+    const finished = (await status()).lastRun.moodle;
+    expect(finished).toMatchObject({ ok: true });
+    // execução abortada depois (para sem gravar): fica a linha aberta, que não vira a "última"
+    await ctx.db.run("INSERT INTO sync_runs (source, started_at) VALUES ('moodle', ?)", [Math.floor(Date.now() / 1000) + 60]);
+    expect((await status()).lastRun.moodle).toEqual(finished);
+  });
+
   it('POST /api/sync: 409 durante execução e 429 abaixo de 60 s', async () => {
     await login();
     expect((await manualSync()).status).toBe(409);

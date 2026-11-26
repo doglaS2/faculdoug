@@ -97,6 +97,14 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     for (const leak of ['ALUNO TESTE', 'Aluno', '0000000000', 'senha-teste', 'Lista 1', '<']) expect(out).not.toContain(leak);
   });
 
+  it('GURI recusando login não muda o código de saída da Fase 1 (só AC1.1), mas guri.login=fail é impresso', async () => {
+    await fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name: 'captcha' }), headers: { 'content-type': 'application/json' } });
+    const { code, lines } = await run({ username: '0000000000', password: 'senha-teste' });
+    expect(lines.at(-1)).toBe('guri.login=fail');
+    expect(lines).toContain('moodle.courses.current=4');
+    expect(code).toBe(0);
+  });
+
   it('sem cadeira no termo atual: asserção da fase falha e sai com 1', async () => {
     const lines: string[] = [];
     const code = await runSmoke({

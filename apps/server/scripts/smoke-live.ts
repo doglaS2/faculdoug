@@ -151,7 +151,8 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
     counts.contentsWithSections === counts.coursesCurrent &&
     (counts.assignRead === 0 || counts.assignWithStatus >= 1) &&
     counts.firstNameFound;
-  return moodleOk && guriOk && phaseOk ? 0 : 1;
+  // Fase 1: o código de saída vem só das asserções de AC1.1; guri.login é informativo.
+  return moodleOk && phaseOk ? 0 : 1;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

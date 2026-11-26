@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { countdownText, groupByDay, timeLabel, todayLongLabel } from '@/lib/format';
 import { useDashboard, useSyncStatus } from '@/lib/queries';
+import { safeHttpUrl } from '@/lib/url';
 
 /** Relógio que muda a cada minuto, para a contagem regressiva. */
 function useMinuteClock(): Date {
@@ -23,6 +24,7 @@ function useMinuteClock(): Date {
 
 function NextDeadlineCard({ d }: { d: Deadline }) {
   const now = useMinuteClock();
+  const href = safeHttpUrl(d.url);
   return (
     <section
       aria-labelledby="vence-primeiro"
@@ -49,12 +51,14 @@ function NextDeadlineCard({ d }: { d: Deadline }) {
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         </Button>
-        <Button asChild variant="outline">
-          <a href={d.url} target="_blank" rel="noopener noreferrer">
-            Abrir no Moodle
-            <ExternalLink className="size-4" aria-hidden />
-          </a>
-        </Button>
+        {href ? (
+          <Button asChild variant="outline">
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              Abrir no Moodle
+              <ExternalLink className="size-4" aria-hidden />
+            </a>
+          </Button>
+        ) : null}
       </div>
     </section>
   );
@@ -75,14 +79,18 @@ function Upcoming({ items }: { items: Deadline[] }) {
               <StaggerItem key={d.eventId} index={i++} data-upcoming-item={d.eventId} className="flex items-center gap-3 px-4 py-3">
                 <CourseDot color={d.courseColor} />
                 <span className="min-w-0 flex-1">
-                  <a
-                    href={d.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block truncate text-sm font-medium text-text hover:underline"
-                  >
-                    {d.name}
-                  </a>
+                  {safeHttpUrl(d.url) ? (
+                    <a
+                      href={safeHttpUrl(d.url)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block truncate text-sm font-medium text-text hover:underline"
+                    >
+                      {d.name}
+                    </a>
+                  ) : (
+                    <span className="block truncate text-sm font-medium text-text">{d.name}</span>
+                  )}
                   <span className="block truncate text-xs text-text-muted">{d.courseName}</span>
                 </span>
                 <span className="text-sm text-text-muted tabular-nums">{timeLabel(new Date(d.dueAt))}</span>
@@ -113,7 +121,8 @@ export default function HomePage() {
   const { data: sync } = useSyncStatus();
   const { data, isPending } = useDashboard();
   const open = useOpenNotification();
-  const neverSynced = sync !== undefined && sync.lastRun.moodle === undefined;
+  // Até existir uma execução do Moodle terminada, a tela mostra o carregamento (§8.5).
+  const neverSynced = sync !== undefined && !sync.lastRun.moodle?.finishedAt;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8">

@@ -1,4 +1,4 @@
-import { lastSyncRun, unixToIso, type SyncRun, type SyncRunRow, type SyncStatus } from '@faculdoug/core';
+import { lastFinishedSyncRun, unixToIso, type SyncRun, type SyncRunRow, type SyncStatus } from '@faculdoug/core';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { saveAuthProblem, type AppContext } from '../context';
@@ -19,8 +19,8 @@ function toRun(row: SyncRunRow | undefined): SyncRun | undefined {
 export function syncRoutes(ctx: AppContext) {
   return new Hono()
     .get('/api/sync/status', async (c) => {
-      const moodle = toRun(await lastSyncRun(ctx.db, 'moodle'));
-      const guri = toRun(await lastSyncRun(ctx.db, 'guri'));
+      const moodle = toRun(await lastFinishedSyncRun(ctx.db, 'moodle'));
+      const guri = toRun(await lastFinishedSyncRun(ctx.db, 'guri'));
       const next = ctx.scheduler.nextRunAt;
       return c.json<SyncStatus>({
         running: ctx.scheduler.running,

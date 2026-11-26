@@ -25,6 +25,17 @@ export async function finishSyncRun(db: Exec, id: number, at: number, errorCode:
   ]);
 }
 
+/**
+ * Última execução **terminada** da fonte. A linha aberta de uma execução em curso, ou abortada
+ * (que para sem gravar), não conta.
+ */
+export function lastFinishedSyncRun(db: Exec, source: SyncSource): Promise<SyncRunRow | undefined> {
+  return db.get<SyncRunRow>(
+    'SELECT * FROM sync_runs WHERE source = ? AND finished_at IS NOT NULL ORDER BY id DESC LIMIT 1',
+    [source],
+  );
+}
+
 export function lastSyncRun(db: Exec, source: SyncSource): Promise<SyncRunRow | undefined> {
   return db.get<SyncRunRow>('SELECT * FROM sync_runs WHERE source = ? ORDER BY id DESC LIMIT 1', [source]);
 }

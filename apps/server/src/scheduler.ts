@@ -29,6 +29,8 @@ export class Scheduler {
   private interval: ReturnType<typeof setInterval> | null = null;
   private lastManualAt: number | null = null;
   private nextAt: number | null = null;
+  /** Fontes pedidas durante uma execução; rodam quando ela termina (§7.4). */
+  private pending: Set<SyncSource> | null = null;
   private readonly now: () => number;
 
   constructor(private readonly opts: SchedulerOptions) {
@@ -67,6 +69,7 @@ export class Scheduler {
   async stop(): Promise<void> {
     this.stopTimers();
     this.nextAt = null;
+    this.pending = null;
     this.controller?.abort();
     await this.idle();
   }
@@ -98,13 +101,27 @@ export class Scheduler {
       .finally(() => {
         this.current = null;
         if (this.controller === controller) this.controller = null;
+        const pending = this.pending;
+        this.pending = null;
+        if (pending && !this.locked && !controller.signal.aborted) this.trigger('resume', [...pending]);
       });
     return true;
+  }
+
+  /**
+   * Dispara as fontes pedidas; se uma execução estiver em curso, elas ficam pendentes e rodam
+   * logo que ela termina (`POST /api/sync/resume`, §7.4).
+   */
+  triggerOrQueue(reason: RunReason, sources: SyncSource[]): void {
+    if (this.trigger(reason, sources) || this.locked || !this.running) return;
+    this.pending ??= new Set();
+    for (const source of sources) this.pending.add(source);
   }
 
   // ---- SyncGate ----
   async lockAndWait(): Promise<void> {
     this.locked = true;
+    this.pending = null;
     this.controller?.abort();
     await this.idle();
   }

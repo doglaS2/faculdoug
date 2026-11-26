@@ -63,13 +63,13 @@ async function runSource(
   source: SyncSource,
   opts: RunSyncOptions,
   authProblem: AuthProblems,
-  fn: () => Promise<{ partialParseError: string | null; countMismatches?: number }>,
+  fn: () => Promise<{ partialParseError?: string | null; partialErrorCode?: string | null; countMismatches?: number }>,
 ): Promise<SourceResult | 'aborted'> {
   const { db, now, signal } = opts;
   const runId = await startSyncRun(db, source, now);
   try {
     const r = await fn();
-    const code = r.partialParseError ? `parse_${r.partialParseError}` : null;
+    const code = r.partialErrorCode ?? (r.partialParseError ? `parse_${r.partialParseError}` : null);
     await finishSyncRun(db, runId, Math.floor(Date.now() / 1000), code);
     return { ran: true, errorCode: code, authCode: null, ...(r.countMismatches !== undefined ? { countMismatches: r.countMismatches } : {}) };
   } catch (err) {

@@ -53,46 +53,49 @@ interface MoodleCounts {
   current: { id: number; shortname: string; fullname: string }[];
 }
 
+/** Cada página é lida à parte: `null` quando a leitura dela falhou, e só as chaves dela somem. */
 interface GuriCounts {
   term: TermValue | null;
-  classesAll: number;
-  current: { planoId: number; name: string }[];
-  diaryParsed: number;
-  countMismatch: number;
-  hoursGroups: number;
+  list: {
+    classesAll: number;
+    current: { planoId: number; name: string }[];
+    diaryParsed: number;
+    countMismatch: number;
+  } | null;
+  hoursGroups: number | null;
 }
 
 /** Só GETs de leitura no GURI (o login é o único POST). */
 async function readGuri(guri: GuriClient, now: Date): Promise<GuriCounts> {
-  const term = parseCurrentTerm((await guri.page('/pta/painel/meusHorarios/')).html);
-  const list = parseDiaryList((await guri.page('/pta/diario/')).html);
+  const term = await guri
+    .page('/pta/painel/meusHorarios/')
+    .then((p) => parseCurrentTerm(p.html))
+    .catch(() => null);
   const ref = term ?? termFromDate(now);
-  const current = list.filter((c) => isSameTerm(c.term, ref));
-  let diaryParsed = 0;
-  let countMismatch = 0;
-  for (const c of current) {
-    try {
-      const d = parseDiary((await guri.page(`/pta/diario/visualizar/${c.planoId}`)).html);
-      diaryParsed++;
-      if (d.warnings.includes('count_mismatch')) countMismatch++;
-    } catch {
-      // estrutura não reconhecida: não conta como lido
-    }
-  }
-  let hoursGroups = 0;
+  let list: GuriCounts['list'] = null;
   try {
-    hoursGroups = parseHours((await guri.page('/pta/aproveitamento')).html).groups.length;
+    const all = parseDiaryList((await guri.page('/pta/diario/')).html);
+    const current = all.filter((c) => isSameTerm(c.term, ref));
+    let diaryParsed = 0;
+    let countMismatch = 0;
+    for (const c of current) {
+      try {
+        const d = parseDiary((await guri.page(`/pta/diario/visualizar/${c.planoId}`)).html);
+        diaryParsed++;
+        if (d.warnings.includes('count_mismatch')) countMismatch++;
+      } catch {
+        // estrutura não reconhecida: não conta como lido
+      }
+    }
+    list = { classesAll: all.length, current: current.map((c) => ({ planoId: c.planoId, name: c.name })), diaryParsed, countMismatch };
   } catch {
-    hoursGroups = 0;
+    list = null;
   }
-  return {
-    term,
-    classesAll: list.length,
-    current: current.map((c) => ({ planoId: c.planoId, name: c.name })),
-    diaryParsed,
-    countMismatch,
-    hoursGroups,
-  };
+  const hoursGroups = await guri
+    .page('/pta/aproveitamento')
+    .then((p) => parseHours(p.html).groups.length)
+    .catch(() => null);
+  return { term, list, hoursGroups };
 }
 
 /** Só leituras: AJAX de consulta e GET de páginas. Nenhum POST além do login. */
@@ -171,7 +174,7 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
     () => true,
     () => false,
   );
-  const guriCounts = guriOk ? await readGuri(guri, now).catch(() => null) : null;
+  const guriCounts = guriOk ? await readGuri(guri, now) : null;
   const term = guriCounts?.term ?? termFromDate(now);
 
   const moodleOk = await moodle.login(username, password).then(
@@ -199,17 +202,19 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
   emit('guri.login', guriOk ? 'ok' : 'fail');
   if (guriCounts) {
     emit('guri.term.found', guriCounts.term !== null);
-    emit('guri.classes.all', guriCounts.classesAll);
-    emit('guri.classes.current', guriCounts.current.length);
-    emit('guri.diary.parsed', guriCounts.diaryParsed);
-    emit('guri.diary.count_mismatch', guriCounts.countMismatch);
-    emit('guri.hours.groups', guriCounts.hoursGroups);
+    if (guriCounts.list) {
+      emit('guri.classes.all', guriCounts.list.classesAll);
+      emit('guri.classes.current', guriCounts.list.current.length);
+      emit('guri.diary.parsed', guriCounts.list.diaryParsed);
+      emit('guri.diary.count_mismatch', guriCounts.list.countMismatch);
+    }
+    if (guriCounts.hoursGroups !== null) emit('guri.hours.groups', guriCounts.hoursGroups);
   }
-  let linksAuto = 0;
-  if (guriCounts && counts) {
-    linksAuto = autoLinks(guriCounts.current, counts.current, []).length;
+  const guriList = guriCounts?.list ?? null;
+  if (guriList && counts) {
+    const linksAuto = autoLinks(guriList.current, counts.current, []).length;
     emit('links.auto', linksAuto);
-    emit('links.pending', guriCounts.current.length - linksAuto);
+    emit('links.pending', guriList.current.length - linksAuto);
   }
 
   const phaseOk =
@@ -221,11 +226,11 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
     counts.firstNameFound;
   // Fase 2: AC1.1 e AC2.1.
   const guriPhaseOk =
-    guriCounts !== null &&
-    guriCounts.term !== null &&
-    guriCounts.current.length >= 1 &&
-    guriCounts.diaryParsed === guriCounts.current.length &&
-    guriCounts.hoursGroups >= 1;
+    guriCounts?.term != null &&
+    guriList !== null &&
+    guriList.current.length >= 1 &&
+    guriList.diaryParsed === guriList.current.length &&
+    (guriCounts.hoursGroups ?? 0) >= 1;
   return moodleOk && phaseOk && guriPhaseOk ? 0 : 1;
 }
 

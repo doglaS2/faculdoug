@@ -2,7 +2,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, getMeta, MoodleClient, setMeta, type SyncStatus } from '@faculdoug/core';
+import { createFetchHttpClient, GuriClient, getMeta, MoodleClient, setMeta, type SyncSource, type SyncStatus } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { createApp } from './app';
@@ -105,6 +105,57 @@ describe('Scheduler (fake timers, executor simulado)', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(scheduler.manual()).toBe('started');
     await scheduler.stop();
+  });
+
+  it('retomada do GURI durante uma execução fica pendente e roda só o GURI quando ela termina (§7.4)', async () => {
+    const calls: (SyncSource[] | undefined)[] = [];
+    const scheduler = new Scheduler({
+      runner: async ({ sources }) => {
+        calls.push(sources);
+        await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+      },
+      hasCredential: () => true,
+      manualMinIntervalMs: 60000,
+    });
+    expect(scheduler.trigger('auto')).toBe(true);
+    scheduler.triggerOrQueue('resume', ['guri']);
+    expect(calls).toEqual([undefined]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls).toEqual([undefined, ['guri']]);
+    expect(scheduler.running).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(scheduler.running).toBe(false);
+    expect(calls).toHaveLength(2);
+    await scheduler.stop();
+  });
+
+  it('a pendência é descartada por lockAndWait e por stop', async () => {
+    const calls: (SyncSource[] | undefined)[] = [];
+    const scheduler = new Scheduler({
+      runner: async ({ sources, signal }) => {
+        calls.push(sources);
+        await new Promise<void>((resolve) => {
+          const t = setTimeout(resolve, 1000);
+          signal.addEventListener('abort', () => {
+            clearTimeout(t);
+            resolve();
+          });
+        });
+      },
+      hasCredential: () => true,
+      manualMinIntervalMs: 60000,
+    });
+    scheduler.trigger('auto');
+    scheduler.triggerOrQueue('resume', ['guri']);
+    await scheduler.lockAndWait();
+    scheduler.unlock();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toEqual([undefined]);
+    scheduler.trigger('auto');
+    scheduler.triggerOrQueue('resume', ['guri']);
+    await scheduler.stop();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toEqual([undefined, undefined]);
   });
 
   it('lockAndWait aborta a execução em curso, espera e bloqueia novas até unlock', async () => {

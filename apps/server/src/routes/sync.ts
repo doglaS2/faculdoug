@@ -40,7 +40,7 @@ export function syncRoutes(ctx: AppContext) {
       if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
       ctx.authProblem = { ...ctx.authProblem, guri: null };
       await saveAuthProblem(ctx);
-      ctx.scheduler.trigger('resume', ['guri']);
+      ctx.scheduler.triggerOrQueue('resume', ['guri']);
       return c.json({ started: true }, 202);
     });
 }

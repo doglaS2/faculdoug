@@ -161,6 +161,11 @@ describe('parseDiary', () => {
     expect(d).toMatchObject({ records: [], presencas: null, justificadas: null, faltas: 3 });
   });
 
+  it('cabeçalho com espaço duplo ou quebra de linha entre as palavras ainda é lido', () => {
+    const html = `<html><body><p>Aulas  lançadas:\n 12</p><p>Presenças +  Aulas recuperadas/Faltas\n Justificadas:  9</p></body></html>`;
+    expect(parseDiary(html)).toMatchObject({ aulasLancadas: 12, presencasMaisJustificadas: 9, faltas: 3 });
+  });
+
   it('página sem o cabeçalho "Aulas lançadas" lança ParseError', () => {
     expect(() => parseDiary('<html><body>outra página</body></html>')).toThrow(ParseError);
   });
@@ -197,7 +202,19 @@ describe('parseHours', () => {
     expect(h.requests.map((r) => r.codigo)).toEqual(['C3']);
   });
 
-  it('página sem as tabelas lança ParseError', () => {
+  it('sem a tabela de solicitações (aluno sem nenhuma), os grupos são lidos e requests fica []', () => {
+    const onlyGroups = `<table><tr><th>Grupo</th><th>Ch. Solicitada</th><th>Ch. Aprovada</th><th>Ano/Período</th></tr>
+      <tr><td>ACG - Ensino</td><td>0h</td><td>0h</td><td>2026/2</td></tr></table>`;
+    expect(parseHours(onlyGroups)).toEqual({
+      groups: [{ grupo: 'ACG - Ensino', chSolicitada: 0, chAprovada: 0, periodo: '2026/2' }],
+      requests: [],
+    });
+  });
+
+  it('página sem a tabela de grupos lança ParseError, mesmo com a de solicitações', () => {
     expect(() => parseHours('<html><body>nada</body></html>')).toThrow(ParseError);
+    const onlyRequests = `<table><tr><th>Código</th><th>Título da Atividade</th><th>Carga Solicitada</th><th>Status</th><th>Carga Aprovada</th></tr>
+      <tr><td>C3</td><td>Monitoria fictícia</td><td>10h</td><td>Deferido</td><td>5h</td></tr></table>`;
+    expect(() => parseHours(onlyRequests)).toThrow(ParseError);
   });
 });

@@ -33,8 +33,9 @@ function tableRows($: CheerioAPI, header: string): string[][] | null {
 export function parseHours(html: string): GuriHours {
   const $ = load(html);
   const groups = tableRows($, 'Grupo');
-  const requests = tableRows($, 'Código');
-  if (groups === null || requests === null) throw new ParseError('aproveitamento');
+  if (groups === null) throw new ParseError('aproveitamento');
+  // Quem nunca fez solicitação pode não ter a tabela "Código": isso é lista vazia, não erro.
+  const requests = tableRows($, 'Código') ?? [];
   return {
     groups: groups.map((td) => ({
       grupo: td[0] ?? '',

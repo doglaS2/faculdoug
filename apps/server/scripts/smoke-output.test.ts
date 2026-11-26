@@ -1,4 +1,4 @@
-import { createFetchHttpClient } from '@faculdoug/core';
+import { createFetchHttpClient, HttpTransportError, type HttpClient } from '@faculdoug/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { formatSmokeLine, SMOKE_KEYS } from './smoke-output';
@@ -135,6 +135,28 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     expect(lines.at(-1)).toBe('guri.login=fail');
     expect(lines).toContain('moodle.courses.current=4');
     expect(lines.some((l) => l.startsWith('guri.term') || l.startsWith('links.'))).toBe(false);
+    expect(code).toBe(1);
+  });
+
+  it('erro numa página do GURI só omite as chaves dela: as outras saem e AC2.1 falha (sai com 1)', async () => {
+    const real = createFetchHttpClient({ userAgent: 't' });
+    const guri: HttpClient = {
+      send: (req) => (/\/pta\/diario\/?$/.test(req.url) ? Promise.reject(new HttpTransportError('timeout', 'lento')) : real.send(req)),
+      clearCookies: () => real.clearCookies(),
+    };
+    const lines: string[] = [];
+    const code = await runSmoke({
+      credential: { username: '0000000000', password: 'senha-teste' },
+      moodleBaseUrl: `${mock.url}/moodle`,
+      guriBaseUrl: `${mock.url}/guri/`,
+      print: (l) => lines.push(l),
+      http: { moodle: createFetchHttpClient({ userAgent: 't' }), guri },
+      now: new Date('2026-11-26T15:00:00Z'),
+    });
+    expect(lines).toContain('guri.login=ok');
+    expect(lines).toContain('guri.term.found=true');
+    expect(lines).toContain('guri.hours.groups=1');
+    expect(lines.some((l) => l.startsWith('guri.classes.') || l.startsWith('guri.diary.') || l.startsWith('links.'))).toBe(false);
     expect(code).toBe(1);
   });
 

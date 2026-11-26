@@ -13,7 +13,7 @@ const orNull = (s: string | undefined) => (s && s !== '' ? s : null);
 /** Frequência de `/pta/diario/visualizar/<planoId>` (design.md §6.7). */
 export function parseDiary(html: string): GuriDiary {
   const $ = load(html);
-  const text = $.root().text().normalize('NFC');
+  const text = cleanText($.root().text());
   const aulas = /Aulas lançadas:\s*(\d+)/.exec(text);
   const pmj = /Presenças \+ Aulas recuperadas\/Faltas Justificadas:\s*(\d+)/.exec(text);
   if (!aulas || !pmj) throw new ParseError('diario_visualizar');

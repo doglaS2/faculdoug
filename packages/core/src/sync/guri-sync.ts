@@ -38,8 +38,11 @@ export interface GuriSyncOptions {
 }
 
 export interface GuriSyncResult {
-  /** Primeira página cuja estrutura não foi reconhecida (o resto da sincronização seguiu). */
-  partialParseError: string | null;
+  /**
+   * Primeira falha parcial (o resto da sincronização seguiu), já como `error_code` de §16:
+   * `parse_<página>` para estrutura não reconhecida, `network` para a rede em meusHorarios.
+   */
+  partialErrorCode: string | null;
   /** Diários com `count_mismatch`; o resumo usou o cabeçalho (design.md §16). */
   countMismatches: number;
 }
@@ -55,10 +58,10 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
     check();
     return p.html;
   };
-  let partialParseError: string | null = null;
+  let partialErrorCode: string | null = null;
   const partial = (err: unknown) => {
     if (!(err instanceof ParseError)) throw err;
-    partialParseError ??= err.page;
+    partialErrorCode ??= `parse_${err.page}`;
   };
 
   // 1. Sessão: login só quando ainda não há sessão nesta instância (o PHPSESSID dura 4 h).
@@ -72,6 +75,7 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
     term = parseCurrentTerm(await page('/pta/painel/meusHorarios/'));
   } catch (err) {
     if (!(err instanceof HttpTransportError)) throw err;
+    partialErrorCode ??= 'network';
   }
   if (term) {
     await db.transaction(async (tx) => {
@@ -79,7 +83,7 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
       await setMeta(tx, 'current_term_source', 'guri');
     });
   } else {
-    partialParseError ??= 'meus_horarios';
+    partialErrorCode ??= 'parse_meus_horarios';
   }
 
   // 3. Turmas de todos os semestres (upsert que preserva a frequência).
@@ -170,5 +174,5 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
     await setMeta(tx, 'last_guri_sync_at', String(now));
   });
 
-  return { partialParseError, countMismatches };
+  return { partialErrorCode, countMismatches };
 }

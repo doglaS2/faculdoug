@@ -110,6 +110,15 @@ describe('syncGuri: primeira sincronização', () => {
     expect(await byKind('attendance_risk')).toEqual([]);
   });
 
+  it('primeira leitura já em risco (cenário attendance-risk antes da 1ª sincronização): nenhuma notificação de frequência', async () => {
+    await scenario('attendance-risk');
+    await sync();
+    // AL9003 já entra com 22 aulas e 16 presenças: 72,7%, em risco.
+    expect(await guriClass(100103)).toMatchObject({ aulas_lancadas: 22, presencas_mais_justificadas: 16 });
+    expect(await byKind('attendance_risk')).toEqual([]);
+    expect(await byKind('new_absence')).toEqual([]);
+  });
+
   it('segunda sincronização sem mudanças: nenhuma notificação nova e o login do GURI é reaproveitado', async () => {
     await sync();
     const before = (await notifications()).length;
@@ -159,7 +168,7 @@ describe('syncGuri: falha só em meusHorarios', () => {
       },
     });
     const r = await sync({ sources: ['guri'] });
-    expect(r.guri).toMatchObject({ ran: true, errorCode: 'parse_meus_horarios' });
+    expect(r.guri).toMatchObject({ ran: true, errorCode: 'network' });
     expect(await getMeta(db, 'current_term')).toBe('2026-2');
     expect(await guriClass(100101)).toMatchObject({ faltas: 8 });
     expect(await getMeta(db, 'last_guri_sync_at')).toBe(String(NOW));

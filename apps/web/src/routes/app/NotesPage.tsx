@@ -83,7 +83,13 @@ function NoteMenu({ note, onMenu }: Pick<NoteProps, 'note' | 'onMenu'>) {
           <Ellipsis className="size-4" aria-hidden />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent
+        align="end"
+        className="w-52"
+        // O portal propaga eventos pela árvore React: sem isso, o post-it receberia o arraste e o duplo clique.
+        onPointerDown={(e) => e.stopPropagation()}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
         <DropdownMenuLabel>Cor</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={note.color} onValueChange={(v) => onMenu({ color: v as NoteColor })}>
           {NOTE_COLORS.map((c) => (
@@ -225,9 +231,20 @@ function ListNote(props: NoteProps) {
   );
 }
 
-function CourseDialog({ note, onClose, onSave }: { note: Note; onClose: () => void; onSave: (courseId: number | null) => void }) {
+function CourseDialog({ note, courseName, onClose, onSave }: {
+  note: Note;
+  courseName: string | null;
+  onClose: () => void;
+  onSave: (courseId: number | null) => void;
+}) {
   const { data: courses } = useCourses('current');
-  const options = (courses ?? []).filter((c) => c.moodleCourseId !== null);
+  const options = (courses ?? [])
+    .filter((c) => c.moodleCourseId !== null)
+    .map((c) => ({ id: c.moodleCourseId!, name: c.name }));
+  // Nota já ligada a uma cadeira de outro termo: a cadeira dela continua na lista, para o select não ficar vazio.
+  if (note.courseId !== null && !options.some((o) => o.id === note.courseId)) {
+    options.push({ id: note.courseId, name: courseName ?? 'Cadeira de outro semestre' });
+  }
   const [value, setValue] = useState(note.courseId !== null ? String(note.courseId) : 'none');
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -247,7 +264,7 @@ function CourseDialog({ note, onClose, onSave }: { note: Note; onClose: () => vo
                 Nenhuma
               </SelectItem>
               {options.map((c) => (
-                <SelectItem key={c.moodleCourseId} value={String(c.moodleCourseId)} data-note-course-option={c.moodleCourseId!}>
+                <SelectItem key={c.id} value={String(c.id)} data-note-course-option={c.id}>
                   {c.name}
                 </SelectItem>
               ))}
@@ -311,15 +328,17 @@ export default function NotesPage() {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const list = notes ?? [];
 
-  const move = (note: Note, dx: number, dy: number) => {
+  /** Grava a posição limitada ao mural e leva o post-it ao topo. Pela seta, sem mudança de posição, não grava. */
+  const move = (note: Note, dx: number, dy: number, onDrop = false) => {
     const pos = clampPosition(note.x + dx, note.y + dy);
-    if (pos.x === note.x && pos.y === note.y) return;
+    if (!onDrop && pos.x === note.x && pos.y === note.y) return;
     void update(note.id, pos, { z: raiseZ(list) });
   };
 
+  // Ao soltar, sempre z = max(z) + 1 (design.md §11), mesmo quando o limite do mural segura a posição.
   const onDragEnd = (e: DragEndEvent) => {
     const note = list.find((n) => n.id === e.active.id);
-    if (note) move(note, e.delta.x, e.delta.y);
+    if (note) move(note, e.delta.x, e.delta.y, true);
   };
 
   const newNote = async () => {
@@ -409,6 +428,7 @@ export default function NotesPage() {
       {dialog?.kind === 'course' ? (
         <CourseDialog
           note={dialog.note}
+          courseName={dialog.note.courseId !== null ? (courseNames.get(dialog.note.courseId) ?? null) : null}
           onClose={() => setDialog(null)}
           onSave={(courseId) => {
             setDialog(null);

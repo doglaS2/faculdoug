@@ -38,8 +38,10 @@ export function useNoteActions() {
 
   const update = useCallback(
     async (id: number, input: NoteInput, optimistic: Partial<Note> = {}) => {
-      await qc.cancelQueries({ queryKey: queryKeys.notes });
+      // Estado otimista síncrono: no fim do arraste o dnd-kit zera o transform no mesmo frame.
       setNotes((list) => list.map((n) => (n.id === id ? { ...n, ...input, ...optimistic } : n)));
+      // Cancela um refetch em curso sem reverter: o revert padrão apagaria o estado otimista.
+      void qc.cancelQueries({ queryKey: queryKeys.notes }, { revert: false });
       const seq = (latest.current.get(id) ?? 0) + 1;
       latest.current.set(id, seq);
       const run = (chains.current.get(id) ?? Promise.resolve()).then(async () => {

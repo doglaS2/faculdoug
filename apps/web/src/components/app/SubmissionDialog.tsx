@@ -130,6 +130,7 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
     staleTime: 0,
     gcTime: 0,
     retry: false,
+    refetchOnWindowFocus: false,
   });
   const grading = gradingQuery.data;
   // Declaração exigida sem texto legível: não há o que mostrar, então o passo fica bloqueado.
@@ -367,7 +368,7 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
         </Button>
         <Button
           data-submission-grade
-          disabled={busy || !grading || gradingUnreadable || (grading.requiresStatement && !gradingAccepted)}
+          disabled={busy || !grading || gradingQuery.isError || gradingUnreadable || (grading.requiresStatement && !gradingAccepted)}
           onClick={() => void sendForGrading()}
         >
           Enviar para avaliação

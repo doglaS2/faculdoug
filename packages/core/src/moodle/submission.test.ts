@@ -236,7 +236,7 @@ describe('leitura da declaração do envio para avaliação (F4.6, passo 6 de §
     expect(await m.getSubmitForGradingForm(CMID)).toEqual({ requiresStatement: false, statementText: null });
   });
 
-  it('sem o botão action=submit na página de status: submit_unavailable, sem GET de action=submit e sem escrita', async () => {
+  it('sem o botão action=submit na página de status: submit_unavailable e zero escrita', async () => {
     await scenario('submission');
     const m = await logged();
     const err = await m.getSubmitForGradingForm(CMID).catch((e: unknown) => e);

@@ -2,16 +2,17 @@
 
 ### Requirement: Dual Theme Tokens
 
-A interface SHALL usar exclusivamente os tokens de cor de `design.md` §8.3, nos temas claro e escuro, com `tokens.ts` como fonte da verdade e `tokens.css` como espelho idêntico. Todo par de contraste listado em §8.3 MUST ter razão ≥ 4.5:1. Os valores prescritos foram calculados (WCAG 2.x): por exemplo, accent claro `#C2306F` sobre branco dá ≈ 5.3:1.
+A interface SHALL usar exclusivamente os tokens de cor vigentes, nos temas claro e escuro, com `tokens.ts` como fonte da verdade e `tokens.css` como espelho idêntico. Até a Fase 4 valem os de `design.md` §8.3; a partir da Fase 5, os de §13.4 item 2 (paleta dos designs do aprovador). Todo par de contraste listado na seção vigente MUST ter razão ≥ 4.5:1.
 
 #### Scenario: Contraste verificado por teste
 
 - **WHEN** `pnpm test` roda o teste de tokens
-- **THEN** cada par listado em §8.3, nos dois temas, tem razão de contraste ≥ 4.5:1
+- **THEN** cada par listado na seção vigente (§8.3 ou §13.4 item 2), nos dois temas, tem razão de contraste ≥ 4.5:1
 - **AND** cada variável de `tokens.css` tem o mesmo valor que `tokens.ts`
 
-#### Scenario: Texto sobre o gradiente
+#### Scenario: Texto sobre o gradiente (até a Fase 4)
 
+- **GIVEN** os tokens de §8.3, antes da Fase 5
 - **WHEN** o teste compõe o painel de vidro de §8.3 sobre cada cor do mesh do tema
 - **THEN** o texto do painel tem razão ≥ 4.5:1 contra cada resultado, nos dois temas
 
@@ -34,27 +35,27 @@ O usuário SHALL escolher entre os temas Claro, Escuro e Sistema. A escolha SHAL
 
 ### Requirement: Typography And Shape
 
-A interface SHALL usar Geist Variable para texto de interface e Instrument Serif para títulos de destaque, servidos localmente via Fontsource, com os raios e sombras de §8.3.
+A interface SHALL usar as fontes prescritas, servidas localmente via Fontsource: Geist Variable e Instrument Serif até a Fase 4; a partir da Fase 5, as fontes dos designs do aprovador (§4 e §13.4), com os raios e sombras do código portado.
 
 #### Scenario: Fontes locais
 
 - **WHEN** a aplicação carrega sem acesso à internet
-- **THEN** as duas famílias renderizam a partir de arquivos servidos pelo próprio servidor local
+- **THEN** todas as famílias prescritas renderizam a partir de arquivos servidos pelo próprio servidor local
 
 ### Requirement: Motion Discipline
 
-Dentro de `/app`, as animações SHALL usar somente `motion/react`, com as durações de §8.3, e MUST NOT ter animação ligada ao scroll. GSAP, ScrollTrigger, SplitText e Lenis SHALL existir somente nas rotas de login e landing. Toda animação SHALL respeitar `prefers-reduced-motion`.
+Dentro de `/app`, as animações SHALL usar somente `motion/react` e MUST NOT ter animação ligada ao scroll. Até a Fase 4, GSAP, ScrollTrigger, SplitText e Lenis SHALL existir somente nas rotas de login e landing; a partir da Fase 5 (§13.4) eles saem do projeto. Toda animação SHALL respeitar `prefers-reduced-motion`.
 
 #### Scenario: Movimento reduzido
 
 - **GIVEN** o navegador com `prefers-reduced-motion: reduce`
 - **WHEN** o usuário abre `/login` e `/app`
-- **THEN** não há SplitText, flutuação, stagger nem transição de página com deslocamento
+- **THEN** não há animação de entrada com deslocamento, flutuação, stagger nem transição de tema animada
 
-#### Scenario: GSAP fora do app
+#### Scenario: Código pesado fora do app
 
 - **WHEN** `pnpm --filter web check:chunks` roda após o build
-- **THEN** nenhum chunk alcançável a partir das rotas `/app/*` importa `gsap`, `lenis` ou `@paper-design`
+- **THEN** nenhum chunk alcançável a partir das rotas `/app/*` importa `gsap`, `lenis`, `@paper-design` ou o chunk da landing
 
 ### Requirement: Application Shell
 
@@ -73,9 +74,9 @@ As rotas `/app/*` SHALL usar o shell de §8.4: sidebar a partir de 1024 px, barr
 - **THEN** a sidebar some e a barra inferior mostra Início, Cadeiras, Calendário e Mais
 - **AND** a partir da Fase 3 mostra Início, Cadeiras, Calendário, Anotações e Mais
 
-### Requirement: Animated Login Screen
+### Requirement: Login Modal And Reauth Screen
 
-A tela `/login` SHALL seguir §8.5 (Login): painel com gradiente mesh do tema ativo, título revelado por SplitText, três cards fictícios flutuando, formulário com matrícula e senha, e as mensagens de erro exatas por código de resposta.
+O login SHALL ser o modal da landing portado de `docs/designs/landing/landingpage.html` (`design.md` §13.4 item 8), e `/login` SHALL renderizar o mesmo formulário em página cheia. O formulário SHALL pedir matrícula e senha, chamar `POST /api/session` e mostrar as mensagens de erro exatas de §8.5 por código de resposta.
 
 #### Scenario: Erro de senha
 
@@ -92,8 +93,23 @@ A tela `/login` SHALL seguir §8.5 (Login): painel com gradiente mesh do tema at
 
 - **GIVEN** o usuário autenticado com `authProblem.moodle = 'invalid_credentials'`
 - **WHEN** clica "Entrar de novo" e chega em `/login?reauth=1`
-- **THEN** a tela de login permanece, com a matrícula preenchida
+- **THEN** o formulário de login aparece, com a matrícula preenchida
 - **AND** um login bem-sucedido limpa o aviso
+
+### Requirement: Design Port Fidelity
+
+As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): mesma marcação, classes, textos e animações, com só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e o componente `GlassSurface` dos designs MUST NOT entrar no repositório.
+
+#### Scenario: Sem dado de exemplo
+
+- **GIVEN** o servidor em modo mock
+- **WHEN** o usuário abre cada tela portada
+- **THEN** nenhum texto de exemplo dos designs ("Ana", "Computação Gráfica", "Engenharia de Requisitos") aparece
+
+#### Scenario: Vidro próprio
+
+- **WHEN** o teste varre `apps/web/src`
+- **THEN** nenhum arquivo contém `feDisplacementMap` nem importa `GlassSurface`
 
 ### Requirement: Accessibility Baseline
 

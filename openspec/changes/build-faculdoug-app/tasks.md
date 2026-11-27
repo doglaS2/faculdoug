@@ -578,7 +578,7 @@
     - axe com `axe({ skipContrast: true })` e pares de screenshot `.html` x app nos dois temas em 1440 px, no relatório;
     - `pnpm --filter web check:chunks` continua verde.
 
-- [ ] F5.9 Novo Início, sidebar recolhível e fundo em todas as telas (emenda do aprovador, design.md §13.4 itens 9 e 12), copiando `docs/designs/inicio-v2/inicio.html` como as outras telas; migration M5 com `notes.done`.
+- [ ] F5.9 Novo Início, sidebar recolhível e fundo em todas as telas (emenda do aprovador, design.md §13.4 itens 9 e 12), copiando `docs/designs/inicio-v2/inicio.html` como as outras telas; migration M5 com `notes.done`; seletor de data estilizado no dialog "Definir data" das Anotações (§13.4 item 5).
   - Covers: `visual-system :: Design Port Fidelity`, `visual-system :: Application Shell`, `academic-dashboard :: Home Screen`, `student-notes :: Notes Linked To Course And Date`
   - Touch: design.md §6.10, §7.4, §8.4, §8.5, §11, §13.4; `docs/designs/inicio-v2/`
   - Verify:
@@ -589,6 +589,7 @@
     - E2E: o `<canvas>` do `CloudBackdrop` existe nas nove rotas `/app/*` portadas; com `reducedMotion()`, `data-shader-speed="0"`; teste confere a linha `colLight` nova no shader;
     - `tokens.test.ts` cobre os overrides `[data-screen="inicio"]` do novo `.html` (toda variável que ele define, com o valor efetivo igual ao do `.html` nos dois temas), e os globais continuam iguais aos de `docs/designs/inicio/inicio.html`;
     - nenhum texto de exemplo do novo Início aparece com o mock; axe com `axe({ skipContrast: true })`; pares de screenshot `.html` x app do novo Início nos dois temas em 1440 px, e screenshots da sidebar aberta e fechada nos dois temas, no relatório;
+    - seletor de data das Anotações: nenhum `input type="date"` em `apps/web/src`; teste de unidade da grade do mês (6 semanas, começo no domingo, virada de ano) e da data gravada (`YYYY-MM-DD` de "Hoje" no fuso de §6); E2E: abrir "Definir data", navegar para o mês seguinte pelo botão e por `PageDown`, escolher um dia pelo teclado, salvar, e o post-it mostra a data `dd/MM/yyyy` e aparece nesse dia do Calendário; "Limpar" e "Hoje" funcionam; `Esc` com o painel aberto fecha só o painel, sem mudar o valor, e o dialog continua aberto; axe com `skipContrast` com o painel aberto; screenshots do painel nos dois temas no relatório;
     - `pnpm --filter web check:chunks` continua verde.
 
 ### Gate da Fase 5

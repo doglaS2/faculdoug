@@ -7,6 +7,7 @@ import CourseDetailPage from '@/routes/app/CourseDetailPage';
 import CoursesPage from '@/routes/app/CoursesPage';
 import HomePage from '@/routes/app/HomePage';
 import HoursPage from '@/routes/app/HoursPage';
+import NotesPage from '@/routes/app/NotesPage';
 import NotificationsPage from '@/routes/app/NotificationsPage';
 import SettingsPage from '@/routes/app/SettingsPage';
 
@@ -37,6 +38,7 @@ export const router = createBrowserRouter([
           { path: 'cadeiras/:id', element: <CourseDetailPage /> },
           { path: 'calendario', element: <CalendarPage /> },
           { path: 'horas', element: <HoursPage /> },
+          { path: 'anotacoes', element: <NotesPage /> },
           { path: 'notificacoes', element: <NotificationsPage /> },
           { path: 'configuracoes', element: <SettingsPage /> },
         ],

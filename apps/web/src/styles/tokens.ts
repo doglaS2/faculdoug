@@ -84,3 +84,15 @@ export const CONTRAST_PAIRS: readonly (readonly [TokenName, TokenName])[] = [
   ['danger', 'surface'],
   ['accent', 'surface'],
 ];
+
+/** Cores de papel dos post-its (design.md §11), na ordem do enum de `Note['color']`. */
+export const NOTE_COLORS = ['amarelo', 'rosa', 'lilas', 'verde', 'azul', 'pessego'] as const;
+export type NoteColor = (typeof NOTE_COLORS)[number];
+
+export const paperColors: Record<ThemeName, Record<NoteColor, string>> = {
+  light: { amarelo: '#FFF1A8', rosa: '#FFC7DD', lilas: '#DCD2FF', verde: '#C9F0D9', azul: '#CDE6FF', pessego: '#FFD9C4' },
+  dark: { amarelo: '#5C5121', rosa: '#5E2741', lilas: '#3B2F6B', verde: '#1F4A39', azul: '#1E3D5C', pessego: '#5E3626' },
+};
+
+/** Texto do post-it por tema (≥ 4.5:1 sobre toda cor de papel, por teste). */
+export const paperText: Record<ThemeName, string> = { light: '#1B1B1F', dark: '#F3EEF8' };

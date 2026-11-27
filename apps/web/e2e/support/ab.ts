@@ -115,8 +115,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function dragBy(sel: string, dx: number, dy: number): Promise<void> {
   const { box } = await data<{ box: { x: number; y: number; width: number; height: number } }>(['get', 'box', sel]);
-  const cx = box.x + box.width / 2;
-  const cy = box.y + box.height / 2;
+  // O agent-browser só aceita coordenada inteira em `mouse move`; a caixa de um elemento girado é fracionária.
+  const cx = Math.round(box.x + box.width / 2);
+  const cy = Math.round(box.y + box.height / 2);
   await ab(['mouse', 'move', String(cx), String(cy)]);
   await ab(['mouse', 'down']);
   for (let i = 1; i <= 10; i++) {

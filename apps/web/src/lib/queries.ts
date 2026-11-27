@@ -7,6 +7,7 @@ import {
   getDashboard,
   getHours,
   getLinks,
+  getNotes,
   getNotifications,
   getSession,
   getSettings,
@@ -24,10 +25,11 @@ export const queryKeys = {
   hours: ['hours'] as const,
   links: ['links'] as const,
   settings: ['settings'] as const,
+  notes: ['notes'] as const,
 };
 
 /** Chaves dos dados que mudam depois de uma sincronização. */
-export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links']] as const;
+export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links'], ['notes']] as const;
 
 export const useSession = () => useQuery({ queryKey: queryKeys.session, queryFn: getSession });
 
@@ -75,3 +77,5 @@ export const useHours = () => useQuery({ queryKey: queryKeys.hours, queryFn: get
 export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: getLinks });
 
 export const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: getSettings });
+
+export const useNotes = () => useQuery({ queryKey: queryKeys.notes, queryFn: getNotes });

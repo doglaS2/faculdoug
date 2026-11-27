@@ -11,7 +11,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { startSync } from '@/lib/api';
 import { queryKeys, useNotifications, useRefreshAfterSync } from '@/lib/queries';
 import { cn } from '@/lib/utils';
-import { HOURS_NAV, MAIN_NAV, MORE_NAV, NOTIFICATIONS_NAV, PAGE_TITLES, SETTINGS_NAV, type NavItem } from './nav';
+import { BOTTOM_NAV, HOURS_NAV, MAIN_NAV, MORE_NAV, NOTES_NAV, NOTIFICATIONS_NAV, PAGE_TITLES, SETTINGS_NAV, type NavItem } from './nav';
 import { NotificationBell } from './NotificationBell';
 import { NotificationToaster } from './NotificationToaster';
 import { ShellBanners } from './ShellBanners';
@@ -63,6 +63,7 @@ function Sidebar() {
           <SidebarLink key={item.to} item={item} />
         ))}
         <SidebarLink item={HOURS_NAV} />
+        <SidebarLink item={NOTES_NAV} />
         <SidebarLink item={NOTIFICATIONS_NAV} badge={unread?.length ?? 0} />
       </nav>
       <div className="mt-auto flex flex-col gap-3">
@@ -89,7 +90,7 @@ function BottomNav() {
       data-shell-bottom-nav
       className="fixed inset-x-0 bottom-0 z-20 flex h-16 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
     >
-      {MAIN_NAV.map((item) => (
+      {BOTTOM_NAV.map((item) => (
         <NavLink key={item.to} to={item.to} end={item.end} data-bottom-item className={({ isActive }) => bottomItem(isActive)}>
           <item.Icon className="size-5" aria-hidden />
           {item.label}

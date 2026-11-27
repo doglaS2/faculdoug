@@ -1,7 +1,9 @@
 import type { DashboardResponse, Deadline } from '../api-types';
 import { getMeta } from '../db/repositories/meta';
+import { listPinnedNotes } from '../db/repositories/notes';
 import { DEADLINE_SELECT, loadCurrentTerm, toApiTerm, toDeadline, type DeadlineJoinRow, type Reader } from './common';
 import { currentAttendance } from './courses';
+import { toNote } from './notes';
 import { notificationsQuery } from './notifications';
 
 const FOURTEEN_DAYS = 14 * 86400;
@@ -24,6 +26,6 @@ export async function dashboardQuery(db: Reader, now: number): Promise<Dashboard
     upcoming,
     attendance: await currentAttendance(db, now),
     recent: await notificationsQuery(db, { unreadOnly: false, limit: 10 }),
-    pinnedNotes: [],
+    pinnedNotes: (await listPinnedNotes(db, 3)).map(toNote),
   };
 }

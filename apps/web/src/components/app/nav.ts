@@ -1,4 +1,4 @@
-import { Bell, BookOpen, CalendarDays, Clock, House, Settings, type LucideIcon } from 'lucide-react';
+import { Bell, BookOpen, CalendarDays, Clock, House, Settings, StickyNote, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -7,12 +7,17 @@ export interface NavItem {
   end?: boolean;
 }
 
-/** Itens principais da barra inferior (Fases 0 a 2). Anotações entra na Fase 3. */
+/** Itens principais da sidebar e da barra inferior. Anotações (Fase 3) fica antes de "Mais" na barra inferior. */
 export const MAIN_NAV: NavItem[] = [
   { to: '/app', label: 'Início', Icon: House, end: true },
   { to: '/app/cadeiras', label: 'Cadeiras', Icon: BookOpen },
   { to: '/app/calendario', label: 'Calendário', Icon: CalendarDays },
 ];
+
+export const NOTES_NAV: NavItem = { to: '/app/anotacoes', label: 'Anotações', Icon: StickyNote };
+
+/** Itens da barra inferior antes de "Mais": 5 itens no total a partir da Fase 3 (design.md §8.4). */
+export const BOTTOM_NAV: NavItem[] = [...MAIN_NAV, NOTES_NAV];
 
 /** Horas (Fase 2): na sidebar, depois de Calendário; no layout estreito, dentro de "Mais". */
 export const HOURS_NAV: NavItem = { to: '/app/horas', label: 'Horas', Icon: Clock };
@@ -27,6 +32,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/app/cadeiras': 'Cadeiras',
   '/app/calendario': 'Calendário',
   '/app/horas': 'Horas',
+  '/app/anotacoes': 'Anotações',
   '/app/notificacoes': 'Notificações',
   '/app/configuracoes': 'Configurações',
 };

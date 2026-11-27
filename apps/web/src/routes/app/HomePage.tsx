@@ -4,8 +4,10 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { AttendanceRing } from '@/components/app/AttendanceRing';
 import { CourseDot } from '@/components/app/CourseDot';
+import { NotePaper } from '@/components/app/NotePaper';
 import { NotificationItem } from '@/components/app/NotificationItem';
 import { StaggerItem } from '@/components/app/Stagger';
+import { useCourseNames } from '@/components/app/useNoteActions';
 import { useOpenNotification } from '@/components/app/useOpenNotification';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -148,6 +150,7 @@ export default function HomePage() {
   const { data: sync } = useSyncStatus();
   const { data, isPending } = useDashboard();
   const open = useOpenNotification();
+  const courseNames = useCourseNames();
   // Até existir uma execução do Moodle terminada, a tela mostra o carregamento (§8.5).
   const neverSynced = sync !== undefined && !sync.lastRun.moodle?.finishedAt;
 
@@ -185,6 +188,7 @@ export default function HomePage() {
               </section>
             ) : null}
           </div>
+          <div className="flex flex-col gap-8">
           <section aria-labelledby="novidades" data-recent>
             <h2 id="novidades" className="mb-3 text-lg font-semibold text-text">
               Novidades
@@ -201,6 +205,29 @@ export default function HomePage() {
               </ul>
             )}
           </section>
+          {data.pinnedNotes.length > 0 ? (
+            <section aria-labelledby="fixadas" data-pinned-notes>
+              <div className="mb-3 flex items-baseline gap-3">
+                <h2 id="fixadas" className="text-lg font-semibold text-text">
+                  Anotações fixadas
+                </h2>
+                <Link to="/app/anotacoes" className="text-sm font-medium text-text-muted underline-offset-4 hover:text-text hover:underline">
+                  Abrir o mural
+                </Link>
+              </div>
+              <div className="flex flex-col gap-3">
+                {data.pinnedNotes.slice(0, 3).map((n) => (
+                  <NotePaper
+                    key={n.id}
+                    note={n}
+                    courseName={n.courseId !== null ? courseNames.get(n.courseId) : null}
+                    data-pinned-note={n.id}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+          </div>
         </div>
       )}
     </div>

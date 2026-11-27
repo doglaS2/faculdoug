@@ -14,9 +14,10 @@ import {
   Shapes,
   type LucideIcon,
 } from 'lucide-react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 import { AttendanceRing, STATUS_COLOR } from '@/components/app/AttendanceRing';
 import { courseColorOf } from '@/components/app/CourseDot';
+import { NotePaper } from '@/components/app/NotePaper';
 import { StaggerItem } from '@/components/app/Stagger';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -268,6 +269,28 @@ export default function CourseDetailPage() {
       ) : null}
 
       {data.attendance ? <Attendance attendance={data.attendance} /> : null}
+
+      {data.course.moodleCourseId !== null ? (
+        <section aria-labelledby="anotacoes" data-section="anotacoes">
+          <div className="mb-3 flex items-baseline gap-3">
+            <h2 id="anotacoes" className="text-lg font-semibold text-text">
+              Anotações
+            </h2>
+            <Link to="/app/anotacoes" className="text-sm font-medium text-text-muted underline-offset-4 hover:text-text hover:underline">
+              Abrir o mural
+            </Link>
+          </div>
+          {data.notes.length === 0 ? (
+            <p className="text-sm text-text-muted">Nenhuma anotação ligada a esta cadeira.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {data.notes.map((n) => (
+                <NotePaper key={n.id} note={n} data-course-note={n.id} />
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

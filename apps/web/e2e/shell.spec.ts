@@ -16,20 +16,20 @@ describe('shell de /app', () => {
     await openApp();
     expect(await display('[data-shell-sidebar]')).not.toBe('none');
     expect(await display('[data-shell-bottom-nav]')).toBe('none');
-    expect(await text('[data-shell-sidebar] nav')).toMatch(/Início[\s\S]*Cadeiras[\s\S]*Calendário[\s\S]*Notificações/);
+    expect(await text('[data-shell-sidebar] nav')).toMatch(/Início[\s\S]*Cadeiras[\s\S]*Calendário[\s\S]*Horas[\s\S]*Anotações[\s\S]*Notificações/);
     expect(await count('[data-shell-sidebar] [data-theme-toggle]')).toBe(1);
   });
 
-  it('em 390 px aparece a barra inferior com 4 itens (Início, Cadeiras, Calendário, Mais)', async () => {
+  it('em 390 px aparece a barra inferior com 5 itens (Início, Cadeiras, Calendário, Anotações, Mais)', async () => {
     await viewport(390, 844);
     await openApp();
     expect(await display('[data-shell-sidebar]')).toBe('none');
     expect(await display('[data-shell-bottom-nav]')).not.toBe('none');
-    expect(await count('[data-shell-bottom-nav] [data-bottom-item]')).toBe(4);
+    expect(await count('[data-shell-bottom-nav] [data-bottom-item]')).toBe(5);
     const labels = await evalJs<string[]>(
       "[...document.querySelectorAll('[data-shell-bottom-nav] [data-bottom-item]')].map(e => e.textContent.trim())",
     );
-    expect(labels).toEqual(['Início', 'Cadeiras', 'Calendário', 'Mais']);
+    expect(labels).toEqual(['Início', 'Cadeiras', 'Calendário', 'Anotações', 'Mais']);
   });
 
   it('/app sem sessão redireciona para /login', async () => {

@@ -11,6 +11,7 @@ import { dashboardRoutes } from './routes/dashboard';
 import { notificationsRoutes } from './routes/notifications';
 import { hoursRoutes } from './routes/hours';
 import { linksRoutes } from './routes/links';
+import { notesRoutes } from './routes/notes';
 import { settingsRoutes } from './routes/settings';
 import { syncRoutes } from './routes/sync';
 import { accessLog, securityMiddleware } from './security';
@@ -30,6 +31,7 @@ export function createApp(ctx: AppContext): Hono {
   app.route('/', settingsRoutes(ctx));
   app.route('/', hoursRoutes(ctx));
   app.route('/', linksRoutes(ctx));
+  app.route('/', notesRoutes(ctx));
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
 
   // Front estático, com fallback de SPA para index.html em todo GET fora de /api.

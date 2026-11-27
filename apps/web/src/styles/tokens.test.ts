@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CONTRAST_PAIRS, glassPanel, meshColors, TOKEN_NAMES, tokens, type ThemeName } from './tokens';
+import { CONTRAST_PAIRS, glassPanel, meshColors, NOTE_COLORS, paperColors, paperText, TOKEN_NAMES, tokens, type ThemeName } from './tokens';
 
 function rgb(hex: string): [number, number, number] {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -44,6 +44,23 @@ describe('tokens de §8.3', () => {
         const panel = glassPanel[theme];
         const composed = over(panel.rgb, panel.alpha, rgb(color));
         expect(contrast(rgb(panel.text), composed)).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+
+  it('cores de papel de §11 (claro / escuro), com texto #1B1B1F / #F3EEF8', () => {
+    expect(NOTE_COLORS).toEqual(['amarelo', 'rosa', 'lilas', 'verde', 'azul', 'pessego']);
+    expect(paperColors).toEqual({
+      light: { amarelo: '#FFF1A8', rosa: '#FFC7DD', lilas: '#DCD2FF', verde: '#C9F0D9', azul: '#CDE6FF', pessego: '#FFD9C4' },
+      dark: { amarelo: '#5C5121', rosa: '#5E2741', lilas: '#3B2F6B', verde: '#1F4A39', azul: '#1E3D5C', pessego: '#5E3626' },
+    });
+    expect(paperText).toEqual({ light: '#1B1B1F', dark: '#F3EEF8' });
+  });
+
+  for (const theme of themes) {
+    for (const color of NOTE_COLORS) {
+      it(`${theme}: texto do post-it sobre o papel ${color} ≥ 4.5:1`, () => {
+        expect(contrast(rgb(paperText[theme]), rgb(paperColors[theme][color]))).toBeGreaterThanOrEqual(4.5);
       });
     }
   }

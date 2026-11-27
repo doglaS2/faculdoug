@@ -7,6 +7,8 @@ import type {
   DashboardResponse,
   HoursResponse,
   LinksResponse,
+  Note,
+  NoteInput,
   Notification,
   SessionCreated,
   SessionResponse,
@@ -75,3 +77,12 @@ export const getLinks = () => request<LinksResponse>('GET', '/api/links');
 
 export const putLink = (moodleCourseId: number, guriPlanoId: number | null) =>
   request<LinksResponse>('PUT', '/api/links', { moodleCourseId, guriPlanoId });
+
+export const getNotes = () => request<Note[]>('GET', '/api/notes');
+
+export const createNote = (input: NoteInput & Required<Pick<NoteInput, 'text' | 'color' | 'x' | 'y'>>) =>
+  request<Note>('POST', '/api/notes', input);
+
+export const patchNote = (id: number, input: NoteInput) => request<Note>('PATCH', `/api/notes/${id}`, input);
+
+export const deleteNote = (id: number) => request<void>('DELETE', `/api/notes/${id}`);

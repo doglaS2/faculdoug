@@ -417,7 +417,7 @@
 
 ## Fase 3 — Anotações (branch `fase-3-anotacoes`)
 
-- [ ] F3.1 Criar a migration M4, o repositório e as rotas de notas, com validação zod: texto ≤ 2000, cor do enum, `x`/`y` dentro de 0–2400 × 0–1600 e `dueDate` em `YYYY-MM-DD`.
+- [x] F3.1 Criar a migration M4, o repositório e as rotas de notas, com validação zod: texto ≤ 2000, cor do enum, `x`/`y` dentro de 0–2400 × 0–1600 e `dueDate` em `YYYY-MM-DD`.
   - Covers: `student-notes :: Note Editing`
   - Verify:
     - criar, editar, recolorir, fixar, mover e excluir;
@@ -425,7 +425,7 @@
     - cor inválida retorna 400;
     - excluir uma cadeira (via teste direto no banco) zera o `course_id`.
 
-- [ ] F3.2 Criar o mural de §11 com dnd-kit, teclado, menu, cores e layout estreito.
+- [x] F3.2 Criar o mural de §11 com dnd-kit, teclado, menu, cores e layout estreito.
   - Covers: `student-notes :: Sticky Note Board`, `:: Note Editing`
   - Touch: design.md §11
   - Verify: E2E `notes.spec.ts`, cobrindo:
@@ -438,14 +438,14 @@
     - axe;
     - screenshots.
 
-- [ ] F3.3 Integrar as notas: Calendário (ícone + lista do dia), Detalhe da cadeira e Início (fixadas).
+- [x] F3.3 Integrar as notas: Calendário (ícone + lista do dia), Detalhe da cadeira e Início (fixadas).
   - Covers: `student-notes :: Notes Linked To Course And Date`
   - Verify: E2E: nota com data 05/12 aparece no Calendário; nota ligada aparece no Detalhe; nota fixada aparece no Início.
 
 ### Gate da Fase 3
 
-- [ ] F3.G1 Gate verde. Relatório escrito.
-- [ ] F3.G2 Critérios de aceite:
+- [x] F3.G1 Gate verde. Relatório escrito.
+- [x] F3.G2 Critérios de aceite:
   - AC3.1 O aprovador cria, arrasta, liga e fixa notas no próprio app. Tudo persiste depois de reiniciar o servidor.
   - AC3.2 Os screenshots do mural nos dois temas são aprovados.
 

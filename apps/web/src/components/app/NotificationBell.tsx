@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useNotifications } from '@/lib/queries';
 import { NotificationBody } from './NotificationItem';
 import { useOpenNotification } from './useOpenNotification';
@@ -22,27 +23,32 @@ export function NotificationBell() {
   const latest = (all ?? []).slice(0, 8);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          data-notification-bell
-          className="relative"
-        >
-          <Bell className="size-4" aria-hidden />
-          <span className="sr-only">Notificações</span>
-          {count > 0 ? (
-            <span
-              data-unread-badge
-              className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-pill bg-primary px-1 text-[10px] leading-none font-semibold text-primary-fg"
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              data-notification-bell
+              aria-label={`Notificações, ${count} não lidas`}
+              className="relative h-10 w-10 rounded-[999px] bg-[var(--surface)] text-[var(--text)] shadow-xs hover:bg-[var(--surface-2)] focus-visible:ring-[var(--ring)]"
             >
-              {count > 99 ? '99+' : count}
-              <span className="sr-only"> não lidas</span>
-            </span>
-          ) : null}
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 p-1">
+              <Bell className="h-4 w-4" />
+              {count > 0 && (
+                <span
+                  data-unread-badge
+                  className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-[999px] bg-[var(--danger)] px-1 text-[11px] font-semibold text-[var(--primary-fg)]"
+                >
+                  {count > 99 ? '99+' : count}
+                </span>
+              )}
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Notificações</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="w-80 rounded-[14px] border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--text)]">
         <DropdownMenuLabel>Notificações</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {latest.length === 0 ? (

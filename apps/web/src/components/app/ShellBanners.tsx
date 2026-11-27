@@ -20,7 +20,7 @@ function Banner({
     <div
       role="alert"
       data-shell-banner={kind}
-      className="flex flex-wrap items-center gap-3 border-b border-border bg-surface-2 px-4 py-2.5 text-sm text-text lg:px-6"
+      className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-[14px] bg-[var(--surface)] px-4 py-2.5 text-[14px] text-[var(--text)] shadow-xs lg:mx-8"
     >
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
       {action}

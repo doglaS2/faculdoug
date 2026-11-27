@@ -17,7 +17,7 @@ describe('shell de /app', () => {
     expect(await display('[data-shell-sidebar]')).not.toBe('none');
     expect(await display('[data-shell-bottom-nav]')).toBe('none');
     expect(await text('[data-shell-sidebar] nav')).toMatch(/Início[\s\S]*Cadeiras[\s\S]*Calendário[\s\S]*Horas[\s\S]*Anotações[\s\S]*Notificações/);
-    expect(await count('[data-shell-sidebar] [data-theme-toggle]')).toBe(1);
+    expect(await count('header [data-theme-toggle]')).toBe(1);
   });
 
   it('em 390 px aparece a barra inferior com 5 itens (Início, Cadeiras, Calendário, Anotações, Mais)', async () => {

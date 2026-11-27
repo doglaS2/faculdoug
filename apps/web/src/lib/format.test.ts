@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { absencesLine, aggregateHourGroups, countdownText, dayLabel, groupByDay, percentLabel, timeLabel, todayLongLabel } from './format';
+import { absencesLine, aggregateHourGroups, countdownText, dayLabel, greetingLabel, groupByDay, percentLabel, timeLabel, todayLongLabel } from './format';
 
 // TZ=UTC no processo; tudo é calculado em America/Sao_Paulo.
 const now = new Date('2026-11-26T15:00:00Z'); // quinta, 26/11, 12:00 em São Paulo
@@ -66,5 +66,21 @@ describe('aggregateHourGroups', () => {
       { grupo: 'ACG', periodos: ['2025/2', '2026/1'], chSolicitada: 30, chAprovada: 25 },
       { grupo: 'ACEE', periodos: ['2026/1'], chSolicitada: 60, chAprovada: 60 },
     ]);
+  });
+});
+
+describe('greetingLabel', () => {
+  // horários em São Paulo (UTC-3)
+  const at = (hhmm: string) => new Date(`2026-11-27T${hhmm}:00-03:00`);
+  it.each([
+    ['04:59', 'Boa noite'],
+    ['05:00', 'Bom dia'],
+    ['11:59', 'Bom dia'],
+    ['12:00', 'Boa tarde'],
+    ['17:59', 'Boa tarde'],
+    ['18:00', 'Boa noite'],
+    ['23:30', 'Boa noite'],
+  ])('%s em São Paulo: %s', (hhmm, label) => {
+    expect(greetingLabel(at(hhmm))).toBe(label);
   });
 });

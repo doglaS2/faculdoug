@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router';
 import { AppShell } from '@/components/app/AppShell';
+import { PageMain } from '@/components/app/PageMain';
 import { RequireSession, RootRedirect } from '@/components/app/RequireSession';
 import CalendarPage from '@/routes/app/CalendarPage';
 import CourseDetailPage from '@/routes/app/CourseDetailPage';
@@ -33,14 +34,14 @@ export const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { index: true, element: <HomePage /> },
-          { path: 'cadeiras', element: <CoursesPage /> },
-          { path: 'cadeiras/:id', element: <CourseDetailPage /> },
-          { path: 'calendario', element: <CalendarPage /> },
-          { path: 'horas', element: <HoursPage /> },
-          { path: 'anotacoes', element: <NotesPage /> },
-          { path: 'notificacoes', element: <NotificationsPage /> },
-          { path: 'configuracoes', element: <SettingsPage /> },
+          { index: true, element: <PageMain><HomePage /></PageMain> },
+          { path: 'cadeiras', element: <PageMain><CoursesPage /></PageMain> },
+          { path: 'cadeiras/:id', element: <PageMain><CourseDetailPage /></PageMain> },
+          { path: 'calendario', element: <PageMain><CalendarPage /></PageMain> },
+          { path: 'horas', element: <PageMain><HoursPage /></PageMain> },
+          { path: 'anotacoes', element: <PageMain><NotesPage /></PageMain> },
+          { path: 'notificacoes', element: <PageMain><NotificationsPage /></PageMain> },
+          { path: 'configuracoes', element: <PageMain><SettingsPage /></PageMain> },
         ],
       },
     ],

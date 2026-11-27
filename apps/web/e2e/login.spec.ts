@@ -74,9 +74,9 @@ describe('login no modal da landing', () => {
     await evalJs("document.querySelector('a[href=\"/app/cadeiras\"]').click()");
     await wait('[data-course-card="m101"]');
     await click('[data-course-card="m101"]');
-    await wait('#tarefas');
-    // text-lg do app tem line-height 26 px (globals.css); o text-lg da landing (escala padrão do Tailwind) tem 28 px.
-    expect(await evalJs<string>("getComputedStyle(document.querySelector('#tarefas')).lineHeight")).toBe('26px');
+    // O Detalhe da F5.8 (cadeira_detalhe.html) tem o título "Tarefas" em text-[16px] font-semibold.
+    await wait('[data-section="tarefas"] h2');
+    expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-section=\"tarefas\"] h2')).fontSize")).toBe('16px');
     expect(await evalJs<boolean>("[...document.styleSheets].some(s => { try { return [...s.cssRules].some(r => r.selectorText === '.landing-root') && !s.disabled; } catch { return false; } })")).toBe(false);
   });
 

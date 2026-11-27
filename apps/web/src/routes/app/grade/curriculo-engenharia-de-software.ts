@@ -86,7 +86,11 @@ export interface Edge {
 }
 
 /** Pré-requisitos (em cadeia, para trás) e o que a cadeira tranca (em cascata, para frente), como no .html. */
-export function getChain(selectedId: string | null): { ancestors: Set<string>; descendants: Set<string>; edges: Edge[] } {
+export function getChain(selectedId: string | null): {
+  ancestors: Set<string>;
+  descendants: Set<string>;
+  edges: Edge[];
+} {
   const ancestors = new Set<string>();
   const descendants = new Set<string>();
   const edges: Edge[] = [];

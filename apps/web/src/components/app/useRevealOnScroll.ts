@@ -7,7 +7,9 @@ import { useEffect, type RefObject } from 'react';
  */
 export function useRevealOnScroll(root: RefObject<HTMLElement | null>, deps: unknown[]) {
   useEffect(() => {
-    const els = root.current ? Array.from(root.current.querySelectorAll<HTMLElement>('.reveal-item:not(.is-visible)')) : [];
+    const els = root.current
+      ? Array.from(root.current.querySelectorAll<HTMLElement>('.reveal-item:not(.is-visible)'))
+      : [];
     if (!('IntersectionObserver' in window)) {
       for (const el of els) el.classList.add('is-visible');
       return;

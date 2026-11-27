@@ -5,14 +5,21 @@ import { dateKey } from './format';
 export type TaskState = 'submitted' | 'overdue' | 'urgent' | 'pending';
 
 /** Prazos de `upcoming` que vencem hoje (fuso de §6), nesta cadeira. */
-export function dueToday(upcoming: Deadline[], moodleCourseId: number | null, now: Date = new Date()): Deadline[] {
+export function dueToday(
+  upcoming: Deadline[],
+  moodleCourseId: number | null,
+  now: Date = new Date(),
+): Deadline[] {
   if (moodleCourseId === null) return [];
   const today = dateKey(now);
   return upcoming.filter((d) => d.courseId === moodleCourseId && dateKey(new Date(d.dueAt)) === today);
 }
 
 /** Estado da tarefa: enviada, atrasada, vence hoje ou pendente. */
-export function taskState(a: Pick<AssignmentStatus, 'cmid' | 'submitted' | 'timeRemainingText'>, todayCmids: ReadonlySet<number>): TaskState {
+export function taskState(
+  a: Pick<AssignmentStatus, 'cmid' | 'submitted' | 'timeRemainingText'>,
+  todayCmids: ReadonlySet<number>,
+): TaskState {
   if (a.submitted) return 'submitted';
   if (a.timeRemainingText?.startsWith('A tarefa está atrasada')) return 'overdue';
   if (todayCmids.has(a.cmid)) return 'urgent';
@@ -20,7 +27,8 @@ export function taskState(a: Pick<AssignmentStatus, 'cmid' | 'submitted' | 'time
 }
 
 /** "{n} entrega vence hoje" / "{n} entregas vencem hoje". */
-export const dueTodayLabel = (n: number): string => (n === 1 ? '1 entrega vence hoje' : `${n} entregas vencem hoje`);
+export const dueTodayLabel = (n: number): string =>
+  n === 1 ? '1 entrega vence hoje' : `${n} entregas vencem hoje`;
 
 export type ResourceType = 'forum' | 'folder' | 'link' | 'file';
 
@@ -44,7 +52,11 @@ export function recordStatus(status: string): { kind: RecordKind; label: string 
 /** "2026-08-17" → "17/08/2026". */
 export const isoToBr = (iso: string): string => iso.slice(0, 10).split('-').reverse().join('/');
 
-export const ATTENDANCE_LABEL: Record<AttendanceSummary['status'], string> = { ok: 'Em dia', atencao: 'Atenção', risco: 'Em risco' };
+export const ATTENDANCE_LABEL: Record<AttendanceSummary['status'], string> = {
+  ok: 'Em dia',
+  atencao: 'Atenção',
+  risco: 'Em risco',
+};
 
 /** Margem sobre o mínimo de 75 % (`null` sem frequência). */
 export const attendanceMargin = (frequencia: number | null): number | null =>
@@ -52,6 +64,9 @@ export const attendanceMargin = (frequencia: number | null): number | null =>
 
 /** Fontes da cadeira no chip "GURI · Moodle". */
 export function sourcesLabel(course: Pick<CourseCard, 'moodleCourseId' | 'guriPlanoId'>): string {
-  const parts = [course.guriPlanoId !== null ? 'GURI' : null, course.moodleCourseId !== null ? 'Moodle' : null].filter(Boolean);
+  const parts = [
+    course.guriPlanoId !== null ? 'GURI' : null,
+    course.moodleCourseId !== null ? 'Moodle' : null,
+  ].filter(Boolean);
   return parts.join(' · ');
 }

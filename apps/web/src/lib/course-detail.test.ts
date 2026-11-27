@@ -1,6 +1,16 @@
 import type { Deadline } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { attendanceMargin, ATTENDANCE_LABEL, dueToday, dueTodayLabel, isoToBr, recordStatus, resourceType, sourcesLabel, taskState } from './course-detail';
+import {
+  attendanceMargin,
+  ATTENDANCE_LABEL,
+  dueToday,
+  dueTodayLabel,
+  isoToBr,
+  recordStatus,
+  resourceType,
+  sourcesLabel,
+  taskState,
+} from './course-detail';
 
 const deadline = (over: Partial<Deadline>): Deadline => ({
   eventId: 1,
@@ -20,9 +30,15 @@ const deadline = (over: Partial<Deadline>): Deadline => ({
 describe('mapeamento do Detalhe (design.md §13.4 item 11)', () => {
   it('estado da tarefa nos quatro casos', () => {
     const today = new Set([7]);
-    expect(taskState({ cmid: 1, submitted: true, timeRemainingText: 'A tarefa está atrasada há: 2 dias' }, today)).toBe('submitted');
-    expect(taskState({ cmid: 1, submitted: false, timeRemainingText: 'A tarefa está atrasada há: 2 dias' }, today)).toBe('overdue');
-    expect(taskState({ cmid: 7, submitted: false, timeRemainingText: '6 horas restando' }, today)).toBe('urgent');
+    expect(
+      taskState({ cmid: 1, submitted: true, timeRemainingText: 'A tarefa está atrasada há: 2 dias' }, today),
+    ).toBe('submitted');
+    expect(
+      taskState({ cmid: 1, submitted: false, timeRemainingText: 'A tarefa está atrasada há: 2 dias' }, today),
+    ).toBe('overdue');
+    expect(taskState({ cmid: 7, submitted: false, timeRemainingText: '6 horas restando' }, today)).toBe(
+      'urgent',
+    );
     expect(taskState({ cmid: 8, submitted: false, timeRemainingText: null }, today)).toBe('pending');
   });
 

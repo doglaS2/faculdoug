@@ -72,7 +72,11 @@ type Tab = 'all' | 'tasks' | 'content' | 'attendance';
 function TaskCard({ a, state, onDeliver }: { a: AssignmentStatus; state: TaskState; onDeliver: () => void }) {
   const badge = BADGE[state];
   return (
-    <article data-assignment={a.cmid} data-task-state={state} className="task-card glass-surface flex flex-col justify-between gap-4 rounded-[14px] p-5">
+    <article
+      data-assignment={a.cmid}
+      data-task-state={state}
+      className="task-card glass-surface flex flex-col justify-between gap-4 rounded-[14px] p-5"
+    >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span
@@ -94,7 +98,9 @@ function TaskCard({ a, state, onDeliver }: { a: AssignmentStatus; state: TaskSta
               <strong style={{ color: 'var(--text)' }}>Prazo:</strong> {a.dueText}
             </p>
           ) : null}
-          {a.timeRemainingText ? <p style={{ color: REMAINING_COLOR[state], fontWeight: 500 }}>{a.timeRemainingText}</p> : null}
+          {a.timeRemainingText ? (
+            <p style={{ color: REMAINING_COLOR[state], fontWeight: 500 }}>{a.timeRemainingText}</p>
+          ) : null}
           {a.files.map((f) => (
             <span
               key={f}
@@ -153,20 +159,35 @@ function ResourceRow({ a }: { a: Activity }) {
       </span>
       <span className="flex shrink-0 items-center gap-2">
         {a.isNew ? (
-          <span data-new-badge className="rounded-[999px] px-2 py-0.5 text-[10px] font-semibold" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>
+          <span
+            data-new-badge
+            className="rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+          >
             Novo
           </span>
         ) : null}
-        <span className="rounded-[999px] px-2 py-0.5 text-[10px] font-medium" style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}>
+        <span
+          className="rounded-[999px] px-2 py-0.5 text-[10px] font-medium"
+          style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+        >
           {meta.label}
         </span>
         {href ? <ArrowUpRight className="h-3.5 w-3.5" style={{ color: 'var(--text-muted)' }} /> : null}
       </span>
     </>
   );
-  const cls = 'resource-row focus-ring flex w-full items-center justify-between gap-2.5 rounded-[10px] px-3 py-2.5 text-left';
+  const cls =
+    'resource-row focus-ring flex w-full items-center justify-between gap-2.5 rounded-[10px] px-3 py-2.5 text-left';
   return href ? (
-    <a data-activity={a.cmid} href={href} target="_blank" rel="noopener noreferrer" className={cls} style={INSET}>
+    <a
+      data-activity={a.cmid}
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cls}
+      style={INSET}
+    >
       {inner}
     </a>
   ) : (
@@ -182,7 +203,10 @@ function Hero({ data, dueTodayCount }: { data: CourseDetail; dueTodayCount: numb
   const moodleHref = safeHttpUrl(course.moodleUrl);
   const [offset, setOffset] = useState(RING_C);
   useEffect(() => {
-    if (!summary || summary.frequencia === null) return;
+    if (!summary || summary.frequencia === null) {
+      setOffset(RING_C);
+      return;
+    }
     const target = (RING_C * (1 - Math.max(0, Math.min(100, summary.frequencia)) / 100)).toFixed(2);
     const id = requestAnimationFrame(() => setOffset(Number(target)));
     return () => cancelAnimationFrame(id);
@@ -192,20 +216,35 @@ function Hero({ data, dueTodayCount }: { data: CourseDetail; dueTodayCount: numb
       <div className="space-y-3.5">
         <div className="flex flex-wrap items-center gap-2">
           {course.term ? (
-            <span className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>
+            <span
+              className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+            >
               {course.term.label}
             </span>
           ) : null}
-          <span className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-medium" style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}>
-            {sourcesLabel(course)}
-          </span>
+          {sourcesLabel(course) ? (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-medium"
+              style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+            >
+              {sourcesLabel(course)}
+            </span>
+          ) : null}
           {course.badges.includes('sem-moodle') ? (
-            <span data-sem-moodle className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-medium" style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}>
+            <span
+              data-sem-moodle
+              className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-medium"
+              style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+            >
               Sem Moodle
             </span>
           ) : null}
         </div>
-        <h1 data-course-title className="max-w-[620px] text-[24px] font-semibold leading-tight tracking-[-0.02em] sm:text-[28px]">
+        <h1
+          data-course-title
+          className="max-w-[620px] text-[24px] font-semibold leading-tight tracking-[-0.02em] sm:text-[28px]"
+        >
           {course.name}
         </h1>
         {moodleHref || dueTodayCount > 0 ? (
@@ -223,7 +262,11 @@ function Hero({ data, dueTodayCount }: { data: CourseDetail; dueTodayCount: numb
               </a>
             ) : null}
             {dueTodayCount > 0 ? (
-              <span data-due-today className="inline-flex h-10 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-medium" style={{ backgroundColor: 'var(--warning-soft)', color: 'var(--warning)' }}>
+              <span
+                data-due-today
+                className="inline-flex h-10 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-medium"
+                style={{ backgroundColor: 'var(--warning-soft)', color: 'var(--warning)' }}
+              >
                 <Clock className="h-4 w-4" />
                 <span>{dueTodayLabel(dueTodayCount)}</span>
               </span>
@@ -238,7 +281,10 @@ function Hero({ data, dueTodayCount }: { data: CourseDetail; dueTodayCount: numb
           className="flex items-center gap-4 self-start rounded-[14px] px-5 py-4 lg:self-center"
           style={{ background: 'var(--hero-ring-card-bg)', boxShadow: 'var(--hero-ring-card-ring)' }}
         >
-          <div className="relative flex h-[86px] w-[86px] shrink-0 items-center justify-center" data-attendance-ring={summary.frequencia ?? 'none'}>
+          <div
+            className="relative flex h-[86px] w-[86px] shrink-0 items-center justify-center"
+            data-attendance-ring={summary.frequencia ?? 'none'}
+          >
             <svg className="-rotate-90 h-[86px] w-[86px]" viewBox="0 0 86 86" aria-hidden="true">
               <circle cx="43" cy="43" r="35" fill="none" stroke="var(--border)" strokeWidth="7" />
               <circle
@@ -261,10 +307,18 @@ function Hero({ data, dueTodayCount }: { data: CourseDetail; dueTodayCount: numb
           <div className="space-y-1">
             <p className="text-[13px] font-semibold">Frequência até agora</p>
             <p className="text-[12px]" style={{ color: 'var(--text-muted)' }} data-attendance-line>
-              {summary.frequencia === null ? 'Sem aulas lançadas' : absencesLine(summary.faltas, summary.aulasLancadas)}
+              {summary.frequencia === null
+                ? 'Sem aulas lançadas'
+                : absencesLine(summary.faltas, summary.aulasLancadas)}
             </p>
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: STATUS_COLOR[summary.status] }}>
-              <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: RING_COLOR[summary.status] }} />
+            <span
+              className="inline-flex items-center gap-1.5 text-[12px] font-semibold"
+              style={{ color: STATUS_COLOR[summary.status] }}
+            >
+              <span
+                className="h-2 w-2 rounded-[999px]"
+                style={{ backgroundColor: RING_COLOR[summary.status] }}
+              />
               {ATTENDANCE_LABEL[summary.status]}
             </span>
           </div>
@@ -274,9 +328,13 @@ function Hero({ data, dueTodayCount }: { data: CourseDetail; dueTodayCount: numb
   );
 }
 
-/** Detalhe da cadeira (design.md §8.5 e §13.4 item 11). */
-export default function CourseDetailPage() {
+/** Detalhe da cadeira (design.md §8.5 e §13.4 item 11). A `key` zera abas, busca e diálogo ao trocar de cadeira. */
+export default function CourseDetailRoute() {
   const { id = '' } = useParams();
+  return <CourseDetailPage key={id} id={id} />;
+}
+
+function CourseDetailPage({ id }: { id: string }) {
   const { data, error, isPending } = useCourse(id);
   const { data: dashboard } = useDashboard();
   const [tab, setTab] = useState<Tab>('all');
@@ -322,8 +380,13 @@ export default function CourseDetailPage() {
   if (error || !data) {
     return (
       <main className="mx-auto w-full max-w-[1040px] flex-1 space-y-6 px-4 py-3 lg:px-8">
-        <p className="glass-surface rounded-[14px] p-6 text-center text-[13px]" style={{ color: 'var(--text-muted)' }}>
-          {error instanceof ApiError && error.status === 404 ? 'Cadeira não encontrada.' : 'Não consegui carregar esta cadeira.'}
+        <p
+          className="glass-surface rounded-[14px] p-6 text-center text-[13px]"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          {error instanceof ApiError && error.status === 404
+            ? 'Cadeira não encontrada.'
+            : 'Não consegui carregar esta cadeira.'}
         </p>
       </main>
     );
@@ -335,33 +398,54 @@ export default function CourseDetailPage() {
   const q = query.trim().toLowerCase();
   const show = (t: Exclude<Tab, 'all'>) => tab === 'all' || tab === t;
 
-  const tasks = data.assignments.filter((a) => !q || a.name.toLowerCase().includes(q) || (a.dueText ?? '').toLowerCase().includes(q));
+  const tasks = data.assignments.filter(
+    (a) => !q || a.name.toLowerCase().includes(q) || (a.dueText ?? '').toLowerCase().includes(q),
+  );
   const emptySections = data.sections.filter((s) => s.activities.length === 0).length;
   const activeModules = data.sections.length - emptySections;
   const sections = data.sections
     .filter((s) => showEmpty || s.activities.length > 0)
     .map((s) => ({
       ...s,
-      activities: q ? s.activities.filter((a) => a.name.toLowerCase().includes(q) || s.title.toLowerCase().includes(q)) : s.activities,
+      activities: q
+        ? s.activities.filter((a) => a.name.toLowerCase().includes(q) || s.title.toLowerCase().includes(q))
+        : s.activities,
     }))
     .filter((s) => !q || s.activities.length > 0 || s.title.toLowerCase().includes(q));
   const records = (data.attendance?.records ?? []).filter((r) => {
     const st = recordStatus(r.status).kind;
     if (attFilter !== 'all' && st !== attFilter) return false;
     if (!q) return true;
-    return (r.conteudo ?? '').toLowerCase().includes(q) || isoToBr(r.date).includes(q) || (r.tipo ?? '').toLowerCase().includes(q);
+    return (
+      (r.conteudo ?? '').toLowerCase().includes(q) ||
+      isoToBr(r.date).includes(q) ||
+      (r.tipo ?? '').toLowerCase().includes(q)
+    );
   });
   const summary = data.attendance?.summary ?? null;
   const margin = summary ? attendanceMargin(summary.frequencia) : null;
-  const moodleUrlOf = (cmid: number) => data.sections.flatMap((s) => s.activities).find((x) => x.cmid === cmid)?.url ?? null;
+  const moodleUrlOf = (cmid: number) =>
+    data.sections.flatMap((s) => s.activities).find((x) => x.cmid === cmid)?.url ?? null;
 
   return (
-    <main ref={mainRef} data-course-detail={course.id} className="mx-auto w-full max-w-[1040px] flex-1 space-y-6 px-4 py-3 lg:px-8">
+    <main
+      ref={mainRef}
+      data-course-detail={course.id}
+      className="mx-auto w-full max-w-[1040px] flex-1 space-y-6 px-4 py-3 lg:px-8"
+    >
       <Hero data={data} dueTodayCount={today.length} />
 
       <div className="reveal-item flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div role="tablist" aria-label="Seções da cadeira" className="glass-surface relative inline-flex h-[44px] items-center gap-1 self-start rounded-[999px] p-1">
-          <span className="tab-slider-pill" aria-hidden="true" style={{ width: `${slider.width}px`, transform: `translate3d(${slider.left}px, 0, 0)` }} />
+        <div
+          role="tablist"
+          aria-label="Seções da cadeira"
+          className="glass-surface relative inline-flex h-[44px] items-center gap-1 self-start rounded-[999px] p-1"
+        >
+          <span
+            className="tab-slider-pill"
+            aria-hidden="true"
+            style={{ width: `${slider.width}px`, transform: `translate3d(${slider.left}px, 0, 0)` }}
+          />
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -381,7 +465,10 @@ export default function CourseDetailPage() {
           ))}
         </div>
         <div className="relative w-full sm:w-[310px]">
-          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2"
+            style={{ color: 'var(--text-muted)' }}
+          />
           <input
             id="course-search"
             type="search"
@@ -396,11 +483,17 @@ export default function CourseDetailPage() {
       </div>
 
       {hasMoodle ? (
-        <section data-section="tarefas" className={`reveal-item space-y-3.5${show('tasks') ? '' : ' hidden'}`}>
+        <section
+          data-section="tarefas"
+          className={`reveal-item space-y-3.5${show('tasks') ? '' : ' hidden'}`}
+        >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-[16px] font-semibold">Tarefas</h2>
-              <span className="rounded-[999px] px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}>
+              <span
+                className="rounded-[999px] px-2 py-0.5 text-[11px] font-semibold"
+                style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+              >
                 {tasks.length}
               </span>
             </div>
@@ -410,22 +503,38 @@ export default function CourseDetailPage() {
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {tasks.length === 0 ? (
-              <div className="glass-surface col-span-full rounded-[14px] p-6 text-center text-[13px]" style={{ color: 'var(--text-muted)' }}>
+              <div
+                className="glass-surface col-span-full rounded-[14px] p-6 text-center text-[13px]"
+                style={{ color: 'var(--text-muted)' }}
+              >
                 {q ? `Nenhuma tarefa encontrada para "${query}".` : 'Nenhuma tarefa lida ainda.'}
               </div>
             ) : (
-              tasks.map((a) => <TaskCard key={a.cmid} a={a} state={taskState(a, todayCmids)} onDeliver={() => setDelivering(a)} />)
+              tasks.map((a) => (
+                <TaskCard
+                  key={a.cmid}
+                  a={a}
+                  state={taskState(a, todayCmids)}
+                  onDeliver={() => setDelivering(a)}
+                />
+              ))
             )}
           </div>
         </section>
       ) : null}
 
       {hasMoodle ? (
-        <section data-section="conteudo" className={`reveal-item space-y-3.5${show('content') ? '' : ' hidden'}`}>
+        <section
+          data-section="conteudo"
+          className={`reveal-item space-y-3.5${show('content') ? '' : ' hidden'}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-[16px] font-semibold">Conteúdo</h2>
-              <span className="rounded-[999px] px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}>
+              <span
+                className="rounded-[999px] px-2 py-0.5 text-[11px] font-semibold"
+                style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+              >
                 {activeModules} {activeModules === 1 ? 'módulo ativo' : 'módulos ativos'}
               </span>
             </div>
@@ -437,22 +546,34 @@ export default function CourseDetailPage() {
                 className="focus-ring rounded-[999px] px-3 py-1 text-[12px] font-medium transition-opacity hover:opacity-80"
                 style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
               >
-                {showEmpty ? 'Ocultar seções vazias' : `Mostrar ${emptySections} ${emptySections === 1 ? 'seção vazia' : 'seções vazias'}`}
+                {showEmpty
+                  ? 'Ocultar seções vazias'
+                  : `Mostrar ${emptySections} ${emptySections === 1 ? 'seção vazia' : 'seções vazias'}`}
               </button>
             ) : null}
           </div>
           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
             {data.sections.length === 0 ? (
-              <div className="glass-surface col-span-full rounded-[14px] p-6 text-center text-[13px]" style={{ color: 'var(--text-muted)' }}>
+              <div
+                className="glass-surface col-span-full rounded-[14px] p-6 text-center text-[13px]"
+                style={{ color: 'var(--text-muted)' }}
+              >
                 O conteúdo desta cadeira ainda não foi sincronizado.
               </div>
             ) : sections.length === 0 ? (
-              <div className="glass-surface col-span-full rounded-[14px] p-6 text-center text-[13px]" style={{ color: 'var(--text-muted)' }}>
+              <div
+                className="glass-surface col-span-full rounded-[14px] p-6 text-center text-[13px]"
+                style={{ color: 'var(--text-muted)' }}
+              >
                 {q ? `Nenhum material encontrado para "${query}".` : 'Nenhuma seção com atividades.'}
               </div>
             ) : (
               sections.map((sec) => (
-                <div key={sec.id} data-course-section={sec.id} className="glass-surface space-y-2.5 rounded-[14px] p-4">
+                <div
+                  key={sec.id}
+                  data-course-section={sec.id}
+                  className="glass-surface space-y-2.5 rounded-[14px] p-4"
+                >
                   <div className="flex items-center justify-between px-0.5">
                     <h3 className="text-[14px] font-semibold">{sec.title || 'Seção sem título'}</h3>
                     <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
@@ -476,7 +597,10 @@ export default function CourseDetailPage() {
       ) : null}
 
       {summary && data.attendance ? (
-        <section data-section="frequencia" className={`reveal-item space-y-4${show('attendance') ? '' : ' hidden'}`}>
+        <section
+          data-section="frequencia"
+          className={`reveal-item space-y-4${show('attendance') ? '' : ' hidden'}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <h2 className="text-[16px] font-semibold">Frequência</h2>
@@ -526,7 +650,10 @@ export default function CourseDetailPage() {
                     <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
                       {label}
                     </p>
-                    <p className="mt-1 text-[22px] font-semibold tabular-nums" style={color ? { color } : undefined}>
+                    <p
+                      className="mt-1 text-[22px] font-semibold tabular-nums"
+                      style={color ? { color } : undefined}
+                    >
                       {value}
                     </p>
                   </div>
@@ -536,14 +663,30 @@ export default function CourseDetailPage() {
               <div className="space-y-1.5" data-attendance-margin>
                 <div className="flex items-center justify-between text-[12px]">
                   <span style={{ color: 'var(--text-muted)' }}>Margem em relação ao mínimo de 75%</span>
-                  <span className="font-semibold tabular-nums" style={{ color: STATUS_COLOR[summary.status] }}>
+                  <span
+                    className="font-semibold tabular-nums"
+                    style={{ color: STATUS_COLOR[summary.status] }}
+                  >
                     {percentLabel(summary.frequencia)} atual ({margin >= 0 ? '+' : ''}
                     {percentLabel(margin)})
                   </span>
                 </div>
-                <div className="relative h-2.5 w-full overflow-hidden rounded-[999px]" style={{ backgroundColor: 'var(--surface-2)' }}>
-                  <div className="h-full rounded-[999px]" style={{ width: `${Math.max(0, Math.min(100, summary.frequencia))}%`, backgroundColor: RING_COLOR[summary.status] }} />
-                  <div title="Mínimo obrigatório: 75%" className="absolute top-0 bottom-0 w-0.5" style={{ left: '75%', backgroundColor: 'var(--text)' }} />
+                <div
+                  className="relative h-2.5 w-full overflow-hidden rounded-[999px]"
+                  style={{ backgroundColor: 'var(--surface-2)' }}
+                >
+                  <div
+                    className="h-full rounded-[999px]"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, summary.frequencia))}%`,
+                      backgroundColor: RING_COLOR[summary.status],
+                    }}
+                  />
+                  <div
+                    title="Mínimo obrigatório: 75%"
+                    className="absolute top-0 bottom-0 w-0.5"
+                    style={{ left: '75%', backgroundColor: 'var(--text)' }}
+                  />
                 </div>
               </div>
             ) : null}
@@ -551,7 +694,11 @@ export default function CourseDetailPage() {
 
           <div data-attendance-list className="glass-surface space-y-1.5 rounded-[14px] p-3.5">
             {data.attendance.records.length === 0 ? (
-              <p data-attendance-no-records className="p-4 text-center text-[13px]" style={{ color: 'var(--text-muted)' }}>
+              <p
+                data-attendance-no-records
+                className="p-4 text-center text-[13px]"
+                style={{ color: 'var(--text-muted)' }}
+              >
                 Registros indisponíveis; mostrando o resumo
               </p>
             ) : records.length === 0 ? (
@@ -579,7 +726,11 @@ export default function CourseDetailPage() {
                         {isoToBr(r.date)}
                       </span>
                       {r.tipo ? (
-                        <span data-record-type className="shrink-0 rounded-[999px] px-2.5 py-0.5 text-[11px] font-medium" style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}>
+                        <span
+                          data-record-type
+                          className="shrink-0 rounded-[999px] px-2.5 py-0.5 text-[11px] font-medium"
+                          style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+                        >
                           {r.tipo}
                         </span>
                       ) : null}
@@ -607,7 +758,13 @@ export default function CourseDetailPage() {
 
       {delivering ? (
         <SubmissionDialog
-          target={{ cmid: delivering.cmid, taskName: delivering.name, courseName: course.name, dueText: delivering.dueText, moodleUrl: moodleUrlOf(delivering.cmid) }}
+          target={{
+            cmid: delivering.cmid,
+            taskName: delivering.name,
+            courseName: course.name,
+            dueText: delivering.dueText,
+            moodleUrl: moodleUrlOf(delivering.cmid),
+          }}
           onClose={() => setDelivering(null)}
         />
       ) : null}

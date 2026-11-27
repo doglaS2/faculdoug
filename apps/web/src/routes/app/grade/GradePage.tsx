@@ -1,6 +1,14 @@
 import { AlertTriangle, ArrowLeftCircle, Layers, MousePointerClick, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AREAS, byId, COURSES, dependentsMap, getChain, type AreaId, type Edge } from './curriculo-engenharia-de-software';
+import {
+  AREAS,
+  byId,
+  COURSES,
+  dependentsMap,
+  getChain,
+  type AreaId,
+  type Edge,
+} from './curriculo-engenharia-de-software';
 
 // Grade curricular copiada de docs/designs/grade-curricular/grade_curricular.html (design.md §13.4 item 11,
 // emenda F5.8), com os dados fixos de curriculo-engenharia-de-software.ts. Filtros por área, linhas de
@@ -46,14 +54,24 @@ function buildRoundedPolyline(pts: { x: number; y: number }[], radius: number): 
   return d;
 }
 
-function computeCorridorY(fromSem: number, toSem: number, preferY: number, cardRects: Box[], boardTop: number, boardBottom: number, laneIdx: number): number {
+function computeCorridorY(
+  fromSem: number,
+  toSem: number,
+  preferY: number,
+  cardRects: Box[],
+  boardTop: number,
+  boardBottom: number,
+  laneIdx: number,
+): number {
   const intermediate = cardRects.filter((c) => c.sem > fromSem && c.sem < toSem);
   const hitsAny = (yVal: number) => intermediate.some((c) => yVal >= c.top - 6 && yVal <= c.bottom + 6);
   if (!hitsAny(preferY)) return preferY;
   const candidates: number[] = [];
   candidates.push(boardTop + 6 + (laneIdx % 3) * 6);
   candidates.push(boardBottom + 10 + (laneIdx % 4) * 7);
-  const uniqueBottoms = Array.from(new Set(intermediate.map((c) => Math.round(c.bottom)))).sort((a, b) => a - b);
+  const uniqueBottoms = Array.from(new Set(intermediate.map((c) => Math.round(c.bottom)))).sort(
+    (a, b) => a - b,
+  );
   for (const b of uniqueBottoms) {
     const midCorridor = b + 8;
     if (!hitsAny(midCorridor)) candidates.push(midCorridor);
@@ -73,7 +91,14 @@ function computeCorridorY(fromSem: number, toSem: number, preferY: number, cardR
 }
 
 /** Desenha as rotas ortogonais do .html no <svg> do quadro (mesmo algoritmo, mesmas cores e marcadores). */
-function drawEdges(board: HTMLElement, svg: SVGSVGElement, nodeEls: Map<string, HTMLElement>, activeEdges: Edge[], showAllLines: boolean, hasSelection: boolean) {
+function drawEdges(
+  board: HTMLElement,
+  svg: SVGSVGElement,
+  nodeEls: Map<string, HTMLElement>,
+  activeEdges: Edge[],
+  showAllLines: boolean,
+  hasSelection: boolean,
+) {
   const bRect = board.getBoundingClientRect();
   svg.setAttribute('width', String(board.scrollWidth));
   svg.setAttribute('height', String(board.scrollHeight));
@@ -81,7 +106,11 @@ function drawEdges(board: HTMLElement, svg: SVGSVGElement, nodeEls: Map<string, 
 
   const activeKeySet = new Set(activeEdges.map((e) => `${e.from}->${e.to}`));
   const ambientEdges: Edge[] = showAllLines
-    ? COURSES.flatMap((c) => c.prereqs.filter((p) => !activeKeySet.has(`${p}->${c.id}`)).map((p) => ({ from: p, to: c.id, kind: 'ambient' as const })))
+    ? COURSES.flatMap((c) =>
+        c.prereqs
+          .filter((p) => !activeKeySet.has(`${p}->${c.id}`))
+          .map((p) => ({ from: p, to: c.id, kind: 'ambient' as const })),
+      )
     : [];
   const listToDraw = [...ambientEdges, ...activeEdges];
   if (!listToDraw.length) return;
@@ -175,7 +204,15 @@ function drawEdges(board: HTMLElement, svg: SVGSVGElement, nodeEls: Map<string, 
       }
     } else {
       const preferY = (y1 + y2) / 2;
-      const corridorY = computeCorridorY(fromBox.sem, toBox.sem, preferY, cardRects, minCardTop - 26, maxCardBottom, jumpLane);
+      const corridorY = computeCorridorY(
+        fromBox.sem,
+        toBox.sem,
+        preferY,
+        cardRects,
+        minCardTop - 26,
+        maxCardBottom,
+        jumpLane,
+      );
       jumpLane += 1;
       const gutterOut = x1 + 14 + (oIdx % 3) * 6;
       const gutterIn = x2 - 14 - (iIdx % 3) * 6;
@@ -190,7 +227,12 @@ function drawEdges(board: HTMLElement, svg: SVGSVGElement, nodeEls: Map<string, 
     }
 
     const d = buildRoundedPolyline(pts, 10);
-    const strokeColor = edge.kind === 'prereq' ? 'var(--prereq-line)' : edge.kind === 'blocks' ? 'var(--block-line)' : 'var(--ambient-line)';
+    const strokeColor =
+      edge.kind === 'prereq'
+        ? 'var(--prereq-line)'
+        : edge.kind === 'blocks'
+          ? 'var(--block-line)'
+          : 'var(--ambient-line)';
     const basePath = document.createElementNS(SVG_NS, 'path');
     basePath.setAttribute('d', d);
     basePath.setAttribute('fill', 'none');
@@ -206,7 +248,10 @@ function drawEdges(board: HTMLElement, svg: SVGSVGElement, nodeEls: Map<string, 
     } else {
       basePath.setAttribute('stroke-width', '2.5');
       basePath.setAttribute('stroke-opacity', '0.94');
-      basePath.setAttribute('marker-end', edge.kind === 'prereq' ? 'url(#arrow-prereq)' : 'url(#arrow-blocks)');
+      basePath.setAttribute(
+        'marker-end',
+        edge.kind === 'prereq' ? 'url(#arrow-prereq)' : 'url(#arrow-blocks)',
+      );
       basePath.setAttribute('class', 'dep-edge-base');
       svg.appendChild(basePath);
       const len = Math.ceil(basePath.getTotalLength());
@@ -240,7 +285,9 @@ export default function GradePage() {
     setSelectedId(id);
     setPopTick((t) => t + 1);
     if (scrollIntoView && id) {
-      requestAnimationFrame(() => nodeEls.current.get(id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }));
+      requestAnimationFrame(() =>
+        nodeEls.current.get(id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }),
+      );
     }
   }, []);
 
@@ -261,14 +308,26 @@ export default function GradePage() {
   useEffect(() => {
     const draw = () => {
       if (boardRef.current && svgRef.current) {
-        drawEdges(boardRef.current, svgRef.current, nodeEls.current, getChain(selectedId).edges, showAllLines, selectedId !== null);
+        drawEdges(
+          boardRef.current,
+          svgRef.current,
+          nodeEls.current,
+          getChain(selectedId).edges,
+          showAllLines,
+          selectedId !== null,
+        );
       }
     };
-    const id = requestAnimationFrame(draw);
-    window.addEventListener('resize', draw);
+    // um redesenho por quadro, também durante o redimensionamento
+    let raf = requestAnimationFrame(draw);
+    const onResize = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(draw);
+    };
+    window.addEventListener('resize', onResize);
     return () => {
-      cancelAnimationFrame(id);
-      window.removeEventListener('resize', draw);
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', onResize);
     };
   }, [selectedId, showAllLines, areaFilter]);
 
@@ -305,10 +364,12 @@ export default function GradePage() {
     board.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
     return () => {
       board.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
     };
   }, []);
 
@@ -340,7 +401,10 @@ export default function GradePage() {
             aria-pressed={areaFilter === 'all'}
             onClick={() => setAreaFilter('all')}
             className="focus-ring rounded-[999px] px-3.5 py-1.5 text-[12px] font-semibold transition-colors"
-            style={{ backgroundColor: areaFilter === 'all' ? 'var(--primary)' : 'var(--surface)', color: areaFilter === 'all' ? 'var(--primary-fg)' : 'var(--text-muted)' }}
+            style={{
+              backgroundColor: areaFilter === 'all' ? 'var(--primary)' : 'var(--surface)',
+              color: areaFilter === 'all' ? 'var(--primary-fg)' : 'var(--text-muted)',
+            }}
           >
             Todas
           </button>
@@ -355,7 +419,10 @@ export default function GradePage() {
                 title={meta.label}
                 onClick={() => setAreaFilter(active ? 'all' : key)}
                 className="focus-ring inline-flex items-center gap-2 rounded-[999px] px-3 py-1.5 text-[12px] font-medium transition-colors"
-                style={{ backgroundColor: active ? 'var(--accent)' : 'var(--surface)', color: active ? 'var(--accent-2)' : 'var(--text-muted)' }}
+                style={{
+                  backgroundColor: active ? 'var(--accent)' : 'var(--surface)',
+                  color: active ? 'var(--accent-2)' : 'var(--text-muted)',
+                }}
               >
                 <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: meta.color }} />
                 <span>{meta.short}</span>
@@ -365,12 +432,21 @@ export default function GradePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden xl:flex items-center gap-3 rounded-[999px] px-3.5 py-1.5 text-[12px]" style={{ backgroundColor: 'var(--surface)' }}>
-            <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: 'var(--prereq-text)' }}>
+          <div
+            className="hidden xl:flex items-center gap-3 rounded-[999px] px-3.5 py-1.5 text-[12px]"
+            style={{ backgroundColor: 'var(--surface)' }}
+          >
+            <span
+              className="inline-flex items-center gap-1.5 font-medium"
+              style={{ color: 'var(--prereq-text)' }}
+            >
               <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--prereq-line)' }} />
               Pré-requisito
             </span>
-            <span className="inline-flex items-center gap-1.5 font-medium" style={{ color: 'var(--block-text)' }}>
+            <span
+              className="inline-flex items-center gap-1.5 font-medium"
+              style={{ color: 'var(--block-text)' }}
+            >
               <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--block-line)' }} />
               Bloqueada se reprovar
             </span>
@@ -382,7 +458,11 @@ export default function GradePage() {
             aria-pressed={showAllLines}
             onClick={() => setShowAllLines((v) => !v)}
             className="glass-surface focus-ring inline-flex h-9 items-center gap-2 rounded-[999px] px-3.5 text-[12px] font-medium transition-opacity hover:opacity-85"
-            style={showAllLines ? { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' } : { color: 'var(--text-muted)' }}
+            style={
+              showAllLines
+                ? { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }
+                : { color: 'var(--text-muted)' }
+            }
           >
             <Layers className="h-3.5 w-3.5" />
             <span>{showAllLines ? 'Ocultar linhas gerais' : 'Mostrar todas as linhas'}</span>
@@ -399,7 +479,12 @@ export default function GradePage() {
         }}
         className="grade-board relative flex-1 overflow-x-auto rounded-[14px] px-6 py-7"
       >
-        <svg ref={svgRef} id="dep-svg" aria-hidden="true" className="pointer-events-none absolute left-0 top-0 z-10 overflow-visible" />
+        <svg
+          ref={svgRef}
+          id="dep-svg"
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-0 z-10 overflow-visible"
+        />
         <div id="semesters-track" className="relative z-20 flex min-w-max items-start gap-12 pb-10 pt-2">
           {SEMESTERS.map((sem) => {
             const isOdd = sem % 2 === 1;
@@ -409,7 +494,10 @@ export default function GradePage() {
                   <span className="text-[13px] font-semibold">{sem}º Semestre</span>
                   <span
                     className="rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"
-                    style={{ backgroundColor: isOdd ? 'var(--accent)' : 'var(--surface-2)', color: isOdd ? 'var(--accent-2)' : 'var(--text-muted)' }}
+                    style={{
+                      backgroundColor: isOdd ? 'var(--accent)' : 'var(--surface-2)',
+                      color: isOdd ? 'var(--accent-2)' : 'var(--text-muted)',
+                    }}
                   >
                     {isOdd ? 'Ímpar' : 'Par'}
                   </span>
@@ -453,15 +541,29 @@ export default function GradePage() {
                         }
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="h-2.5 w-2.5 rounded-[999px]" style={{ backgroundColor: AREAS[course.area].color }} />
+                          <span
+                            className="h-2.5 w-2.5 rounded-[999px]"
+                            style={{ backgroundColor: AREAS[course.area].color }}
+                          />
                           {tag ? (
-                            <span data-node-tag className="node-status-tag rounded-[999px] px-2 py-0.5 text-[10px] font-semibold" style={{ backgroundColor: tag.bg, color: tag.color }}>
+                            <span
+                              data-node-tag
+                              className="node-status-tag rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"
+                              style={{ backgroundColor: tag.bg, color: tag.color }}
+                            >
                               {tag.text}
                             </span>
                           ) : (
-                            <span className="node-hint-counts flex items-center gap-1.5 text-[10px] font-medium" style={{ color: 'var(--text-muted)' }}>
-                              {reqCount > 0 ? <span title={`${reqCount} pré-requisito(s)`}>←{reqCount}</span> : null}
-                              {depCount > 0 ? <span title={`Libera ${depCount} cadeira(s)`}>→{depCount}</span> : null}
+                            <span
+                              className="node-hint-counts flex items-center gap-1.5 text-[10px] font-medium"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {reqCount > 0 ? (
+                                <span title={`${reqCount} pré-requisito(s)`}>←{reqCount}</span>
+                              ) : null}
+                              {depCount > 0 ? (
+                                <span title={`Libera ${depCount} cadeira(s)`}>→{depCount}</span>
+                              ) : null}
                             </span>
                           )}
                         </div>
@@ -476,17 +578,26 @@ export default function GradePage() {
         </div>
       </div>
 
-      <section id="inspector-panel" data-inspector aria-live="polite" className="glass-surface rounded-[14px] p-5">
+      <section
+        id="inspector-panel"
+        data-inspector
+        aria-live="polite"
+        className="glass-surface rounded-[14px] p-5"
+      >
         {!selected ? (
           <div id="inspector-empty" className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-[10px]" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>
+              <span
+                className="flex h-9 w-9 items-center justify-center rounded-[10px]"
+                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+              >
                 <MousePointerClick className="h-4 w-4" />
               </span>
               <div>
                 <p className="text-[14px] font-semibold">Simulador de dependências</p>
                 <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-                  Toque em qualquer cadeira para iluminar os pré-requisitos e tudo o que ela tranca sem linhas sobrepostas.
+                  Toque em qualquer cadeira para iluminar os pré-requisitos e tudo o que ela tranca sem linhas
+                  sobrepostas.
                 </p>
               </div>
             </div>
@@ -516,14 +627,23 @@ export default function GradePage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="h-2.5 w-2.5 rounded-[999px]" style={{ backgroundColor: AREAS[selected.area].color }} />
+                  <span
+                    className="h-2.5 w-2.5 rounded-[999px]"
+                    style={{ backgroundColor: AREAS[selected.area].color }}
+                  />
                   <h2 data-insp-title className="text-[16px] font-semibold">
                     {selected.name}
                   </h2>
-                  <span className="rounded-[999px] px-2.5 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>
+                  <span
+                    className="rounded-[999px] px-2.5 py-0.5 text-[11px] font-semibold"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+                  >
                     {selected.sem}º Semestre · {selected.sem % 2 === 1 ? 'Oferta Ímpar' : 'Oferta Par'}
                   </span>
-                  <span className="rounded-[999px] px-2.5 py-0.5 text-[11px] font-medium" style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}>
+                  <span
+                    className="rounded-[999px] px-2.5 py-0.5 text-[11px] font-medium"
+                    style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+                  >
                     {AREAS[selected.area].label}
                   </span>
                 </div>
@@ -547,7 +667,10 @@ export default function GradePage() {
             </div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
-                <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: 'var(--prereq-text)' }}>
+                <p
+                  className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold"
+                  style={{ color: 'var(--prereq-text)' }}
+                >
                   <ArrowLeftCircle className="h-3.5 w-3.5" />
                   <span>Pré-requisitos ({ancestors.size})</span>
                 </p>
@@ -557,12 +680,17 @@ export default function GradePage() {
                       Sem pré-requisitos — pode cursar direto.
                     </span>
                   ) : (
-                    Array.from(ancestors).sort(bySem).map((id) => chip(id, 'var(--prereq-pill-bg)', 'var(--prereq-text)'))
+                    Array.from(ancestors)
+                      .sort(bySem)
+                      .map((id) => chip(id, 'var(--prereq-pill-bg)', 'var(--prereq-text)'))
                   )}
                 </div>
               </div>
               <div className="rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
-                <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold" style={{ color: 'var(--block-text)' }}>
+                <p
+                  className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold"
+                  style={{ color: 'var(--block-text)' }}
+                >
                   <AlertTriangle className="h-3.5 w-3.5" />
                   <span>Bloqueia se reprovar ({descendants.size})</span>
                 </p>
@@ -572,7 +700,9 @@ export default function GradePage() {
                       Não tranca nenhuma cadeira futura.
                     </span>
                   ) : (
-                    Array.from(descendants).sort(bySem).map((id) => chip(id, 'var(--block-pill-bg)', 'var(--block-text)'))
+                    Array.from(descendants)
+                      .sort(bySem)
+                      .map((id) => chip(id, 'var(--block-pill-bg)', 'var(--block-text)'))
                   )}
                 </div>
               </div>

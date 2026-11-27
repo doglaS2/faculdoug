@@ -10,7 +10,9 @@ describe('Grade curricular', () => {
     await theme('light');
     await open('/app');
     await wait('[data-shell-sidebar]');
-    const labels = await evalJs<string[]>("[...document.querySelectorAll('[data-shell-sidebar] nav a')].map(a => a.textContent.trim())");
+    const labels = await evalJs<string[]>(
+      "[...document.querySelectorAll('[data-shell-sidebar] nav a')].map(a => a.textContent.trim())",
+    );
     expect(labels.slice(0, 4)).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário']);
     await click('[data-shell-sidebar] a[href="/app/grade"]');
     await wait('[data-grade-page]');
@@ -27,7 +29,11 @@ describe('Grade curricular', () => {
     await click('[data-more-item="grade"]');
     await wait('[data-grade-page]');
     expect(await evalJs<string>('location.pathname')).toBe('/app/grade');
-    expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-shell-bottom-nav] button[data-bottom-item]')).fontWeight")).toBe('600');
+    expect(
+      await evalJs<string>(
+        "getComputedStyle(document.querySelector('[data-shell-bottom-nav] button[data-bottom-item]')).fontWeight",
+      ),
+    ).toBe('600');
     await viewport(1440, 900);
   });
 
@@ -39,7 +45,8 @@ describe('Grade curricular', () => {
     await wait('[data-inspector] [data-insp-title]');
     expect(await nodeState('poo')).toBe('Selecionada');
     expect(await nodeState('ap')).toBe('Pré-requisito');
-    for (const id of ['ed', 'aps', 'apa', 'rp4', 'rp5', 'rp6']) expect(await nodeState(id), id).toBe('Bloqueada');
+    for (const id of ['ed', 'aps', 'apa', 'rp4', 'rp5', 'rp6'])
+      expect(await nodeState(id), id).toBe('Bloqueada');
     expect(await nodeState('lm')).toBeNull();
     expect(await count('svg#dep-svg [data-dep-edge]')).toBeGreaterThan(0);
     await click('[data-clear-selection]');

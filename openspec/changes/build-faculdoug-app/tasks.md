@@ -402,7 +402,7 @@
 ### Gate da Fase 2
 
 - [x] F2.G1 Gate verde. Relatório escrito.
-- [ ] F2.G2 Critérios de aceite:
+- [x] F2.G2 Critérios de aceite:
   - AC2.1 `smoke:live` real com:
     - `guri.term.found=true`;
     - `guri.classes.current ≥ 1`;

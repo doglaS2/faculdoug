@@ -6,6 +6,7 @@ import { CloudShader } from './CloudShader';
 import { DashboardPreview } from './DashboardPreview';
 import { CLONE_COMMAND, REPO_URL } from './demo-data';
 import { LoginBackdrop, LoginPanel } from './LoginPanel';
+import { useLandingStylesheet } from './useLandingStylesheet';
 import './landing.css';
 
 // Landing portada de docs/designs/landing/landingpage.html (design.md §13.4 item 7): botão de tema flutuante,
@@ -82,6 +83,7 @@ export default function LandingPage() {
   const morphTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const themeTransitioning = useRef(false);
   useReveal(rootRef);
+  useLandingStylesheet();
 
   useEffect(() => {
     document.documentElement.classList.add('scroll-smooth');

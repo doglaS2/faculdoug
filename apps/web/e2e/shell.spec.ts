@@ -36,7 +36,7 @@ describe('shell de /app', () => {
     await viewport(1440, 900);
     expect((await logoutViaApi()).status).toBe(204);
     await open('/app');
-    await wait('h1');
+    await wait('#login-matricula');
     expect(await evalJs<string>('location.pathname')).toBe('/login');
   });
 

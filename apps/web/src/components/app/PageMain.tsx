@@ -11,7 +11,6 @@ export function PageMain({ children }: { children: ReactNode }) {
   return (
     <motion.main
       key={pathname}
-      id="conteudo"
       className="flex-1 px-4 py-6 lg:px-8"
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}

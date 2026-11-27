@@ -324,8 +324,8 @@ export default function CalendarPage() {
 
             {selectedDay && selectedDay.notes.length > 0 && (
               <div className="space-y-2.5">
-                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--warning)]">
-                  <StickyNote className="h-3.5 w-3.5" />
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--text)]">
+                  <StickyNote className="h-3.5 w-3.5 text-[var(--warning)]" />
                   Anotações
                 </span>
                 {selectedDay.notes.map((note, idx) => {

@@ -68,7 +68,7 @@ export default function HomePage() {
   const navigate = useNavigate();
   const now = useMinuteClock();
   const { data: sync } = useSyncStatus();
-  const { data, isPending } = useDashboard();
+  const { data, isPending, isError, refetch } = useDashboard();
   const courseNames = useCourseNames();
   const [selectedDay, setSelectedDay] = useState<string>('all');
   const [selectedTask, setSelectedTask] = useState<{ deadline: Deadline; timeInfo: string } | null>(null);
@@ -83,6 +83,25 @@ export default function HomePage() {
         animate: { opacity: 1, y: 0 },
         transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const },
       };
+
+  if (isError && !data) {
+    return (
+      <motion.main {...pageTransition} className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 lg:px-8">
+        <div data-home-error className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[var(--surface)] p-5 shadow-xs">
+          <p role="alert" className="text-[14px] text-[var(--text)]">
+            Não consegui carregar o Início. Tente de novo.
+          </p>
+          <Button
+            type="button"
+            onClick={() => void refetch()}
+            className="h-10 rounded-[10px] bg-[var(--primary)] px-5 text-[14px] font-medium text-[var(--primary-fg)] hover:opacity-90 focus-visible:ring-[var(--ring)]"
+          >
+            Tentar de novo
+          </Button>
+        </div>
+      </motion.main>
+    );
+  }
 
   if (neverSynced || isPending || !data) {
     return (

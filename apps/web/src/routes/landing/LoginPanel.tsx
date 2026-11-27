@@ -2,23 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Eye, EyeOff, Lock, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { ApiError, login } from '@/lib/api';
+import { login } from '@/lib/api';
+import { loginErrorMessage } from '@/lib/login-error';
 import { queryKeys } from '@/lib/queries';
 
 // Painel de login do modal da landing (docs/designs/landing/landingpage.html, "APPLE LIQUID GLASS + ANIMATED
 // SPLIT LOGIN MODAL"), com o envio real de design.md §13.4 item 8. Serve ao modal e à página /login.
-
-/** Mensagens de erro exatas por código de resposta (design.md §8.5). */
-export function loginErrorMessage(err: unknown): string {
-  if (err instanceof ApiError) {
-    if (err.status === 401) return 'Matrícula ou senha incorretas.';
-    if (err.status === 502 && err.code === 'moodle_unreachable') return 'Não consegui falar com o Moodle. Verifique sua internet.';
-    if (err.status === 502 && err.code === 'moodle_unexpected') {
-      return 'O Moodle respondeu de um jeito inesperado. Tente de novo em alguns minutos.';
-    }
-  }
-  return 'Algo deu errado. Tente de novo.';
-}
 
 export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?: string; onClose: () => void }) {
   const navigate = useNavigate();

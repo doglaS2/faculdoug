@@ -1,6 +1,6 @@
 // F5.5: login no modal da landing e em /login (design.md §13.4 item 8; mensagens de §8.5).
 import { describe, expect, it } from 'vitest';
-import { axe, click, count, evalJs, fill, open, reducedMotion, reload, shot, text, theme, viewport, wait } from './support/ab';
+import { axe, click, count, evalJs, fill, open, press, reducedMotion, reload, shot, text, theme, viewport, wait } from './support/ab';
 import { logoutViaApi, TEST_USER } from './support/fixture';
 
 const pathname = () => evalJs<string>('location.pathname');
@@ -53,9 +53,31 @@ describe('login no modal da landing', () => {
   it('Escape e o botão de fechar fecham o modal', async () => {
     await viewport(1440, 900);
     await openModalLoggedOut();
+    await press('Escape');
+    await wait(300);
+    expect(await count('[data-login-panel]')).toBe(0);
+    await click('[data-open-login]');
+    await wait('#login-matricula');
     await click('#close-login-modal');
     await wait(300);
     expect(await count('[data-login-panel]')).toBe(0);
+  });
+
+  it('o CSS da landing não muda /app depois do login pelo modal (navegação sem reload)', async () => {
+    await viewport(1440, 900);
+    await openModalLoggedOut();
+    await fill('#login-matricula', TEST_USER.username);
+    await fill('#login-password', TEST_USER.password);
+    await click('#login-form button[type="submit"]');
+    await wait('[data-sync-pill]');
+    // A navegação até o detalhe é pelo cliente: a folha da landing continua no documento.
+    await evalJs("document.querySelector('a[href=\"/app/cadeiras\"]').click()");
+    await wait('[data-course-card="m101"]');
+    await click('[data-course-card="m101"]');
+    await wait('#tarefas');
+    // text-lg do app tem line-height 26 px (globals.css); o text-lg da landing (escala padrão do Tailwind) tem 28 px.
+    expect(await evalJs<string>("getComputedStyle(document.querySelector('#tarefas')).lineHeight")).toBe('26px');
+    expect(await evalJs<boolean>("[...document.styleSheets].some(s => { try { return [...s.cssRules].some(r => r.selectorText === '.landing-root') && !s.disabled; } catch { return false; } })")).toBe(false);
   });
 
   it('screenshots do modal nos dois temas, em 1440 e 390 px, e axe', async () => {

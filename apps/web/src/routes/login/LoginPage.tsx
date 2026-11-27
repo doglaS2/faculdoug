@@ -1,6 +1,7 @@
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '@/lib/queries';
 import { LoginBackdrop, LoginPanel } from '@/routes/landing/LoginPanel';
+import { useLandingStylesheet } from '@/routes/landing/useLandingStylesheet';
 import '@/routes/landing/landing.css';
 
 /**
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [params] = useSearchParams();
   const reauth = params.get('reauth') === '1';
   const { data: session, isPending } = useSession();
+  useLandingStylesheet();
   if (isPending) return <div className="min-h-svh bg-bg" aria-busy="true" />;
   if (session?.authenticated && !reauth) return <Navigate to="/app" replace />;
   return (

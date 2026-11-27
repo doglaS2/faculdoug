@@ -2,7 +2,9 @@ import { AuthError, MoodleAjaxError, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { withThrottle } from '../http/throttle';
 import type { HttpClient, HttpResponse } from '../http/types';
-import type { MoodleSession } from './types';
+import type { SubmissionFormResponse, SubmitForGradingFormResponse } from '../api-types';
+import { getSubmissionForm, getSubmitForGradingForm, submitFile, submitForGrading, type SubmissionFile, type SubmitFileOptions } from './submission';
+import type { AssignView, MoodleSession } from './types';
 
 export const MOODLE_DEFAULT_BASE_URL = 'https://moodle.unipampa.edu.br/moodle';
 
@@ -102,6 +104,26 @@ export class MoodleClient {
       await this.login(this.credential.username, this.credential.password);
       return fn();
     }
+  }
+
+  /** Formulário de entrega e página de status, só leitura (design.md §12). */
+  getSubmissionForm(cmid: number): Promise<SubmissionFormResponse> {
+    return getSubmissionForm(this, cmid);
+  }
+
+  /** Passos 1 a 5 de §12: valida, remove quando preciso, envia, salva e confere na releitura. */
+  submitFile(cmid: number, file: SubmissionFile, opts: SubmitFileOptions): Promise<AssignView> {
+    return submitFile(this, cmid, file, opts);
+  }
+
+  /** Passo 6 de §12: declaração do formulário de confirmação, só leitura. */
+  getSubmitForGradingForm(cmid: number): Promise<SubmitForGradingFormResponse> {
+    return getSubmitForGradingForm(this, cmid);
+  }
+
+  /** Passo 7 de §12: envio para avaliação. */
+  submitForGrading(cmid: number, opts: { acceptStatement: boolean }): Promise<AssignView> {
+    return submitForGrading(this, cmid, opts);
   }
 
   forget(): void {

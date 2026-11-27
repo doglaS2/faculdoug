@@ -7,11 +7,12 @@ import { CourseDot } from '@/components/app/CourseDot';
 import { NotePaper } from '@/components/app/NotePaper';
 import { NotificationItem } from '@/components/app/NotificationItem';
 import { StaggerItem } from '@/components/app/Stagger';
+import { SubmissionDialog } from '@/components/app/SubmissionDialog';
 import { useCourseNames } from '@/components/app/useNoteActions';
 import { useOpenNotification } from '@/components/app/useOpenNotification';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { absencesLine, ATTENDANCE_STATUS_LABEL, countdownText, groupByDay, timeLabel, todayLongLabel } from '@/lib/format';
+import { absencesLine, ATTENDANCE_STATUS_LABEL, countdownText, groupByDay, shortDateTime, timeLabel, todayLongLabel } from '@/lib/format';
 import { useDashboard, useSyncStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
@@ -28,6 +29,8 @@ function useMinuteClock(): Date {
 function NextDeadlineCard({ d }: { d: Deadline }) {
   const now = useMinuteClock();
   const href = safeHttpUrl(d.url);
+  const [open, setOpen] = useState(false);
+  const canSubmit = d.modname === 'assign' && d.cmid !== null && d.submitted !== true;
   return (
     <section
       aria-labelledby="vence-primeiro"
@@ -48,7 +51,12 @@ function NextDeadlineCard({ d }: { d: Deadline }) {
         {countdownText(new Date(d.dueAt), now)}
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button asChild>
+        {canSubmit ? (
+          <Button data-submission-open={d.cmid} onClick={() => setOpen(true)}>
+            Entregar
+          </Button>
+        ) : null}
+        <Button asChild variant={canSubmit ? 'outline' : 'default'}>
           <Link to={`/app/cadeiras/m${d.courseId}`}>
             Ver detalhes
             <ArrowRight className="size-4" aria-hidden />
@@ -63,6 +71,12 @@ function NextDeadlineCard({ d }: { d: Deadline }) {
           </Button>
         ) : null}
       </div>
+      {open && d.cmid !== null ? (
+        <SubmissionDialog
+          target={{ cmid: d.cmid, taskName: d.name, courseName: d.courseName, dueText: shortDateTime(new Date(d.dueAt)), moodleUrl: d.url }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
     </section>
   );
 }
@@ -171,7 +185,7 @@ export default function HomePage() {
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex flex-col gap-8">
-            {data.nextDeadline ? <NextDeadlineCard d={data.nextDeadline} /> : null}
+            {data.nextDeadline ? <NextDeadlineCard key={data.nextDeadline.eventId} d={data.nextDeadline} /> : null}
             <section aria-labelledby="proximos" data-upcoming>
               <h2 id="proximos" className="mb-3 text-lg font-semibold text-text">
                 Próximos 14 dias

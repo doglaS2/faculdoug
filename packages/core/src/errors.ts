@@ -36,3 +36,31 @@ export class ParseError extends Error {
     this.name = 'ParseError';
   }
 }
+
+/** Códigos de falha da entrega de trabalho (design.md §12). */
+export type SubmissionErrorCode =
+  | 'unsupported'
+  | 'invalid_file'
+  | 'too_many_files'
+  | 'statement_required'
+  | 'upload_failed'
+  | 'not_persisted'
+  | 'submit_unavailable'
+  | 'not_submitted'
+  /** Rede, timeout, sessão ou página sem estrutura no meio do fluxo; `step` diz onde. */
+  | 'step_failed';
+
+/** Passo do fluxo de §12 em que a entrega falhou (§16: "erro mostrado com o passo"). */
+export type SubmissionStep = 'validate' | 'delete' | 'upload' | 'save' | 'verify' | 'submit';
+
+export class SubmissionError extends Error {
+  constructor(
+    readonly code: SubmissionErrorCode,
+    readonly step: SubmissionStep,
+    /** Mensagem devolvida pelo Moodle (ex.: o `error` do upload), quando houver. */
+    readonly detail: string | null = null,
+  ) {
+    super(code);
+    this.name = 'SubmissionError';
+  }
+}

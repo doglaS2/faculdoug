@@ -1,6 +1,7 @@
 // `pnpm smoke:live` (modo Fase 2): só auditoria, manual. Lê a credencial do chaveiro e roda o core
 // contra o Moodle e o GURI reais, SOMENTE LEITURA. Imprime apenas contagens, booleanos e chaves de
 // rótulo (allowlist em smoke-output.ts). Sai com código ≠ 0 se uma asserção da fase falhar.
+// `--submission-form <cmid>` (spike F4.1): só o Moodle, login + GETs, imprime a estrutura de §12.
 import { fileURLToPath } from 'node:url';
 import {
   autoLinks,
@@ -25,7 +26,15 @@ import {
 } from '@faculdoug/core';
 import { loadConfig, userAgent } from '../src/config';
 import { CredentialStore, type Credential } from '../src/credentials';
-import { ASSIGN_FIELDS, formatSmokeLine, type SmokeKey, type SmokeValue } from './smoke-output';
+import {
+  ASSIGN_FIELDS,
+  formatSmokeLine,
+  formatSubmissionFormLine,
+  type SmokeKey,
+  type SmokeValue,
+  type SubmissionFormKey,
+} from './smoke-output';
+import { probeStatusPage, probeSubmissionForm } from './submission-form-probe';
 
 export const NO_CREDENTIAL_MESSAGE = 'Sem credencial no chaveiro. Faça login no app primeiro.';
 const MAX_ASSIGN_READS = 30;
@@ -234,9 +243,104 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
   return moodleOk && phaseOk && guriPhaseOk ? 0 : 1;
 }
 
+export const USAGE_MESSAGE = 'Uso: pnpm smoke:live [--submission-form <cmid>]';
+
+export type SmokeArgs = { mode: 'phase' } | { mode: 'submission-form'; cmid: number } | { mode: 'usage' };
+
+export function parseSmokeArgs(argv: string[]): SmokeArgs {
+  if (argv.length === 0) return { mode: 'phase' };
+  if (argv.length === 2 && argv[0] === '--submission-form' && /^[1-9]\d{0,9}$/.test(argv[1]!)) {
+    return { mode: 'submission-form', cmid: Number(argv[1]) };
+  }
+  return { mode: 'usage' };
+}
+
+export interface SubmissionFormSmokeOptions {
+  credential: Credential | null;
+  moodleBaseUrl: string;
+  cmid: number;
+  print?: (line: string) => void;
+  http?: HttpClient;
+}
+
+/**
+ * Spike F4.1 (§12), SOMENTE LEITURA: login (o único POST) e dois GETs, o formulário
+ * `editsubmission` e a página de status. Imprime só a estrutura (allowlist em smoke-output.ts).
+ * Devolve 0 com o formulário encontrado, 1 se o login ou a leitura falhar, 2 sem credencial.
+ */
+export async function runSubmissionFormSmoke(opts: SubmissionFormSmokeOptions): Promise<number> {
+  const print = opts.print ?? ((line: string) => console.log(line));
+  if (!opts.credential) {
+    print(NO_CREDENTIAL_MESSAGE);
+    return 2;
+  }
+  const emit = (key: SubmissionFormKey, value: unknown) => print(formatSubmissionFormLine(key, value));
+  const moodle = new MoodleClient({ baseUrl: opts.moodleBaseUrl, userAgent: userAgent(), http: opts.http });
+  const loginOk = await moodle.login(opts.credential.username, opts.credential.password).then(
+    () => true,
+    () => false,
+  );
+  emit('moodle.login', loginOk ? 'ok' : 'fail');
+  if (!loginOk) return 1;
+
+  const read = (path: string) =>
+    moodle
+      .withSession(() => moodle.page(path))
+      .then((res) => (res.status === 200 ? res.text() : null))
+      .catch(() => null);
+
+  const editHtml = await read(`/mod/assign/view.php?id=${opts.cmid}&action=editsubmission`);
+  emit('submission_form.page.read', editHtml !== null);
+  const form = probeSubmissionForm(editHtml ?? '');
+  emit('submission_form.form.found', form.formFound);
+  if (form.formFound) {
+    emit('submission_form.form.hidden_fields', form.hiddenFields);
+    emit('submission_form.form.hidden_fields.unrecognized', form.hiddenFieldsUnrecognized);
+    emit('submission_form.form.action_is_savesubmission', form.actionIsSavesubmission);
+    emit('submission_form.form.files_filemanager', form.filesFilemanager);
+    emit('submission_form.form.onlinetext', form.onlineText);
+    emit('submission_form.form.submissionstatement', form.submissionStatement);
+    emit('submission_form.form.submitbutton', form.submitButton);
+    emit('submission_form.filemanager_init.count', form.filemanagerInitCount);
+    if (form.filemanagerInitCount > 0) {
+      emit('submission_form.options.client_id', form.clientId);
+      emit('submission_form.options.itemid', form.itemId);
+      if (form.maxFiles !== null) emit('submission_form.options.maxfiles', form.maxFiles);
+      if (form.maxBytes !== null) emit('submission_form.options.maxbytes', form.maxBytes);
+      if (form.areaMaxBytes !== null) emit('submission_form.options.areamaxbytes', form.areaMaxBytes);
+      emit('submission_form.options.accepted_types', form.acceptedTypes);
+      emit('submission_form.options.accepted_types.unrecognized', form.acceptedTypesUnrecognized);
+      emit('submission_form.options.ctx_id', form.ctxId);
+      emit('submission_form.options.repositories', form.repositories);
+      emit('submission_form.options.repository.upload', form.uploadRepository);
+      if (form.draftFiles !== null) emit('submission_form.options.draft_files', form.draftFiles);
+    }
+  }
+
+  const statusHtml = await read(`/mod/assign/view.php?id=${opts.cmid}`);
+  emit('submission_form.status.read', statusHtml !== null);
+  if (statusHtml !== null) {
+    const status = probeStatusPage(statusHtml);
+    emit('submission_form.status.submit.link', status.submitLink);
+    emit('submission_form.status.submit.form_get', status.submitFormGet);
+    emit('submission_form.status.submit.form_post', status.submitFormPost);
+  }
+  return form.formFound ? 0 : 1;
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  // O argumento é validado antes de tocar no chaveiro.
+  const args = parseSmokeArgs(process.argv.slice(2));
+  if (args.mode === 'usage') {
+    console.error(USAGE_MESSAGE);
+    process.exit(3);
+  }
   const config = loadConfig();
   const store = new CredentialStore('keyring');
   const credential = store.keyring === 'available' ? store.load() : null;
-  process.exit(await runSmoke({ credential, moodleBaseUrl: config.moodleBaseUrl, guriBaseUrl: config.guriBaseUrl }));
+  process.exit(
+    args.mode === 'submission-form'
+      ? await runSubmissionFormSmoke({ credential, moodleBaseUrl: config.moodleBaseUrl, cmid: args.cmid })
+      : await runSmoke({ credential, moodleBaseUrl: config.moodleBaseUrl, guriBaseUrl: config.guriBaseUrl }),
+  );
 }

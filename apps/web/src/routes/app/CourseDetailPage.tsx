@@ -14,11 +14,14 @@ import {
   Shapes,
   type LucideIcon,
 } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { AttendanceRing, STATUS_COLOR } from '@/components/app/AttendanceRing';
 import { courseColorOf } from '@/components/app/CourseDot';
 import { NotePaper } from '@/components/app/NotePaper';
 import { StaggerItem } from '@/components/app/Stagger';
+import { SubmissionDialog } from '@/components/app/SubmissionDialog';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api';
@@ -46,13 +49,25 @@ function Field({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-function AssignmentCard({ a }: { a: AssignmentStatus }) {
+function AssignmentCard({ a, courseName, url }: { a: AssignmentStatus; courseName: string; url: string | null }) {
+  const [open, setOpen] = useState(false);
   return (
     <article data-assignment={a.cmid} className="rounded-card border border-border bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-semibold text-text">{a.name}</h3>
         {a.submitted ? <Badge variant="secondary">Enviada</Badge> : null}
+        {!a.submitted ? (
+          <Button size="sm" className="ml-auto" data-submission-open={a.cmid} onClick={() => setOpen(true)}>
+            Entregar
+          </Button>
+        ) : null}
       </div>
+      {open ? (
+        <SubmissionDialog
+          target={{ cmid: a.cmid, taskName: a.name, courseName, dueText: a.dueText, moodleUrl: url }}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
       <dl className="mt-3 grid gap-3 sm:grid-cols-2">
         <Field label="Status do envio" value={a.submissionStatus} />
         <Field label="Avaliação" value={a.gradingStatus} />
@@ -234,7 +249,12 @@ export default function CourseDetailPage() {
             ) : (
               <div className="grid gap-3 md:grid-cols-2">
                 {data.assignments.map((a) => (
-                  <AssignmentCard key={a.cmid} a={a} />
+                  <AssignmentCard
+                    key={a.cmid}
+                    a={a}
+                    courseName={course.name}
+                    url={data.sections.flatMap((s) => s.activities).find((x) => x.cmid === a.cmid)?.url ?? null}
+                  />
                 ))}
               </div>
             )}

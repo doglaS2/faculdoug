@@ -13,6 +13,9 @@ import type {
   SessionCreated,
   SessionResponse,
   Settings,
+  SubmissionFormResponse,
+  SubmissionResult,
+  SubmitForGradingFormResponse,
   SyncStatus,
 } from '@faculdoug/core';
 
@@ -20,6 +23,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string | null,
+    /** Passo do fluxo de entrega em que falhou (design.md §16), quando a API informa. */
+    readonly step: string | null = null,
   ) {
     super(code ?? `http_${status}`);
     this.name = 'ApiError';
@@ -33,8 +38,8 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', p
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
-    const payload = (await res.json().catch(() => null)) as { error?: string } | null;
-    throw new ApiError(res.status, payload?.error ?? null);
+    const payload = (await res.json().catch(() => null)) as { error?: string; step?: string } | null;
+    throw new ApiError(res.status, payload?.error ?? null, payload?.step ?? null);
   }
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
@@ -86,3 +91,52 @@ export const createNote = (input: NoteInput & Required<Pick<NoteInput, 'text' | 
 export const patchNote = (id: number, input: NoteInput) => request<Note>('PATCH', `/api/notes/${id}`, input);
 
 export const deleteNote = (id: number) => request<void>('DELETE', `/api/notes/${id}`);
+
+// ---------- Entrega de trabalho (design.md §12) ----------
+
+export const getSubmissionForm = (cmid: number) =>
+  request<SubmissionFormResponse>('GET', `/api/assignments/${cmid}/submission-form`);
+
+/**
+ * Upload multipart com `confirm=true`. Usa XMLHttpRequest só para ter o progresso do envio
+ * (`fetch` não informa o progresso do corpo). `onProgress` recebe de 0 a 1.
+ */
+export function submitAssignment(
+  cmid: number,
+  file: File,
+  opts: { acceptStatement: boolean; onProgress?: (fraction: number) => void },
+): Promise<SubmissionResult> {
+  const fd = new FormData();
+  fd.append('confirm', 'true');
+  if (opts.acceptStatement) fd.append('acceptStatement', 'true');
+  fd.append('file', file, file.name);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/assignments/${cmid}/submission`);
+    xhr.setRequestHeader('X-Faculdoug', '1');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) opts.onProgress?.(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      let payload: unknown = null;
+      try {
+        payload = JSON.parse(xhr.responseText);
+      } catch {
+        payload = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(payload as SubmissionResult);
+      else {
+        const p = (payload ?? {}) as { error?: string; step?: string };
+        reject(new ApiError(xhr.status, p.error ?? null, p.step ?? null));
+      }
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'network'));
+    xhr.send(fd);
+  });
+}
+
+export const getSubmitForGradingForm = (cmid: number) =>
+  request<SubmitForGradingFormResponse>('GET', `/api/assignments/${cmid}/submit-for-grading-form`);
+
+export const submitForGrading = (cmid: number, acceptStatement: boolean) =>
+  request<SubmissionResult>('POST', `/api/assignments/${cmid}/submit-for-grading`, { confirm: true, acceptStatement });

@@ -143,7 +143,7 @@ export async function currentAttendance(db: Reader, now: number): Promise<Attend
   return list.sort((a, b) => a.courseName.localeCompare(b.courseName, 'pt-BR'));
 }
 
-function toAssignment(s: AssignmentStatusRow & { name: string | null }): AssignmentStatus {
+export function toAssignment(s: AssignmentStatusRow & { name: string | null }): AssignmentStatus {
   let files: string[] = [];
   try {
     const parsed = JSON.parse(s.files_json) as unknown;

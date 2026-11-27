@@ -1020,31 +1020,38 @@ O texto do post-it usa `#1B1B1F` no tema claro e `#F3EEF8` no escuro; o teste ex
 - o `form` com `action` terminando em `/mod/assign/view.php` e `method=post`: todos os `input[type=hidden]` (`name → value`) e o `files_filemanager` (o `itemid` do rascunho);
 - das opções JSON do filepicker no HTML:
   - `client_id`, `maxfiles`, `maxbytes`;
-  - `accepted_types`: a união de todos os itens que começam com `.`; se aparecer `*`, aceita tudo;
+  - `accepted_types`: a união de todos os itens que começam com `.`. Se a união ficar vazia, ou se aparecer `*`, aceita qualquer tipo (no Moodle, lista vazia significa sem restrição);
   - `ctx_id` (o `context.id` das opções);
   - o `id` do repositório cujo `type` é `upload`;
-- os arquivos já presentes no rascunho.
+- os arquivos já presentes no rascunho: `options.list`, um array, com o `filename` de cada item;
+- a declaração no próprio formulário de edição: o checkbox `submissionstatement` e o texto do rótulo dele. Ele só aparece quando a tarefa não usa rascunhos; nesse modo, salvar já é a entrega e não existe botão de envio para avaliação.
 
 **Fluxo de envio** (`MoodleClient.submitFile(cmid, file: {name, bytes, mime})`):
-1. Lê o formulário. Valida a extensão contra `acceptedTypes` e o tamanho contra `maxbytes`; falhou, `SubmissionError('invalid_file')`.
-2. Se `maxfiles = 1` e já existe arquivo no rascunho: POST `/repository/draftfiles_ajax.php?action=delete` com `sesskey`, `client_id`, `itemid`, `filepath=/` e `filename=<existente>`.
+1. Lê o formulário. Valida a extensão contra `acceptedTypes` e o tamanho contra `maxbytes`; falhou, `SubmissionError('invalid_file')`. Se `maxfiles > 1`, o rascunho já tem `maxfiles` arquivos e nenhum deles tem o nome do novo arquivo, `SubmissionError('too_many_files')`.
+2. **Remoção:** POST `/repository/draftfiles_ajax.php?action=delete` com `sesskey`, `client_id`, `itemid`, `filepath=/` e `filename=<existente>`, só nestes casos:
+   - `maxfiles = 1` e já existe arquivo no rascunho: remove esse arquivo;
+   - `maxfiles > 1` e já existe no rascunho um arquivo com o nome do novo: remove só esse.
+
+   Nos outros casos nada é removido, e o upload só adiciona.
 3. **Upload:** POST multipart `/repository/repository_ajax.php?action=upload` com os campos:
    - `repo_upload_file` (o arquivo), `sesskey`, `repo_id` (o do upload), `itemid`;
    - `author` (o firstName), `savepath=/`, `title=<nome>`;
    - `ctx_id`, `client_id`, `maxbytes`, `areamaxbytes=-1`, `env=filemanager`.
 
    Resposta JSON com `error`: `SubmissionError('upload_failed', error)`.
-4. **Salvar:** POST `/mod/assign/view.php`, form-urlencoded, com todos os campos ocultos lidos (`action=savesubmission`), `files_filemanager=<itemid>` e `submitbutton=Salvar mudanças`.
+4. **Salvar:** POST `/mod/assign/view.php`, form-urlencoded, com todos os campos ocultos lidos (`action=savesubmission`), `files_filemanager=<itemid>` e `submitbutton=Salvar mudanças`. Quando `statementOnSave`, inclui também `submissionstatement=1`, e só se o usuário aceitou a declaração no passo Revisar.
 5. **Verificar:** relê `view.php?id=<cmid>` (§6.5). O arquivo precisa aparecer em `files`; senão, `SubmissionError('not_persisted')`.
-6. **Envio para avaliação** (só quando a página de status tem o botão ou link `action=submit` e o usuário confirmou na interface):
+6. **Leitura da declaração** (só leitura, antes do passo 4 da interface e só quando a página de status tem o botão ou link `action=submit`): GET `view.php?id=<cmid>&action=submit` e leitura do formulário de confirmação, devolvendo se o checkbox `submissionstatement` existe e o texto do rótulo dele. Nenhuma requisição de escrita.
+7. **Envio para avaliação** (só quando a página de status tem o botão ou link `action=submit` e o usuário confirmou na interface):
    - GET `view.php?id=<cmid>&action=submit`;
    - lê o formulário de confirmação (campos ocultos + checkbox `submissionstatement`, se existir);
    - POST com `submissionstatement=1` quando exigido;
    - relê o status. `submitted` precisa ficar `true`.
 
 **API:**
-- `GET /api/assignments/:cmid/submission-form` → `{supported: boolean, acceptedTypes: string[], maxBytes: number, maxFiles: number, existingFiles: string[], requiresSubmitForGrading: boolean, requiresStatement: boolean, statementText: string|null}`.
-- `POST /api/assignments/:cmid/submission` (multipart `file`, campo `confirm=true` obrigatório) → `{status: AssignmentStatus}`.
+- `GET /api/assignments/:cmid/submission-form` → `{supported: boolean, acceptedTypes: string[], maxBytes: number, maxFiles: number, existingFiles: string[], requiresSubmitForGrading: boolean, requiresStatement: boolean, statementText: string|null, statementOnSave: boolean}`. `statementOnSave` é `true` quando o formulário de edição tem o checkbox `submissionstatement`; nesse caso `statementText` vem desse formulário e `requiresSubmitForGrading` é `false`.
+- `POST /api/assignments/:cmid/submission` (multipart `file`, campo `confirm=true` obrigatório, e `acceptStatement=true` obrigatório quando `statementOnSave`; faltando um deles, 400 sem nenhuma requisição de escrita) → `{status: AssignmentStatus}`.
+- `GET /api/assignments/:cmid/submit-for-grading-form` → `{requiresStatement: boolean, statementText: string|null}`. Executa só o passo 6 do fluxo (apenas GETs).
 - `POST /api/assignments/:cmid/submit-for-grading` com `{confirm: true, acceptStatement: boolean}` → `{status: AssignmentStatus}`.
 
 O tamanho máximo do upload aceito pelo servidor local é `min(maxBytes, 100 MB)`.
@@ -1052,10 +1059,16 @@ O tamanho máximo do upload aceito pelo servidor local é `min(maxBytes, 100 MB)
 **Interface:**
 - botão "Entregar" no card da tarefa (Detalhe da cadeira e "Vence primeiro");
 - a `dialog` tem quatro passos:
-  1. **Escolher arquivo:** arrastar e soltar ou selecionar, com os tipos e o tamanho máximo exibidos.
-  2. **Revisar:** cadeira, tarefa, prazo, nome e tamanho do arquivo, e o aviso "O arquivo atual no Moodle será substituído." quando houver arquivo existente.
+  1. **Escolher arquivo:** arrastar e soltar ou selecionar, com os tipos e o tamanho máximo exibidos. `too_many_files` bloqueia neste passo com "A tarefa já tem o máximo de N arquivos. Remova um no Moodle antes de enviar.", com N = `maxFiles`.
+  2. **Revisar:** cadeira, tarefa, prazo, nome e tamanho do arquivo, e um destes avisos:
+     - `maxFiles = 1` com arquivo existente: "O arquivo atual no Moodle será substituído.";
+     - `maxFiles > 1` com arquivo existente de mesmo nome: "O arquivo "<nome>" no Moodle será substituído.";
+     - `maxFiles > 1`, nome novo e rascunho com arquivos: "O arquivo será adicionado aos que já estão no Moodle.";
+     - rascunho vazio: nenhum aviso.
+
+     Quando `statementOnSave`, mostra também `statementText`, o checkbox obrigatório e o aviso "Este envio já conta como entregue.". O botão "Enviar" fica desabilitado até o checkbox ser marcado.
   3. **Enviar:** progresso; depois o resultado com o status lido do Moodle.
-  4. **Enviar para avaliação:** só se `requiresSubmitForGrading`. Mostra `statementText` e o checkbox obrigatório, mais o aviso "Depois de enviado para avaliação, você não poderá alterar o envio."
+  4. **Enviar para avaliação:** só se `requiresSubmitForGrading`. Ao abrir, chama `GET /api/assignments/:cmid/submit-for-grading-form`, com skeleton enquanto carrega. Mostra o `statementText` devolvido e o checkbox obrigatório quando `requiresStatement`, mais o aviso "Depois de enviado para avaliação, você não poderá alterar o envio." Se a leitura falhar, mostra o erro e o botão do passo fica desabilitado.
 - Nenhum passo de escrita acontece sem clique explícito no botão daquele passo.
 
 **Testes:**

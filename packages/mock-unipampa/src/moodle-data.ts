@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { MockState } from './scenarios';
+import { savedFiles, statusActionsHtml, submissionStatusOverride } from './submission-data';
 
 const dir = fileURLToPath(new URL('../fixtures/moodle/', import.meta.url));
 const read = (name: string) => readFileSync(dir + name, 'utf8');
@@ -233,12 +234,13 @@ function assignFixture(state: MockState, cmid: number): (AssignFixture & { name:
   if (cmid === FEEDBACK_CMID && state.moodle.feedback) {
     return { ...base, name: cm.name, gradingStatus: 'Avaliado', grade: FEEDBACK_GRADE, feedback: FEEDBACK_TEXT };
   }
-  if (state.moodle.submittedCms.has(cmid)) return { ...base, name: cm.name, submissionStatus: 'Enviado para avaliação' };
-  return { ...base, name: cm.name };
+  const files = savedFiles(state, cmid, base.files);
+  if (state.moodle.submittedCms.has(cmid)) return { ...base, files, name: cm.name, submissionStatus: 'Enviado para avaliação' };
+  return { ...base, files, name: cm.name, submissionStatus: submissionStatusOverride(state, cmid) ?? base.submissionStatus };
 }
 
 /** HTML de `/mod/assign/view.php?id=<cmid>`, ou `null` se o cmid não é uma tarefa visível. */
-export function assignViewHtml(state: MockState, cmid: number): string | null {
+export function assignViewHtml(state: MockState, cmid: number, wwwroot = ''): string | null {
   const a = assignFixture(state, cmid);
   if (!a) return null;
   const now = nowSec(state);
@@ -261,6 +263,7 @@ export function assignViewHtml(state: MockState, cmid: number): string | null {
     timeRemaining: escapeHtml(remaining),
     files: a.files.map((f) => `<div><a target="_blank" href="#">${escapeHtml(f)}</a></div>`).join(''),
     feedback,
+    actions: statusActionsHtml(state, wwwroot, cmid),
   });
 }
 

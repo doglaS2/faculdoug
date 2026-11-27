@@ -453,7 +453,7 @@
 
 ## Fase 4 — Entrega de trabalho (branch `fase-4-entrega`)
 
-- [ ] F4.1 **Spike de leitura (primeira task da fase):**
+- [x] F4.1 **Spike de leitura (primeira task da fase):**
   1. Criar `smoke:live --submission-form <cmid>`.
   2. O aprovador escolhe uma tarefa pendente real; o auditor roda o comando.
   3. Comparar a saída com §12 e com a fonte primária do Moodle (`repository/repository_ajax.php`, `repository/draftfiles_ajax.php` e `mod/assign/view.php` do branch estável).
@@ -461,7 +461,7 @@
   - Covers: `assignment-submission :: No Automated Real Submissions`
   - Verify: o comando faz apenas POST de login e GETs (teste unitário do script com transporte espião).
 
-- [ ] F4.2 Criar o parser `submission-form.ts` e `MoodleClient.submitFile`, mais o envio para avaliação, exatamente como em §12. Estender o mock com o cenário `submission` (upload, delete de rascunho, salvar, página de confirmação com `submissionstatement`, e uma variante `not-persisted`).
+- [x] F4.2 Criar o parser `submission-form.ts` e `MoodleClient.submitFile`, mais o envio para avaliação, exatamente como em §12. Estender o mock com o cenário `submission` (upload, delete de rascunho, salvar, página de confirmação com `submissionstatement`, e uma variante `not-persisted`).
   - Covers: `assignment-submission :: Submission Form Discovery`, `:: Confirmed File Submission`, `:: Submit For Grading Gate`
   - Touch: design.md §12
   - Verify: integração cobrindo:
@@ -472,10 +472,10 @@
     - envio para avaliação com declaração leva a `submitted:true`;
     - tarefa só com texto online retorna `supported:false`.
 
-- [ ] F4.3 Criar as rotas de §12. `confirm=true` é obrigatório (sem ele, 400 e zero requisições de escrita ao mock, contadas). Limite de upload `min(maxBytes, 100 MB)`.
+- [x] F4.3 Criar as rotas de §12. `confirm=true` é obrigatório (sem ele, 400 e zero requisições de escrita ao mock, contadas). Limite de upload `min(maxBytes, 100 MB)`.
   - Verify: testes de rota.
 
-- [ ] F4.4 Criar a interface: botão "Entregar" e `dialog` de 4 passos, conforme §12.
+- [x] F4.4 Criar a interface: botão "Entregar" e `dialog` de 4 passos, conforme §12.
   - Covers: `assignment-submission :: Confirmed File Submission`, `:: Submit For Grading Gate`
   - Verify: E2E `submission.spec.ts` contra o mock, cobrindo:
     - fluxo completo;
@@ -485,9 +485,27 @@
     - axe;
     - screenshots de cada passo.
 
+- [x] F4.5 Ajustes vindos do spike F4.1 (emenda de design.md §12): `accepted_types` vazio aceita qualquer tipo; arquivos do rascunho em `options.list`; `maxfiles > 1` adiciona, ou substitui o de mesmo nome; declaração no formulário de edição (`statementOnSave`). Estender o mock com as variantes `no-drafts` (declaração no formulário de edição, sem botão de envio para avaliação) e `multi` (`maxfiles=20`, `accepted_types` vazio).
+  - Covers: `assignment-submission :: Submission Form Discovery`, `:: Confirmed File Submission`
+  - Touch: design.md §12
+  - Verify:
+    - integração: `accepted_types` vazio aceita qualquer extensão;
+    - integração: com `maxfiles > 1`, nome novo não chama o delete, mesmo nome chama o delete só desse arquivo, e rascunho cheio sem mesmo nome dá `too_many_files` antes de qualquer escrita;
+    - integração: com `statementOnSave`, o POST de salvar leva `submissionstatement=1`;
+    - rota: com `statementOnSave` e sem `acceptStatement=true`, 400 e zero requisições de escrita ao mock, contadas;
+    - parser: os arquivos do rascunho vêm de `options.list` (array), e o fixture do smoke usa esse formato;
+    - E2E em `submission.spec.ts`: na variante `no-drafts`, "Enviar" desabilitado até marcar a declaração; os avisos de substituição e de adição da variante `multi`.
+
+- [x] F4.6 Ajuste vindo da revisão da Fase 4 (emenda de design.md §12): ler a declaração do formulário de confirmação (`action=submit`) antes do passo 4 da interface, pela rota `GET /api/assignments/:cmid/submit-for-grading-form`, e mostrar o texto real no passo 4.
+  - Covers: `assignment-submission :: Submit For Grading Gate`
+  - Touch: design.md §12
+  - Verify:
+    - rota: `GET /api/assignments/:cmid/submit-for-grading-form` devolve `requiresStatement` e o `statementText` do mock, com zero requisições de escrita ao mock, contadas;
+    - E2E em `submission.spec.ts`: na tarefa com rascunhos, o passo 4 mostra o texto da declaração do mock, e "Enviar para avaliação" fica desabilitado até marcar o checkbox.
+
 ### Gate da Fase 4
 
-- [ ] F4.G1 Gate verde. Relatório escrito.
+- [x] F4.G1 Gate verde. Relatório escrito.
 - [ ] F4.G2 Critérios de aceite:
   - AC4.1 O spike F4.1 foi registrado no relatório, sem divergência ou com PARKED resolvido por nova aprovação.
   - AC4.2 **Envio real** com o aprovador presente, numa tarefa escolhida e autorizada por ele, no momento:

@@ -391,7 +391,7 @@
   - `guri.hours.groups`;
   - `links.auto`, `links.pending`.
 
-- [ ] F2.7 Ajustes vindos da auditoria (emenda de design.md §6.11, §6.12 e §7.4): rodar de novo o conteúdo do Moodle quando o GURI muda o termo na mesma execução; `{freq}` com vírgula; ordem cronológica de Inverno em `past`.
+- [x] F2.7 Ajustes vindos da auditoria (emenda de design.md §6.11, §6.12 e §7.4): rodar de novo o conteúdo do Moodle quando o GURI muda o termo na mesma execução; `{freq}` com vírgula; ordem cronológica de Inverno em `past`.
   - Covers: `guri-integration :: Current Term From GURI`, `moodle-integration :: Course Contents`, `in-app-notifications :: Deterministic Notification Rules`, `academic-dashboard :: Courses Split By Term`
   - Touch: design.md §6.11, §6.12, §7.4
   - Verify:

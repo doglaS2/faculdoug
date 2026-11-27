@@ -2,10 +2,10 @@
 
 - **Branch:** `fase-2-guri`, criada a partir de `main` (`c2fe6cc`).
 - **Change:** `build-faculdoug-app`.
-- **Fingerprint aprovado vigente:** `sha256:e13e3d516416c11d9f3564c435dd4d3bdd09baa26f8bbb937eb10dfee3ad8758`.
-  - Recalculei sobre o working tree antes de começar e depois de marcar os checkboxes, com resultado idêntico. O método é o do contrato: arquivos do diretório da change em ordem, caminho relativo ao diretório da change, `[x]` normalizado para `[ ]` no `tasks.md`, manifesto `<sha>  <path>\n`.
+- **Fingerprint aprovado vigente:** `sha256:7bbecd7b6a6c46b900b930b98cc226f859d6aa022b04d26befb1d51d4da032f0`, depois da emenda F2.7 da auditoria (`6b68a73`), aprovada pelo aprovador. O anterior era `e13e3d51…`.
+  - Recalculei sobre o working tree antes de começar, depois da emenda e depois de marcar os checkboxes; marcar não muda o valor. O método é o do contrato: arquivos do diretório da change em ordem, caminho relativo ao diretório da change, `[x]` normalizado para `[ ]` no `tasks.md`, manifesto `<sha>  <path>\n`.
   - `npx openspec validate build-faculdoug-app --strict --no-interactive` responde "Change 'build-faculdoug-app' is valid".
-- **Status:** tasks F2.1–F2.6 concluídas e gate verde (F2.G1). F2.G2 (critérios de aceite) fica para o auditor e o aprovador.
+- **Status:** tasks F2.1–F2.7 concluídas e gate verde (F2.G1). F2.G2 (critérios de aceite) fica para o auditor e o aprovador.
 
 ## Tasks concluídas
 
@@ -16,13 +16,14 @@
 | F2.3 | migration M3, `db/repositories/guri.ts`, `sync/guri-sync.ts` (passos 1–7 de §6.11), `sync/engine.ts` com as duas fontes independentes, textos de `new_absence` e `attendance_risk` em `notification-rules.ts`; servidor passa o `GuriClient` ao `runSync`, aplica a pausa do GURI e registra `count_mismatch` só com a contagem | `guri-sync.test.ts` (15 testes, core + mock + SQLite em memória) e `sync.test.ts` no servidor: falha do GURI não impede o Moodle e o contrário; `new-absence` gera `new_absence` uma vez; `attendance-risk` leva AL9003 de atenção a risco uma vez; primeira leitura sem notificação; captcha pausa só o GURI; novo POST de sessão não limpa o captcha; `sync/resume` limpa e roda só o GURI; termo mantido quando `meusHorarios` falha. O banner de captcha está no E2E `attendance.spec.ts` |
 | F2.4 | `queries/{courses,dashboard,hours,links}.ts` e rotas `GET /api/hours`, `GET/PUT /api/links`, `GET/PUT /api/settings`; frequência em `dashboard`, `courses` e `courses/:id`; turma só do GURI como `g<planoId>` com selo `sem-moodle` | `routes/queries.test.ts`: `scope=past` com a turma antiga só do GURI sem selo e sem frequência e sem duplicar a homônima; `courses/g<id>` com `sections`, `assignments` e `notes` vazios; 409 `plano_already_linked`; vínculo manual de nome divergente não duplica em `past`; cada resposta validada contra o espelho zod de `api-types.ts` |
 | F2.5 | Início com a seção "Frequência"; resumo nos cards de Cadeiras; "Frequência" no Detalhe; tela Horas; Configurações → Vínculos e Metas de horas; item Horas na sidebar e na sheet "Mais" | E2E `attendance.spec.ts` (6), `hours.spec.ts` (4) e `links.spec.ts` (4): anel com 86,4%; vínculo manual faz a frequência aparecer no card e sobrevive a nova sincronização; meta de 120 h mostra "60 h aprovadas de 120 h" e a barra em 50%; axe; screenshots |
+| F2.7 | Emenda da auditoria: releitura do conteúdo do Moodle quando o GURI muda o termo na mesma execução (`resyncMoodleContents`, `engine.ts`); ordem cronológica do Inverno em `past`; `{freq}` com vírgula (já era assim) | ver "Correções da auditoria" |
 | F2.6 | `smoke:live` modo Fase 2 | `smoke-output.test.ts`: allowlist com `guri.term.found`, `guri.classes.all`, `guri.classes.current`, `guri.diary.parsed`, `guri.diary.count_mismatch`, `guri.hours.groups`, `links.auto` e `links.pending`; valores contra o mock; código de saída com AC1.1 e AC2.1 |
 
 Ajustei o padrão de `FACULDOUG_PHASE` em `vitest.e2e.config.ts` para `'2'`.
 
 ## Comandos e resultados
 
-Gate completo, rodado sobre `a5fb1a4` (estado final do código):
+Gate completo, rodado sobre `c2f9d49` (estado final do código, depois das correções da auditoria):
 
 ```
 pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e && pnpm check:secrets
@@ -34,9 +35,9 @@ O comando inteiro saiu com código 0.
 |---|---|
 | `pnpm lint` | 0 erro, 0 aviso |
 | `pnpm typecheck` | raiz, `core`, `mock-unipampa`, `server` e `web` sem erro |
-| `pnpm test` | **21 arquivos, 327 testes, todos passaram**. Cobertura de `packages/core`: 98,68% de linhas e 91,65% de branches (mínimo: 85% e 80%) |
+| `pnpm test` | **22 arquivos, 338 testes, todos passaram**. Cobertura de `packages/core`: 98,86% de linhas e 91,5% de branches (mínimo: 85% e 80%) |
 | `pnpm build` | `apps/web/dist` gerado; `LoginPage-*.js` segue em chunk separado; o Vite avisa que `index-*.js` passa de 500 kB (782 kB) |
-| `pnpm e2e` | **12 specs, 59 testes, todos passaram** (997 s): `home` 8, `attendance` 6, `login` 8, `links` 4, `shell` 6, `hours` 4, `courses` 4, `notifications` 4, `theme` 5, `smoke` 4, `calendar` 3, `settings` 3. Axe sem violação `serious` nem `critical` |
+| `pnpm e2e` | **12 specs, 59 testes, todos passaram** (1001 s): `home` 8, `attendance` 6, `login` 8, `links` 4, `shell` 6, `hours` 4, `courses` 4, `notifications` 4, `theme` 5, `smoke` 4, `calendar` 3, `settings` 3. Axe sem violação `serious` nem `critical` |
 | `pnpm check:secrets` | secretlint sem achados |
 
 ## Screenshots
@@ -48,11 +49,48 @@ Todos em `docs/phase-reports/fase-2/`, nos dois temas (`-light` e `-dark`):
 
 ## Dependência de data do E2E (decisão do auditor na Fase 1)
 
+**Atualização:** o resíduo descrito abaixo foi resolvido pela F2.7 (ver "Correções da auditoria"). O texto original fica como registro.
+
 A dependência **diminuiu, mas não sumiu por completo**:
 
 - O termo atual passa a vir do GURI do mock (`meusHorarios` com 2026 e 102). Abas, frequência, vínculos e cards não dependem mais da data. Teste: `guri-sync.test.ts` → "com o relógio em março de 2027, o termo atual continua 2026/2", e `smoke-output.test.ts` com o relógio em 2027.
 - **Resíduo:** §6.11 manda o Moodle rodar antes do GURI. Na primeira execução de um banco novo, `meta.current_term` ainda está vazio, então o passo 6 do Moodle usa `termFromDate(agora)`. A partir de janeiro de 2027 isso dá 2027/1, e o conteúdo das cadeiras de 2026/2 só é lido na segunda execução. O mesmo teste prova o resíduo (zero seções depois da primeira execução e seções depois da segunda). Como cada spec E2E faz uma única sincronização depois do login, o teste de Detalhe (`courses.spec.ts`, seções da cadeira) falharia a partir de 2027.
 - Não mudei a ordem de §6.11 nem as fixtures. Fica para o auditor decidir. Duas opções que eu veria: a fixture E2E fazer duas sincronizações, ou o mock fixar o relógio do Moodle.
+
+## Correções da auditoria
+
+A auditoria deu **FAIL**. O gate passou e `smoke:live` (AC2.1) saiu com 0, mas a auditoria apontou um MAJOR (o resíduo de data) e seis MINOR. O aprovador aprovou a emenda F2.7. Corrigi tudo nesta branch, sempre com o teste vermelho antes da correção:
+
+- **`c5947f8`** (sem mudança de spec):
+  - **Finding 2:** `POST /api/sync/resume` durante uma execução em curso deixa o GURI pendente (`Scheduler.triggerOrQueue`). O GURI roda sozinho quando a execução termina. A pendência é descartada por `stop`, `lockAndWait` e execução abortada.
+  - **Finding 3:** falha de rede em `meusHorarios` fecha com `error_code='network'` (§16). Estrutura não reconhecida segue `parse_meus_horarios`.
+  - **Finding 4:** `parseHours` exige só a tabela "Grupo"; sem a tabela "Código", `requests = []`.
+  - **Finding 5:** teste da primeira leitura já em risco (`attendance-risk` ligado antes da 1ª sincronização), sem `attendance_risk` nem `new_absence`. O comportamento já existia; faltava o teste.
+  - **Finding 6:** `smoke:live` lê cada página do GURI à parte. Um erro omite só as chaves daquela página, e o código de saída segue 1.
+  - **Finding 8 (nit):** as regexes do diário rodam sobre `cleanText` (espaços colapsados).
+- **`6b68a73`:** emenda F2.7 em design.md §6.11 (passo 8 do GURI), §6.12 (`{freq}` com vírgula) e §7.4 (ordem cronológica em `past`), e a task F2.7 em tasks.md. CRLF preservado.
+- **`5978e5f`:**
+  - **Finding 1 (MAJOR):** os passos 6 e 8 do Moodle foram extraídos para `syncContents` e `readAssignments`, sem mudar o fluxo normal. `resyncMoodleContents` roda os dois só para as cadeiras do novo termo, na sessão já aberta e sem login. O `runSync` chama a releitura como uma segunda linha `moodle` em `sync_runs` quando o termo depois do GURI difere do termo que o Moodle usou.
+  - **Finding 7:** ordem de `past` no mesmo ano: 2º semestre, Inverno, 1º semestre.
+- **`c2f9d49`** (vindo da revisão adversarial dessas correções):
+  - A releitura não roda se o Moodle terminou com erro parcial, como §6.11 diz literalmente ("sem erro").
+  - Um erro na releitura passa a aparecer em `result.moodle`.
+
+Verify da F2.7:
+
+- **Conteúdo já na 1ª execução:** `guri-sync.test.ts`, bloco "termo atual do GURI e a data do relógio". O Verify cita `engine.test.ts`, que não existe; os testes de `runSync` contra o mock já moravam em `guri-sync.test.ts`, e deixei lá para não duplicar o setup. Com relógio em 2027-03 e GURI em 2026/2, as 4 cadeiras têm seções e todas as tarefas têm status já na 1ª execução. Não sai `new_activity` nem `new_assignment`, e a 2ª execução não gera nenhuma notificação.
+  - Testes negativos: sem mudança de termo não há releitura; Moodle pausado; Moodle com erro parcial; erro de rede na releitura.
+- **Ordem de `past`:** `courses.test.ts` (novo) com 2026/1, 2025/2, Inverno de 2025, 2025/1 e termo nulo, nessa ordem. Falhou com o código anterior.
+- **`courses.spec.ts` com o relógio em 2027:** o servidor não tem variável de relógio, e criar uma seria configuração fora da spec. Rodei `pnpm e2e apps/web/e2e/courses.spec.ts` com `NODE_OPTIONS=--import <shim>`. O shim desloca `Date` para 2027-03-10T15:00Z em todos os processos Node (vitest, servidor e mock); o browser no WSL fica no relógio real. Ele fica fora do repositório.
+  - Com a correção: **4/4 passaram**.
+  - Sem a correção (`git stash`): **1 falhou**, "detalhe mostra as seções em ordem e a tarefa com feedback e nota". Os outros 3 passaram.
+
+Decisões do auditor registradas: vírgula decimal aceita; desvios 2–13 aceitos; vínculo com cadeira de outro termo aceito sem mudança.
+
+Revisão adversarial das correções: um `readonly-checker` fresco deu **PASS**, sem BLOCKING e sem MAJOR, com 4 MINOR.
+
+- 2 corrigidos em `c2f9d49`.
+- 2 eram do Verify: o nome `engine.test.ts`, explicado acima, e a falta de evidência do E2E em 2027, que a execução acima cobre.
 
 ## Dependências
 
@@ -115,11 +153,17 @@ Não houve verificação contra o GURI ou o Moodle reais nesta fase: testes auto
 
 ## Diff stat
 
-`git diff --stat main..HEAD`, sem os screenshots: 64 arquivos alterados, 3283 inserções e 147 remoções. O `pnpm-lock.yaml` não mudou. Mais os 32 screenshots binários de `docs/phase-reports/fase-2/`.
+`git diff --stat main..HEAD`, sem os screenshots: 71 arquivos alterados, 3793 inserções e 192 remoções. O `pnpm-lock.yaml` não mudou. Mais os 32 screenshots binários de `docs/phase-reports/fase-2/`.
 
 Commits da branch, em Conventional Commits e sem atribuição a ferramenta:
 
 ```
+<este commit> docs: record phase 2 audit fixes, mark F2.7 and refresh screenshots
+c2f9d49 fix: skip the term-change content rerun after a partial moodle error and surface rerun errors in the moodle result
+5978e5f fix: rerun moodle contents when guri changes the current term and order winter between semesters in past courses
+6b68a73 docs(openspec): rerun moodle contents on term change, decimal comma in freq and chronological winter order, add task F2.7
+c5947f8 fix: address phase 2 audit findings on queued guri resume, network error code, hours without requests, smoke per-page reads and diary whitespace
+843457f docs: add fase 2 phase report and mark F2.1-F2.6 and F2.G1
 a5fb1a4 fix: address phase 2 review findings on term read failure, nested hour tables, ambiguous links, linked g detail and hours ui
 f348783 feat(server): extend smoke:live with phase 2 read-only guri and link counts
 1baad75 feat(web): add attendance, hours screen, links and hour targets settings for phase 2
@@ -127,7 +171,6 @@ f348783 feat(server): extend smoke:live with phase 2 read-only guri and link cou
 b7d4945 feat(core): add migration M3 and guri sync with absence and attendance risk notifications
 3e55084 feat(core): add attendance status and guri to moodle auto linking
 ee9c273 feat(core): add guri parsers for current term, diary list, diary and hours with latin1 mock pages
-<este commit> docs: add fase 2 phase report and mark F2.1-F2.6 and F2.G1
 ```
 
-Sem push e sem merge. Marquei F2.1–F2.6 e F2.G1; F2.G2 fica para o auditor.
+Sem push e sem merge. Marquei F2.1–F2.7 e F2.G1; F2.G2 fica para o auditor.

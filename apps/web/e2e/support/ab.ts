@@ -201,3 +201,16 @@ export async function record(path: string, fn: () => Promise<void>): Promise<voi
     await ab(['record', 'stop']);
   }
 }
+
+/** Screenshot da página como está (sem trocar tema nem recarregar), em `docs/phase-reports/fase-<n>/<file>`. */
+export async function shot(file: string): Promise<string> {
+  const dir = phaseDir();
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, file);
+  await evalJs('document.fonts.ready.then(() => true)');
+  await ab(['screenshot', await toBrowserPath(path)]);
+  return path;
+}
+
+/** Diretório dos artefatos da fase (screenshots e vídeo). */
+export const phaseArtifactsDir = (): string => phaseDir();

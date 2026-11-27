@@ -1,56 +1,96 @@
+// F5.5: login no modal da landing e em /login (design.md §13.4 item 8; mensagens de §8.5).
 import { describe, expect, it } from 'vitest';
-import { axe, click, count, evalJs, fill, open, reducedMotion, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { axe, click, count, evalJs, fill, open, reducedMotion, reload, shot, text, theme, viewport, wait } from './support/ab';
 import { logoutViaApi, TEST_USER } from './support/fixture';
 
 const pathname = () => evalJs<string>('location.pathname');
 
-async function openLoggedOut() {
+async function openModalLoggedOut() {
   expect((await logoutViaApi()).status).toBe(204);
-  await open('/login');
-  await wait('#matricula');
+  await open('/');
+  await wait('[data-open-login]');
+  await click('[data-open-login]');
+  await wait('#login-matricula');
 }
 
-describe('tela de login', () => {
-  it('login válido leva a /app', async () => {
+describe('login no modal da landing', () => {
+  it('"Entrar no sistema" abre o modal, e o login válido leva a /app', async () => {
     await viewport(1440, 900);
     await theme('light');
-    await openLoggedOut();
-    await fill('#matricula', TEST_USER.username);
-    await fill('#senha', TEST_USER.password);
-    await click('button[type="submit"]');
+    await openModalLoggedOut();
+    expect(await count('[role="dialog"] [data-login-panel]')).toBe(1);
+    expect(await evalJs<string>("document.querySelector('#login-matricula').getAttribute('inputmode')")).toBe('numeric');
+    expect(await evalJs<string>("document.querySelector('#login-matricula').getAttribute('autocomplete')")).toBe('username');
+    expect(await text('label[for="login-matricula"]')).toBe('Matrícula');
+    await fill('#login-matricula', TEST_USER.username);
+    await fill('#login-password', TEST_USER.password);
+    await click('#login-form button[type="submit"]');
     await wait('[data-sync-pill]');
     expect(await pathname()).toBe('/app');
   });
 
-  it('login inválido mostra "Matrícula ou senha incorretas." e preserva a matrícula', async () => {
+  it('401 mostra "Matrícula ou senha incorretas." e mantém a matrícula', async () => {
     await viewport(1440, 900);
-    await openLoggedOut();
-    await fill('#matricula', TEST_USER.username);
-    await fill('#senha', 'senha-errada');
-    await click('button[type="submit"]');
+    await openModalLoggedOut();
+    await fill('#login-matricula', TEST_USER.username);
+    await fill('#login-password', 'senha-errada');
+    await click('#login-form button[type="submit"]');
     await wait('[data-login-error]');
     expect(await text('[data-login-error]')).toBe('Matrícula ou senha incorretas.');
-    expect(await evalJs<string>("document.querySelector('#matricula').value")).toBe(TEST_USER.username);
-    expect(await pathname()).toBe('/login');
+    expect(await evalJs<string>("document.querySelector('#login-matricula').value")).toBe(TEST_USER.username);
+    expect(await pathname()).toBe('/');
   });
 
-  it('sem movimento reduzido, o título é dividido em caracteres', async () => {
+  it('a nota do chaveiro fica abaixo do botão e o botão de senha alterna o tipo do campo', async () => {
     await viewport(1440, 900);
-    await theme('light');
-    await openLoggedOut();
-    expect(await count('[data-split-char]')).toBeGreaterThan(0);
+    await openModalLoggedOut();
+    expect(await text('[data-login-panel]')).toContain('Sua senha fica só no chaveiro deste computador.');
+    await fill('#login-password', 'x');
+    await click('#toggle-password-btn');
+    expect(await evalJs<string>("document.querySelector('#login-password').type")).toBe('text');
   });
 
-  it('com reducedMotion(), nenhum elemento com data-split-char é criado e o shader fica parado', async () => {
+  it('Escape e o botão de fechar fecham o modal', async () => {
     await viewport(1440, 900);
-    await reducedMotion();
-    await openLoggedOut();
-    await wait(500);
-    expect(await count('[data-split-char]')).toBe(0);
-    expect(await evalJs<string[]>("[...document.querySelectorAll('[data-shader-speed]')].map(e => e.getAttribute('data-shader-speed'))")).toEqual(
-      expect.arrayContaining(['0']),
-    );
+    await openModalLoggedOut();
+    await click('#close-login-modal');
+    await wait(300);
+    expect(await count('[data-login-panel]')).toBe(0);
+  });
+
+  it('screenshots do modal nos dois temas, em 1440 e 390 px, e axe', async () => {
+    for (const [w, h, suffix] of [
+      [1440, 900, ''],
+      [390, 844, '-390'],
+    ] as const) {
+      await viewport(w, h);
+      await theme('light');
+      await openModalLoggedOut();
+      await wait(1200);
+      for (const t of ['light', 'dark'] as const) {
+        // Sem reload: o snap() recarregaria e fecharia o modal.
+        await theme(t);
+        await wait(600);
+        await shot(`login-modal${suffix}-${t}.png`);
+        await axe();
+      }
+    }
     await theme('light');
+  });
+});
+
+describe('/login em página cheia', () => {
+  it('visitante vê o mesmo painel; login válido leva a /app', async () => {
+    await viewport(1440, 900);
+    expect((await logoutViaApi()).status).toBe(204);
+    await open('/login');
+    await wait('#login-matricula');
+    expect(await count('[data-login-page] [data-login-panel]')).toBe(1);
+    await fill('#login-matricula', TEST_USER.username);
+    await fill('#login-password', TEST_USER.password);
+    await click('#login-form button[type="submit"]');
+    await wait('[data-sync-pill]');
+    expect(await pathname()).toBe('/app');
   });
 
   it('usuário autenticado em /login é redirecionado para /app', async () => {
@@ -60,42 +100,46 @@ describe('tela de login', () => {
     expect(await pathname()).toBe('/app');
   });
 
-  it('com ?reauth=1 a rota não redireciona e vem com a matrícula preenchida', async () => {
+  it('/login?reauth=1 mostra o formulário com a matrícula preenchida', async () => {
     await viewport(1440, 900);
     await open('/login?reauth=1');
-    await wait('#matricula');
+    await wait('#login-matricula');
     await wait(300);
     expect(await pathname()).toBe('/login');
-    expect(await evalJs<string>("document.querySelector('#matricula').value")).toBe(TEST_USER.username);
+    expect(await evalJs<string>("document.querySelector('#login-matricula').value")).toBe(TEST_USER.username);
   });
 
-  it('o botão de mostrar senha alterna o tipo do campo', async () => {
+  it('com reducedMotion(), as palavras do painel aparecem sem animação', async () => {
     await viewport(1440, 900);
-    await openLoggedOut();
-    await fill('#senha', 'x');
-    await click('button[aria-label="Mostrar senha"]');
-    expect(await evalJs<string>("document.querySelector('#senha').type")).toBe('text');
-  });
-
-  it('screenshots do login nos dois temas e axe sem violações serious ou critical', async () => {
-    await viewport(1440, 900);
-    await openLoggedOut();
-    await snap('login', { settleMs: 2000 });
-    for (const t of ['light', 'dark'] as const) {
-      await theme(t);
-      await reload();
-      await wait('#matricula');
-      await axe();
-    }
-    await viewport(390, 844);
+    await reducedMotion();
+    expect((await logoutViaApi()).status).toBe(204);
     await open('/login');
-    await wait('#matricula');
-    await snap('login-390', { settleMs: 2000 });
-    for (const t of ['light', 'dark'] as const) {
-      await theme(t);
-      await reload();
-      await wait('#matricula');
-      await axe();
+    await wait('#login-matricula');
+    const anim = await evalJs<string[]>(
+      "[...document.querySelectorAll('.login-ribbon-word, .silk-ribbon')].map(e => getComputedStyle(e).animationName)",
+    );
+    expect(anim.length).toBeGreaterThan(0);
+    expect(new Set(anim)).toEqual(new Set(['none']));
+    await theme('light');
+  });
+
+  it('screenshots de /login nos dois temas, em 1440 e 390 px, e axe', async () => {
+    expect((await logoutViaApi()).status).toBe(204);
+    for (const [w, h, suffix] of [
+      [1440, 900, ''],
+      [390, 844, '-390'],
+    ] as const) {
+      await viewport(w, h);
+      for (const t of ['light', 'dark'] as const) {
+        await theme(t);
+        await open('/login');
+        await reload();
+        await wait('#login-matricula');
+        await wait(1200);
+        await shot(`login${suffix}-${t}.png`);
+        await axe();
+      }
     }
+    await theme('light');
   });
 });

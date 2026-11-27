@@ -56,19 +56,6 @@ export const tokens: Record<ThemeName, Record<TokenName, string>> = {
   },
 };
 
-/** Cores do `MeshGradient` (Paper Shaders) por tema; velocidade 0.25. */
-export const meshColors: Record<ThemeName, readonly string[]> = {
-  light: ['#B9A7F5', '#D83F87', '#E98074', '#F8F8F9', '#44318D'],
-  dark: ['#140F22', '#44318D', '#C2306F', '#376E6F', '#1C3334'],
-};
-export const MESH_SPEED = 0.25;
-
-/** Painel "vidro" sobre o gradiente: fundo RGB + alfa e cor do texto. */
-export const glassPanel: Record<ThemeName, { rgb: readonly [number, number, number]; alpha: number; text: string }> = {
-  light: { rgb: [248, 248, 249], alpha: 0.72, text: tokens.light.text },
-  dark: { rgb: [20, 15, 34], alpha: 0.6, text: tokens.dark.text },
-};
-
 /** Cores de cadeira (índice = `color`): ponto, borda esquerda e etiqueta; nunca cor de texto. */
 export const courseColors = ['#6D5BD0', '#D83F87', '#E98074', '#376E6F', '#3B82C4', '#C99A2E', '#8E5BA8', '#4F8A5B'] as const;
 

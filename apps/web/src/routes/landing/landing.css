@@ -1,0 +1,493 @@
+/* Landing e modal de login portados de docs/designs/landing/landingpage.html (design.md §13.4 itens 7 e 8).
+ * O <style> do design entra aqui com o escopo .landing-root no lugar de :root e body: esta folha continua
+ * carregada depois de visitar a landing, e as variáveis dela (--accent, --text-muted) têm o mesmo nome das do app.
+ * A config inline do Tailwind v3 (cores ink, paper e lavender; fontes) vira @theme; as fontes do Google viram
+ * Fontsource (§4). Só as classes usadas em routes/landing geram utilitários aqui (source(none) + @source). */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/syne';
+/* Sem preflight: o reset do app já vale, e um segundo reset carregado depois mudaria a fonte base de /app. */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --font-display: 'Syne Variable', 'Inter Variable', sans-serif;
+  --font-accent: 'Plus Jakarta Sans Variable', 'Inter Variable', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', monospace;
+  --color-ink: #09090e;
+  --color-paper: #f8f8fb;
+  --color-lavender-50: #f5f3ff;
+  --color-lavender-100: #ede9fe;
+  --color-lavender-200: #ddd6fe;
+  --color-lavender-300: #c4b5fd;
+  --color-lavender-400: #a78bfa;
+  --color-lavender-500: #8b5cf6;
+  --color-lavender-600: #7c3aed;
+}
+
+.landing-root {
+  --bg-page: #F8F8FB;
+  --bg-section-alt: #EFEFF7;
+  --bg-card: rgba(255, 255, 255, 0.78);
+  --bg-card-solid: #FFFFFF;
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --text-main: #0A0A10;
+  --text-muted: #525266;
+  --accent: #7C3AED;
+  --slash-color: #F43F5E;
+  --spotlight-color: rgba(124, 58, 237, 0.14);
+}
+
+.dark .landing-root {
+  --bg-page: #07070C;
+  --bg-section-alt: #0D0D16;
+  --bg-card: rgba(17, 17, 27, 0.76);
+  --bg-card-solid: #11111B;
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --text-main: #F5F5FA;
+  --text-muted: #9A9AB0;
+  --accent: #A78BFA;
+  --slash-color: #FB7185;
+  --spotlight-color: rgba(167, 139, 250, 0.2);
+}
+
+.landing-root {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+.theme-wave-fallback {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  will-change: clip-path, opacity;
+}
+
+/* Modern Purple Accent Typography (replacing italic serif) */
+.purple-highlight {
+  font-family: 'Plus Jakarta Sans Variable', 'Inter Variable', sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  background: linear-gradient(110deg, #7C3AED 0%, #9333EA 48%, #6366F1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .purple-highlight {
+  background: linear-gradient(110deg, #C4B5FD 0%, #A78BFA 48%, #818CF8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ===================== ELEGANT 3D KINETIC MORPH: FACULDADE -> FACULDOUG ===================== */
+.wordmark-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  user-select: none;
+  cursor: pointer;
+}
+
+.wordmark-base {
+  font-family: 'Syne Variable', 'Inter Variable', sans-serif;
+  font-weight: 800;
+  font-size: clamp(2.6rem, 10vw, 7.2rem);
+}
+
+.morph-suffix-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Individual 3D kinetic letter rollers */
+.morph-letter {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  height: 1.04em;
+  line-height: 1.04em;
+  perspective: 420px;
+}
+
+.morph-letter-sizer {
+  visibility: hidden;
+  display: inline-block;
+}
+
+.morph-old,
+.morph-new {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  transition:
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.48s ease;
+}
+
+.morph-old {
+  transform: translateY(0%) rotateX(0deg);
+  opacity: 1;
+}
+
+.morph-new {
+  transform: translateY(105%) rotateX(-65deg);
+  opacity: 0;
+  background: linear-gradient(125deg, #7C3AED 0%, #9333EA 45%, #4F46E5 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.dark .morph-new {
+  background: linear-gradient(125deg, #DDD6FE 0%, #A78BFA 48%, #818CF8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.landing-root .ml-1 .morph-old, .landing-root .ml-1 .morph-new { transition-delay: 0.00s; }
+.landing-root .ml-2 .morph-old, .landing-root .ml-2 .morph-new { transition-delay: 0.09s; }
+.landing-root .ml-3 .morph-old, .landing-root .ml-3 .morph-new { transition-delay: 0.18s; }
+.landing-root .ml-4 .morph-old, .landing-root .ml-4 .morph-new { transition-delay: 0.27s; }
+
+.wordmark-morphed .morph-old {
+  transform: translateY(-105%) rotateX(65deg);
+  opacity: 0;
+}
+
+.wordmark-morphed .morph-new {
+  transform: translateY(0%) rotateX(0deg);
+  opacity: 1;
+}
+
+/* Animated floating text inside Login ribbons panel */
+.login-ribbon-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  will-change: transform, opacity;
+}
+
+.login-text-active .login-ribbon-word {
+  animation: ribbonWordReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.login-text-active .rw-1 { animation-delay: 0.08s; }
+.login-text-active .rw-2 { animation-delay: 0.18s; }
+.login-text-active .rw-3 { animation-delay: 0.28s; }
+.login-text-active .rw-4 { animation-delay: 0.42s; }
+
+@keyframes ribbonWordReveal {
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.login-shimmer-text {
+  background: linear-gradient(110deg, #FFFFFF 20%, #DDD6FE 48%, #FFFFFF 76%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: textShimmer 5.5s ease-in-out infinite;
+}
+
+@keyframes textShimmer {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* ===================== GPU-ACCELERATED ANIMATED BORDER BUTTON ===================== */
+.uiverse-glow-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border-radius: 9999px;
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 0.2s ease, box-shadow 0.25s ease;
+}
+
+.uiverse-glow-btn::before {
+  content: '';
+  position: absolute;
+  inset: -120%;
+  z-index: -1;
+  background: conic-gradient(
+    rgba(124, 58, 237, 0.18) 0deg,
+    #8B5CF6 90deg,
+    #F43F5E 180deg,
+    #38BDF8 270deg,
+    rgba(124, 58, 237, 0.18) 360deg
+  );
+  will-change: transform;
+  animation: spinBorderGpu 4s linear infinite;
+}
+
+.uiverse-glow-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 30px -6px rgba(124, 58, 237, 0.45);
+}
+
+.uiverse-glow-btn-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background: #0B0B12;
+  color: #FFFFFF;
+  padding: 0.62rem 1.25rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: background-color 0.2s ease;
+}
+
+.dark .uiverse-glow-btn-inner { background: #121220; }
+.uiverse-glow-btn:hover .uiverse-glow-btn-inner { background: #171726; }
+
+@keyframes spinBorderGpu {
+  to { transform: rotate(360deg); }
+}
+
+/* ===================== UIVERSE-INSPIRED THEME BUTTON ===================== */
+.uiverse-theme-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-card);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.18);
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.uiverse-theme-btn:hover {
+  transform: scale(1.08) rotate(10deg);
+  border-color: rgba(139, 92, 246, 0.5);
+  box-shadow: 0 0 22px rgba(139, 92, 246, 0.35);
+}
+
+.uiverse-theme-btn:active { transform: scale(0.94); }
+
+/* ===================== APPLE LIQUID GLASS LOGIN MODAL (GPU-OPTIMIZED) ===================== */
+.apple-glass-modal {
+  background: linear-gradient(
+    135deg,
+    rgba(18, 18, 32, 0.84) 0%,
+    rgba(12, 12, 22, 0.78) 100%
+  );
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 32px 90px -16px rgba(0, 0, 0, 0.65),
+    inset 0 1px 1px rgba(255, 255, 255, 0.36),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+}
+
+.apple-glass-input {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Pure GPU-composited flowing iridescent silk ribbons (0 JS frame cost, locked 60-120fps) */
+.ribbon-stage {
+  background: linear-gradient(145deg, #1A1642 0%, #2D2678 52%, #1C1438 100%);
+}
+
+.silk-ribbon {
+  position: absolute;
+  left: -35%;
+  width: 175%;
+  border-radius: 9999px;
+  border-top: 1.5px solid rgba(255, 255, 255, 0.42);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.silk-r1 {
+  top: 6%;
+  height: 108px;
+  background: linear-gradient(95deg, rgba(199, 210, 254, 0.78) 0%, rgba(129, 140, 248, 0.32) 55%, rgba(251, 113, 133, 0.78) 100%);
+  animation: driftRibbon1 9s ease-in-out infinite alternate;
+}
+
+.silk-r2 {
+  top: 32%;
+  height: 124px;
+  background: linear-gradient(100deg, rgba(224, 231, 255, 0.85) 0%, rgba(99, 102, 241, 0.36) 52%, rgba(244, 63, 94, 0.72) 100%);
+  animation: driftRibbon2 11s ease-in-out infinite alternate;
+}
+
+.silk-r3 {
+  top: 58%;
+  height: 116px;
+  background: linear-gradient(90deg, rgba(196, 181, 253, 0.78) 0%, rgba(124, 58, 237, 0.34) 55%, rgba(251, 146, 60, 0.65) 100%);
+  animation: driftRibbon3 10s ease-in-out infinite alternate;
+}
+
+.silk-r4 {
+  top: 82%;
+  height: 98px;
+  background: linear-gradient(105deg, rgba(165, 180, 252, 0.72) 0%, rgba(79, 70, 229, 0.28) 55%, rgba(244, 114, 182, 0.68) 100%);
+  animation: driftRibbon1 12s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes driftRibbon1 {
+  0%   { transform: translate3d(-4%, -8px, 0) rotate(-22deg) scaleY(1); }
+  100% { transform: translate3d(5%, 18px, 0) rotate(-17deg) scaleY(1.06); }
+}
+
+@keyframes driftRibbon2 {
+  0%   { transform: translate3d(5%, 14px, 0) rotate(-24deg) scaleY(1.04); }
+  100% { transform: translate3d(-5%, -14px, 0) rotate(-19deg) scaleY(0.96); }
+}
+
+@keyframes driftRibbon3 {
+  0%   { transform: translate3d(-3%, 10px, 0) rotate(-20deg) scaleY(0.98); }
+  100% { transform: translate3d(4%, -16px, 0) rotate(-25deg) scaleY(1.05); }
+}
+
+.apple-glass-input:focus {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(196, 181, 253, 0.7);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  outline: none;
+}
+
+.apple-glass-pill {
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+@keyframes modalPopIn {
+  0% { opacity: 0; transform: scale(0.94) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.modal-pop {
+  animation: modalPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ===================== SPOTLIGHT CARD ===================== */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.3s ease, transform 0.3s ease;
+}
+
+.spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    340px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    var(--spotlight-color),
+    transparent 65%
+  );
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  pointer-events: none;
+}
+
+.spotlight-card:hover::before { opacity: 1; }
+.spotlight-card:hover {
+  border-color: rgba(139, 92, 246, 0.4);
+  transform: translateY(-2px);
+}
+
+/* Segmented progress bar ticks (like reference dashboard) */
+.seg-bar {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 2px;
+  height: 12px;
+}
+.seg-bar span {
+  border-radius: 2px;
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.cloud-mask {
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 68%, rgba(0,0,0,0) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 68%, rgba(0,0,0,0) 100%);
+}
+
+.sidebar-btn-active {
+  background: linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 20px -4px rgba(124, 58, 237, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* Movimento reduzido (visual-system :: Motion Discipline): sem deslocamento, flutuação nem brilho animado. */
+@media (prefers-reduced-motion: reduce) {
+  .landing-root .silk-ribbon,
+  .landing-root .login-shimmer-text,
+  .landing-root .uiverse-glow-btn::before,
+  .landing-root .modal-pop {
+    animation: none;
+  }
+  .landing-root .login-ribbon-word {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+  .landing-root .morph-old,
+  .landing-root .morph-new,
+  .landing-root .reveal,
+  .landing-root .spotlight-card,
+  .landing-root .uiverse-theme-btn,
+  .landing-root .uiverse-glow-btn {
+    transition: none;
+  }
+  .landing-root .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}

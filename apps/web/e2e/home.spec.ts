@@ -81,12 +81,12 @@ describe('Início', () => {
     await wait('[data-shell-banner="invalid-moodle"]');
     expect(await text('[data-shell-banner="invalid-moodle"]')).toContain('Sua senha não funcionou no Moodle. Entre de novo.');
     await click('[data-shell-banner="invalid-moodle"] button');
-    await wait('#matricula');
+    await wait('#login-matricula');
     await wait(300);
     expect(await evalJs<string>('location.pathname + location.search')).toBe('/login?reauth=1');
-    expect(await evalJs<string>("document.querySelector('#matricula').value")).toBe('0000000000');
+    expect(await evalJs<string>("document.querySelector('#login-matricula').value")).toBe('0000000000');
     await fetch('http://127.0.0.1:4400/__reset', { method: 'POST' });
-    await fill('#senha', 'senha-teste');
+    await fill('#login-password', 'senha-teste');
     await click('button[type="submit"]');
     await wait('[data-sync-pill]');
     expect(await pathname()).toBe('/app');

@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CONTRAST_PAIRS, glassPanel, LIGHT_ONLY_CONTRAST_PAIRS, meshColors, NOTE_COLORS, paperColors, paperText, TOKEN_NAMES, tokens, type ThemeName } from './tokens';
+import { CONTRAST_PAIRS, LIGHT_ONLY_CONTRAST_PAIRS, NOTE_COLORS, paperColors, paperText, TOKEN_NAMES, tokens, type ThemeName } from './tokens';
 
 function rgb(hex: string): [number, number, number] {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -22,10 +22,6 @@ function contrast(a: readonly number[], b: readonly number[]): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Mistura alfa em sRGB do painel sobre a cor de fundo. */
-function over(fg: readonly number[], alpha: number, bg: readonly number[]): number[] {
-  return fg.map((c, i) => c * alpha + bg[i]! * (1 - alpha));
-}
 
 const themes: ThemeName[] = ['light', 'dark'];
 
@@ -49,13 +45,6 @@ describe('tokens de §13.4 item 2', () => {
       }
     }
 
-    for (const color of meshColors[theme]) {
-      it(`${theme}: texto do painel de vidro sobre o mesh ${color} ≥ 4.5:1`, () => {
-        const panel = glassPanel[theme];
-        const composed = over(panel.rgb, panel.alpha, rgb(color));
-        expect(contrast(rgb(panel.text), composed)).toBeGreaterThanOrEqual(4.5);
-      });
-    }
   }
 
   it('cores de papel de §11 (claro / escuro), com texto #1B1B1F / #F3EEF8', () => {

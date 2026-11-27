@@ -37,7 +37,7 @@ O comando é `pnpm smoke:live --submission-form <cmid>` (`apps/server/scripts/sm
 
 **Bug da sonda:** `submission-form-probe.ts` lia os arquivos do rascunho em `options.list.list`. No Moodle real é `options.list`, um array (`lib/filelib.php:840` no 4.5), por isso `draft_files` nunca saía na rodada. Corrigi em `e74776d`, com teste vermelho antes: o fixture do teste do smoke passou a usar o array.
 
-**Envio para avaliação conferido só na fonte:** com a emenda F4.6, o fluxo de §12 tem o passo 6 (leitura da declaração, só o GET de `action=submit`) e o passo 7 (envio para avaliação). Nenhum dos dois foi observado ao vivo, porque a tarefa real não usa rascunhos. Ele foi conferido só na fonte primária (`mod/assign/view.php` e `locallib.php` do `MOODLE_405_STABLE`). A action do POST de confirmação é `confirmsubmit`, e ela vem nos campos ocultos do formulário de confirmação; o código envia os campos ocultos lidos, sem fixar a action.
+**Envio para avaliação conferido só na fonte:** com a emenda F4.6, o fluxo de §12 tem o passo 6 (leitura da declaração, só o GET de `action=submit`) e o passo 7 (envio para avaliação). Nenhum dos dois foi observado ao vivo, porque a tarefa real não usa rascunhos. Os dois foram conferidos só na fonte primária (`mod/assign/view.php` e `locallib.php` do `MOODLE_405_STABLE`). A action do POST de confirmação é `confirmsubmit`, e ela vem nos campos ocultos do formulário de confirmação; o código envia os campos ocultos lidos, sem fixar a action.
 
 ## Tasks concluídas
 

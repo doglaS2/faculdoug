@@ -519,27 +519,27 @@
 
 > Emenda do aprovador: esta fase porta o código pronto de `docs/designs/` (design.md §13.4). A regra é copiar e ligar aos dados, nunca redesenhar.
 
-- [ ] F5.1 Tokens e base visual: `tokens.ts`/`tokens.css` com os valores de `docs/designs/inicio/tokens.css` (§13.4 item 2), fontes Fontsource de §4 e `components/app/Glass.tsx` (§13.4 item 4).
+- [x] F5.1 Tokens e base visual: `tokens.ts`/`tokens.css` com os valores de `docs/designs/inicio/tokens.css` (§13.4 item 2), fontes Fontsource de §4 e `components/app/Glass.tsx` (§13.4 item 4).
   - Covers: `visual-system :: Dual Theme Tokens`, `visual-system :: Typography And Shape`, `visual-system :: Design Port Fidelity`
   - Touch: design.md §4, §8.3, §13.4
   - Verify: `tokens.test.ts` atualizado: cada par de §13.4 item 2 ≥ 4.5:1 nos dois temas e `tokens.css` igual a `tokens.ts`; teste que falha se algum arquivo de `apps/web/src` contiver `feDisplacementMap` sem o aviso de licença do React Bits (§4) no topo ou se `apps/web/src/components/app/LICENSE-react-bits.md` não existir; os exports de mesh e `glassPanel` continuam até a F5.5.
 
-- [ ] F5.2 `AppShell` com o visual do design (§13.4 item 3), mantendo todos os comportamentos de §8.4.
+- [x] F5.2 `AppShell` com o visual do design (§13.4 item 3), mantendo todos os comportamentos de §8.4.
   - Covers: `visual-system :: Application Shell`, `visual-system :: Theme Selection Without Flash`
   - Touch: design.md §8.4, §13.4
   - Verify: os E2E existentes de shell, tema, sincronização, notificações e avisos continuam verdes (seletores podem ser atualizados, as asserções não); axe e screenshots nos dois temas, em 1440 e 390 px.
 
-- [ ] F5.3 Port das telas Início, Cadeiras, Calendário e Horas (§13.4 itens 1, 6).
+- [x] F5.3 Port das telas Início, Cadeiras, Calendário e Horas (§13.4 itens 1, 6).
   - Covers: `visual-system :: Design Port Fidelity`, `academic-dashboard :: Home Screen`, `academic-dashboard :: Courses Split By Term`, `academic-dashboard :: Monthly Calendar`, `academic-dashboard :: Hours Screen`
   - Touch: design.md §8.5, §13.4; `docs/designs/{inicio,cadeiras,calendario,horas}/`
   - Verify: os E2E existentes dessas telas continuam verdes, com seletores trocados por `data-*` nos elementos portados e as asserções de texto atualizadas onde o design muda o texto (a saudação vira "Bom dia/Boa tarde/Boa noite, {firstName}"); E2E novo confirma que nenhum texto de exemplo do design ("Ana") aparece em `/app` com o mock; teste de unidade do mapeamento de Horas (§13.4 item 1); axe e screenshots nos dois temas, em 1440 e 390 px.
 
-- [ ] F5.4 Port de Anotações (§13.4 item 5).
+- [x] F5.4 Port de Anotações (§13.4 item 5).
   - Covers: `visual-system :: Design Port Fidelity`, `student-notes :: Sticky Note Board`, `student-notes :: Note Editing`, `student-notes :: Notes Linked To Course And Date`
   - Touch: design.md §11, §13.4; `docs/designs/anotacoes/`
   - Verify: os E2E e testes existentes de Anotações (teclado, persistência da posição, ligar cadeira, data, exclusão com confirmação) continuam verdes, com seletores `data-*` atualizados; axe e screenshots nos dois temas.
 
-- [ ] F5.5 Landing e login a partir de `docs/designs/landing/landingpage.html` (§13.4 itens 7, 8), `demo-data.ts`, rota `/` condicional e `/sobre`; remoção de GSAP, Lenis e Paper Shaders.
+- [x] F5.5 Landing e login a partir de `docs/designs/landing/landingpage.html` (§13.4 itens 7, 8), `demo-data.ts`, rota `/` condicional e `/sobre`; remoção de GSAP, Lenis e Paper Shaders.
   - Covers: `landing-page :: Local Landing Route`, `landing-page :: Landing Sections`, `landing-page :: Landing Performance Isolation`, `visual-system :: Login Modal And Reauth Screen`, `visual-system :: Motion Discipline`
   - Touch: design.md §8.1, §8.5 (mensagens de erro), §13.4
   - Verify:
@@ -552,7 +552,7 @@
     - `apps/web/package.json` sem `gsap`, `@gsap/react`, `lenis` e `@paper-design/shaders-react`;
     - axe e screenshots nos dois temas, em 1440 e 390 px.
 
-- [ ] F5.6 Fidelidade visual aos `.html` (emenda do aprovador, design.md §13.4 "Duas fontes por tela" e itens 2, 4 e 9): a marcação e o visual das cinco telas e do `AppShell` passam a ser copiados dos `.html` de `docs/designs/` (tags, classes, estilos inline, vidro, tintas, sombras, botões, cores de texto, espaçamentos e fundo), com os dados da API e o `CloudBackdrop`; nas rotas portadas, o axe roda com `axe({ skipContrast: true })`, o que fecha o PARKED de contraste da landing.
+- [x] F5.6 Fidelidade visual aos `.html` (emenda do aprovador, design.md §13.4 "Duas fontes por tela" e itens 2, 4 e 9): a marcação e o visual das cinco telas e do `AppShell` passam a ser copiados dos `.html` de `docs/designs/` (tags, classes, estilos inline, vidro, tintas, sombras, botões, cores de texto, espaçamentos e fundo), com os dados da API e o `CloudBackdrop`; nas rotas portadas, o axe roda com `axe({ skipContrast: true })`, o que fecha o PARKED de contraste da landing.
   - Covers: `visual-system :: Design Port Fidelity`, `visual-system :: Dual Theme Tokens`
   - Touch: design.md §13.4; `docs/designs/{inicio,cadeiras,calendario,horas,anotacoes}/*.html`
   - Verify:
@@ -562,12 +562,12 @@
     - relatório com, para cada uma das cinco telas, nos dois temas e em 1440 px, o par de screenshots lado a lado: o `.html` aberto pelo agent-browser em `file:///mnt/c/faculdoug/docs/designs/<tela>/<tela>.html` (precisa de rede, pelos CDNs do Tailwind, do lucide e das fontes) e a tela do app com o mock; o relatório lista também os elementos que o `.html` não tem e entraram por §8.4, §11 ou §12 (§13.4 "Duas fontes por tela");
     - os E2E existentes continuam verdes e `pnpm --filter web check:chunks` continua verde.
 
-- [ ] F5.7 Port de Notificações e Configurações (emenda do aprovador, design.md §13.4 item 10), copiando `notificacoes.html` e `configuracoes.html` como as outras telas.
+- [x] F5.7 Port de Notificações e Configurações (emenda do aprovador, design.md §13.4 item 10), copiando `notificacoes.html` e `configuracoes.html` como as outras telas.
   - Covers: `visual-system :: Design Port Fidelity`, `in-app-notifications :: Notification Surfaces`, `academic-dashboard :: Settings Screen`
   - Touch: design.md §8.5, §13.4; `docs/designs/{notificacoes,configuracoes}/`
   - Verify: os E2E existentes de Notificações (filtro, marcar todas, clique abre o destino) e de Configurações (logout com confirmação, vínculo manual, metas, sincronização) continuam verdes, com seletores `data-*` atualizados; E2E confirma que "Marcar como não lida" não aparece e que nenhum texto de exemplo do design aparece com o mock; `tokens.test.ts` cobre os overrides `[data-screen]` das duas telas; axe com `axe({ skipContrast: true })` e pares de screenshot `.html` x app nos dois temas em 1440 px, no relatório.
 
-- [ ] F5.8 Port do Detalhe da cadeira e da Grade curricular (emenda do aprovador, design.md §13.4 item 11), copiando `cadeira_detalhe.html` e `grade_curricular.html` como as outras telas; rota `/app/grade` e item "Grade" na navegação.
+- [x] F5.8 Port do Detalhe da cadeira e da Grade curricular (emenda do aprovador, design.md §13.4 item 11), copiando `cadeira_detalhe.html` e `grade_curricular.html` como as outras telas; rota `/app/grade` e item "Grade" na navegação.
   - Covers: `visual-system :: Design Port Fidelity`, `academic-dashboard :: Course Detail`, `academic-dashboard :: Curriculum Grid`, `visual-system :: Application Shell`
   - Touch: design.md §8.1, §8.4, §8.5, §12, §13.4; `docs/designs/{cadeira-detalhe,grade-curricular}/`
   - Verify:
@@ -580,7 +580,7 @@
 
 ### Gate da Fase 5
 
-- [ ] F5.G1 Gate verde. Relatório escrito, com screenshots de cada tela portada nos dois temas e os pares de comparação da F5.6.
+- [x] F5.G1 Gate verde. Relatório escrito, com screenshots de cada tela portada nos dois temas e os pares de comparação da F5.6.
 - [ ] F5.G2 Critérios de aceite:
   - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Detalhe da cadeira, Grade, Calendário, Horas, Anotações, Notificações e Configurações nos dois temas e confirma que estão iguais aos designs dele (para as telas internas, os `.html`), agora com os dados reais.
   - AC5.2 Vídeo da rolagem completa da landing gravado com o helper `record` (agent-browser `record start`/`record stop`, WebM), em passos de 200 px do topo ao rodapé, anexado ao relatório. O teste que grava o vídeo declara `timeout: 300000` no próprio `it`.

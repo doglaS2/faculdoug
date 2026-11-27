@@ -126,7 +126,7 @@ Nenhum desvio de contrato, rota, esquema, token, ordem de fases ou escopo. Segue
    - tarefa não suportada: "Esta tarefa não aceita entrega de arquivo pelo faculdoug. Entregue pela página da tarefa no Moodle.";
    - tamanho acima do limite: "O arquivo passa do tamanho máximo de X.";
    - mensagens de erro com o passo;
-   - o rótulo de reserva do checkbox do passo Revisar ("Declaro que este envio é meu."), usado só se o formulário de edição tiver `submissionstatement` com o rótulo vazio. Isso fica fora do escopo da F4.6, e o checker o registrou como MINOR.
+   - o rótulo de reserva do checkbox do passo Revisar foi removido em `3e486e4`. Ver "Correções da auditoria".
 
 ## PARKED
 
@@ -156,12 +156,54 @@ Rodei três `readonly-checker` frescos e read-only.
    - a consulta do passo 4 refazia a leitura ao voltar o foco da janela, e um erro nesse refetch deixava o botão habilitado. Agora não refaz, e qualquer erro desabilita o botão;
    - o título de um teste prometia "sem GET de action=submit", mas o teste só prova zero escrita. Ajustei o título.
 
-   O terceiro MINOR é o rótulo de reserva do passo Revisar (desvio 9). Ele fica fora do escopo da F4.6 e não foi corrigido.
+   O terceiro MINOR era o rótulo de reserva do passo Revisar. A auditoria o elevou a MAJOR, e ele foi corrigido em `3e486e4` (ver "Correções da auditoria").
 
 **Riscos residuais (Moodle real, não verificáveis aqui):**
 - o efeito do GET `editsubmission`, que no Moodle prepara uma área de rascunho;
 - o efeito do GET `action=submit`;
 - o JSON real das respostas de upload e de delete.
+
+## Correções da auditoria
+
+A auditoria da Fase 4 deu FAIL, com o gate verde: 1 BLOCKING, 1 MAJOR, 1 MINOR e 1 NIT. Nenhum dos quatro pediu emenda. O fingerprint continua `sha256:2f30dc66…12a8607`: conferi antes de começar e antes do commit, e o `openspec validate --strict` passa. Corrigi só esses quatro findings, em `3e486e4`. Cada um teve um teste que rodou vermelho contra o código anterior:
+- 8 falhas nos testes de unidade e integração (core, mock, web e rota);
+- 3 falhas no E2E de entrega.
+
+1. **BLOCKING: declaração lida do lugar errado.**
+   - **Problema:** o parser lia a declaração em `label[for=id_submissionstatement]`. No Moodle real (`lib/form/templates/element-checkbox.mustache`, 4.1–5.0), o label sai vazio e o texto fica em `<span id="<id>_description">`. O mock e os fixtures punham o texto no label, e por isso os testes passavam.
+   - **Parser:** a função `statement()` de `moodle/parsers/submission-form.ts` lê primeiro `#<id>_description` dentro do form. Só usa o label quando ele tem texto, e devolve `null` quando os dois estão vazios. Isso vale para o formulário de edição (`statementOnSave`) e para o de confirmação (passo 6).
+   - **Mock:** `statementCheckbox` em `submission-data.ts` passou a usar a marcação real: label vazio, span `_description` e `aria-describedby`.
+   - **Fixtures do core:** usam a mesma marcação. Há casos para o span, para o label com texto sem span e para label e span vazios.
+2. **MAJOR: rótulo inventado no passo Revisar.**
+   - **Problema:** com `statementOnSave` e `statementText` nulo, o passo Revisar inventava "Declaro que este envio é meu." e habilitava "Enviar".
+   - **Correção:** o fallback saiu. Nesse caso, o passo mostra o mesmo erro do passo 4 ("O Moodle exige uma declaração, mas não consegui ler o texto dela. Envie pela página da tarefa."), e "Enviar" fica desabilitado.
+   - **Cobertura:** o cenário novo do mock `submission-no-drafts-no-text` gera o checkbox com label e span vazios. Um E2E novo confere o erro exato, a ausência do checkbox, o botão desabilitado e zero escrita.
+   - **Screenshot novo:** `entrega-2-revisar-declaracao-ilegivel-{light,dark}.png`. O passo Revisar com a declaração legível (`entrega-2-revisar-declaracao`) ficou igual.
+3. **MINOR: contador de escrita incompleto.**
+   - **Problema:** `counters.writes` contava só POST nas três rotas de escrita conhecidas.
+   - **Correção:** um middleware em `server.ts` conta todo POST em `/moodle/*`, exceto o login, inclusive em caminho desconhecido. Há um teste no `server.test.ts`.
+   - **Efeito nos testes:** como o AJAX de leitura da sincronização (`/moodle/lib/ajax/service.php`, POST) também passa a contar, os testes de rota e o E2E medem as escritas a partir de uma linha de base. Ela é gravada depois da sincronização do login e antes da ação.
+4. **NIT: tipo com dois sufixos nunca casava.**
+   - **Problema:** `extOf` pegava só o último sufixo, então `.tar.gz` nunca casava.
+   - **Correção:** core, web e mock comparam `name.toLowerCase().endsWith(tipo)`, como o Moodle faz em `filetypes_util.php`.
+
+**Revisão:** um `readonly-checker` fresco deu PASS, sem BLOCKING nem MAJOR. Os dois MINOR que ele apontou eram de texto: a linha do desvio 9 deste relatório, que ainda citava o rótulo de reserva, e o título de um teste do core, que ainda dizia "texto do rótulo". Ajustei os dois no commit deste relatório. A mudança no teste é só do título, feita depois do gate.
+
+**Gate novo, sobre `3e486e4`:**
+
+| Comando | Resultado |
+|---|---|
+| `pnpm lint` | 0 erro, 0 aviso |
+| `pnpm typecheck` | sem erro |
+| `pnpm test` | **27 arquivos, 445 testes, todos passaram**. Cobertura de `packages/core`: 98,45% de linhas e 90,13% de branches |
+| `pnpm build` | `apps/web/dist` gerado; `index-*.js` com 853 kB, com o mesmo aviso de chunk acima de 500 kB |
+| `pnpm e2e` | **14 specs, 78 testes, todos passaram** (1346 s): `submission` 10, `notes` 9, `home` 8, `login` 8, `attendance` 6, `shell` 6, `theme` 5, `courses` 4, `links` 4, `notifications` 4, `hours` 4, `smoke` 4, `calendar` 3, `settings` 3 |
+| `pnpm check:secrets` | secretlint sem achados (código 0) |
+
+Sobre a execução:
+- Duas rodadas do gate morreram no meio do E2E, porque a sessão do terminal foi encerrada. Nas duas, a parte de unidade já tinha passado.
+- A terceira rodou fora da sessão e passou de `pnpm lint` até `pnpm e2e`, encadeada com `&&`. O processo terminou quando o `check:secrets` mal tinha começado, sem gravar o código de saída. Rodei o `check:secrets` de novo, sozinho e sobre o mesmo commit, e ele saiu com código 0.
+- Não toquei no servidor do aprovador na porta 4318. A limpeza encerrou só a árvore do vitest do E2E.
 
 ## Critérios de aceite (F4.G2), para o auditor
 
@@ -174,12 +216,15 @@ Não houve verificação contra o Moodle ou o GURI reais nesta fase, além do sp
 
 ## Diff stat
 
-`git diff --stat main..HEAD`, sem os screenshots e sem este relatório: 32 arquivos alterados, 3213 inserções e 39 remoções. Esse total inclui os 3 arquivos do openspec das emendas `318e271` e `603b8f6` e a marcação dos checkboxes. A conta não inclui os 58 screenshots binários de `docs/phase-reports/fase-4/`.
+`git diff --stat main..HEAD`, sem os screenshots e sem este relatório: 33 arquivos alterados, 3299 inserções e 39 remoções. Esse total inclui os 3 arquivos do openspec das emendas `318e271` e `603b8f6` e a marcação dos checkboxes. A conta não inclui os 60 screenshots binários de `docs/phase-reports/fase-4/`.
 
 Commits da branch, em Conventional Commits e sem atribuição a ferramenta:
 
 ```
-<este commit> docs: record F4.6 and the new gate in the phase 4 report, mark F4.6 and refresh screenshots
+<este commit> docs: add audit fixes section to the phase 4 report and refresh screenshots
+3e486e4 fix: read the statement from the Moodle description span, block Revisar without statement text, count every mock write and match types by suffix
+69e95cb docs: fix wording about steps 6 and 7 in the phase 4 report
+4744bfb docs: record F4.6 and the new gate in the phase 4 report, mark F4.6 and refresh screenshots
 4ace398 fix(web): keep the grading button disabled when the statement refetch fails
 4199c9d feat: read the grading statement before step 4 and show the real Moodle text
 603b8f6 docs(spec): amend §12 to read the grading statement before step 4

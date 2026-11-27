@@ -238,7 +238,7 @@ describe('cenário submission (F4.2)', () => {
 });
 
 describe('leitura da declaração do envio para avaliação (F4.6, passo 6 de §12)', () => {
-  it('com rascunho: requiresStatement e o texto do rótulo do mock, só com GETs', async () => {
+  it('com rascunho: requiresStatement e o texto da declaração do mock (span de descrição), só com GETs', async () => {
     await scenario('submission');
     const m = await logged();
     await m.submitFile(CMID, pdf('trabalho.pdf'), { author: 'Aluno' });

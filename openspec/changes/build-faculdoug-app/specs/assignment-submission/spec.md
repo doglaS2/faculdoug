@@ -61,6 +61,13 @@ Quando a tarefa exigir envio para avaliação, o sistema SHALL mostrar a declara
 - **WHEN** o usuário marca a declaração e confirma
 - **THEN** o status relido tem `submitted: true`
 
+#### Scenario: Declaração lida antes do aceite
+
+- **GIVEN** uma tarefa com rascunhos cujo formulário de confirmação tem `submissionstatement`
+- **WHEN** o passo de envio para avaliação abre
+- **THEN** a interface mostra o texto da declaração lido do Moodle, obtido só com requisições GET
+- **AND** nenhuma requisição de escrita acontece antes do clique no botão do passo
+
 ### Requirement: No Automated Real Submissions
 
 Testes automáticos MUST NOT enviar arquivo ao Moodle real. O envio real SHALL ocorrer somente na auditoria, com o aprovador presente e autorizando a tarefa específica.

@@ -1041,7 +1041,8 @@ O texto do post-it usa `#1B1B1F` no tema claro e `#F3EEF8` no escuro; o teste ex
    Resposta JSON com `error`: `SubmissionError('upload_failed', error)`.
 4. **Salvar:** POST `/mod/assign/view.php`, form-urlencoded, com todos os campos ocultos lidos (`action=savesubmission`), `files_filemanager=<itemid>` e `submitbutton=Salvar mudanças`. Quando `statementOnSave`, inclui também `submissionstatement=1`, e só se o usuário aceitou a declaração no passo Revisar.
 5. **Verificar:** relê `view.php?id=<cmid>` (§6.5). O arquivo precisa aparecer em `files`; senão, `SubmissionError('not_persisted')`.
-6. **Envio para avaliação** (só quando a página de status tem o botão ou link `action=submit` e o usuário confirmou na interface):
+6. **Leitura da declaração** (só leitura, antes do passo 4 da interface e só quando a página de status tem o botão ou link `action=submit`): GET `view.php?id=<cmid>&action=submit` e leitura do formulário de confirmação, devolvendo se o checkbox `submissionstatement` existe e o texto do rótulo dele. Nenhuma requisição de escrita.
+7. **Envio para avaliação** (só quando a página de status tem o botão ou link `action=submit` e o usuário confirmou na interface):
    - GET `view.php?id=<cmid>&action=submit`;
    - lê o formulário de confirmação (campos ocultos + checkbox `submissionstatement`, se existir);
    - POST com `submissionstatement=1` quando exigido;
@@ -1050,6 +1051,7 @@ O texto do post-it usa `#1B1B1F` no tema claro e `#F3EEF8` no escuro; o teste ex
 **API:**
 - `GET /api/assignments/:cmid/submission-form` → `{supported: boolean, acceptedTypes: string[], maxBytes: number, maxFiles: number, existingFiles: string[], requiresSubmitForGrading: boolean, requiresStatement: boolean, statementText: string|null, statementOnSave: boolean}`. `statementOnSave` é `true` quando o formulário de edição tem o checkbox `submissionstatement`; nesse caso `statementText` vem desse formulário e `requiresSubmitForGrading` é `false`.
 - `POST /api/assignments/:cmid/submission` (multipart `file`, campo `confirm=true` obrigatório, e `acceptStatement=true` obrigatório quando `statementOnSave`; faltando um deles, 400 sem nenhuma requisição de escrita) → `{status: AssignmentStatus}`.
+- `GET /api/assignments/:cmid/submit-for-grading-form` → `{requiresStatement: boolean, statementText: string|null}`. Executa só o passo 6 do fluxo (apenas GETs).
 - `POST /api/assignments/:cmid/submit-for-grading` com `{confirm: true, acceptStatement: boolean}` → `{status: AssignmentStatus}`.
 
 O tamanho máximo do upload aceito pelo servidor local é `min(maxBytes, 100 MB)`.
@@ -1066,7 +1068,7 @@ O tamanho máximo do upload aceito pelo servidor local é `min(maxBytes, 100 MB)
 
      Quando `statementOnSave`, mostra também `statementText`, o checkbox obrigatório e o aviso "Este envio já conta como entregue.". O botão "Enviar" fica desabilitado até o checkbox ser marcado.
   3. **Enviar:** progresso; depois o resultado com o status lido do Moodle.
-  4. **Enviar para avaliação:** só se `requiresSubmitForGrading`. Mostra `statementText` e o checkbox obrigatório, mais o aviso "Depois de enviado para avaliação, você não poderá alterar o envio."
+  4. **Enviar para avaliação:** só se `requiresSubmitForGrading`. Ao abrir, chama `GET /api/assignments/:cmid/submit-for-grading-form`, com skeleton enquanto carrega. Mostra o `statementText` devolvido e o checkbox obrigatório quando `requiresStatement`, mais o aviso "Depois de enviado para avaliação, você não poderá alterar o envio." Se a leitura falhar, mostra o erro e o botão do passo fica desabilitado.
 - Nenhum passo de escrita acontece sem clique explícito no botão daquele passo.
 
 **Testes:**

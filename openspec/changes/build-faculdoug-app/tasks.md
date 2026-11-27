@@ -496,6 +496,13 @@
     - parser: os arquivos do rascunho vêm de `options.list` (array), e o fixture do smoke usa esse formato;
     - E2E em `submission.spec.ts`: na variante `no-drafts`, "Enviar" desabilitado até marcar a declaração; os avisos de substituição e de adição da variante `multi`.
 
+- [ ] F4.6 Ajuste vindo da revisão da Fase 4 (emenda de design.md §12): ler a declaração do formulário de confirmação (`action=submit`) antes do passo 4 da interface, pela rota `GET /api/assignments/:cmid/submit-for-grading-form`, e mostrar o texto real no passo 4.
+  - Covers: `assignment-submission :: Submit For Grading Gate`
+  - Touch: design.md §12
+  - Verify:
+    - rota: `GET /api/assignments/:cmid/submit-for-grading-form` devolve `requiresStatement` e o `statementText` do mock, com zero requisições de escrita ao mock, contadas;
+    - E2E em `submission.spec.ts`: na tarefa com rascunhos, o passo 4 mostra o texto da declaração do mock, e "Enviar para avaliação" fica desabilitado até marcar o checkbox.
+
 ### Gate da Fase 4
 
 - [x] F4.G1 Gate verde. Relatório escrito.

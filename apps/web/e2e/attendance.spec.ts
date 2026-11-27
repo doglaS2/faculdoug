@@ -20,7 +20,14 @@ describe('Frequência', () => {
     await viewport(1440, 900);
     await open('/app/cadeiras');
     await wait('[data-tab-panel="atual"] [data-course-card]');
-    expect(await text('[data-course-card="m101"] [data-attendance-mini]')).toBe('Frequência 86,4% · 8 faltas · 59 aulas lançadas');
+    // No design, a frequência e as faltas ficam em duas linhas.
+    expect(
+      await evalJs<string>(
+        `[...document.querySelector('[data-course-card="m101"] [data-attendance-mini]').children].map(e => e.textContent).join(' · ')`,
+      ),
+    ).toBe(
+      'Frequência 86,4% · 8 faltas · 59 aulas lançadas',
+    );
     expect(await count('[data-course-card="m104"] [data-attendance-mini]')).toBe(0);
     expect(await text('[data-course-card="g100001"]')).toContain('Sem Moodle');
     expect(await text('[data-course-card="g100001"] [data-attendance-mini]')).toContain('96,7%');

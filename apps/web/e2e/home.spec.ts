@@ -10,12 +10,11 @@ async function openHome() {
 }
 
 describe('Início', () => {
-  it('saudação "Olá, Aluno" e a linha com o dia e o termo', async () => {
+  it('saudação "Bom dia/Boa tarde/Boa noite, Aluno" na topbar (design.md §13.4 item 1)', async () => {
     await viewport(1440, 900);
     await theme('light');
     await openHome();
-    expect(await text('[data-greeting]')).toBe('Olá, Aluno');
-    expect(await text('[data-today]')).toMatch(/· \d{1}º semestre de \d{4}$/);
+    expect(await text('[data-greeting]')).toMatch(/^(Bom dia|Boa tarde|Boa noite), Aluno$/);
   });
 
   it('durante a primeira sincronização mostra os skeletons e "Buscando seus dados no Moodle…" (2a da auditoria)', async () => {
@@ -43,7 +42,7 @@ describe('Início', () => {
     await viewport(1440, 900);
     await openHome();
     expect(await count('[data-upcoming-item]')).toBe(3);
-    const groups = await evalJs<string[]>("[...document.querySelectorAll('[data-day-group] > h3')].map(e => e.textContent)");
+    const groups = await evalJs<string[]>("[...document.querySelectorAll('[data-day-chip]')].map(e => e.textContent)");
     expect(groups.length).toBeGreaterThanOrEqual(2);
     expect(groups.length).toBeLessThanOrEqual(3);
     expect(groups[0]).toMatch(/^(Hoje|Amanhã)$/);
@@ -64,8 +63,13 @@ describe('Início', () => {
     await mockScenario('new-activity');
     await click('[data-sync-button]');
     await wait('[data-sonner-toast]');
-    await wait(300);
-    const toasts = await evalJs<string[]>("[...document.querySelectorAll('[data-sonner-toast]')].map(e => e.textContent)");
+    // O design mostra também o toast de sincronização iniciada; espera o da notificação nova chegar.
+    let toasts: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      toasts = await evalJs<string[]>("[...document.querySelectorAll('[data-sonner-toast]')].map(e => e.textContent)");
+      if (toasts.join(' | ').includes('Nova tarefa em')) break;
+      await wait(250);
+    }
     expect(toasts.join(' | ')).toContain('Nova tarefa em Calculo Numerico: Trabalho Final');
   });
 
@@ -103,6 +107,11 @@ describe('Início', () => {
     await viewport(390, 844);
     await openHome();
     await snap('inicio-390', { settleMs: 1500 });
-    await axe();
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait('[data-upcoming]');
+      await axe();
+    }
   });
 });

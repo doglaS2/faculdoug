@@ -82,3 +82,9 @@ export function greetingLabel(now: Date = new Date()): 'Bom dia' | 'Boa tarde' |
   if (h >= 12 && h < 18) return 'Boa tarde';
   return 'Boa noite';
 }
+
+/** `dueDate` de anotação (`yyyy-MM-dd`) no formato `dd/MM/yyyy` (design.md §13.4 item 1). */
+export const noteDateLabel = (dueDate: string): string => {
+  const [y, m, d] = dueDate.split('-');
+  return `${d}/${m}/${y}`;
+};

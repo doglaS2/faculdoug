@@ -34,11 +34,11 @@ export const router = createBrowserRouter([
       {
         element: <AppShell />,
         children: [
-          { index: true, element: <PageMain><HomePage /></PageMain> },
-          { path: 'cadeiras', element: <PageMain><CoursesPage /></PageMain> },
+          { index: true, element: <HomePage /> },
+          { path: 'cadeiras', element: <CoursesPage /> },
           { path: 'cadeiras/:id', element: <PageMain><CourseDetailPage /></PageMain> },
-          { path: 'calendario', element: <PageMain><CalendarPage /></PageMain> },
-          { path: 'horas', element: <PageMain><HoursPage /></PageMain> },
+          { path: 'calendario', element: <CalendarPage /> },
+          { path: 'horas', element: <HoursPage /> },
           { path: 'anotacoes', element: <PageMain><NotesPage /></PageMain> },
           { path: 'notificacoes', element: <PageMain><NotificationsPage /></PageMain> },
           { path: 'configuracoes', element: <PageMain><SettingsPage /></PageMain> },

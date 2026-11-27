@@ -54,7 +54,7 @@
 
   /* tipografia: Geist Variable na interface, Instrument Serif nos títulos de destaque */
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-heading: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
   /* escala de tipo de §8.3: 12 14 16 18 24 32 44 64 88 px */
   --text-*: initial;

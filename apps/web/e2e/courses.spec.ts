@@ -62,6 +62,16 @@ describe('Cadeiras e detalhe', () => {
       await wait('[data-course-card]');
       await axe();
     }
+    await viewport(390, 844);
+    await openCourses();
+    await snap('cadeiras-390', { settleMs: 1200 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait('[data-course-card]');
+      await axe();
+    }
+    await viewport(1440, 900);
     await open('/app/cadeiras/m101');
     await wait('[data-course-detail]');
     await snap('detalhe', { settleMs: 1200 });

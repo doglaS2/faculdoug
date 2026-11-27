@@ -562,11 +562,16 @@
     - relatório com, para cada uma das cinco telas, nos dois temas e em 1440 px, o par de screenshots lado a lado: o `.html` aberto pelo agent-browser em `file:///mnt/c/faculdoug/docs/designs/<tela>/<tela>.html` (precisa de rede, pelos CDNs do Tailwind, do lucide e das fontes) e a tela do app com o mock; o relatório lista também os elementos que o `.html` não tem e entraram por §8.4, §11 ou §12 (§13.4 "Duas fontes por tela");
     - os E2E existentes continuam verdes e `pnpm --filter web check:chunks` continua verde.
 
+- [ ] F5.7 Port de Notificações e Configurações (emenda do aprovador, design.md §13.4 item 10), copiando `notificacoes.html` e `configuracoes.html` como as outras telas.
+  - Covers: `visual-system :: Design Port Fidelity`, `in-app-notifications :: Notification Surfaces`, `academic-dashboard :: Settings Screen`
+  - Touch: design.md §8.5, §13.4; `docs/designs/{notificacoes,configuracoes}/`
+  - Verify: os E2E existentes de Notificações (filtro, marcar todas, clique abre o destino) e de Configurações (logout com confirmação, vínculo manual, metas, sincronização) continuam verdes, com seletores `data-*` atualizados; E2E confirma que "Marcar como não lida" não aparece e que nenhum texto de exemplo do design aparece com o mock; `tokens.test.ts` cobre os overrides `[data-screen]` das duas telas; axe com `axe({ skipContrast: true })` e pares de screenshot `.html` x app nos dois temas em 1440 px, no relatório.
+
 ### Gate da Fase 5
 
 - [ ] F5.G1 Gate verde. Relatório escrito, com screenshots de cada tela portada nos dois temas e os pares de comparação da F5.6.
 - [ ] F5.G2 Critérios de aceite:
-  - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Calendário, Horas e Anotações nos dois temas e confirma que estão iguais aos designs dele (para as telas internas, os `.html`), agora com os dados reais.
+  - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Calendário, Horas, Anotações, Notificações e Configurações nos dois temas e confirma que estão iguais aos designs dele (para as telas internas, os `.html`), agora com os dados reais.
   - AC5.2 Vídeo da rolagem completa da landing gravado com o helper `record` (agent-browser `record start`/`record stop`, WebM), em passos de 200 px do topo ao rodapé, anexado ao relatório. O teste que grava o vídeo declara `timeout: 300000` no próprio `it`.
   - AC5.3 Nenhuma marca da Unipampa; nenhum dado pessoal real no repositório (o auditor busca em `docs/designs/`, `demo-data.ts` e fixtures); todo código derivado do React Bits em `apps/web/src` traz o aviso de licença de §4 e o texto da licença está versionado; a prévia da landing só mostra recursos que o app tem.
 
@@ -678,11 +683,11 @@
 | Capability | Requirements | Tasks |
 |---|---|---|
 | local-runtime | Loopback, Guarding, Keyring, Scheduled Sync, Polite Traffic, Autostart, Data Dir | F0.1–F0.3, F0.6, F1.5, F1.9 |
-| visual-system | Tokens, Theme, Typography, Motion, Shell, Login, Design Port, A11y | F0.7–F0.10, F1.7, F5.1–F5.6 |
+| visual-system | Tokens, Theme, Typography, Motion, Shell, Login, Design Port, A11y | F0.7–F0.10, F1.7, F5.1–F5.7 |
 | moodle-integration | Login, Semester, Deadlines, Contents, Assign Status, Notifications, First Name | F0.5, F1.1–F1.4 |
 | guri-integration | Login/Session, Current Term, Attendance, History, Hours, Linking | F0.5, F2.1–F2.5 |
-| academic-dashboard | Home, Courses, Detail, Calendar, Hours, Settings | F1.6–F1.8, F2.4–F2.5, F5.3 |
-| in-app-notifications | Rules, Surfaces, Auth Notice | F1.4, F1.5, F1.7, F2.3 |
+| academic-dashboard | Home, Courses, Detail, Calendar, Hours, Settings | F1.6–F1.8, F2.4–F2.5, F5.3, F5.7 |
+| in-app-notifications | Rules, Surfaces, Auth Notice | F1.4, F1.5, F1.7, F2.3, F5.7 |
 | student-notes | Board, Editing, Linked | F3.1–F3.3, F5.4 |
 | assignment-submission | Discovery, Confirmed Submission, Submit Gate, No Automated Real | F4.1–F4.4 |
 | landing-page | Route, Sections, Performance | F5.5 |

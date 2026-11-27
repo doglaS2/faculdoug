@@ -86,7 +86,7 @@ A tela Horas SHALL listar os grupos ACG/ACEE com as cargas aprovada e solicitada
 
 ### Requirement: Settings Screen
 
-Configurações SHALL oferecer tema, conta (matrícula e "Sair e apagar dados" com confirmação), estado da sincronização, vínculos GURI↔Moodle, metas de horas e, na Fase 6, WhatsApp.
+Configurações SHALL oferecer tema (pelo alternador da topbar, como no design, `design.md` §13.4 item 10), conta (matrícula e "Sair e apagar dados" com confirmação), estado da sincronização, vínculos GURI↔Moodle, metas de horas e, na Fase 6, WhatsApp.
 
 #### Scenario: Vínculo manual
 

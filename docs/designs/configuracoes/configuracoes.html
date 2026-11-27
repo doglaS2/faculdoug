@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FACULDOUG — Configurações</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F3F4FA;
+      --surface: #FFFFFF;
+      --surface-2: #EAEBF5;
+      --text: #0F101C;
+      --text-muted: #55576E;
+      --border: #E5E7F2;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #EDE9FE;
+      --accent-2: #5B21B6;
+      --success: #047857;
+      --warning: #B45309;
+      --danger: #BE123C;
+      --ring: #7C3AED;
+      --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(167, 139, 250, 0.10) 100%);
+      --glass-nav-active-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.92), inset 0 0 0 1px rgba(124, 58, 237, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.78);
+      --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    }
+
+    html.dark {
+      --bg: #080810;
+      --surface: #121220;
+      --surface-2: #1B1B2E;
+      --text: #F4F5FA;
+      --text-muted: #9D9FB8;
+      --border: #232338;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #221B42;
+      --accent-2: #C4B5FD;
+      --success: #34D399;
+      --warning: #FBBF24;
+      --danger: #FB7185;
+      --ring: #A78BFA;
+      --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.30) 0%, rgba(99, 102, 241, 0.16) 100%);
+      --glass-nav-active-shadow: 0 8px 20px -6px rgba(124, 58, 237, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.06);
+      --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Geist', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Ultra-smooth GPU-composited Dark/Light wave transition */
+    ::view-transition-group(root) { animation: none; }
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+      overflow: clip;
+    }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) {
+      z-index: 9999;
+      will-change: clip-path;
+      transform: translateZ(0);
+    }
+
+    html.theme-switching *,
+    html.theme-switching *::before,
+    html.theme-switching *::after {
+      transition: none !important;
+      animation-play-state: paused !important;
+    }
+    html.theme-switching .glass-sidebar,
+    html.theme-switching .glass-surface,
+    html.theme-switching .meta-glass-control,
+    html.theme-switching .meta-glass-pill {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    .glass-sidebar {
+      background: var(--surface);
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+    }
+    html.dark .glass-sidebar {
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-surface {
+      background: var(--surface);
+      box-shadow: var(--glass-card-shadow);
+    }
+
+    .sidebar-nav-item { transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease; }
+    .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+      background: var(--glass-nav-hover);
+      box-shadow: var(--glass-btn-shadow);
+      color: var(--text) !important;
+    }
+    .sidebar-nav-active {
+      background: var(--glass-nav-active) !important;
+      box-shadow: var(--glass-nav-active-shadow) !important;
+      color: var(--accent-2) !important;
+    }
+
+    .theme-slider-dot {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background-color: var(--accent);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .meta-glass-pill {
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 36px -8px rgba(15, 16, 28, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(16px) saturate(170%);
+    }
+    html.svg-glass-ok .meta-glass-pill { backdrop-filter: url(#meta-glass-dock) saturate(1.35); }
+    html.dark .meta-glass-pill {
+      background: rgba(16, 16, 30, 0.22);
+      box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+    }
+
+    .meta-glass-control {
+      background: rgba(255, 255, 255, 0.26);
+      box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(14px) saturate(170%);
+    }
+    html.svg-glass-ok .meta-glass-control { backdrop-filter: url(#meta-glass-btn) saturate(1.3); }
+    html.dark .meta-glass-control {
+      background: rgba(22, 22, 40, 0.32);
+      box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+    }
+
+    .glass-select-trigger {
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: var(--glass-btn-shadow);
+      transition: box-shadow 0.2s ease, background-color 0.2s ease, transform 0.18s ease;
+    }
+    .glass-select-trigger:hover {
+      box-shadow: 0 8px 20px -8px rgba(124, 58, 237, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    .glass-select-trigger[aria-expanded="true"] {
+      box-shadow: 0 0 0 2px var(--ring), 0 10px 24px -8px rgba(124, 58, 237, 0.32);
+    }
+    .glass-select-trigger .select-chevron {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .glass-select-trigger[aria-expanded="true"] .select-chevron {
+      transform: rotate(180deg);
+    }
+    .glass-select-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      width: 100%;
+      min-width: 280px;
+      z-index: 45;
+      border-radius: 14px;
+      padding: 6px;
+      background: var(--surface);
+      box-shadow: 0 20px 44px -12px rgba(15, 16, 28, 0.22), 0 0 0 1px var(--border), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+      opacity: 0;
+      transform: translate3d(0, -6px, 0) scale(0.97);
+      transform-origin: top right;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, opacity;
+    }
+    html.dark .glass-select-menu {
+      background: #171729;
+      box-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .glass-select-menu.open {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+      pointer-events: auto;
+    }
+    .glass-select-opt {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-radius: 10px;
+      padding: 9px 10px;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .glass-select-opt:hover,
+    .glass-select-opt:focus-visible {
+      background-color: var(--surface-2);
+      outline: none;
+    }
+    .glass-select-opt.is-selected {
+      background: var(--glass-nav-active);
+      color: var(--accent-2);
+      font-weight: 600;
+    }
+    .glass-select-opt.is-unlink {
+      color: var(--text-muted);
+    }
+    .glass-select-opt.is-unlink:hover,
+    .glass-select-opt.is-unlink:focus-visible {
+      color: var(--warning);
+    }
+    .glass-select-sep {
+      height: 1px;
+      margin: 5px 6px;
+      background-color: var(--border);
+      opacity: 0.7;
+    }
+
+    .goal-input::-webkit-outer-spin-button,
+    .goal-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .goal-input[type=number] { -moz-appearance: textfield; }
+
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-panel {
+      transform: translate3d(0, 10px, 0) scale(0.97);
+      opacity: 0;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      will-change: transform, opacity;
+    }
+    .modal-backdrop.open .modal-panel {
+      transform: translate3d(0, 0, 0) scale(1);
+      opacity: 1;
+    }
+
+    @keyframes fadeUp8 {
+      from { opacity: 0; transform: translate3d(0, 8px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .enter-fade { animation: fadeUp8 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.86); }
+    }
+    .sync-pulse { animation: softPulse 2.4s ease-in-out infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .enter-fade, .sync-pulse { animation: none !important; }
+      .theme-slider-dot, .modal-panel, .modal-backdrop { transition: none !important; }
+    }
+
+    .focus-ring:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <div id="app-viewport" class="relative min-h-screen overflow-x-clip" style="background-color: var(--bg);">
+    <!-- SVG Refractive Glass Filters -->
+    <svg aria-hidden="true" width="0" height="0" class="pointer-events-none fixed opacity-0">
+      <defs>
+        <filter id="meta-glass-dock" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+          <feImage id="meta-glass-dock-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-180" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+          <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-170" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+          <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-160" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+          <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+          <feBlend in="red" in2="green" mode="screen" result="rg" />
+          <feBlend in="rg" in2="blue" mode="screen" result="output" />
+          <feGaussianBlur in="output" stdDeviation="0.5" />
+        </filter>
+        <filter id="meta-glass-btn" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+          <feImage id="meta-glass-btn-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-120" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+          <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-112" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+          <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-104" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+          <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+          <feBlend in="red" in2="green" mode="screen" result="rg" />
+          <feBlend in="rg" in2="blue" mode="screen" result="output" />
+          <feGaussianBlur in="output" stdDeviation="0.4" />
+        </filter>
+      </defs>
+    </svg>
+
+    <div class="relative z-10 flex min-h-screen">
+      <!-- Borderless Sidebar (248px) -->
+      <aside aria-label="Navegação principal" class="glass-sidebar hidden lg:flex w-[248px] shrink-0 flex-col justify-between px-4 py-6">
+        <div class="space-y-7">
+          <div class="flex items-center gap-3 px-2">
+            <span class="flex h-10 w-10 items-center justify-center rounded-[999px] text-[14px] font-semibold" style="background-color: var(--primary); color: var(--primary-fg);">
+              D
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-[14px] font-semibold" style="color: var(--text);">Ana</p>
+              <p id="sidebar-updated" class="truncate text-[12px]" style="color: var(--text-muted);">Atualizado há 8 minutos</p>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <p class="px-3 text-[12px] font-medium" style="color: var(--text-muted);">Menu</p>
+            <nav id="sidebar-nav" class="space-y-1"></nav>
+          </div>
+        </div>
+        <button id="config-nav-btn" type="button" aria-current="page" class="sidebar-nav-item sidebar-nav-active focus-ring flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-semibold">
+          <i data-lucide="settings" class="h-4 w-4 shrink-0"></i>
+          <span>Configurações</span>
+        </button>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="flex min-w-0 flex-1 flex-col pb-24 lg:pb-10">
+        <!-- Minimal Icon-Only Topbar -->
+        <header class="flex h-16 items-center justify-end gap-3 px-4 pt-2 lg:px-8">
+          <h1 class="sr-only">Configurações</h1>
+          <div class="flex items-center gap-2">
+            <div role="group" aria-label="Alternar tema" class="meta-glass-control relative inline-flex items-center gap-0.5 rounded-[999px] p-1">
+              <span id="theme-slider" class="theme-slider-dot" aria-hidden="true"></span>
+              <button id="theme-light-btn" type="button" aria-label="Tema claro" title="Tema claro" class="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]">
+                <i data-lucide="sun" class="h-4 w-4"></i>
+              </button>
+              <button id="theme-dark-btn" type="button" aria-label="Tema escuro" title="Tema escuro" class="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]">
+                <i data-lucide="moon" class="h-4 w-4"></i>
+              </button>
+            </div>
+            <button id="sync-btn" type="button" aria-label="Sincronizar" title="Sincronizar" class="meta-glass-control focus-ring flex h-10 w-10 items-center justify-center rounded-[999px]" style="color: var(--text);">
+              <i id="sync-icon-top" data-lucide="refresh-cw" class="h-4 w-4"></i>
+            </button>
+            <button id="notif-bell-btn" type="button" aria-label="Notificações" title="Notificações" class="meta-glass-control focus-ring relative flex h-10 w-10 items-center justify-center rounded-[999px]" style="color: var(--text);">
+              <i data-lucide="bell" class="h-4 w-4"></i>
+              <span class="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-[999px] px-1 text-[11px] font-semibold" style="background-color: var(--danger); color: var(--primary-fg);">3</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="enter-fade mx-auto w-full max-w-[980px] flex-1 space-y-6 px-4 py-4 lg:px-8">
+          <!-- Top Bento Row: Conta + Sincronização -->
+          <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            <!-- Conta -->
+            <section aria-labelledby="sec-conta" class="glass-surface flex flex-col justify-between gap-5 rounded-[14px] p-6 lg:col-span-5">
+              <div class="space-y-4">
+                <div class="flex items-center justify-between gap-3">
+                  <h2 id="sec-conta" class="text-[18px] font-semibold tracking-[-0.015em]">Conta</h2>
+                  <span class="inline-flex items-center gap-1.5 rounded-[999px] px-2.5 py-1 text-[12px] font-medium" style="background-color: var(--accent); color: var(--accent-2);">
+                    GURI · Moodle
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 rounded-[12px] p-3.5" style="background-color: var(--surface-2);">
+                  <div>
+                    <p class="text-[12px] font-medium" style="color: var(--text-muted);">Matrícula</p>
+                    <p id="matricula-val" class="mt-0.5 text-[18px] font-semibold tabular-nums tracking-[0.01em]">1234567890</p>
+                  </div>
+                  <button id="copy-matricula-btn" type="button" aria-label="Copiar matrícula" title="Copiar matrícula" class="focus-ring flex h-9 w-9 items-center justify-center rounded-[10px] transition-opacity hover:opacity-80" style="background-color: var(--surface); color: var(--text-muted);">
+                    <i data-lucide="copy" class="h-4 w-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <button id="open-logout-btn" type="button" class="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85" style="background-color: var(--surface-2); color: var(--danger);">
+                <i data-lucide="log-out" class="h-4 w-4"></i>
+                <span>Sair e apagar dados</span>
+              </button>
+            </section>
+
+            <!-- Sincronização -->
+            <section aria-labelledby="sec-sync" class="glass-surface flex flex-col justify-between gap-5 rounded-[14px] p-6 lg:col-span-7">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                  <h2 id="sec-sync" class="text-[18px] font-semibold tracking-[-0.015em]">Sincronização</h2>
+                  <span class="inline-flex items-center gap-1.5 rounded-[999px] px-2.5 py-1 text-[12px] font-medium" style="background-color: var(--surface-2); color: var(--success);">
+                    <span class="sync-pulse h-2 w-2 rounded-[999px]" style="background-color: var(--success);"></span>
+                    Automática
+                  </span>
+                </div>
+
+                <button id="sync-now-btn" type="button" class="focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-opacity hover:opacity-85" style="background-color: var(--surface-2); color: var(--text);">
+                  <i id="sync-icon-card" data-lucide="refresh-cw" class="h-3.5 w-3.5"></i>
+                  <span>Sincronizar agora</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="rounded-[12px] p-4" style="background-color: var(--surface-2);">
+                  <div class="flex items-center gap-2 text-[12px] font-medium" style="color: var(--text-muted);">
+                    <i data-lucide="check-circle-2" class="h-3.5 w-3.5" style="color: var(--success);"></i>
+                    <span>Última execução</span>
+                  </div>
+                  <p id="last-sync-val" class="mt-1.5 text-[18px] font-semibold tabular-nums">27/11 às 16:53</p>
+                </div>
+
+                <div class="rounded-[12px] p-4" style="background-color: var(--surface-2);">
+                  <div class="flex items-center gap-2 text-[12px] font-medium" style="color: var(--text-muted);">
+                    <i data-lucide="clock" class="h-3.5 w-3.5" style="color: var(--primary);"></i>
+                    <span>Próxima execução</span>
+                  </div>
+                  <p id="next-sync-val" class="mt-1.5 text-[18px] font-semibold tabular-nums">27/11 às 17:23</p>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Vínculos GURI↔Moodle -->
+          <section aria-labelledby="sec-vinculos" class="glass-surface space-y-5 rounded-[14px] p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <span class="flex h-9 w-9 items-center justify-center rounded-[10px]" style="background-color: var(--accent); color: var(--accent-2);">
+                  <i data-lucide="arrow-left-right" class="h-4 w-4"></i>
+                </span>
+                <h2 id="sec-vinculos" class="text-[18px] font-semibold tracking-[-0.015em]">Vínculos GURI↔Moodle</h2>
+              </div>
+
+              <span id="bindings-count-pill" class="rounded-[999px] px-3 py-1 text-[12px] font-medium" style="background-color: var(--surface-2); color: var(--success);">
+                3 de 3 vinculadas
+              </span>
+            </div>
+
+            <div id="bindings-list" class="space-y-2.5"></div>
+
+            <div id="unlinked-banner" class="flex items-start gap-3 rounded-[12px] p-4" style="background-color: var(--surface-2);">
+              <i id="unlinked-icon" data-lucide="link-2" class="mt-0.5 h-4 w-4 shrink-0" style="color: var(--success);"></i>
+              <div class="space-y-0.5">
+                <p class="text-[14px] font-semibold">Turmas do GURI sem cadeira no Moodle</p>
+                <p id="unlinked-text" class="text-[13px]" style="color: var(--text-muted);">Todas as turmas deste semestre estão vinculadas.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Metas de horas -->
+          <form id="goals-form" aria-labelledby="sec-metas" class="glass-surface space-y-5 rounded-[14px] p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <span class="flex h-9 w-9 items-center justify-center rounded-[10px]" style="background-color: var(--accent); color: var(--accent-2);">
+                  <i data-lucide="target" class="h-4 w-4"></i>
+                </span>
+                <div>
+                  <h2 id="sec-metas" class="text-[18px] font-semibold tracking-[-0.015em]">Metas de horas</h2>
+                  <p class="text-[12px]" style="color: var(--text-muted);">Usadas para calcular seu progresso na tela de Horas.</p>
+                </div>
+              </div>
+
+              <span id="goals-total-pill" class="rounded-[999px] px-3 py-1 text-[12px] font-semibold tabular-nums" style="background-color: var(--surface-2); color: var(--text);">
+                Total: 240 h
+              </span>
+            </div>
+
+            <div id="goals-grid" class="grid grid-cols-1 gap-3 sm:grid-cols-2"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p id="goals-status" class="text-[12px]" style="color: var(--text-muted);">Todas as metas estão salvas.</p>
+              <button type="submit" class="focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-5 text-[14px] font-semibold transition-opacity hover:opacity-90" style="background-color: var(--primary); color: var(--primary-fg);">
+                <span>Salvar metas</span>
+              </button>
+            </div>
+          </form>
+        </main>
+
+        <!-- Floating Meta Liquid Glass Mobile Bottom Navbar -->
+        <div class="flex lg:hidden fixed inset-x-0 bottom-3 z-30 justify-center px-3 pointer-events-none">
+          <nav aria-label="Navegação inferior" class="meta-glass-pill pointer-events-auto grid h-[64px] w-full max-w-[366px] grid-cols-5 items-center rounded-[999px] px-1.5">
+            <button type="button" data-mobile-toast="Início" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="home" class="h-4 w-4"></i>
+              <span>Início</span>
+            </button>
+            <button type="button" data-mobile-toast="Cadeiras" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="book-open" class="h-4 w-4"></i>
+              <span>Cadeiras</span>
+            </button>
+            <button type="button" data-mobile-toast="Calendário" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="calendar" class="h-4 w-4"></i>
+              <span>Calendário</span>
+            </button>
+            <button type="button" data-mobile-toast="Anotações" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="file-text" class="h-4 w-4"></i>
+              <span>Anotações</span>
+            </button>
+            <button type="button" class="focus-ring mx-0.5 flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-semibold" style="background-color: var(--accent); color: var(--accent-2);">
+              <i data-lucide="more-horizontal" class="h-4 w-4"></i>
+              <span>Mais</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AlertDialog Modal: Sair e apagar dados -->
+  <div id="logout-modal" role="alertdialog" aria-modal="true" aria-labelledby="logout-title" aria-describedby="logout-desc" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(8, 8, 16, 0.62); backdrop-filter: blur(8px);">
+    <div class="modal-panel glass-surface relative w-full max-w-[420px] space-y-5 rounded-[14px] p-6">
+      <div class="flex items-start gap-3">
+        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]" style="background-color: var(--surface-2); color: var(--danger);">
+          <i data-lucide="log-out" class="h-5 w-5"></i>
+        </span>
+        <div class="space-y-1">
+          <h3 id="logout-title" class="text-[16px] font-semibold">Sair e apagar dados?</h3>
+          <p id="logout-desc" class="text-[13px] leading-relaxed" style="color: var(--text-muted);">
+            Sua sessão será encerrada e os dados salvos localmente neste navegador serão removidos. Você pode entrar novamente com sua matrícula quando quiser.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2.5">
+        <button id="cancel-logout-btn" type="button" class="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85" style="background-color: var(--surface-2); color: var(--text);">
+          Cancelar
+        </button>
+        <button id="confirm-logout-btn" type="button" class="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90" style="background-color: var(--danger); color: var(--primary-fg);">
+          Sair e apagar dados
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-box" class="pointer-events-none fixed bottom-20 right-4 z-50 flex flex-col gap-2 lg:bottom-5"></div>
+
+  <script>
+    (function () {
+      // 1. SVG Displacement Maps
+      function buildGlassMap(w, h, r, bw, blur, id) {
+        const edge = Math.min(w, h) * (bw * 0.5);
+        const svg = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="rg-${id}" x1="100%" y1="0%" x2="0%" y2="0%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="red"/></linearGradient><linearGradient id="bg-${id}" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="blue"/></linearGradient></defs><rect x="0" y="0" width="${w}" height="${h}" fill="black"/><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" fill="url(#rg-${id})"/><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" fill="url(#bg-${id})" style="mix-blend-mode:difference"/><rect x="${edge}" y="${edge}" width="${w - edge * 2}" height="${h - edge * 2}" rx="${r}" fill="hsl(0 0% 50% / 0.93)" style="filter:blur(${blur}px)"/></svg>`;
+        return 'data:image/svg+xml,' + encodeURIComponent(svg);
+      }
+      const isWebkit = /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+      const isFirefox = /Firefox/.test(navigator.userAgent);
+      if (!isWebkit && !isFirefox) {
+        const dockMap = document.getElementById('meta-glass-dock-map');
+        const btnMap = document.getElementById('meta-glass-btn-map');
+        if (dockMap) dockMap.setAttribute('href', buildGlassMap(366, 64, 32, 0.07, 11, 'dock'));
+        if (btnMap) btnMap.setAttribute('href', buildGlassMap(80, 40, 20, 0.09, 8, 'btn'));
+        document.documentElement.classList.add('svg-glass-ok');
+      }
+
+      // 2. State
+      const MOODLE_OPTIONS = [
+        { id: 'pid', label: 'Computação Gráfica' },
+        { id: 'mpa', label: 'Engenharia de Requisitos' },
+        { id: 'rp6', label: 'Projeto Integrador' },
+        { id: 'none', label: 'Não vincular' },
+      ];
+
+      const state = {
+        theme: 'dark',
+        bindings: [
+          {
+            id: 'b-pid',
+            guriName: 'Computação Gráfica',
+            mode: 'Automático',
+            moodleId: 'pid',
+            defaultMoodleId: 'pid',
+          },
+          {
+            id: 'b-mpa',
+            guriName: 'Engenharia de Requisitos',
+            mode: 'Automático',
+            moodleId: 'mpa',
+            defaultMoodleId: 'mpa',
+          },
+          {
+            id: 'b-rp6',
+            guriName: 'Projeto Integrador',
+            mode: 'Manual',
+            moodleId: 'rp6',
+            defaultMoodleId: 'rp6',
+          },
+        ],
+        goals: [
+          { id: 'g-acee', label: 'ACEE - Extensão comunitária', hours: 60, color: 'var(--primary)' },
+          { id: 'g-acg', label: 'ACGs', hours: 60, color: 'var(--success)' },
+          { id: 'g-pesquisa', label: 'Pesquisa', hours: 40, color: 'var(--accent-2)' },
+          { id: 'g-cultura', label: 'Cultura', hours: 30, color: 'var(--warning)' },
+          { id: 'g-ccg', label: 'CCGs', hours: 50, color: 'var(--primary)' },
+        ],
+        dirtyGoals: false,
+      };
+
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto rounded-[10px] px-4 py-2.5 text-[14px] font-medium shadow-xl';
+        el.style.backgroundColor = 'var(--surface)';
+        el.style.color = 'var(--text)';
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 2200);
+      }
+
+      // 3. Fluid GPU Wave Theme Switch
+      const lightBtn = document.getElementById('theme-light-btn');
+      const darkBtn = document.getElementById('theme-dark-btn');
+      const themeSlider = document.getElementById('theme-slider');
+      let switching = false;
+
+      function applyThemeClass(mode) {
+        state.theme = mode;
+        const isDark = mode === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        lightBtn.style.color = !isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        darkBtn.style.color = isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        if (themeSlider) themeSlider.style.transform = isDark ? 'translate3d(34px, 0, 0)' : 'translate3d(0, 0, 0)';
+      }
+
+      function waveSwitch(triggerEl, nextMode) {
+        if (switching || state.theme === nextMode) return;
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const rect = triggerEl.getBoundingClientRect();
+        const x = Math.round(rect.left + rect.width / 2);
+        const y = Math.round(rect.top + rect.height / 2);
+        const endRadius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)));
+        if (!reduced && typeof document.startViewTransition === 'function') {
+          switching = true;
+          document.documentElement.classList.add('theme-switching');
+          const tr = document.startViewTransition(() => {
+            applyThemeClass(nextMode);
+          });
+          tr.ready.then(() => {
+            document.documentElement.animate(
+              { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+              {
+                duration: 460,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                fill: 'both',
+                pseudoElement: '::view-transition-new(root)',
+              }
+            );
+          }).catch(() => {});
+          tr.finished.finally(() => {
+            document.documentElement.classList.remove('theme-switching');
+            switching = false;
+          });
+        } else {
+          applyThemeClass(nextMode);
+        }
+      }
+      lightBtn.addEventListener('click', () => waveSwitch(lightBtn, 'light'));
+      darkBtn.addEventListener('click', () => waveSwitch(darkBtn, 'dark'));
+
+      // 4. Sidebar
+      function renderSidebar() {
+        const nav = document.getElementById('sidebar-nav');
+        const navItems = [
+          { id: 'inicio', label: 'Início', icon: 'home' },
+          { id: 'cadeiras', label: 'Cadeiras', icon: 'book-open' },
+          { id: 'calendario', label: 'Calendário', icon: 'calendar' },
+          { id: 'horas', label: 'Horas', icon: 'clock' },
+          { id: 'anotacoes', label: 'Anotações', icon: 'file-text' },
+          { id: 'notificacoes', label: 'Notificações', icon: 'bell', badge: 3 },
+        ];
+        nav.innerHTML = '';
+        navItems.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium';
+          btn.style.color = 'var(--text-muted)';
+          btn.innerHTML = `
+            <span class="flex items-center gap-3">
+              <i data-lucide="${item.icon}" class="h-4 w-4 shrink-0"></i>
+              <span>${item.label}</span>
+            </span>
+            ${item.badge ? `<span class="flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[11px] font-semibold" style="background-color: var(--danger); color: var(--primary-fg);">${item.badge}</span>` : ''}
+          `;
+          btn.addEventListener('click', () => showToast(`Navegando para ${item.label}`));
+          nav.appendChild(btn);
+        });
+      }
+
+      // 5. Render Vínculos GURI↔Moodle (Custom Apple Glass Select)
+      let openSelectId = null;
+
+      function closeAllSelects() {
+        openSelectId = null;
+        document.querySelectorAll('.glass-select-menu.open').forEach((m) => m.classList.remove('open'));
+        document.querySelectorAll('.glass-select-trigger[aria-expanded="true"]').forEach((t) => t.setAttribute('aria-expanded', 'false'));
+      }
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.glass-select-wrap')) closeAllSelects();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && openSelectId) closeAllSelects();
+      });
+
+      function renderBindings() {
+        const list = document.getElementById('bindings-list');
+        list.innerHTML = '';
+
+        state.bindings.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'relative flex flex-col gap-3 rounded-[12px] p-3.5 sm:flex-row sm:items-center sm:justify-between';
+          row.style.backgroundColor = 'var(--surface-2)';
+
+          const dotColor = item.moodleId === 'none'
+            ? 'var(--warning)'
+            : item.mode === 'Automático'
+              ? 'var(--primary)'
+              : 'var(--accent-2)';
+
+          const badgeBg = item.mode === 'Automático' ? 'var(--accent)' : 'var(--surface)';
+          const badgeColor = item.mode === 'Automático' ? 'var(--accent-2)' : 'var(--text-muted)';
+          const selectedOpt = MOODLE_OPTIONS.find((o) => o.id === item.moodleId) || MOODLE_OPTIONS[0];
+          const isUnlinked = item.moodleId === 'none';
+
+          const courseOptionsHtml = MOODLE_OPTIONS.filter((o) => o.id !== 'none').map((opt) => {
+            const active = opt.id === item.moodleId;
+            return `
+              <button type="button" role="option" aria-selected="${active}" data-opt-id="${opt.id}" class="glass-select-opt ${active ? 'is-selected' : ''}">
+                <span class="flex min-w-0 items-center gap-2.5">
+                  <i data-lucide="book-open" class="h-3.5 w-3.5 shrink-0" style="color: ${active ? 'var(--primary)' : 'var(--text-muted)'};"></i>
+                  <span class="truncate">${opt.label}</span>
+                </span>
+                ${active ? '<i data-lucide="check" class="h-4 w-4 shrink-0" style="color: var(--primary);"></i>' : ''}
+              </button>
+            `;
+          }).join('');
+
+          const unlinkActive = item.moodleId === 'none';
+          const unlinkHtml = `
+            <div class="glass-select-sep" role="separator"></div>
+            <button type="button" role="option" aria-selected="${unlinkActive}" data-opt-id="none" class="glass-select-opt is-unlink ${unlinkActive ? 'is-selected' : ''}">
+              <span class="flex min-w-0 items-center gap-2.5">
+                <i data-lucide="unlink" class="h-3.5 w-3.5 shrink-0" style="color: var(--warning);"></i>
+                <span class="truncate">Não vincular</span>
+              </span>
+              ${unlinkActive ? '<i data-lucide="check" class="h-4 w-4 shrink-0" style="color: var(--warning);"></i>' : ''}
+            </button>
+          `;
+
+          row.innerHTML = `
+            <div class="flex min-w-0 flex-wrap items-center gap-2.5">
+              <span class="h-2.5 w-2.5 shrink-0 rounded-[999px]" style="background-color: ${dotColor};"></span>
+              <span class="truncate text-[14px] font-semibold">${item.guriName}</span>
+              <span class="inline-flex shrink-0 items-center rounded-[999px] px-2.5 py-0.5 text-[11px] font-medium" style="background-color: ${badgeBg}; color: ${badgeColor};">
+                ${item.mode}
+              </span>
+            </div>
+            <div class="glass-select-wrap relative w-full shrink-0 sm:w-[290px]">
+              <button type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Cadeira no Moodle para ${item.guriName}" class="glass-select-trigger focus-ring flex h-10 w-full items-center justify-between gap-2.5 rounded-[10px] px-3 text-[13px] font-medium">
+                <span class="flex min-w-0 items-center gap-2">
+                  <i data-lucide="${isUnlinked ? 'unlink' : 'book-open'}" class="h-3.5 w-3.5 shrink-0" style="color: ${isUnlinked ? 'var(--warning)' : 'var(--primary)'};"></i>
+                  <span class="truncate" style="color: ${isUnlinked ? 'var(--text-muted)' : 'var(--text)'};">${selectedOpt.label}</span>
+                </span>
+                <i data-lucide="chevron-down" class="select-chevron h-4 w-4 shrink-0" style="color: var(--text-muted);"></i>
+              </button>
+              <div role="listbox" aria-label="Opções do Moodle para ${item.guriName}" class="glass-select-menu">
+                <p class="px-2.5 pb-1.5 pt-1 text-[11px] font-medium" style="color: var(--text-muted);">Cadeiras no Moodle</p>
+                ${courseOptionsHtml}
+                ${unlinkHtml}
+              </div>
+            </div>
+          `;
+
+          const trigger = row.querySelector('.glass-select-trigger');
+          const menu = row.querySelector('.glass-select-menu');
+
+          trigger.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const isOpen = openSelectId === item.id;
+            closeAllSelects();
+            if (!isOpen) {
+              openSelectId = item.id;
+              trigger.setAttribute('aria-expanded', 'true');
+              menu.classList.add('open');
+            }
+          });
+
+          menu.querySelectorAll('[data-opt-id]').forEach((optBtn) => {
+            optBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              const nextVal = optBtn.getAttribute('data-opt-id');
+              closeAllSelects();
+              if (nextVal !== item.moodleId) {
+                item.moodleId = nextVal;
+                item.mode = (nextVal === item.defaultMoodleId && item.id !== 'b-rp6') ? 'Automático' : 'Manual';
+                renderBindings();
+                showToast('Vínculo atualizado');
+              }
+            });
+          });
+
+          list.appendChild(row);
+        });
+
+        const unlinked = state.bindings.filter((b) => b.moodleId === 'none');
+        const linkedCount = state.bindings.length - unlinked.length;
+        const pill = document.getElementById('bindings-count-pill');
+        pill.textContent = `${linkedCount} de ${state.bindings.length} vinculadas`;
+        pill.style.color = unlinked.length === 0 ? 'var(--success)' : 'var(--warning)';
+
+        const unlinkedText = document.getElementById('unlinked-text');
+        const unlinkedIcon = document.getElementById('unlinked-icon');
+        if (unlinked.length === 0) {
+          unlinkedText.textContent = 'Todas as turmas deste semestre estão vinculadas.';
+          unlinkedIcon.setAttribute('data-lucide', 'link-2');
+          unlinkedIcon.style.color = 'var(--success)';
+        } else {
+          unlinkedText.textContent = unlinked.map((c) => c.guriName).join(' · ');
+          unlinkedIcon.setAttribute('data-lucide', 'alert-triangle');
+          unlinkedIcon.style.color = 'var(--warning)';
+        }
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // 6. Render Metas de horas
+      function updateGoalsTotal() {
+        const total = state.goals.reduce((acc, g) => acc + (Number.isFinite(g.hours) ? Math.max(0, g.hours) : 0), 0);
+        document.getElementById('goals-total-pill').textContent = `Total: ${total} h`;
+        document.getElementById('goals-status').textContent = state.dirtyGoals
+          ? 'Você tem alterações não salvas.'
+          : 'Todas as metas estão salvas.';
+      }
+
+      function renderGoals() {
+        const grid = document.getElementById('goals-grid');
+        grid.innerHTML = '';
+
+        state.goals.forEach((goal) => {
+          const label = document.createElement('label');
+          label.setAttribute('for', `input-${goal.id}`);
+          label.className = 'flex items-center justify-between gap-3 rounded-[12px] p-3.5';
+          label.style.backgroundColor = 'var(--surface-2)';
+
+          label.innerHTML = `
+            <span class="flex min-w-0 items-center gap-2.5">
+              <span class="h-2.5 w-2.5 shrink-0 rounded-[999px]" style="background-color: ${goal.color};"></span>
+              <span class="truncate text-[14px] font-medium">${goal.label}</span>
+            </span>
+            <span class="flex shrink-0 items-center gap-1.5">
+              <input id="input-${goal.id}" type="number" min="0" max="999" value="${goal.hours || ''}" placeholder="0" class="goal-input focus-ring h-9 w-[84px] rounded-[10px] px-3 text-right text-[14px] font-semibold tabular-nums" style="background-color: var(--surface); color: var(--text);" />
+              <span class="w-4 text-[13px] font-medium" style="color: var(--text-muted);">h</span>
+            </span>
+          `;
+
+          const input = label.querySelector('input');
+          input.addEventListener('input', (e) => {
+            const raw = e.target.value;
+            goal.hours = raw === '' ? 0 : Math.max(0, Math.min(999, parseInt(raw, 10) || 0));
+            state.dirtyGoals = true;
+            updateGoalsTotal();
+          });
+
+          grid.appendChild(label);
+        });
+
+        updateGoalsTotal();
+      }
+
+      document.getElementById('goals-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.dirtyGoals = false;
+        updateGoalsTotal();
+        showToast('Metas de horas salvas');
+      });
+
+      // 7. Copy Matrícula
+      document.getElementById('copy-matricula-btn').addEventListener('click', () => {
+        const val = document.getElementById('matricula-val').textContent.trim();
+        if (navigator.clipboard) navigator.clipboard.writeText(val).catch(() => {});
+        showToast('Matrícula copiada');
+      });
+
+      // 8. Sync Trigger
+      function triggerSync() {
+        const iconTop = document.getElementById('sync-icon-top');
+        const iconCard = document.getElementById('sync-icon-card');
+        [iconTop, iconCard].forEach((el) => el && el.classList.add('animate-spin'));
+        showToast('Sincronizando com GURI e Moodle...');
+        setTimeout(() => {
+          [iconTop, iconCard].forEach((el) => el && el.classList.remove('animate-spin'));
+          document.getElementById('last-sync-val').textContent = '27/11 às 16:58';
+          document.getElementById('next-sync-val').textContent = '27/11 às 17:28';
+          document.getElementById('sidebar-updated').textContent = 'Atualizado agora';
+          showToast('Tudo sincronizado');
+        }, 700);
+      }
+      document.getElementById('sync-btn').addEventListener('click', triggerSync);
+      document.getElementById('sync-now-btn').addEventListener('click', triggerSync);
+
+      // 9. Logout AlertDialog
+      const modal = document.getElementById('logout-modal');
+      function openModal() {
+        modal.classList.add('open');
+        document.getElementById('cancel-logout-btn').focus();
+      }
+      function closeModal() {
+        modal.classList.remove('open');
+      }
+      document.getElementById('open-logout-btn').addEventListener('click', openModal);
+      document.getElementById('cancel-logout-btn').addEventListener('click', closeModal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+      });
+      document.getElementById('confirm-logout-btn').addEventListener('click', () => {
+        closeModal();
+        showToast('Sessão encerrada e dados locais apagados');
+      });
+
+      // 10. Topbar Bell & Mobile Toast
+      document.getElementById('notif-bell-btn').addEventListener('click', () => showToast('Navegando para Notificações'));
+      document.querySelectorAll('[data-mobile-toast]').forEach((btn) => {
+        btn.addEventListener('click', () => showToast(`Navegando para ${btn.getAttribute('data-mobile-toast')}`));
+      });
+
+      // Init
+      applyThemeClass('dark');
+      renderSidebar();
+      renderBindings();
+      renderGoals();
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>

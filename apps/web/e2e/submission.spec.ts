@@ -96,9 +96,16 @@ describe('entrega (F4.4)', () => {
     await axe();
     await shot('entrega-3-enviar');
 
+    const writesBefore = await writes();
     await click('[data-submission-to-grading]');
     await wait('[data-submission-grade]');
     expect(await step()).toBe('avaliacao');
+    // F4.6: a declaração vem do formulário de confirmação do mock, lida só com GETs.
+    await wait('[data-submission-statement-text]');
+    expect(await text('[data-submission-statement-text]')).toBe(
+      'Este trabalho é de minha autoria, exceto onde reconheci o uso do trabalho de outras pessoas.',
+    );
+    expect(await writes()).toBe(writesBefore);
     expect(await text('[data-submission-irreversible]')).toBe('Depois de enviado para avaliação, você não poderá alterar o envio.');
     expect(await disabled('[data-submission-grade]')).toBe(true);
     await axe();
@@ -110,6 +117,25 @@ describe('entrega (F4.4)', () => {
     await wait('[data-submission-result]');
     expect(await text('[data-submission-result-status]')).toBe('Enviado para avaliação');
     await shot('entrega-4-avaliacao-resultado');
+  });
+
+  it('passo 4: leitura da declaração falhou, mostra o erro e o botão fica desabilitado (F4.6)', async () => {
+    await mockScenario('submission');
+    await openDialog();
+    await choose('trabalho.pdf');
+    await click('[data-submission-next]');
+    await wait('[data-submission-send]');
+    await click('[data-submission-send]');
+    await wait('[data-submission-to-grading]');
+    // Fora dos cenários submission*, a página de status perde o botão action=submit: a leitura dá 409.
+    await mockScenario('default');
+    const writesBefore = await writes();
+    await click('[data-submission-to-grading]');
+    await wait('[data-submission-grading="error"]');
+    expect(await text('[data-submission-error]')).toContain('Não consegui ler a declaração no Moodle.');
+    expect(await disabled('[data-submission-grade]')).toBe(true);
+    expect(await count('[data-submission-statement]')).toBe(0);
+    expect(await writes()).toBe(writesBefore);
   });
 
   it('tipo recusado com a mensagem exata, sem nenhuma escrita', async () => {
@@ -211,7 +237,13 @@ describe('variantes do spike (F4.5)', () => {
     await click('[data-submission-send]');
     await wait('[data-submission-result]');
     expect(await text('[data-submission-result-files]')).toBe('a.pdf, b.pdf');
-    await click('[data-submission-close]');
+    // F4.6: sem declaração no formulário de confirmação, o passo 4 não tem checkbox.
+    await click('[data-submission-to-grading]');
+    await wait('[data-submission-grade]');
+    await wait('[data-submission-grading="ready"]');
+    expect(await count('[data-submission-statement]')).toBe(0);
+    expect(await disabled('[data-submission-grade]')).toBe(false);
+    await click('[data-submission-close-grading]');
 
     await click(`[data-submission-open="${CMID}"]`);
     await wait('[data-submission-dialog]');

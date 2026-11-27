@@ -1,5 +1,5 @@
 // Entrega de trabalho (design.md §12): leitura do formulário, envio do arquivo e envio para avaliação.
-import type { SubmissionFormResponse } from '../api-types';
+import type { SubmissionFormResponse, SubmitForGradingFormResponse } from '../api-types';
 import { SessionExpired, SubmissionError, type SubmissionStep } from '../errors';
 import { HttpTransportError, type HttpResponse } from '../http/types';
 import type { MoodleClient } from './client';
@@ -183,7 +183,21 @@ async function runSubmitFile(
   return view;
 }
 
-/** `MoodleClient.submitForGrading`: o passo 6 de §12. Devolve o status relido. */
+/**
+ * `MoodleClient.getSubmitForGradingForm`: o passo 6 de §12, só leitura. Confere o botão
+ * `action=submit` na página de status e lê a declaração do formulário de confirmação.
+ */
+export async function getSubmitForGradingForm(moodle: MoodleClient, cmid: number): Promise<SubmitForGradingFormResponse> {
+  try {
+    if (!hasSubmitAction(await readPage(moodle, statusPath(cmid)))) throw new SubmissionError('submit_unavailable', 'submit');
+    const confirm = parseConfirmForm(await readPage(moodle, `/mod/assign/view.php?id=${cmid}&action=submit`));
+    return { requiresStatement: confirm.requiresStatement, statementText: confirm.statementText };
+  } catch (err) {
+    throw atStep(err, 'submit');
+  }
+}
+
+/** `MoodleClient.submitForGrading`: o passo 7 de §12. Devolve o status relido. */
 export async function submitForGrading(moodle: MoodleClient, cmid: number, opts: { acceptStatement: boolean }): Promise<AssignView> {
   try {
     return await runSubmitForGrading(moodle, cmid, opts);

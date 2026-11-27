@@ -206,6 +206,29 @@ describe('maxfiles > 1 (F4.5, variante submission-multi)', () => {
   });
 });
 
+describe('GET /api/assignments/:cmid/submit-for-grading-form (F4.6)', () => {
+  it('devolve requiresStatement e o statementText do mock, com zero escrita ao mock', async () => {
+    expect((await submit(CMID, { confirm: 'true' }, { name: 'trabalho.pdf', size: 1000 })).status).toBe(200);
+    const before = writes();
+    const res = await req(`/api/assignments/${CMID}/submit-for-grading-form`, { headers: API });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      requiresStatement: true,
+      statementText: 'Este trabalho é de minha autoria, exceto onde reconheci o uso do trabalho de outras pessoas.',
+    });
+    expect(writes()).toBe(before);
+  });
+  it('sem o botão de envio para avaliação: 409 e zero escrita', async () => {
+    const res = await req(`/api/assignments/${CMID}/submit-for-grading-form`, { headers: API });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'submit_unavailable', step: 'submit' });
+    expect(writes()).toBe(0);
+  });
+  it('cmid inválido: 404', async () => {
+    expect((await req('/api/assignments/0/submit-for-grading-form', { headers: API })).status).toBe(404);
+  });
+});
+
 describe('POST /api/assignments/:cmid/submit-for-grading', () => {
   it('sem confirm:true: 400 e zero escrita', async () => {
     for (const body of [{ confirm: false, acceptStatement: true }, { confirm: 'true', acceptStatement: true }]) {

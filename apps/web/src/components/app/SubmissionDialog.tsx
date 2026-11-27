@@ -5,7 +5,8 @@ import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
-import { ApiError, getSubmissionForm, submitAssignment, submitForGrading } from '@/lib/api';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError, getSubmissionForm, getSubmitForGradingForm, submitAssignment, submitForGrading } from '@/lib/api';
 import { acceptedLabel, choiceError, errorMessage, formatBytes, replaceWarning, uploadLimit } from '@/lib/submission';
 import { safeHttpUrl } from '@/lib/url';
 
@@ -68,7 +69,7 @@ function Notice({ children, attr }: { children: string; attr: string }) {
   );
 }
 
-function Statement({ id, text, fallback, checked, onChange }: { id: string; text: string | null; fallback: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Statement({ id, text, fallback, checked, onChange }: { id: string; text: string | null; fallback?: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex items-start gap-3 rounded-lg border border-border bg-surface-2 p-3">
       <input
@@ -121,6 +122,18 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
   const [status, setStatus] = useState<AssignmentStatus | null>(null);
   const [needsGrading, setNeedsGrading] = useState(false);
   const [gradingAccepted, setGradingAccepted] = useState(false);
+  // Passo 6 de §12 (só GETs): a declaração do formulário de confirmação, lida ao abrir o passo 4.
+  const gradingQuery = useQuery({
+    queryKey: ['submit-for-grading-form', target.cmid],
+    queryFn: () => getSubmitForGradingForm(target.cmid),
+    enabled: step === 'avaliacao',
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+  const grading = gradingQuery.data;
+  // Declaração exigida sem texto legível: não há o que mostrar, então o passo fica bloqueado.
+  const gradingUnreadable = grading?.requiresStatement === true && grading.statementText === null;
   const [graded, setGraded] = useState<AssignmentStatus | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -170,7 +183,7 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
     setBusy(true);
     setError(null);
     try {
-      const res = await submitForGrading(target.cmid, gradingAccepted);
+      const res = await submitForGrading(target.cmid, grading?.requiresStatement === true && gradingAccepted);
       setGraded(res.status);
       refreshData();
     } catch (err) {
@@ -308,19 +321,35 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
       </>
     );
   } else if (step === 'avaliacao') {
+    const gradingState = graded ? 'done' : gradingQuery.isPending ? 'loading' : gradingQuery.isError || gradingUnreadable ? 'error' : 'ready';
     body = (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3" data-submission-grading={gradingState}>
         {graded ? (
           <StatusResult status={graded} />
         ) : (
           <>
-            <Statement
-              id={`${ids}-grade`}
-              text={form.statementText}
-              fallback="Quero enviar este trabalho para avaliação."
-              checked={gradingAccepted}
-              onChange={setGradingAccepted}
-            />
+            {gradingQuery.isPending ? (
+              <div data-submission-grading-loading className="flex flex-col gap-2" aria-label="Lendo a declaração no Moodle">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-3/4" />
+              </div>
+            ) : gradingQuery.isError ? (
+              <ErrorBox
+                message={
+                  gradingQuery.error instanceof ApiError
+                    ? `Não consegui ler a declaração no Moodle. ${errorMessage(gradingQuery.error.code, gradingQuery.error.step)}`
+                    : 'Não consegui ler a declaração no Moodle.'
+                }
+              />
+            ) : grading ? (
+              <div>
+                {gradingUnreadable ? (
+                  <ErrorBox message="O Moodle exige uma declaração, mas não consegui ler o texto dela. Envie pela página da tarefa." />
+                ) : grading.requiresStatement ? (
+                  <Statement id={`${ids}-grade`} text={grading.statementText} checked={gradingAccepted} onChange={setGradingAccepted} />
+                ) : null}
+              </div>
+            ) : null}
             <Notice attr="data-submission-irreversible">Depois de enviado para avaliação, você não poderá alterar o envio.</Notice>
           </>
         )}
@@ -333,10 +362,14 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
       </Button>
     ) : (
       <>
-        <Button variant="outline" disabled={busy} onClick={close}>
+        <Button variant="outline" data-submission-close-grading disabled={busy} onClick={close}>
           Agora não
         </Button>
-        <Button data-submission-grade disabled={!gradingAccepted || busy} onClick={() => void sendForGrading()}>
+        <Button
+          data-submission-grade
+          disabled={busy || !grading || gradingUnreadable || (grading.requiresStatement && !gradingAccepted)}
+          onClick={() => void sendForGrading()}
+        >
           Enviar para avaliação
         </Button>
       </>

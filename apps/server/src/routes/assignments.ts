@@ -7,6 +7,7 @@ import {
   type AssignView,
   type SubmissionFormResponse,
   type SubmissionResult,
+  type SubmitForGradingFormResponse,
 } from '@faculdoug/core';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -98,6 +99,17 @@ export function assignmentsRoutes(ctx: AppContext) {
         }
       },
     )
+    // Passo 6 de §12: só GETs (página de status e formulário de confirmação).
+    .get('/api/assignments/:cmid/submit-for-grading-form', async (c) => {
+      const cmid = parseCmid(c.req.param('cmid'));
+      if (cmid === null) return c.json({ error: 'not_found' }, 404);
+      try {
+        if (!(await ensureMoodle(ctx))) return c.json({ error: 'not_authenticated' }, 401);
+        return c.json<SubmitForGradingFormResponse>(await ctx.moodle.getSubmitForGradingForm(cmid));
+      } catch (err) {
+        return failure(c, err, 'submit');
+      }
+    })
     .post('/api/assignments/:cmid/submit-for-grading', async (c) => {
       const cmid = parseCmid(c.req.param('cmid'));
       if (cmid === null) return c.json({ error: 'not_found' }, 404);

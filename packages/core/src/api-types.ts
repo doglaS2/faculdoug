@@ -230,6 +230,12 @@ export interface SubmissionFormResponse {
   statementOnSave: boolean;
 }
 
+/** `GET /api/assignments/:cmid/submit-for-grading-form` (design.md §12, passo 6). */
+export interface SubmitForGradingFormResponse {
+  requiresStatement: boolean;
+  statementText: string | null;
+}
+
 /** Resposta de `POST /api/assignments/:cmid/submission` e de `.../submit-for-grading`. */
 export interface SubmissionResult {
   status: AssignmentStatus;

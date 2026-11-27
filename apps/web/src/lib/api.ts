@@ -15,6 +15,7 @@ import type {
   Settings,
   SubmissionFormResponse,
   SubmissionResult,
+  SubmitForGradingFormResponse,
   SyncStatus,
 } from '@faculdoug/core';
 
@@ -133,6 +134,9 @@ export function submitAssignment(
     xhr.send(fd);
   });
 }
+
+export const getSubmitForGradingForm = (cmid: number) =>
+  request<SubmitForGradingFormResponse>('GET', `/api/assignments/${cmid}/submit-for-grading-form`);
 
 export const submitForGrading = (cmid: number, acceptStatement: boolean) =>
   request<SubmissionResult>('POST', `/api/assignments/${cmid}/submit-for-grading`, { confirm: true, acceptStatement });

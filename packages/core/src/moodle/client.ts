@@ -2,8 +2,8 @@ import { AuthError, MoodleAjaxError, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { withThrottle } from '../http/throttle';
 import type { HttpClient, HttpResponse } from '../http/types';
-import type { SubmissionFormResponse } from '../api-types';
-import { getSubmissionForm, submitFile, submitForGrading, type SubmissionFile, type SubmitFileOptions } from './submission';
+import type { SubmissionFormResponse, SubmitForGradingFormResponse } from '../api-types';
+import { getSubmissionForm, getSubmitForGradingForm, submitFile, submitForGrading, type SubmissionFile, type SubmitFileOptions } from './submission';
 import type { AssignView, MoodleSession } from './types';
 
 export const MOODLE_DEFAULT_BASE_URL = 'https://moodle.unipampa.edu.br/moodle';
@@ -116,7 +116,12 @@ export class MoodleClient {
     return submitFile(this, cmid, file, opts);
   }
 
-  /** Passo 6 de §12: envio para avaliação. */
+  /** Passo 6 de §12: declaração do formulário de confirmação, só leitura. */
+  getSubmitForGradingForm(cmid: number): Promise<SubmitForGradingFormResponse> {
+    return getSubmitForGradingForm(this, cmid);
+  }
+
+  /** Passo 7 de §12: envio para avaliação. */
   submitForGrading(cmid: number, opts: { acceptStatement: boolean }): Promise<AssignView> {
     return submitForGrading(this, cmid, opts);
   }

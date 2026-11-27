@@ -215,6 +215,36 @@ describe('cenário submission (F4.2)', () => {
   });
 });
 
+describe('leitura da declaração do envio para avaliação (F4.6, passo 6 de §12)', () => {
+  it('com rascunho: requiresStatement e o texto do rótulo do mock, só com GETs', async () => {
+    await scenario('submission');
+    const m = await logged();
+    await m.submitFile(CMID, pdf('trabalho.pdf'), { author: 'Aluno' });
+    const before = mock.state.counters.writes;
+    expect(await m.getSubmitForGradingForm(CMID)).toEqual({
+      requiresStatement: true,
+      statementText: 'Este trabalho é de minha autoria, exceto onde reconheci o uso do trabalho de outras pessoas.',
+    });
+    expect(mock.state.counters.writes).toBe(before);
+    expect(mock.state.counters.confirmSubmits).toBe(0);
+  });
+
+  it('sem declaração no formulário de confirmação (variante multi): requiresStatement false e texto nulo', async () => {
+    await scenario('submission-multi');
+    const m = await logged();
+    await m.submitFile(CMID, pdf('b.pdf'), { author: 'Aluno' });
+    expect(await m.getSubmitForGradingForm(CMID)).toEqual({ requiresStatement: false, statementText: null });
+  });
+
+  it('sem o botão action=submit na página de status: submit_unavailable, sem GET de action=submit e sem escrita', async () => {
+    await scenario('submission');
+    const m = await logged();
+    const err = await m.getSubmitForGradingForm(CMID).catch((e: unknown) => e);
+    expect((err as SubmissionError).code).toBe('submit_unavailable');
+    expect(writes()).toEqual(NO_WRITES);
+  });
+});
+
 describe('variante submission-not-persisted (F4.2)', () => {
   it('salva sem registrar o arquivo: not_persisted', async () => {
     await scenario('submission-not-persisted');
@@ -320,7 +350,7 @@ describe('falha de transporte no meio do fluxo (§16: erro com o passo)', () => 
     expect(uploadPosts).toBe(1);
   });
 
-  it('página de status sem estrutura no passo 6 vira step_failed no passo submit', async () => {
+  it('página de confirmação sem estrutura no passo 7 vira step_failed no passo submit', async () => {
     await scenario('submission');
     const real = createFetchHttpClient({ userAgent: 'test' });
     const http = {

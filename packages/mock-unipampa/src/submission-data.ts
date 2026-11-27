@@ -21,17 +21,29 @@ export interface SubmissionConfig {
   drafts: boolean;
   /** Declaração na página de confirmação (com rascunhos) ou no formulário de edição (sem). */
   statement: boolean;
+  /** `false`: o checkbox da declaração sai sem texto (label e span vazios). */
+  statementText: boolean;
   persist: boolean;
 }
 
 export function submissionConfig(state: MockState): SubmissionConfig | null {
   if (!isSubmissionScenario(state.scenario)) return null;
-  const base: SubmissionConfig = { maxFiles: 1, maxBytes: 10485760, acceptedTypes: ['.pdf'], drafts: true, statement: true, persist: true };
+  const base: SubmissionConfig = {
+    maxFiles: 1,
+    maxBytes: 10485760,
+    acceptedTypes: ['.pdf'],
+    drafts: true,
+    statement: true,
+    statementText: true,
+    persist: true,
+  };
   switch (state.scenario) {
     case 'submission-not-persisted':
       return { ...base, persist: false };
     case 'submission-no-drafts':
       return { ...base, drafts: false };
+    case 'submission-no-drafts-no-text':
+      return { ...base, drafts: false, statementText: false };
     case 'submission-multi':
       return { ...base, maxFiles: 20, acceptedTypes: [], statement: false };
     default:
@@ -40,6 +52,17 @@ export function submissionConfig(state: MockState): SubmissionConfig | null {
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/**
+ * Checkbox da declaração como o Moodle 4.1–5.0 renderiza (lib/form/templates/element-checkbox.mustache):
+ * o label sai vazio e o texto fica em `<span id="<id>_description">`.
+ */
+const statementCheckbox = (text: string) => `<div class="form-check d-flex">
+  <input type="checkbox" name="submissionstatement" class="form-check-input" value="1" id="id_submissionstatement" aria-describedby="id_submissionstatement_description" />
+  <label for="id_submissionstatement" class="d-inline word-break">
+  </label>
+  <span id="id_submissionstatement_description" class="ms-1">${esc(text)}</span>
+</div>`;
+
 const hidden = (name: string, value: string | number) => `<input name="${name}" type="hidden" value="${esc(String(value))}" />`;
 
 export function savedFiles(state: MockState, cmid: number, fixture: string[]): string[] {
@@ -95,11 +118,7 @@ export function editSubmissionHtml(state: MockState, wwwroot: string, sesskey: s
       },
     },
   };
-  const statement =
-    !cfg.drafts && cfg.statement
-      ? `<div class="form-check"><input type="checkbox" class="form-check-input" name="submissionstatement" id="id_submissionstatement" value="1" />
-  <label for="id_submissionstatement" class="form-check-label">${esc(STATEMENT_TEXT)}</label></div>`
-      : '';
+  const statement = !cfg.drafts && cfg.statement ? statementCheckbox(cfg.statementText ? STATEMENT_TEXT : '') : '';
   return `${head}
 <form autocomplete="off" action="${wwwroot}/mod/assign/view.php" method="post" accept-charset="utf-8" id="mform1" class="mform">
   ${common}
@@ -121,10 +140,7 @@ M.form_filemanager.init(Y, ${JSON.stringify(options).replace(/\//g, '\\/')});
 /** Página `view.php?id=<cmid>&action=submit`: formulário de confirmação do envio para avaliação. */
 export function confirmSubmitHtml(state: MockState, wwwroot: string, sesskey: string, cmid: number): string {
   const cfg = submissionConfig(state);
-  const statement = cfg?.statement
-    ? `<div class="form-check"><input type="checkbox" class="form-check-input" name="submissionstatement" id="id_submissionstatement" value="1" />
-  <label for="id_submissionstatement" class="form-check-label">${esc(STATEMENT_TEXT)}</label></div>`
-    : '';
+  const statement = cfg?.statement ? statementCheckbox(cfg.statementText ? STATEMENT_TEXT : '') : '';
   return `<!DOCTYPE html><html><head><title>Enviar tarefa</title></head><body><div id="page-content">
 <h3>Confirmar envio</h3><p>Tem certeza de que quer enviar seu trabalho para avaliação? Você não poderá mais fazer alterações.</p>
 <form autocomplete="off" action="${wwwroot}/mod/assign/view.php" method="post" accept-charset="utf-8" id="mform2" class="mform">
@@ -155,10 +171,8 @@ export function submissionStatusOverride(state: MockState, cmid: number): string
   return null;
 }
 
-const extOf = (name: string) => {
-  const i = name.lastIndexOf('.');
-  return i > 0 ? name.slice(i).toLowerCase() : '';
-};
+/** Tipo aceito: o nome termina com a extensão, sem diferenciar maiúsculas (filetypes_util.php). */
+const matchesType = (name: string, types: string[]) => types.some((t) => name.toLowerCase().endsWith(t.toLowerCase()));
 
 /** `repository_ajax.php?action=upload`. Devolve o JSON da resposta. */
 export function handleUpload(state: MockState, form: Record<string, string | File>, sesskey: string, wwwroot: string): unknown {
@@ -169,7 +183,7 @@ export function handleUpload(state: MockState, form: Record<string, string | Fil
   if (!cfg || form.sesskey !== sesskey || !draft || form.client_id !== draft.clientId) return { error: 'Sessão ou rascunho inválido.' };
   if (form.repo_id !== String(UPLOAD_REPO_ID) || typeof file === 'string' || file === undefined) return { error: 'Repositório inválido.' };
   const title = typeof form.title === 'string' && form.title !== '' ? form.title : file.name;
-  if (cfg.acceptedTypes.length > 0 && !cfg.acceptedTypes.includes(extOf(title))) return { error: 'O tipo de arquivo não é aceito.' };
+  if (cfg.acceptedTypes.length > 0 && !matchesType(title, cfg.acceptedTypes)) return { error: 'O tipo de arquivo não é aceito.' };
   if (file.size > cfg.maxBytes) return { error: 'O arquivo é maior que o tamanho máximo.' };
   if (draft.files.includes(title)) {
     return { event: 'fileexists', existingfile: { filename: title, filepath: '/' }, newfile: { filename: `${title} (1)`, filepath: '/' } };

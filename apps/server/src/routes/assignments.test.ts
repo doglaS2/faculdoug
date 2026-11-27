@@ -25,7 +25,10 @@ let app: ReturnType<typeof createApp>;
 const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
 const scenario = (name: string) =>
   fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name }), headers: { 'content-type': 'application/json' } });
-const writes = () => mock.state.counters.writes;
+// O contador do mock conta todo POST em /moodle/* fora o login, inclusive o AJAX da sincronização
+// do login. Cada teste mede a partir da linha de base gravada depois dela.
+let writesBase = 0;
+const writes = () => mock.state.counters.writes - writesBase;
 
 function multipart(fields: Record<string, string>, file?: { name: string; size: number; type?: string }) {
   const fd = new FormData();
@@ -73,6 +76,7 @@ beforeEach(async () => {
   expect(login.status).toBe(200);
   await ctx.scheduler.idle();
   await scenario('submission');
+  writesBase = mock.state.counters.writes;
 });
 afterEach(async () => {
   await ctx.scheduler.stop();

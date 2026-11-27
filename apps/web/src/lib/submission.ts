@@ -5,10 +5,8 @@ import type { SubmissionFormResponse } from '@faculdoug/core';
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const uploadLimit = (maxBytes: number) => (maxBytes > 0 ? Math.min(maxBytes, MAX_UPLOAD_BYTES) : MAX_UPLOAD_BYTES);
 
-const extOf = (name: string) => {
-  const i = name.lastIndexOf('.');
-  return i > 0 ? name.slice(i).toLowerCase() : '';
-};
+/** Tipo aceito: o nome termina com a extensão, sem diferenciar maiúsculas (filetypes_util.php). */
+const matchesType = (name: string, types: string[]) => types.some((t) => name.toLowerCase().endsWith(t.toLowerCase()));
 
 const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','));
 
@@ -22,7 +20,7 @@ export const acceptedLabel = (types: string[]) => (types.length === 0 ? 'Qualque
 
 /** Bloqueio no passo Escolher, ou `null` quando o arquivo pode seguir para a revisão. */
 export function choiceError(form: SubmissionFormResponse, file: { name: string; size: number }): string | null {
-  if (form.acceptedTypes.length > 0 && !form.acceptedTypes.includes(extOf(file.name))) return 'Tipo de arquivo não aceito nesta tarefa.';
+  if (form.acceptedTypes.length > 0 && !matchesType(file.name, form.acceptedTypes)) return 'Tipo de arquivo não aceito nesta tarefa.';
   const limit = uploadLimit(form.maxBytes);
   if (file.size > limit) return `O arquivo passa do tamanho máximo de ${formatBytes(limit)}.`;
   if (form.maxFiles > 1 && form.existingFiles.length >= form.maxFiles && !form.existingFiles.includes(file.name)) {

@@ -68,6 +68,7 @@ async function submitViaApi(name: string) {
 describe('entrega (F4.4)', () => {
   it('fluxo completo: escolher, revisar, enviar, status relido, e o passo 4 exige o checkbox', async () => {
     await mockScenario('submission');
+    const writesAtStart = await writes();
     await openDialog();
     await wait('[data-submission-types]');
     expect(await step()).toBe('escolher');
@@ -83,7 +84,7 @@ describe('entrega (F4.4)', () => {
     expect(await step()).toBe('revisar');
     expect(await text('[data-submission-review-file]')).toBe('trabalho.pdf · 200 KB');
     expect(await count('[data-submission-replace]')).toBe(0);
-    expect(await writes()).toBe(0);
+    expect(await writes()).toBe(writesAtStart);
     await axe();
     await shot('entrega-2-revisar');
 
@@ -140,11 +141,12 @@ describe('entrega (F4.4)', () => {
 
   it('tipo recusado com a mensagem exata, sem nenhuma escrita', async () => {
     await mockScenario('submission');
+    const writesBefore = await writes();
     await openDialog();
     await choose('trabalho.zip');
     expect(await text('[data-submission-error]')).toBe('Tipo de arquivo não aceito nesta tarefa.');
     expect(await disabled('[data-submission-next]')).toBe(true);
-    expect(await writes()).toBe(0);
+    expect(await writes()).toBe(writesBefore);
     await shot('entrega-1-tipo-recusado');
   });
 
@@ -222,6 +224,22 @@ describe('variantes do spike (F4.5)', () => {
     expect(await text('[data-submission-result-status]')).toBe('Enviado para avaliação');
     expect(await count('[data-submission-to-grading]')).toBe(0);
     await shot('entrega-3-enviar-declaracao');
+  });
+
+  it('no-drafts com a declaração sem texto: o Revisar mostra o erro e "Enviar" fica desabilitado', async () => {
+    await mockScenario('submission-no-drafts-no-text');
+    const writesBefore = await writes();
+    await openDialog();
+    await choose('trabalho.pdf');
+    await click('[data-submission-next]');
+    await wait('[data-submission-error]');
+    expect(await text('[data-submission-error]')).toBe(
+      'O Moodle exige uma declaração, mas não consegui ler o texto dela. Envie pela página da tarefa.',
+    );
+    expect(await count('[data-submission-statement]')).toBe(0);
+    expect(await disabled('[data-submission-send]')).toBe(true);
+    expect(await writes()).toBe(writesBefore);
+    await shot('entrega-2-revisar-declaracao-ilegivel');
   });
 
   it('multi: qualquer tipo, aviso de adição para nome novo e de substituição para o mesmo nome', async () => {

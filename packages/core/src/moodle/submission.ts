@@ -26,17 +26,15 @@ export interface SubmitFileOptions {
 const editPath = (cmid: number) => `/mod/assign/view.php?id=${cmid}&action=editsubmission`;
 const statusPath = (cmid: number) => `/mod/assign/view.php?id=${cmid}`;
 
-const extOf = (name: string) => {
-  const i = name.lastIndexOf('.');
-  return i > 0 ? name.slice(i).toLowerCase() : '';
-};
+/** Tipo aceito: o nome termina com a extensão, sem diferenciar maiúsculas (filetypes_util.php). */
+const matchesType = (name: string, types: string[]) => types.some((t) => name.toLowerCase().endsWith(t.toLowerCase()));
 
 export const isSupported = (f: SubmissionFormData) =>
   f.hasFilemanager && !f.onlineText && f.uploadRepoId !== null && f.itemId !== null && f.clientId !== null;
 
 /** Tipo e tamanho do arquivo contra o formulário (§12, passo 1). */
 export function fileProblem(f: SubmissionFormData, file: { name: string; size: number }): 'invalid_file' | 'too_many_files' | null {
-  if (f.acceptedTypes.length > 0 && !f.acceptedTypes.includes(extOf(file.name))) return 'invalid_file';
+  if (f.acceptedTypes.length > 0 && !matchesType(file.name, f.acceptedTypes)) return 'invalid_file';
   if (f.maxBytes > 0 && file.size > f.maxBytes) return 'invalid_file';
   if (f.maxFiles > 1 && f.existingFiles.length >= f.maxFiles && !f.existingFiles.includes(file.name)) return 'too_many_files';
   return null;

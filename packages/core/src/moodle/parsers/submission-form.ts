@@ -59,14 +59,20 @@ function hiddenFields($: CheerioAPI, form: Sel): Record<string, string> {
   return out;
 }
 
-/** Texto do rótulo do checkbox `submissionstatement`, ou `null` quando ele não existe. */
+/**
+ * Texto da declaração do checkbox `submissionstatement`. No Moodle 4.1–5.0
+ * (lib/form/templates/element-checkbox.mustache) o label sai vazio e o texto fica em
+ * `<span id="<id>_description">`; o label só é usado quando tem texto.
+ */
 function statement($: CheerioAPI, form: Sel): { present: boolean; text: string | null } {
   const box = form.find('input[type=checkbox][name=submissionstatement]').first();
   if (box.length === 0) return { present: false, text: null };
   const id = box.attr('id');
-  const label = id ? form.find(`label[for="${id}"]`).first() : box.closest('label');
-  const text = collapse((label.length > 0 ? label : box.closest('label')).text());
-  return { present: true, text: text === '' ? null : text };
+  const description = id ? collapse(form.find(`[id="${id}_description"]`).first().text()) : '';
+  if (description !== '') return { present: true, text: description };
+  const forLabel = id ? form.find(`label[for="${id}"]`).first() : form.find('label').slice(0, 0);
+  const label = collapse((forLabel.length > 0 ? forLabel : box.closest('label')).text());
+  return { present: true, text: label === '' ? null : label };
 }
 
 /** Extrai o objeto JSON que começa em `start` (um `{`), respeitando strings. */

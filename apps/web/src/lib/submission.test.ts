@@ -20,6 +20,10 @@ describe('choiceError (passo Escolher)', () => {
     expect(choiceError(form(), { name: 'trabalho.zip', size: 10 })).toBe('Tipo de arquivo não aceito nesta tarefa.');
     expect(choiceError(form(), { name: 'TRABALHO.PDF', size: 10 })).toBeNull();
   });
+  it('tipo com dois sufixos casa pelo fim do nome', () => {
+    expect(choiceError(form({ acceptedTypes: ['.tar.gz'] }), { name: 'Codigo.TAR.GZ', size: 10 })).toBeNull();
+    expect(choiceError(form({ acceptedTypes: ['.tar.gz'] }), { name: 'codigo.gz', size: 10 })).toBe('Tipo de arquivo não aceito nesta tarefa.');
+  });
   it('lista vazia aceita qualquer tipo', () => {
     expect(choiceError(form({ acceptedTypes: [] }), { name: 'codigo.zip', size: 10 })).toBeNull();
   });

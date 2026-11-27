@@ -59,17 +59,31 @@ describe('parseSubmissionForm', () => {
     expect(parseSubmissionForm(formHtml({ ...options, accepted_types: ['*', '.pdf'] })).acceptedTypes).toEqual([]);
   });
 
-  it('declaração no formulário de edição: statementOnSave e o texto do rótulo', () => {
-    const f = parseSubmissionForm(
-      formHtml(
-        options,
-        `<div class="form-check"><input type="checkbox" name="submissionstatement" id="id_submissionstatement" value="1">
-         <label for="id_submissionstatement">  Este trabalho é   de minha autoria. </label></div>`,
-      ),
-    );
+  // Marcação real (lib/form/templates/element-checkbox.mustache, Moodle 4.1 a 5.0): o label sai vazio
+  // e o texto fica em <span id="<id>_description">.
+  const realCheckbox = (text: string) => `<div class="form-check d-flex">
+    <input type="checkbox" name="submissionstatement" class="form-check-input" value="1" id="id_submissionstatement" aria-describedby="id_submissionstatement_description">
+    <label for="id_submissionstatement" class="d-inline word-break">
+    </label>
+    <span id="id_submissionstatement_description" class="ms-1">${text}</span>
+  </div>`;
+
+  it('declaração no formulário de edição: statementOnSave e o texto do span <id>_description (label vazio)', () => {
+    const f = parseSubmissionForm(formHtml(options, realCheckbox('  Este trabalho é   de minha autoria. ')));
     expect(f.statementOnSave).toBe(true);
     expect(f.statementText).toBe('Este trabalho é de minha autoria.');
     expect(f.hidden.submissionstatement).toBeUndefined();
+  });
+
+  it('sem o span de descrição, usa o label só se ele tiver texto', () => {
+    const withLabel = `<input type="checkbox" name="submissionstatement" id="id_submissionstatement" value="1">
+      <label for="id_submissionstatement">Declaro no rótulo.</label>`;
+    expect(parseSubmissionForm(formHtml(options, withLabel)).statementText).toBe('Declaro no rótulo.');
+    const empty = `<input type="checkbox" name="submissionstatement" id="id_submissionstatement" value="1">
+      <label for="id_submissionstatement"> </label>`;
+    const f = parseSubmissionForm(formHtml(options, empty));
+    expect(f.statementOnSave).toBe(true);
+    expect(f.statementText).toBeNull();
   });
 
   it('texto online sem filemanager', () => {
@@ -95,7 +109,8 @@ describe('hasSubmitAction / parseConfirmForm', () => {
   it('formulário de confirmação: campos ocultos, botão e declaração', () => {
     const c = parseConfirmForm(`<form action="/mod/assign/view.php" method="post">
       <input type="hidden" name="id" value="1"><input type="hidden" name="action" value="confirmsubmit"><input type="hidden" name="sesskey" value="k">
-      <input type="checkbox" name="submissionstatement" id="id_ss" value="1"><label for="id_ss">Declaro.</label>
+      <input type="checkbox" name="submissionstatement" id="id_ss" value="1" aria-describedby="id_ss_description"><label for="id_ss"></label>
+      <span id="id_ss_description">Declaro.</span>
       <input type="submit" name="submitbutton" value="Continuar"></form>`);
     expect(c.hidden).toEqual({ id: '1', action: 'confirmsubmit', sesskey: 'k' });
     expect(c.submit).toEqual(['submitbutton', 'Continuar']);
@@ -170,6 +185,13 @@ describe('cenário submission (F4.2)', () => {
     expect(view.files).toEqual(['versao2.pdf']);
     expect(writes()).toEqual({ writes: 5, uploads: 2, draftDeletes: 1, saves: 2, confirmSubmits: 0 });
     expect(mock.state.counters.lastDeleted).toBe('versao1.pdf');
+  });
+
+  it('tipo com dois sufixos (.tar.gz) casa pelo fim do nome, como o Moodle (filetypes_util.php)', async () => {
+    const { fileProblem } = await import('./submission');
+    const f = parseSubmissionForm(formHtml({ ...options, accepted_types: ['.tar.gz'], filepicker: { ...options.filepicker, accepted_types: [] } }));
+    expect(fileProblem(f, { name: 'Codigo.TAR.GZ', size: 1 })).toBeNull();
+    expect(fileProblem(f, { name: 'codigo.gz', size: 1 })).toBe('invalid_file');
   });
 
   it('.zip recusado antes de qualquer requisição de escrita', async () => {

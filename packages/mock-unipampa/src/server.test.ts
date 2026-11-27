@@ -123,6 +123,14 @@ describe('mock Moodle', () => {
     expect(res.text()).toContain('id="loginerrormessage"');
   });
 
+  it('counters.writes conta todo POST em /moodle/*, exceto o do login, mesmo em caminho desconhecido', async () => {
+    const before = mock.state.counters.writes;
+    await fetch(`${mock.url}/moodle/login/index.php`, { method: 'POST', body: new URLSearchParams({ username: 'x', password: 'y' }), redirect: 'manual' });
+    expect(mock.state.counters.writes).toBe(before);
+    await fetch(`${mock.url}/moodle/course/modedit.php`, { method: 'POST', body: 'a=1', redirect: 'manual' });
+    expect(mock.state.counters.writes).toBe(before + 1);
+  });
+
   it('login-unexpected responde 200 sem sesskey e sem loginerrormessage', async () => {
     await scenario('login-unexpected');
     const res = await moodleLogin('0000000000', 'senha-teste');

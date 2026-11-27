@@ -12,6 +12,9 @@ import { safeHttpUrl } from '@/lib/url';
 
 type Step = 'escolher' | 'revisar' | 'enviar' | 'avaliacao';
 
+/** Declaração exigida sem texto legível: o passo bloqueia em vez de inventar um rótulo. */
+const STATEMENT_UNREADABLE = 'O Moodle exige uma declaração, mas não consegui ler o texto dela. Envie pela página da tarefa.';
+
 export interface SubmissionTarget {
   cmid: number;
   taskName: string;
@@ -69,7 +72,7 @@ function Notice({ children, attr }: { children: string; attr: string }) {
   );
 }
 
-function Statement({ id, text, fallback, checked, onChange }: { id: string; text: string | null; fallback?: string; checked: boolean; onChange: (v: boolean) => void }) {
+function Statement({ id, text, checked, onChange }: { id: string; text: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex items-start gap-3 rounded-lg border border-border bg-surface-2 p-3">
       <input
@@ -81,7 +84,7 @@ function Statement({ id, text, fallback, checked, onChange }: { id: string; text
         className="mt-0.5 size-4 shrink-0 accent-brand-accent"
       />
       <label htmlFor={id} className="text-sm text-text" data-submission-statement-text>
-        {text ?? fallback}
+        {text}
       </label>
     </div>
   );
@@ -279,7 +282,11 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
         {warning ? <Notice attr="data-submission-replace">{warning}</Notice> : null}
         {form.statementOnSave ? (
           <>
-            <Statement id={`${ids}-st`} text={form.statementText} fallback="Declaro que este envio é meu." checked={accepted} onChange={setAccepted} />
+            {form.statementText === null ? (
+              <ErrorBox message={STATEMENT_UNREADABLE} />
+            ) : (
+              <Statement id={`${ids}-st`} text={form.statementText} checked={accepted} onChange={setAccepted} />
+            )}
             <Notice attr="data-submission-counts">Este envio já conta como entregue.</Notice>
           </>
         ) : null}
@@ -290,7 +297,11 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
         <Button variant="outline" onClick={() => setStep('escolher')}>
           Voltar
         </Button>
-        <Button data-submission-send disabled={form.statementOnSave && !accepted} onClick={() => void send(form)}>
+        <Button
+          data-submission-send
+          disabled={form.statementOnSave && (form.statementText === null || !accepted)}
+          onClick={() => void send(form)}
+        >
           Enviar
         </Button>
       </>
@@ -345,8 +356,8 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
             ) : grading ? (
               <div>
                 {gradingUnreadable ? (
-                  <ErrorBox message="O Moodle exige uma declaração, mas não consegui ler o texto dela. Envie pela página da tarefa." />
-                ) : grading.requiresStatement ? (
+                  <ErrorBox message={STATEMENT_UNREADABLE} />
+                ) : grading.requiresStatement && grading.statementText !== null ? (
                   <Statement id={`${ids}-grade`} text={grading.statementText} checked={gradingAccepted} onChange={setGradingAccepted} />
                 ) : null}
               </div>

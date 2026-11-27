@@ -18,6 +18,7 @@ export const SCENARIOS = [
   'submission',
   'submission-not-persisted',
   'submission-no-drafts',
+  'submission-no-drafts-no-text',
   'submission-multi',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
@@ -78,7 +79,7 @@ export interface MockState {
   counters: {
     moodleLoginPosts: number;
     guriLoginPosts: number;
-    /** Toda POST de escrita da Fase 4 (view.php, repository_ajax.php, draftfiles_ajax.php), aceita ou não. */
+    /** Todo POST em /moodle/* fora o login, aceito ou não (inclui o AJAX de leitura da sincronização). */
     writes: number;
     uploads: number;
     draftDeletes: number;

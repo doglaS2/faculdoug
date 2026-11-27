@@ -552,14 +552,14 @@
     - `apps/web/package.json` sem `gsap`, `@gsap/react`, `lenis` e `@paper-design/shaders-react`;
     - axe e screenshots nos dois temas, em 1440 e 390 px.
 
-- [ ] F5.6 Fidelidade visual aos `.html` (emenda do aprovador, design.md §13.4 "Duas fontes por tela" e itens 2, 4 e 9): o visual das cinco telas e do `AppShell` passa a ser o dos `.html` de `docs/designs/` (vidro, tintas, sombras, botões, cores de texto, espaçamentos e fundo), com o `CloudBackdrop`.
+- [ ] F5.6 Fidelidade visual aos `.html` (emenda do aprovador, design.md §13.4 "Duas fontes por tela" e itens 2, 4 e 9): a marcação e o visual das cinco telas e do `AppShell` passam a ser copiados dos `.html` de `docs/designs/` (tags, classes, estilos inline, vidro, tintas, sombras, botões, cores de texto, espaçamentos e fundo), com os dados da API e o `CloudBackdrop`; nas rotas portadas, o axe roda com `axe({ skipContrast: true })`, o que fecha o PARKED de contraste da landing.
   - Covers: `visual-system :: Design Port Fidelity`, `visual-system :: Dual Theme Tokens`
   - Touch: design.md §13.4; `docs/designs/{inicio,cadeiras,calendario,horas,anotacoes}/*.html`
   - Verify:
     - `tokens.test.ts` lê o `<style>` de cada um dos cinco `.html` e confere, nos dois temas, que as variáveis `--glass-*` e `--*-tint` globais de `tokens.css` são iguais às de `inicio.html` e que, para cada outra tela, o valor efetivo (global mais override `[data-screen]`) é igual ao do `.html` dela, para as variáveis que esse `.html` define;
     - o teste de `feDisplacementMap` da F5.1 continua verde e varre também os arquivos `.html` de `docs/designs/`;
     - E2E: o `<canvas>` do `CloudBackdrop` existe em `/app`, `/app/cadeiras`, `/app/calendario` e `/app/horas` e não existe em `/app/anotacoes`, `/app/notificacoes` e `/app/configuracoes`; com `reducedMotion()`, ele tem `data-shader-speed="0"`;
-    - relatório com, para cada uma das cinco telas, nos dois temas e em 1440 px, o par de screenshots lado a lado: o `.html` aberto pelo agent-browser em `file:///mnt/c/faculdoug/docs/designs/<tela>/<tela>.html` (precisa de rede, pelos CDNs do Tailwind, do lucide e das fontes) e a tela do app com o mock; o relatório lista também os elementos só do `.tsx` (§13.4 "Duas fontes por tela");
+    - relatório com, para cada uma das cinco telas, nos dois temas e em 1440 px, o par de screenshots lado a lado: o `.html` aberto pelo agent-browser em `file:///mnt/c/faculdoug/docs/designs/<tela>/<tela>.html` (precisa de rede, pelos CDNs do Tailwind, do lucide e das fontes) e a tela do app com o mock; o relatório lista também os elementos que o `.html` não tem e entraram por §8.4, §11 ou §12 (§13.4 "Duas fontes por tela");
     - os E2E existentes continuam verdes e `pnpm --filter web check:chunks` continua verde.
 
 ### Gate da Fase 5

@@ -133,6 +133,7 @@
       box-shadow: 0 14px 36px -8px rgba(15, 16, 28, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
       backdrop-filter: blur(16px) saturate(170%);
     }
+    html.svg-glass-ok .meta-glass-pill { backdrop-filter: url(#meta-glass-dock) saturate(1.35); }
     html.dark .meta-glass-pill {
       background: rgba(16, 16, 30, 0.22);
       box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
@@ -143,6 +144,7 @@
       box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
       backdrop-filter: blur(14px) saturate(170%);
     }
+    html.svg-glass-ok .meta-glass-control { backdrop-filter: url(#meta-glass-btn) saturate(1.3); }
     html.dark .meta-glass-control {
       background: rgba(22, 22, 40, 0.32);
       box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
@@ -198,6 +200,35 @@
   <div id="app-viewport" class="relative min-h-screen overflow-hidden" style="background-color: var(--bg);">
     <canvas id="cloud-shader-canvas" aria-hidden="true" class="cloud-mask pointer-events-none absolute inset-x-0 top-0 h-[340px] w-full"></canvas>
 
+    <!-- SVG Refractive Glass Filters -->
+    <svg aria-hidden="true" width="0" height="0" class="pointer-events-none fixed opacity-0">
+      <defs>
+        <filter id="meta-glass-dock" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+          <feImage id="meta-glass-dock-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-180" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+          <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-170" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+          <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-160" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+          <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+          <feBlend in="red" in2="green" mode="screen" result="rg" />
+          <feBlend in="rg" in2="blue" mode="screen" result="output" />
+          <feGaussianBlur in="output" stdDeviation="0.5" />
+        </filter>
+        <filter id="meta-glass-btn" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+          <feImage id="meta-glass-btn-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-120" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+          <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-112" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+          <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-104" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+          <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+          <feBlend in="red" in2="green" mode="screen" result="rg" />
+          <feBlend in="rg" in2="blue" mode="screen" result="output" />
+          <feGaussianBlur in="output" stdDeviation="0.4" />
+        </filter>
+      </defs>
+    </svg>
 
     <div class="relative z-10 flex min-h-screen">
       <!-- Borderless Glass Sidebar (248px) -->
@@ -351,6 +382,18 @@
 
   <script>
     (function () {
+      // 1. SVG Displacement Maps for Meta Liquid Glass
+      function buildGlassMap(w, h, r, bw, blur, id) {
+        const edge = Math.min(w, h) * (bw * 0.5);
+        const svg = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="rg-${id}" x1="100%" y1="0%" x2="0%" y2="0%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="red"/></linearGradient><linearGradient id="bg-${id}" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="blue"/></linearGradient></defs><rect x="0" y="0" width="${w}" height="${h}" fill="black"/><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" fill="url(#rg-${id})"/><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" fill="url(#bg-${id})" style="mix-blend-mode:difference"/><rect x="${edge}" y="${edge}" width="${w - edge * 2}" height="${h - edge * 2}" rx="${r}" fill="hsl(0 0% 50% / 0.93)" style="filter:blur(${blur}px)"/></svg>`;
+        return 'data:image/svg+xml,' + encodeURIComponent(svg);
+      }
+      const isWebkit = /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+      const isFirefox = /Firefox/.test(navigator.userAgent);
+      if (!isWebkit && !isFirefox) document.documentElement.classList.add('svg-glass-ok');
+      document.getElementById('meta-glass-dock-map').setAttribute('href', buildGlassMap(360, 64, 32, 0.07, 11, 'dock'));
+      document.getElementById('meta-glass-btn-map').setAttribute('href', buildGlassMap(80, 40, 20, 0.09, 9, 'btn'));
+
       // 2. Optimized WebGL Cloud Shader
       const cloudCanvas = document.getElementById('cloud-shader-canvas');
       let targetDark = 0.0, currentDark = 0.0, cloudPaused = false, renderCloudOnce = null;

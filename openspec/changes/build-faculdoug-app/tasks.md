@@ -522,7 +522,7 @@
 - [ ] F5.1 Tokens e base visual: `tokens.ts`/`tokens.css` com os valores de `docs/designs/inicio/tokens.css` (§13.4 item 2), fontes Fontsource de §4 e `components/app/Glass.tsx` (§13.4 item 4).
   - Covers: `visual-system :: Dual Theme Tokens`, `visual-system :: Typography And Shape`, `visual-system :: Design Port Fidelity`
   - Touch: design.md §4, §8.3, §13.4
-  - Verify: `tokens.test.ts` atualizado: cada par de §13.4 item 2 ≥ 4.5:1 nos dois temas e `tokens.css` igual a `tokens.ts`; teste que falha se algum arquivo de `apps/web/src` ou `docs/designs` contiver `feDisplacementMap` ou se algum de `apps/web/src` importar `GlassSurface`; os exports de mesh e `glassPanel` continuam até a F5.5.
+  - Verify: `tokens.test.ts` atualizado: cada par de §13.4 item 2 ≥ 4.5:1 nos dois temas e `tokens.css` igual a `tokens.ts`; teste que falha se algum arquivo de `apps/web/src` contiver `feDisplacementMap` sem o aviso de licença do React Bits (§4) no topo ou se `apps/web/src/components/app/LICENSE-react-bits.md` não existir; os exports de mesh e `glassPanel` continuam até a F5.5.
 
 - [ ] F5.2 `AppShell` com o visual do design (§13.4 item 3), mantendo todos os comportamentos de §8.4.
   - Covers: `visual-system :: Application Shell`, `visual-system :: Theme Selection Without Flash`
@@ -557,7 +557,7 @@
   - Touch: design.md §13.4; `docs/designs/{inicio,cadeiras,calendario,horas,anotacoes}/*.html`
   - Verify:
     - `tokens.test.ts` lê o `<style>` de cada um dos cinco `.html` e confere, nos dois temas, que as variáveis `--glass-*` e `--*-tint` globais de `tokens.css` são iguais às de `inicio.html` e que, para cada outra tela, o valor efetivo (global mais override `[data-screen]`) é igual ao do `.html` dela, para as variáveis que esse `.html` define;
-    - o teste de `feDisplacementMap` da F5.1 continua verde e varre também os arquivos `.html` de `docs/designs/`;
+    - o teste de licença do React Bits da F5.1 continua verde, com `LiquidGlassFilters.tsx` (§13.4 item 4);
     - E2E: o `<canvas>` do `CloudBackdrop` existe em `/app`, `/app/cadeiras`, `/app/calendario` e `/app/horas` e não existe em `/app/anotacoes`, `/app/notificacoes` e `/app/configuracoes`; com `reducedMotion()`, ele tem `data-shader-speed="0"`;
     - relatório com, para cada uma das cinco telas, nos dois temas e em 1440 px, o par de screenshots lado a lado: o `.html` aberto pelo agent-browser em `file:///mnt/c/faculdoug/docs/designs/<tela>/<tela>.html` (precisa de rede, pelos CDNs do Tailwind, do lucide e das fontes) e a tela do app com o mock; o relatório lista também os elementos que o `.html` não tem e entraram por §8.4, §11 ou §12 (§13.4 "Duas fontes por tela");
     - os E2E existentes continuam verdes e `pnpm --filter web check:chunks` continua verde.
@@ -568,7 +568,7 @@
 - [ ] F5.G2 Critérios de aceite:
   - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Calendário, Horas e Anotações nos dois temas e confirma que estão iguais aos designs dele (para as telas internas, os `.html`), agora com os dados reais.
   - AC5.2 Vídeo da rolagem completa da landing gravado com o helper `record` (agent-browser `record start`/`record stop`, WebM), em passos de 200 px do topo ao rodapé, anexado ao relatório. O teste que grava o vídeo declara `timeout: 300000` no próprio `it`.
-  - AC5.3 Nenhuma marca da Unipampa; nenhum dado pessoal real no repositório (o auditor busca em `docs/designs/`, `demo-data.ts` e fixtures); nenhum `feDisplacementMap`, `GlassSurface` ou código do React Bits em `apps/web/src` nem em `docs/designs/`; a prévia da landing só mostra recursos que o app tem.
+  - AC5.3 Nenhuma marca da Unipampa; nenhum dado pessoal real no repositório (o auditor busca em `docs/designs/`, `demo-data.ts` e fixtures); todo código derivado do React Bits em `apps/web/src` traz o aviso de licença de §4 e o texto da licença está versionado; a prévia da landing só mostra recursos que o app tem.
 
 ---
 

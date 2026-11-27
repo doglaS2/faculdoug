@@ -98,7 +98,7 @@ O login SHALL ser o modal da landing portado de `docs/designs/landing/landingpag
 
 ### Requirement: Design Port Fidelity
 
-As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): marcação e visual copiados do `.html` de cada tela, com os dados trocados pelos da API e só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e o componente `GlassSurface` dos designs MUST NOT entrar no repositório.
+As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): marcação e visual copiados do `.html` de cada tela, com os dados trocados pelos da API e só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e todo código derivado do React Bits SHALL trazer o aviso de licença de `design.md` §4.
 
 #### Scenario: Sem dado de exemplo
 
@@ -106,10 +106,10 @@ As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do
 - **WHEN** o usuário abre cada tela portada
 - **THEN** nenhum texto de exemplo dos designs ("Ana", "Computação Gráfica", "Engenharia de Requisitos") aparece
 
-#### Scenario: Vidro próprio
+#### Scenario: Aviso de licença do React Bits
 
 - **WHEN** o teste varre `apps/web/src`
-- **THEN** nenhum arquivo contém `feDisplacementMap` nem importa `GlassSurface`
+- **THEN** todo arquivo que contém `feDisplacementMap` começa com o aviso de licença do React Bits e `LICENSE-react-bits.md` existe
 
 ### Requirement: Accessibility Baseline
 

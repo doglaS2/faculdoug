@@ -44,7 +44,7 @@ A interface SHALL usar as fontes prescritas, servidas localmente via Fontsource:
 
 ### Requirement: Motion Discipline
 
-Dentro de `/app`, as animações SHALL usar somente `motion/react` e, a partir da Fase 5, os keyframes CSS portados dos `.html` de `docs/designs/` e o `CloudBackdrop` (`design.md` §13.4 item 9), e MUST NOT ter animação ligada ao scroll. Até a Fase 4, GSAP, ScrollTrigger, SplitText e Lenis SHALL existir somente nas rotas de login e landing; a partir da Fase 5 (§13.4) eles saem do projeto. Toda animação SHALL respeitar `prefers-reduced-motion`.
+Dentro de `/app`, as animações SHALL usar somente `motion/react` e, a partir da Fase 5, os keyframes CSS portados dos `.html` de `docs/designs/` e o `CloudBackdrop` (`design.md` §13.4 item 9), e MUST NOT ter animação ligada ao scroll, exceto as revelações de entrada por `IntersectionObserver` copiadas dos `.html` (`design.md` §8.3 e §13.4), que com movimento reduzido mostram o conteúdo direto. Até a Fase 4, GSAP, ScrollTrigger, SplitText e Lenis SHALL existir somente nas rotas de login e landing; a partir da Fase 5 (§13.4) eles saem do projeto. Toda animação SHALL respeitar `prefers-reduced-motion`.
 
 #### Scenario: Movimento reduzido
 
@@ -98,7 +98,7 @@ O login SHALL ser o modal da landing portado de `docs/designs/landing/landingpag
 
 ### Requirement: Design Port Fidelity
 
-As telas Início, Cadeiras, Calendário, Horas, Anotações, Notificações e Configurações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): marcação e visual copiados do `.html` de cada tela, com os dados trocados pelos da API e só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e todo código derivado do React Bits SHALL trazer o aviso de licença de `design.md` §4.
+As telas Início, Cadeiras, Detalhe da cadeira, Grade, Calendário, Horas, Anotações, Notificações e Configurações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): marcação e visual copiados do `.html` de cada tela, com os dados trocados pelos da API e só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app (a grade curricular de Engenharia de Software não é dado de exemplo, `design.md` §13.4 item 11), e todo código derivado do React Bits SHALL trazer o aviso de licença de `design.md` §4.
 
 #### Scenario: Sem dado de exemplo
 

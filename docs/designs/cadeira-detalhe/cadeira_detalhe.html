@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FACULDOUG — Computação Gráfica</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F4F5FB;
+      --surface: #FFFFFF;
+      --surface-2: #F7F7FC;
+      --surface-inset-ring: inset 0 0 0 1px rgba(15, 16, 28, 0.055);
+      --hero-ring-card-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(124, 58, 237, 0.04) 100%);
+      --hero-ring-card-ring: inset 0 0 0 1px rgba(245, 158, 11, 0.18);
+      --text: #0F101C;
+      --text-muted: #5C5F78;
+      --border: #E8E9F4;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #F1ECFE;
+      --accent-2: #6D28D9;
+      --success: #059669;
+      --success-soft: #ECFDF5;
+      --warning: #D97706;
+      --warning-ring: #F59E0B;
+      --warning-soft: #FFF8E6;
+      --danger: #E11D48;
+      --danger-soft: #FFF1F4;
+      --ring: #7C3AED;
+      --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(167, 139, 250, 0.10) 100%);
+      --glass-nav-active-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.92), inset 0 0 0 1px rgba(124, 58, 237, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.78);
+      --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #080810;
+      --surface: #121220;
+      --surface-2: #1B1B2E;
+      --surface-inset-ring: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+      --hero-ring-card-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.09) 0%, rgba(124, 58, 237, 0.08) 100%);
+      --hero-ring-card-ring: inset 0 0 0 1px rgba(251, 191, 36, 0.16);
+      --text: #F4F5FA;
+      --text-muted: #9D9FB8;
+      --border: #232338;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #221B42;
+      --accent-2: #C4B5FD;
+      --success: #34D399;
+      --success-soft: #112A24;
+      --warning: #FBBF24;
+      --warning-ring: #FBBF24;
+      --warning-soft: #2B2212;
+      --danger: #FB7185;
+      --danger-soft: #2D1522;
+      --ring: #A78BFA;
+      --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.30) 0%, rgba(99, 102, 241, 0.16) 100%);
+      --glass-nav-active-shadow: 0 8px 20px -6px rgba(124, 58, 237, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.06);
+      --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Geist', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Ultra-smooth GPU-composited Dark/Light wave transition (zero Tailwind MutationObserver stall) */
+    ::view-transition-group(root) { animation: none; }
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+      overflow: clip;
+    }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) {
+      z-index: 9999;
+      will-change: clip-path;
+      transform: translateZ(0);
+    }
+
+    html[data-switching="true"] .sidebar-nav-item,
+    html[data-switching="true"] .theme-slider-dot,
+    html[data-switching="true"] .tab-slider-pill,
+    html[data-switching="true"] .task-card,
+    html[data-switching="true"] .reveal-item {
+      transition: none !important;
+    }
+    html[data-switching="true"] .meta-glass-control,
+    html[data-switching="true"] .meta-glass-pill {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    .glass-sidebar {
+      background: var(--surface);
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+    }
+    html[data-theme="dark"] .glass-sidebar {
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-surface {
+      background: var(--surface);
+      box-shadow: var(--glass-card-shadow);
+    }
+
+    .sidebar-nav-item { transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease; }
+    .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+      background: var(--glass-nav-hover);
+      box-shadow: var(--glass-btn-shadow);
+      color: var(--text) !important;
+    }
+    .sidebar-nav-active {
+      background: var(--glass-nav-active) !important;
+      box-shadow: var(--glass-nav-active-shadow) !important;
+      color: var(--accent-2) !important;
+    }
+
+    .theme-slider-dot {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background-color: var(--accent);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .tab-slider-pill {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 0;
+      border-radius: 999px;
+      background-color: var(--primary);
+      box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.32);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .meta-glass-pill {
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 36px -8px rgba(15, 16, 28, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(16px) saturate(170%);
+    }
+    html.svg-glass-ok .meta-glass-pill { backdrop-filter: url(#meta-glass-dock) saturate(1.35); }
+    html[data-theme="dark"] .meta-glass-pill {
+      background: rgba(16, 16, 30, 0.22);
+      box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+    }
+
+    .meta-glass-control {
+      background: rgba(255, 255, 255, 0.26);
+      box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(14px) saturate(170%);
+    }
+    html.svg-glass-ok .meta-glass-control { backdrop-filter: url(#meta-glass-btn) saturate(1.3); }
+    html[data-theme="dark"] .meta-glass-control {
+      background: rgba(22, 22, 40, 0.32);
+      box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+    }
+
+    .task-card {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+    }
+    .task-card:hover {
+      transform: translate3d(0, -3px, 0);
+      box-shadow: 0 16px 34px -14px rgba(124, 58, 237, 0.28);
+    }
+
+    .resource-row {
+      transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+    .resource-row:hover {
+      transform: translate3d(3px, 0, 0);
+    }
+
+    /* Smooth 60-120fps IntersectionObserver Scroll Reveals */
+    .reveal-item {
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal-item.is-visible {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+
+    .ring-progress {
+      transition: stroke-dashoffset 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal-item { opacity: 1 !important; transform: none !important; transition: none !important; }
+      .task-card, .resource-row, .theme-slider-dot, .tab-slider-pill, .ring-progress { transition: none !important; }
+    }
+
+    .focus-ring:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <div id="app-viewport" class="relative min-h-screen overflow-x-clip" style="background-color: var(--bg);">
+    <!-- SVG Refractive Glass Filters -->
+    <svg aria-hidden="true" width="0" height="0" class="pointer-events-none fixed opacity-0">
+      <defs>
+        <filter id="meta-glass-dock" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+          <feImage id="meta-glass-dock-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-180" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+          <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-170" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+          <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-160" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+          <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+          <feBlend in="red" in2="green" mode="screen" result="rg" />
+          <feBlend in="rg" in2="blue" mode="screen" result="output" />
+          <feGaussianBlur in="output" stdDeviation="0.5" />
+        </filter>
+        <filter id="meta-glass-btn" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+          <feImage id="meta-glass-btn-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-120" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+          <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-112" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+          <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-104" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+          <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+          <feBlend in="red" in2="green" mode="screen" result="rg" />
+          <feBlend in="rg" in2="blue" mode="screen" result="output" />
+          <feGaussianBlur in="output" stdDeviation="0.4" />
+        </filter>
+      </defs>
+    </svg>
+
+    <div class="relative z-10 flex min-h-screen">
+      <!-- Borderless Sidebar (248px) -->
+      <aside aria-label="Navegação principal" class="glass-sidebar hidden lg:flex w-[248px] shrink-0 flex-col justify-between px-4 py-6">
+        <div class="space-y-7">
+          <div class="flex items-center gap-3 px-2">
+            <span class="flex h-10 w-10 items-center justify-center rounded-[999px] text-[14px] font-semibold" style="background-color: var(--primary); color: var(--primary-fg);">
+              A
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-[14px] font-semibold" style="color: var(--text);">Ana</p>
+              <p class="truncate text-[12px]" style="color: var(--text-muted);">Atualizado há 9 minutos</p>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <p class="px-3 text-[12px] font-medium" style="color: var(--text-muted);">Menu</p>
+            <nav id="sidebar-nav" class="space-y-1"></nav>
+          </div>
+        </div>
+        <button id="config-nav-btn" type="button" class="sidebar-nav-item focus-ring flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium" style="color: var(--text-muted);">
+          <i data-lucide="settings" class="h-4 w-4 shrink-0"></i>
+          <span>Configurações</span>
+        </button>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="flex min-w-0 flex-1 flex-col pb-24 lg:pb-12">
+        <!-- Minimal Topbar with Back Pill + Icon-Only Controls -->
+        <header class="flex h-16 items-center justify-between gap-3 px-4 pt-2 lg:px-8">
+          <button id="back-cadeiras-btn" type="button" class="glass-surface focus-ring inline-flex h-9 items-center gap-2 rounded-[999px] px-3.5 text-[13px] font-medium transition-opacity hover:opacity-85" style="color: var(--text-muted);">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i>
+            <span>Cadeiras</span>
+          </button>
+
+          <div class="flex items-center gap-2">
+            <div role="group" aria-label="Alternar tema" class="meta-glass-control relative inline-flex items-center gap-0.5 rounded-[999px] p-1">
+              <span id="theme-slider" class="theme-slider-dot" aria-hidden="true"></span>
+              <button id="theme-light-btn" type="button" aria-label="Tema claro" title="Tema claro" class="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]">
+                <i data-lucide="sun" class="h-4 w-4"></i>
+              </button>
+              <button id="theme-dark-btn" type="button" aria-label="Tema escuro" title="Tema escuro" class="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]">
+                <i data-lucide="moon" class="h-4 w-4"></i>
+              </button>
+            </div>
+            <button id="sync-btn" type="button" aria-label="Sincronizar" title="Sincronizar" class="meta-glass-control focus-ring flex h-10 w-10 items-center justify-center rounded-[999px]" style="color: var(--text);">
+              <i id="sync-icon" data-lucide="refresh-cw" class="h-4 w-4"></i>
+            </button>
+            <button id="notif-bell-btn" type="button" aria-label="Notificações" title="Notificações" class="meta-glass-control focus-ring relative flex h-10 w-10 items-center justify-center rounded-[999px]" style="color: var(--text);">
+              <i data-lucide="bell" class="h-4 w-4"></i>
+              <span class="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-[999px] px-1 text-[11px] font-semibold" style="background-color: var(--danger); color: var(--primary-fg);">3</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="mx-auto w-full max-w-[1040px] flex-1 space-y-6 px-4 py-3 lg:px-8">
+          <!-- Hero Bento Card -->
+          <section class="reveal-item glass-surface flex flex-col justify-between gap-6 rounded-[14px] p-6 lg:flex-row lg:items-center">
+            <div class="space-y-3.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold" style="background-color: var(--accent); color: var(--accent-2);">
+                  2º semestre de 2026
+                </span>
+                <span class="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-medium" style="background-color: var(--surface-2); color: var(--text-muted);">
+                  GURI · Moodle
+                </span>
+              </div>
+
+              <h1 class="max-w-[620px] text-[24px] font-semibold leading-tight tracking-[-0.02em] sm:text-[28px]">
+                Computação Gráfica
+              </h1>
+
+              <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                <button id="open-moodle-btn" type="button" class="focus-ring inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90" style="background-color: var(--primary); color: var(--primary-fg);">
+                  <span>Abrir no Moodle</span>
+                  <i data-lucide="external-link" class="h-4 w-4"></i>
+                </button>
+                <span class="inline-flex h-10 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-medium" style="background-color: var(--warning-soft); color: var(--warning);">
+                  <i data-lucide="clock" class="h-4 w-4"></i>
+                  <span>1 entrega vence hoje</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- Live Animated Frequency Ring Widget -->
+            <div class="flex items-center gap-4 self-start rounded-[14px] px-5 py-4 lg:self-center" style="background: var(--hero-ring-card-bg); box-shadow: var(--hero-ring-card-ring);">
+              <div class="relative flex h-[86px] w-[86px] shrink-0 items-center justify-center">
+                <svg class="-rotate-90 h-[86px] w-[86px]" viewBox="0 0 86 86">
+                  <circle cx="43" cy="43" r="35" fill="none" stroke="var(--border)" stroke-width="7"></circle>
+                  <circle id="hero-ring" class="ring-progress" cx="43" cy="43" r="35" fill="none" stroke="var(--warning-ring)" stroke-width="7" stroke-linecap="round" stroke-dasharray="219.91" stroke-dashoffset="219.91"></circle>
+                </svg>
+                <span class="absolute text-[16px] font-semibold tabular-nums">91,2%</span>
+              </div>
+              <div class="space-y-1">
+                <p class="text-[13px] font-semibold">Frequência até agora</p>
+                <p class="text-[12px]" style="color: var(--text-muted);">4 faltas · 46 aulas lançadas</p>
+                <span class="inline-flex items-center gap-1.5 text-[12px] font-semibold" style="color: var(--warning);">
+                  <span class="h-2 w-2 rounded-[999px]" style="background-color: var(--warning-ring);"></span>
+                  Atenção
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Navigation Tabs + Instant Cross-Section Search (Aligned 44px Pill Axis) -->
+          <div class="reveal-item flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div id="section-tabs" role="tablist" aria-label="Seções da cadeira" class="glass-surface relative inline-flex h-[44px] items-center gap-1 self-start rounded-[999px] p-1">
+              <span id="tab-slider" class="tab-slider-pill" aria-hidden="true"></span>
+              <button type="button" role="tab" data-tab="all" aria-selected="true" class="focus-ring relative z-10 inline-flex h-[36px] items-center rounded-[999px] px-4 text-[13px] font-semibold transition-colors">Visão geral</button>
+              <button type="button" role="tab" data-tab="tasks" aria-selected="false" class="focus-ring relative z-10 inline-flex h-[36px] items-center rounded-[999px] px-4 text-[13px] font-semibold transition-colors">Tarefas (3)</button>
+              <button type="button" role="tab" data-tab="content" aria-selected="false" class="focus-ring relative z-10 inline-flex h-[36px] items-center rounded-[999px] px-4 text-[13px] font-semibold transition-colors">Conteúdo</button>
+              <button type="button" role="tab" data-tab="attendance" aria-selected="false" class="focus-ring relative z-10 inline-flex h-[36px] items-center rounded-[999px] px-4 text-[13px] font-semibold transition-colors">Frequência</button>
+            </div>
+
+            <div class="relative w-full sm:w-[310px]">
+              <i data-lucide="search" class="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2" style="color: var(--text-muted);"></i>
+              <input id="course-search" type="search" placeholder="Buscar tarefas, notebooks ou aulas..." class="glass-surface focus-ring h-[44px] w-full rounded-[999px] pl-11 pr-4 text-[13px] placeholder:opacity-70" style="color: var(--text);" />
+            </div>
+          </div>
+
+          <!-- SECTION 1: TAREFAS -->
+          <section id="sec-tasks" class="reveal-item space-y-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h2 class="text-[16px] font-semibold">Tarefas</h2>
+                <span id="tasks-count-badge" class="rounded-[999px] px-2 py-0.5 text-[11px] font-semibold" style="background-color: var(--surface); color: var(--text-muted);">3</span>
+              </div>
+              <span class="text-[12px]" style="color: var(--text-muted);">Sincronizadas do Moodle</span>
+            </div>
+            <div id="tasks-grid" class="grid grid-cols-1 gap-4 md:grid-cols-3"></div>
+          </section>
+
+          <!-- SECTION 2: CONTEÚDO DO MOODLE -->
+          <section id="sec-content" class="reveal-item space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h2 class="text-[16px] font-semibold">Conteúdo</h2>
+                <span class="rounded-[999px] px-2 py-0.5 text-[11px] font-semibold" style="background-color: var(--surface); color: var(--text-muted);">5 módulos ativos</span>
+              </div>
+              <button id="toggle-empty-sec" type="button" class="focus-ring rounded-[999px] px-3 py-1 text-[12px] font-medium transition-opacity hover:opacity-80" style="background-color: var(--surface); color: var(--text-muted);">
+                Mostrar 2 seções vazias
+              </button>
+            </div>
+            <div id="content-grid" class="grid grid-cols-1 gap-3.5 md:grid-cols-2"></div>
+          </section>
+
+          <!-- SECTION 3: FREQUÊNCIA DO GURI -->
+          <section id="sec-attendance" class="reveal-item space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <h2 class="text-[16px] font-semibold">Frequência</h2>
+                <span class="text-[12px]" style="color: var(--text-muted);">Lida do GURI</span>
+              </div>
+              <div id="att-filters" class="flex items-center gap-1.5"></div>
+            </div>
+
+            <!-- KPI Bar + 75% Threshold Gauge -->
+            <div class="glass-surface space-y-4 rounded-[14px] p-5">
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div class="rounded-[12px] p-3.5" style="background-color: var(--surface-2); box-shadow: var(--surface-inset-ring);">
+                  <p class="text-[12px]" style="color: var(--text-muted);">Aulas lançadas</p>
+                  <p class="mt-1 text-[22px] font-semibold tabular-nums">46</p>
+                </div>
+                <div class="rounded-[12px] p-3.5" style="background-color: var(--surface-2); box-shadow: var(--surface-inset-ring);">
+                  <p class="text-[12px]" style="color: var(--text-muted);">Presenças</p>
+                  <p class="mt-1 text-[22px] font-semibold tabular-nums" style="color: var(--success);">42</p>
+                </div>
+                <div class="rounded-[12px] p-3.5" style="background-color: var(--surface-2); box-shadow: var(--surface-inset-ring);">
+                  <p class="text-[12px]" style="color: var(--text-muted);">Justificadas</p>
+                  <p class="mt-1 text-[22px] font-semibold tabular-nums" style="color: var(--text-muted);">0</p>
+                </div>
+                <div class="rounded-[12px] p-3.5" style="background-color: var(--surface-2); box-shadow: var(--surface-inset-ring);">
+                  <p class="text-[12px]" style="color: var(--text-muted);">Faltas</p>
+                  <p class="mt-1 text-[22px] font-semibold tabular-nums" style="color: var(--danger);">4</p>
+                </div>
+              </div>
+
+              <!-- Visual 75% Minimum Margin Bar -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-[12px]">
+                  <span style="color: var(--text-muted);">Margem em relação ao mínimo de 75%</span>
+                  <span class="font-semibold tabular-nums" style="color: var(--warning);">91,2% atual (+16,2%)</span>
+                </div>
+                <div class="relative h-2.5 w-full overflow-hidden rounded-[999px]" style="background-color: var(--surface-2);">
+                  <div class="h-full rounded-[999px]" style="width: 91.2%; background-color: var(--warning-ring);"></div>
+                  <div title="Mínimo obrigatório: 75%" class="absolute top-0 bottom-0 w-0.5" style="left: 75%; background-color: var(--text);"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Clean Borderless Attendance Timeline -->
+            <div id="attendance-list" class="glass-surface space-y-1.5 rounded-[14px] p-3.5"></div>
+          </section>
+        </main>
+
+        <!-- Floating Meta Liquid Glass Mobile Bottom Navbar -->
+        <div class="flex lg:hidden fixed inset-x-0 bottom-3 z-30 justify-center px-3 pointer-events-none">
+          <nav aria-label="Navegação inferior" class="meta-glass-pill pointer-events-auto grid h-[64px] w-full max-w-[366px] grid-cols-5 items-center rounded-[999px] px-1.5">
+            <button type="button" data-mobile-toast="Início" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="home" class="h-4 w-4"></i>
+              <span>Início</span>
+            </button>
+            <button type="button" class="focus-ring mx-0.5 flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-semibold" style="background-color: var(--accent); color: var(--accent-2);">
+              <i data-lucide="book-open" class="h-4 w-4"></i>
+              <span>Cadeiras</span>
+            </button>
+            <button type="button" data-mobile-toast="Calendário" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="calendar" class="h-4 w-4"></i>
+              <span>Calendário</span>
+            </button>
+            <button type="button" data-mobile-toast="Anotações" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="file-text" class="h-4 w-4"></i>
+              <span>Anotações</span>
+            </button>
+            <button type="button" data-mobile-toast="Mais" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="more-horizontal" class="h-4 w-4"></i>
+              <span>Mais</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-box" class="pointer-events-none fixed bottom-20 right-4 z-50 flex flex-col gap-2 lg:bottom-5"></div>
+
+  <script>
+    (function () {
+      // 1. SVG Displacement Maps
+      function buildGlassMap(w, h, r, bw, blur, id) {
+        const edge = Math.min(w, h) * (bw * 0.5);
+        const svg = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="rg-${id}" x1="100%" y1="0%" x2="0%" y2="0%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="red"/></linearGradient><linearGradient id="bg-${id}" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="blue"/></linearGradient></defs><rect x="0" y="0" width="${w}" height="${h}" fill="black"/><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" fill="url(#rg-${id})"/><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" fill="url(#bg-${id})" style="mix-blend-mode:difference"/><rect x="${edge}" y="${edge}" width="${w - edge * 2}" height="${h - edge * 2}" rx="${r}" fill="hsl(0 0% 50% / 0.93)" style="filter:blur(${blur}px)"/></svg>`;
+        return 'data:image/svg+xml,' + encodeURIComponent(svg);
+      }
+      const isWebkit = /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+      const isFirefox = /Firefox/.test(navigator.userAgent);
+      if (!isWebkit && !isFirefox) {
+        const dockMap = document.getElementById('meta-glass-dock-map');
+        const btnMap = document.getElementById('meta-glass-btn-map');
+        if (dockMap) dockMap.setAttribute('href', buildGlassMap(366, 64, 32, 0.07, 11, 'dock'));
+        if (btnMap) btnMap.setAttribute('href', buildGlassMap(80, 40, 20, 0.09, 8, 'btn'));
+        document.documentElement.classList.add('svg-glass-ok');
+      }
+
+      // 2. Real Course Data (Moodle + GURI)
+      const TASKS = [
+        {
+          id: 't-artigo',
+          title: 'Relatório do projeto (com o nome da dupla)',
+          submissionStatus: 'Nenhum envio foi feito ainda',
+          gradeStatus: 'Não há notas',
+          dueLabel: 'sexta-feira, 27 nov. 2026, 23:59',
+          remainingLabel: '6 horas 35 minutos restando',
+          state: 'urgent',
+        },
+        {
+          id: 't-codigo',
+          title: 'Entrega do código-fonte (PDF ou link do repositório)',
+          submissionStatus: 'Enviado para avaliação',
+          gradeStatus: 'Não há notas',
+          dueLabel: 'domingo, 29 nov. 2026, 23:59',
+          remainingLabel: 'A tarefa foi enviada 2 dias 9 horas adiantado',
+          state: 'submitted',
+          fileName: 'trabalho.pdf',
+        },
+        {
+          id: 't-bezier',
+          title: 'Lista de exercícios sobre curvas de Bézier',
+          submissionStatus: 'Nenhum envio foi feito ainda',
+          gradeStatus: 'Não há notas',
+          dueLabel: 'segunda-feira, 2 nov. 2026, 23:59',
+          remainingLabel: 'A tarefa está atrasada há: 25 dias 1 hora',
+          state: 'overdue',
+        },
+      ];
+
+      const SECTIONS = [
+        { id: 's1', title: 'Geral', items: [{ title: 'Avisos', type: 'forum' }] },
+        { id: 's2', title: 'plano de ensino', items: [{ title: 'Plano de ensino', type: 'file' }] },
+        { id: 's3', title: 'materiais de aula', items: [{ title: 'materiais', type: 'folder' }] },
+        {
+          id: 's4',
+          title: 'aula 26/08/26',
+          items: [
+            { title: 'notebook de exemplos', type: 'link' },
+            { title: 'introdução ao OpenGL', type: 'file' },
+          ],
+        },
+        {
+          id: 's5',
+          title: '27/08/2026',
+          items: [
+            { title: 'transformações geométricas', type: 'file' },
+            { title: 'notebook de transformações', type: 'link' },
+            { title: 'notebook de shaders', type: 'link' },
+          ],
+        },
+        { id: 's6', title: 'Nova seção', items: [] },
+        { id: 's7', title: 'Nova seção', items: [] },
+      ];
+
+      const ATTENDANCE = [
+        { date: '12/08/2026', type: 'Aula Teórica', content: 'divulgação plano de ensino. Atividade de acolhida discente.', status: 'Presença' },
+        { date: '12/08/2026', type: 'Aula Teórica', content: 'divulgação plano de ensino. Atividade de acolhida discente.', status: 'Presença' },
+        { date: '13/08/2026', type: 'Aula Prática', content: 'Atividade de acolhida discente. Avaliação diagnóstica.', status: 'Presença' },
+        { date: '13/08/2026', type: 'Aula Prática', content: 'Atividade de acolhida discente. Avaliação diagnóstica.', status: 'Presença' },
+        { date: '19/08/2026', type: 'Aula Prática', content: 'Apresentação do ambiente de desenvolvimento.', status: 'Presença' },
+        { date: '19/08/2026', type: 'Aula Teórica', content: 'Apresentação do ambiente de desenvolvimento.', status: 'Presença' },
+        { date: '20/08/2026', type: 'Aula Prática', content: 'Introdução à Computação Gráfica. Pipeline gráfico.', status: 'Falta' },
+        { date: '20/08/2026', type: 'Aula Prática', content: 'Introdução à Computação Gráfica. Pipeline gráfico.', status: 'Falta' },
+        { date: '26/08/2026', type: 'Aula Teórica', content: 'Bibliotecas gráficas e ambiente de desenvolvimento.', status: 'Presença' },
+        { date: '26/08/2026', type: 'Aula Teórica', content: 'Bibliotecas gráficas e ambiente de desenvolvimento.', status: 'Presença' },
+        { date: '27/08/2026', type: 'Aula Prática', content: 'Transformações geométricas 2D.', status: 'Falta' },
+        { date: '27/08/2026', type: 'Aula Prática', content: 'Transformações geométricas 2D.', status: 'Falta' },
+        { date: '02/09/2026', type: 'Aula Teórica', content: 'Aula prática de transformações geométricas (recuperada)', status: 'Presença' },
+        { date: '02/09/2026', type: 'Aula Teórica', content: 'Aula prática de transformações geométricas.', status: 'Presença' },
+      ];
+
+      const state = {
+        theme: 'dark',
+        tab: 'all',
+        query: '',
+        attFilter: 'all',
+        showEmpty: false,
+      };
+
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto rounded-[10px] px-4 py-2.5 text-[14px] font-medium shadow-xl';
+        el.style.backgroundColor = 'var(--surface)';
+        el.style.color = 'var(--text)';
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 2200);
+      }
+
+      // 3. Ultra-Smooth GPU Wave Theme Switch (data-theme -> zero Tailwind CDN stall!)
+      const lightBtn = document.getElementById('theme-light-btn');
+      const darkBtn = document.getElementById('theme-dark-btn');
+      const themeSlider = document.getElementById('theme-slider');
+      let switching = false;
+
+      function applyTheme(mode) {
+        state.theme = mode;
+        const isDark = mode === 'dark';
+        document.documentElement.setAttribute('data-theme', mode);
+        lightBtn.style.color = !isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        darkBtn.style.color = isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        if (themeSlider) themeSlider.style.transform = isDark ? 'translate3d(34px, 0, 0)' : 'translate3d(0, 0, 0)';
+      }
+
+      function waveSwitch(triggerEl, nextMode) {
+        if (switching || state.theme === nextMode) return;
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const rect = triggerEl.getBoundingClientRect();
+        const x = Math.round(rect.left + rect.width / 2);
+        const y = Math.round(rect.top + rect.height / 2);
+        const endRadius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)));
+        if (!reduced && typeof document.startViewTransition === 'function') {
+          switching = true;
+          document.documentElement.setAttribute('data-switching', 'true');
+          const tr = document.startViewTransition(() => applyTheme(nextMode));
+          tr.ready.then(() => {
+            document.documentElement.animate(
+              { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+              { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' }
+            );
+          }).catch(() => {});
+          tr.finished.finally(() => {
+            document.documentElement.removeAttribute('data-switching');
+            switching = false;
+          });
+        } else {
+          applyTheme(nextMode);
+        }
+      }
+      lightBtn.addEventListener('click', () => waveSwitch(lightBtn, 'light'));
+      darkBtn.addEventListener('click', () => waveSwitch(darkBtn, 'dark'));
+
+      // 4. Sidebar
+      function renderSidebar() {
+        const nav = document.getElementById('sidebar-nav');
+        const navItems = [
+          { id: 'inicio', label: 'Início', icon: 'home' },
+          { id: 'cadeiras', label: 'Cadeiras', icon: 'book-open', active: true },
+          { id: 'grade', label: 'Grade', icon: 'git-branch' },
+          { id: 'calendario', label: 'Calendário', icon: 'calendar' },
+          { id: 'horas', label: 'Horas', icon: 'clock' },
+          { id: 'anotacoes', label: 'Anotações', icon: 'file-text' },
+          { id: 'notificacoes', label: 'Notificações', icon: 'bell', badge: 3 },
+        ];
+        nav.innerHTML = '';
+        navItems.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium' + (item.active ? ' sidebar-nav-active' : '');
+          if (!item.active) btn.style.color = 'var(--text-muted)';
+          btn.innerHTML = `
+            <span class="flex items-center gap-3">
+              <i data-lucide="${item.icon}" class="h-4 w-4 shrink-0"></i>
+              <span>${item.label}</span>
+            </span>
+            ${item.badge ? `<span class="flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[11px] font-semibold" style="background-color: var(--danger); color: var(--primary-fg);">${item.badge}</span>` : ''}
+          `;
+          btn.addEventListener('click', () => showToast(`Navegando para ${item.label}`));
+          nav.appendChild(btn);
+        });
+      }
+
+      // 5. Sliding Section Tabs
+      const tabButtons = Array.from(document.querySelectorAll('#section-tabs [data-tab]'));
+      const tabSlider = document.getElementById('tab-slider');
+
+      function positionTabSlider() {
+        const activeBtn = tabButtons.find((b) => b.getAttribute('data-tab') === state.tab);
+        if (!activeBtn || !tabSlider) return;
+        tabSlider.style.width = `${activeBtn.offsetWidth}px`;
+        tabSlider.style.transform = `translate3d(${activeBtn.offsetLeft}px, 0, 0)`;
+        tabButtons.forEach((b) => {
+          const isAct = b === activeBtn;
+          b.setAttribute('aria-selected', String(isAct));
+          b.style.color = isAct ? 'var(--primary-fg)' : 'var(--text-muted)';
+        });
+      }
+
+      tabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.tab = btn.getAttribute('data-tab');
+          positionTabSlider();
+          updateSectionVisibility();
+        });
+      });
+      window.addEventListener('resize', positionTabSlider);
+
+      function updateSectionVisibility() {
+        document.getElementById('sec-tasks').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'tasks');
+        document.getElementById('sec-content').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'content');
+        document.getElementById('sec-attendance').classList.toggle('hidden', state.tab !== 'all' && state.tab !== 'attendance');
+      }
+
+      // 6. Render Tasks
+      function renderTasks() {
+        const q = state.query.trim().toLowerCase();
+        const list = TASKS.filter((t) => !q || t.title.toLowerCase().includes(q) || t.dueLabel.toLowerCase().includes(q));
+        document.getElementById('tasks-count-badge').textContent = String(list.length);
+        const grid = document.getElementById('tasks-grid');
+        grid.innerHTML = '';
+
+        if (!list.length) {
+          grid.innerHTML = `<div class="glass-surface col-span-full rounded-[14px] p-6 text-center text-[13px]" style="color: var(--text-muted);">Nenhuma tarefa encontrada para "${state.query}".</div>`;
+          return;
+        }
+
+        list.forEach((task) => {
+          const card = document.createElement('article');
+          card.className = 'task-card glass-surface flex flex-col justify-between gap-4 rounded-[14px] p-5';
+
+          const badgeBg = task.state === 'submitted' ? 'var(--success-soft)' : task.state === 'urgent' ? 'var(--warning-soft)' : 'var(--danger-soft)';
+          const badgeColor = task.state === 'submitted' ? 'var(--success)' : task.state === 'urgent' ? 'var(--warning)' : 'var(--danger)';
+          const badgeLabel = task.state === 'submitted' ? 'Enviada' : task.state === 'urgent' ? 'Vence hoje' : 'Atrasada';
+
+          card.innerHTML = `
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 rounded-[999px] px-2.5 py-0.5 text-[11px] font-semibold" style="background-color: ${badgeBg}; color: ${badgeColor};">
+                  ${badgeLabel}
+                </span>
+                <span class="text-[11px]" style="color: var(--text-muted);">${task.gradeStatus}</span>
+              </div>
+
+              <h3 class="text-[14px] font-semibold leading-snug">${task.title}</h3>
+
+              <div class="space-y-1.5 rounded-[12px] p-3 text-[12px]" style="background-color: var(--surface-2); box-shadow: var(--surface-inset-ring);">
+                <p style="color: var(--text-muted);"><strong style="color: var(--text);">Prazo:</strong> ${task.dueLabel}</p>
+                <p style="color: ${task.state === 'overdue' ? 'var(--danger)' : task.state === 'urgent' ? 'var(--warning)' : 'var(--success)'}; font-weight: 500;">${task.remainingLabel}</p>
+                ${task.fileName ? `
+                  <button type="button" data-file-toast="${task.fileName}" class="mt-1 inline-flex items-center gap-1.5 rounded-[999px] px-2.5 py-1 text-[11px] font-semibold transition-opacity hover:opacity-80" style="background-color: var(--surface); color: var(--accent-2);">
+                    <i data-lucide="paperclip" class="h-3 w-3"></i>
+                    <span>${task.fileName}</span>
+                  </button>` : ''}
+              </div>
+            </div>
+
+            ${task.state !== 'submitted' ? `
+              <button type="button" data-deliver-id="${task.id}" class="focus-ring inline-flex h-9 w-full items-center justify-center gap-2 rounded-[10px] text-[13px] font-semibold transition-opacity hover:opacity-90" style="background-color: var(--primary); color: var(--primary-fg);">
+                <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+                <span>Entregar</span>
+              </button>
+            ` : `
+              <div class="flex h-9 items-center justify-center gap-1.5 rounded-[10px] text-[12px] font-semibold" style="background-color: var(--success-soft); color: var(--success);">
+                <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i>
+                <span>${task.submissionStatus}</span>
+              </div>
+            `}
+          `;
+
+          card.querySelectorAll('[data-deliver-id]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              task.state = 'submitted';
+              task.submissionStatus = 'Enviado para avaliação';
+              task.remainingLabel = 'Enviado agora mesmo';
+              renderTasks();
+              showToast('Entrega registrada no Moodle');
+            });
+          });
+          card.querySelectorAll('[data-file-toast]').forEach((btn) => {
+            btn.addEventListener('click', () => showToast(`Baixando ${btn.getAttribute('data-file-toast')}`));
+          });
+
+          grid.appendChild(card);
+        });
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // 7. Render Moodle Content Modules
+      const TYPE_META = {
+        forum: { icon: 'message-square', color: 'var(--accent-2)', label: 'Fórum' },
+        file: { icon: 'file-text', color: 'var(--success)', label: 'Arquivo' },
+        folder: { icon: 'folder', color: 'var(--warning)', label: 'Pasta' },
+        link: { icon: 'link-2', color: 'var(--primary)', label: 'Notebook' },
+      };
+
+      function renderContent() {
+        const q = state.query.trim().toLowerCase();
+        const grid = document.getElementById('content-grid');
+        grid.innerHTML = '';
+
+        const filtered = SECTIONS
+          .filter((s) => state.showEmpty || s.items.length > 0)
+          .map((s) => ({
+            ...s,
+            items: q ? s.items.filter((i) => i.title.toLowerCase().includes(q) || s.title.toLowerCase().includes(q)) : s.items,
+          }))
+          .filter((s) => !q || s.items.length > 0 || s.title.toLowerCase().includes(q));
+
+        if (!filtered.length) {
+          grid.innerHTML = `<div class="glass-surface col-span-full rounded-[14px] p-6 text-center text-[13px]" style="color: var(--text-muted);">Nenhum material encontrado para "${state.query}".</div>`;
+          return;
+        }
+
+        filtered.forEach((sec) => {
+          const card = document.createElement('div');
+          card.className = 'glass-surface space-y-2.5 rounded-[14px] p-4';
+
+          const itemsHtml = sec.items.length === 0
+            ? `<p class="text-[12px]" style="color: var(--text-muted);">Sem atividades.</p>`
+            : sec.items.map((item) => {
+                const meta = TYPE_META[item.type] || TYPE_META.file;
+                return `
+                  <button type="button" data-open-res="${item.title}" class="resource-row focus-ring flex w-full items-center justify-between gap-2.5 rounded-[10px] px-3 py-2.5 text-left" style="background-color: var(--surface-2); box-shadow: var(--surface-inset-ring);">
+                    <span class="flex min-w-0 items-center gap-2.5">
+                      <i data-lucide="${meta.icon}" class="h-4 w-4 shrink-0" style="color: ${meta.color};"></i>
+                      <span class="truncate text-[13px] font-medium">${item.title}</span>
+                    </span>
+                    <span class="flex shrink-0 items-center gap-2">
+                      <span class="rounded-[999px] px-2 py-0.5 text-[10px] font-medium" style="background-color: var(--surface); color: var(--text-muted);">${meta.label}</span>
+                      <i data-lucide="arrow-up-right" class="h-3.5 w-3.5" style="color: var(--text-muted);"></i>
+                    </span>
+                  </button>
+                `;
+              }).join('');
+
+          card.innerHTML = `
+            <div class="flex items-center justify-between px-0.5">
+              <h3 class="text-[14px] font-semibold">${sec.title}</h3>
+              <span class="text-[11px]" style="color: var(--text-muted);">${sec.items.length} ${sec.items.length === 1 ? 'item' : 'itens'}</span>
+            </div>
+            <div class="space-y-1.5">${itemsHtml}</div>
+          `;
+
+          card.querySelectorAll('[data-open-res]').forEach((btn) => {
+            btn.addEventListener('click', () => showToast(`Abrindo "${btn.getAttribute('data-open-res')}" no Moodle`));
+          });
+          grid.appendChild(card);
+        });
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // 8. Render Attendance Log + Filters
+      function renderAttendanceFilters() {
+        const box = document.getElementById('att-filters');
+        box.innerHTML = '';
+        [
+          { id: 'all', label: 'Todas' },
+          { id: 'Presença', label: 'Presenças' },
+          { id: 'Falta', label: 'Faltas' },
+        ].forEach((f) => {
+          const active = state.attFilter === f.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'focus-ring rounded-[999px] px-3 py-1 text-[12px] font-semibold transition-colors';
+          btn.textContent = f.label;
+          btn.style.backgroundColor = active ? 'var(--accent)' : 'var(--surface)';
+          btn.style.color = active ? 'var(--accent-2)' : 'var(--text-muted)';
+          btn.addEventListener('click', () => {
+            state.attFilter = f.id;
+            renderAttendanceFilters();
+            renderAttendance();
+          });
+          box.appendChild(btn);
+        });
+      }
+
+      function renderAttendance() {
+        const q = state.query.trim().toLowerCase();
+        const box = document.getElementById('attendance-list');
+        box.innerHTML = '';
+
+        const list = ATTENDANCE.filter((row) => {
+          if (state.attFilter !== 'all' && row.status !== state.attFilter) return false;
+          if (!q) return true;
+          return row.content.toLowerCase().includes(q) || row.date.includes(q) || row.type.toLowerCase().includes(q);
+        });
+
+        if (!list.length) {
+          box.innerHTML = `<p class="p-4 text-center text-[13px]" style="color: var(--text-muted);">Nenhum registro de aula encontrado.</p>`;
+          return;
+        }
+
+        list.forEach((row) => {
+          const isPresent = row.status === 'Presença';
+          const el = document.createElement('div');
+          el.className = 'flex flex-col justify-between gap-2 rounded-[10px] px-3.5 py-2.5 sm:flex-row sm:items-center';
+          el.style.backgroundColor = 'var(--surface-2)';
+          el.innerHTML = `
+            <div class="flex min-w-0 flex-wrap items-center gap-2.5 sm:flex-nowrap">
+              <span class="shrink-0 text-[12px] font-semibold tabular-nums">${row.date}</span>
+              <span class="shrink-0 rounded-[999px] px-2.5 py-0.5 text-[11px] font-medium" style="background-color: var(--surface); color: var(--text-muted);">${row.type}</span>
+              <p class="truncate text-[13px]">${row.content}</p>
+            </div>
+            <span class="inline-flex shrink-0 items-center gap-1.5 rounded-[999px] px-2.5 py-1 text-[12px] font-semibold" style="background-color: ${isPresent ? 'var(--success-soft)' : 'var(--danger-soft)'}; color: ${isPresent ? 'var(--success)' : 'var(--danger)'};">
+              <i data-lucide="${isPresent ? 'check-circle-2' : 'x-circle'}" class="h-3.5 w-3.5"></i>
+              <span>${row.status}</span>
+            </span>
+          `;
+          box.appendChild(el);
+        });
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      // 9. Controls & Scroll-Triggered Reveals (60-120fps IntersectionObserver)
+      document.getElementById('course-search').addEventListener('input', (e) => {
+        state.query = e.target.value;
+        renderTasks();
+        renderContent();
+        renderAttendance();
+      });
+
+      const toggleEmptyBtn = document.getElementById('toggle-empty-sec');
+      toggleEmptyBtn.addEventListener('click', () => {
+        state.showEmpty = !state.showEmpty;
+        toggleEmptyBtn.textContent = state.showEmpty ? 'Ocultar seções vazias' : 'Mostrar 2 seções vazias';
+        renderContent();
+      });
+
+      document.getElementById('back-cadeiras-btn').addEventListener('click', () => showToast('Voltando para Cadeiras'));
+      document.getElementById('open-moodle-btn').addEventListener('click', () => showToast('Abrindo no Moodle'));
+      document.getElementById('sync-btn').addEventListener('click', () => {
+        const icon = document.getElementById('sync-icon');
+        if (icon) icon.classList.add('animate-spin');
+        showToast('Sincronizando GURI e Moodle...');
+        setTimeout(() => {
+          if (icon) icon.classList.remove('animate-spin');
+          showToast('Cadeira atualizada');
+        }, 650);
+      });
+      document.getElementById('notif-bell-btn').addEventListener('click', () => showToast('Navegando para Notificações'));
+      document.getElementById('config-nav-btn').addEventListener('click', () => showToast('Navegando para Configurações'));
+      document.querySelectorAll('[data-mobile-toast]').forEach((btn) => {
+        btn.addEventListener('click', () => showToast(`Navegando para ${btn.getAttribute('data-mobile-toast')}`));
+      });
+
+      // Scroll-Triggered IntersectionObserver
+      const revealEls = document.querySelectorAll('.reveal-item');
+      if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                io.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.08 }
+        );
+        revealEls.forEach((el) => io.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add('is-visible'));
+      }
+
+      // Init
+      applyTheme('dark');
+      renderSidebar();
+      renderTasks();
+      renderContent();
+      renderAttendanceFilters();
+      renderAttendance();
+      requestAnimationFrame(() => {
+        positionTabSlider();
+        const ring = document.getElementById('hero-ring');
+        if (ring) ring.style.strokeDashoffset = String((219.91 * (1 - 0.912)).toFixed(2));
+      });
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>

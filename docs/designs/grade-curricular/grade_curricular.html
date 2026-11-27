@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FACULDOUG — Grade Curricular</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F3F4FA;
+      --surface: #FFFFFF;
+      --surface-2: #EAEBF5;
+      --text: #0F101C;
+      --text-muted: #55576E;
+      --border: #E5E7F2;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #EDE9FE;
+      --accent-2: #5B21B6;
+      --success: #047857;
+      --warning: #B45309;
+      --danger: #BE123C;
+      --ring: #7C3AED;
+      --prereq-line: #0284C7;
+      --prereq-card-bg: #E8F5FE;
+      --prereq-pill-bg: #D5EEFD;
+      --prereq-text: #0369A1;
+      --block-line: #E11D48;
+      --block-card-bg: #FDECEF;
+      --block-pill-bg: #FAD8DF;
+      --block-text: #BE123C;
+      --ambient-line: #7C819D;
+      --area-math: #EA580C;
+      --area-comp: #6366F1;
+      --area-es: #059669;
+      --area-prof: #CA8A04;
+      --area-undef: #64748B;
+      --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(167, 139, 250, 0.10) 100%);
+      --glass-nav-active-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.92), inset 0 0 0 1px rgba(124, 58, 237, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.78);
+      --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+      --board-dot: rgba(15, 16, 28, 0.08);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #080810;
+      --surface: #121220;
+      --surface-2: #1B1B2E;
+      --text: #F4F5FA;
+      --text-muted: #9D9FB8;
+      --border: #232338;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #221B42;
+      --accent-2: #C4B5FD;
+      --success: #34D399;
+      --warning: #FBBF24;
+      --danger: #FB7185;
+      --ring: #A78BFA;
+      --prereq-line: #38BDF8;
+      --prereq-card-bg: #112438;
+      --prereq-pill-bg: #16334E;
+      --prereq-text: #7DD3FC;
+      --block-line: #FB7185;
+      --block-card-bg: #2D1522;
+      --block-pill-bg: #411B2F;
+      --block-text: #FDA4AF;
+      --ambient-line: #8B8FA8;
+      --area-math: #FB923C;
+      --area-comp: #818CF8;
+      --area-es: #34D399;
+      --area-prof: #FACC15;
+      --area-undef: #94A3B8;
+      --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.30) 0%, rgba(99, 102, 241, 0.16) 100%);
+      --glass-nav-active-shadow: 0 8px 20px -6px rgba(124, 58, 237, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.06);
+      --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --board-dot: rgba(255, 255, 255, 0.055);
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Geist', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Ultra-smooth GPU-composited Dark/Light wave transition */
+    ::view-transition-group(root) { animation: none; }
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+      overflow: clip;
+    }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) {
+      z-index: 9999;
+      will-change: clip-path;
+      transform: translateZ(0);
+    }
+
+    html[data-switching="true"] .course-node,
+    html[data-switching="true"] .sidebar-nav-item,
+    html[data-switching="true"] .theme-slider-dot {
+      transition: none !important;
+    }
+    html[data-switching="true"] .dep-edge-flow,
+    html[data-switching="true"] .dep-edge-base {
+      animation: none !important;
+    }
+    html[data-switching="true"] .meta-glass-control,
+    html[data-switching="true"] .meta-glass-pill {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    html[data-switching="true"] .grade-board {
+      background-image: none !important;
+    }
+
+    .glass-sidebar {
+      background: var(--surface);
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+    }
+    html[data-theme="dark"] .glass-sidebar {
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-surface {
+      background: var(--surface);
+      box-shadow: var(--glass-card-shadow);
+    }
+
+    .sidebar-nav-item { transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease; }
+    .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+      background: var(--glass-nav-hover);
+      box-shadow: var(--glass-btn-shadow);
+      color: var(--text) !important;
+    }
+    .sidebar-nav-active {
+      background: var(--glass-nav-active) !important;
+      box-shadow: var(--glass-nav-active-shadow) !important;
+      color: var(--accent-2) !important;
+    }
+
+    .theme-slider-dot {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background-color: var(--accent);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .meta-glass-pill {
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 36px -8px rgba(15, 16, 28, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(16px) saturate(170%);
+    }
+    html.svg-glass-ok .meta-glass-pill { backdrop-filter: url(#meta-glass-dock) saturate(1.35); }
+    html[data-theme="dark"] .meta-glass-pill {
+      background: rgba(16, 16, 30, 0.22);
+      box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+    }
+
+    .meta-glass-control {
+      background: rgba(255, 255, 255, 0.26);
+      box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(14px) saturate(170%);
+    }
+    html.svg-glass-ok .meta-glass-control { backdrop-filter: url(#meta-glass-btn) saturate(1.3); }
+    html[data-theme="dark"] .meta-glass-control {
+      background: rgba(22, 22, 40, 0.32);
+      box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+    }
+
+    /* Curriculum Board Dot-Grid & Smooth Horizontal Panning */
+    .grade-board {
+      contain: layout paint;
+      background-color: var(--surface);
+      background-image: radial-gradient(var(--board-dot) 1.25px, transparent 1.25px);
+      background-size: 22px 22px;
+      box-shadow: var(--glass-card-shadow);
+      cursor: grab;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .grade-board.is-panning {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    /* Course Node Card — Solid Opaque Surfaces so lines NEVER bleed through */
+    .course-node {
+      position: relative;
+      background-color: var(--surface-2);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, box-shadow 0.24s ease, background-color 0.22s ease;
+    }
+    .course-node:hover {
+      transform: translate3d(0, -3px, 0);
+      box-shadow: 0 10px 22px -10px rgba(124, 58, 237, 0.34);
+    }
+    .course-node.is-dimmed {
+      opacity: 0.24;
+    }
+    .course-node.is-dimmed:hover {
+      opacity: 0.78;
+    }
+
+    @keyframes nodePopFocus {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      45% { transform: translate3d(0, -6px, 0) scale(1.06); }
+      100% { transform: translate3d(0, -3px, 0) scale(1.03); }
+    }
+    @keyframes nodeChainPop {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(0, -4px, 0) scale(1.035); }
+      100% { transform: translate3d(0, -1px, 0) scale(1.01); }
+    }
+
+    .course-node.is-selected {
+      background-color: var(--accent);
+      box-shadow: 0 0 0 2.2px var(--primary), 0 16px 32px -10px rgba(124, 58, 237, 0.52);
+      transform: translate3d(0, -3px, 0) scale(1.03);
+      z-index: 30;
+    }
+    .course-node.is-selected.just-popped {
+      animation: nodePopFocus 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .course-node.is-prereq {
+      background-color: var(--prereq-card-bg);
+      box-shadow: 0 0 0 1.8px var(--prereq-line), 0 12px 24px -10px rgba(56, 189, 248, 0.38);
+      transform: translate3d(0, -1px, 0) scale(1.01);
+      z-index: 25;
+    }
+    .course-node.is-prereq.just-popped {
+      animation: nodeChainPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .course-node.is-blocked {
+      background-color: var(--block-card-bg);
+      box-shadow: 0 0 0 1.8px var(--block-line), 0 12px 24px -10px rgba(251, 113, 133, 0.38);
+      transform: translate3d(0, -1px, 0) scale(1.01);
+      z-index: 25;
+    }
+    .course-node.is-blocked.just-popped {
+      animation: nodeChainPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* Animated SVG Dependency Orthogonal Routes */
+    @keyframes drawPath {
+      from { stroke-dashoffset: var(--path-len, 800); }
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes flowDash {
+      from { stroke-dashoffset: 28; }
+      to { stroke-dashoffset: 0; }
+    }
+    .dep-edge-base {
+      stroke-dasharray: var(--path-len, 800);
+      stroke-dashoffset: 0;
+      animation: drawPath 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .dep-edge-flow {
+      stroke-dasharray: 5 11;
+      animation: flowDash 0.9s linear infinite;
+    }
+
+    @keyframes fadeUp8 {
+      from { opacity: 0; transform: translate3d(0, 8px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .enter-fade { animation: fadeUp8 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .enter-fade, .dep-edge-base, .dep-edge-flow, .just-popped { animation: none !important; }
+      .course-node, .theme-slider-dot { transition: none !important; }
+    }
+
+    .focus-ring:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <div id="app-viewport" class="relative min-h-screen overflow-x-clip" style="background-color: var(--bg);">
+    <!-- SVG Refractive Glass Filters -->
+    <svg aria-hidden="true" width="0" height="0" class="pointer-events-none fixed opacity-0">
+      <defs>
+        <filter id="meta-glass-dock" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+          <feImage id="meta-glass-dock-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-180" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+          <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-170" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+          <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-160" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+          <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+          <feBlend in="red" in2="green" mode="screen" result="rg" />
+          <feBlend in="rg" in2="blue" mode="screen" result="output" />
+          <feGaussianBlur in="output" stdDeviation="0.5" />
+        </filter>
+        <filter id="meta-glass-btn" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+          <feImage id="meta-glass-btn-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-120" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+          <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-112" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+          <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+          <feDisplacementMap in="SourceGraphic" in2="map" scale="-104" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+          <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+          <feBlend in="red" in2="green" mode="screen" result="rg" />
+          <feBlend in="rg" in2="blue" mode="screen" result="output" />
+          <feGaussianBlur in="output" stdDeviation="0.4" />
+        </filter>
+      </defs>
+    </svg>
+
+    <div class="relative z-10 flex min-h-screen">
+      <!-- Borderless Sidebar (248px) -->
+      <aside aria-label="Navegação principal" class="glass-sidebar hidden lg:flex w-[248px] shrink-0 flex-col justify-between px-4 py-6">
+        <div class="space-y-7">
+          <div class="flex items-center gap-3 px-2">
+            <span class="flex h-10 w-10 items-center justify-center rounded-[999px] text-[14px] font-semibold" style="background-color: var(--primary); color: var(--primary-fg);">
+              A
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-[14px] font-semibold" style="color: var(--text);">Ana</p>
+              <p class="truncate text-[12px]" style="color: var(--text-muted);">Atualizado há 8 minutos</p>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <p class="px-3 text-[12px] font-medium" style="color: var(--text-muted);">Menu</p>
+            <nav id="sidebar-nav" class="space-y-1"></nav>
+          </div>
+        </div>
+        <button id="config-nav-btn" type="button" class="sidebar-nav-item focus-ring flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium" style="color: var(--text-muted);">
+          <i data-lucide="settings" class="h-4 w-4 shrink-0"></i>
+          <span>Configurações</span>
+        </button>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="flex min-w-0 flex-1 flex-col pb-24 lg:pb-6">
+        <!-- Minimal Icon-Only Topbar -->
+        <header class="flex h-16 items-center justify-between gap-3 px-4 pt-2 lg:px-8">
+          <h1 class="sr-only">Grade Curricular — Engenharia de Software</h1>
+
+          <div class="hidden sm:flex items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold" style="background-color: var(--accent); color: var(--accent-2);">
+              <i data-lucide="git-branch" class="h-3.5 w-3.5"></i>
+              Engenharia de Software
+            </span>
+            <span class="text-[12px]" style="color: var(--text-muted);">
+              Clique em uma cadeira para ver requisitos e o que ela tranca.
+            </span>
+          </div>
+
+          <div class="ml-auto flex items-center gap-2">
+            <div role="group" aria-label="Alternar tema" class="meta-glass-control relative inline-flex items-center gap-0.5 rounded-[999px] p-1">
+              <span id="theme-slider" class="theme-slider-dot" aria-hidden="true"></span>
+              <button id="theme-light-btn" type="button" aria-label="Tema claro" title="Tema claro" class="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]">
+                <i data-lucide="sun" class="h-4 w-4"></i>
+              </button>
+              <button id="theme-dark-btn" type="button" aria-label="Tema escuro" title="Tema escuro" class="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]">
+                <i data-lucide="moon" class="h-4 w-4"></i>
+              </button>
+            </div>
+            <button id="sync-btn" type="button" aria-label="Sincronizar" title="Sincronizar" class="meta-glass-control focus-ring flex h-10 w-10 items-center justify-center rounded-[999px]" style="color: var(--text);">
+              <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+            </button>
+            <button id="notif-bell-btn" type="button" aria-label="Notificações" title="Notificações" class="meta-glass-control focus-ring relative flex h-10 w-10 items-center justify-center rounded-[999px]" style="color: var(--text);">
+              <i data-lucide="bell" class="h-4 w-4"></i>
+              <span class="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-[999px] px-1 text-[11px] font-semibold" style="background-color: var(--danger); color: var(--primary-fg);">3</span>
+            </button>
+          </div>
+        </header>
+
+        <main class="enter-fade flex min-w-0 flex-1 flex-col gap-4 px-4 py-2 lg:px-8">
+          <!-- Controls Row: Interactive Area Legend + Dependency Legend + Map Toggle -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div id="area-filters" class="flex flex-wrap items-center gap-1.5"></div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="hidden xl:flex items-center gap-3 rounded-[999px] px-3.5 py-1.5 text-[12px]" style="background-color: var(--surface);">
+                <span class="inline-flex items-center gap-1.5 font-medium" style="color: var(--prereq-text);">
+                  <span class="h-2 w-2 rounded-[999px]" style="background-color: var(--prereq-line);"></span>
+                  Pré-requisito
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-medium" style="color: var(--block-text);">
+                  <span class="h-2 w-2 rounded-[999px]" style="background-color: var(--block-line);"></span>
+                  Bloqueada se reprovar
+                </span>
+              </div>
+
+              <button id="toggle-all-lines" type="button" aria-pressed="false" class="glass-surface focus-ring inline-flex h-9 items-center gap-2 rounded-[999px] px-3.5 text-[12px] font-medium transition-opacity hover:opacity-85" style="color: var(--text-muted);">
+                <i data-lucide="layers" class="h-3.5 w-3.5"></i>
+                <span id="toggle-all-label">Mostrar todas as linhas</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive 9-Semester Dependency Board (Extra Top/Bottom Padding for Clean Highway Lanes) -->
+          <div id="grade-board" class="grade-board relative flex-1 overflow-x-auto rounded-[14px] px-6 py-7">
+            <!-- SVG Orthogonal Subway-Routed Lines Layer -->
+            <svg id="dep-svg" aria-hidden="true" class="pointer-events-none absolute left-0 top-0 z-10 overflow-visible"></svg>
+
+            <!-- 9 Semesters Grid with generous 48px horizontal gutters -->
+            <div id="semesters-track" class="relative z-20 flex min-w-max items-start gap-12 pb-10 pt-2"></div>
+          </div>
+
+          <!-- Dynamic Dependency Inspector Panel -->
+          <section id="inspector-panel" aria-live="polite" class="glass-surface rounded-[14px] p-5">
+            <div id="inspector-empty" class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="flex h-9 w-9 items-center justify-center rounded-[10px]" style="background-color: var(--accent); color: var(--accent-2);">
+                  <i data-lucide="mouse-pointer-click" class="h-4 w-4"></i>
+                </span>
+                <div>
+                  <p class="text-[14px] font-semibold">Simulador de dependências</p>
+                  <p class="text-[12px]" style="color: var(--text-muted);">
+                    Toque em qualquer cadeira para iluminar os pré-requisitos e tudo o que ela tranca sem linhas sobrepostas.
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-quick-select="poo" class="focus-ring rounded-[999px] px-3 py-1.5 text-[12px] font-medium transition-opacity hover:opacity-85" style="background-color: var(--surface-2); color: var(--text);">
+                  Testar POO
+                </button>
+                <button type="button" data-quick-select="ed" class="focus-ring rounded-[999px] px-3 py-1.5 text-[12px] font-medium transition-opacity hover:opacity-85" style="background-color: var(--surface-2); color: var(--text);">
+                  Testar Estruturas
+                </button>
+                <button type="button" data-quick-select="rp1" class="focus-ring rounded-[999px] px-3 py-1.5 text-[12px] font-medium transition-opacity hover:opacity-85" style="background-color: var(--surface-2); color: var(--text);">
+                  Testar RP I
+                </button>
+              </div>
+            </div>
+
+            <div id="inspector-active" class="hidden space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span id="insp-dot" class="h-2.5 w-2.5 rounded-[999px]"></span>
+                    <h2 id="insp-title" class="text-[16px] font-semibold"></h2>
+                    <span id="insp-sem-badge" class="rounded-[999px] px-2.5 py-0.5 text-[11px] font-semibold" style="background-color: var(--accent); color: var(--accent-2);"></span>
+                    <span id="insp-area-badge" class="rounded-[999px] px-2.5 py-0.5 text-[11px] font-medium" style="background-color: var(--surface-2); color: var(--text-muted);"></span>
+                  </div>
+                  <p id="insp-impact" class="text-[13px]" style="color: var(--text-muted);"></p>
+                </div>
+                <button id="clear-selection-btn" type="button" aria-label="Limpar seleção" class="focus-ring inline-flex h-8 items-center gap-1.5 rounded-[999px] px-3 text-[12px] font-medium transition-opacity hover:opacity-85" style="background-color: var(--surface-2); color: var(--text-muted);">
+                  <i data-lucide="x" class="h-3.5 w-3.5"></i>
+                  <span>Limpar</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div class="rounded-[12px] p-3.5" style="background-color: var(--surface-2);">
+                  <p class="mb-2 flex items-center gap-1.5 text-[12px] font-semibold" style="color: var(--prereq-text);">
+                    <i data-lucide="arrow-left-circle" class="h-3.5 w-3.5"></i>
+                    <span id="insp-prereq-heading">Pré-requisitos</span>
+                  </p>
+                  <div id="insp-prereq-chips" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div class="rounded-[12px] p-3.5" style="background-color: var(--surface-2);">
+                  <p class="mb-2 flex items-center gap-1.5 text-[12px] font-semibold" style="color: var(--block-text);">
+                    <i data-lucide="alert-triangle" class="h-3.5 w-3.5"></i>
+                    <span id="insp-block-heading">Bloqueia se reprovar</span>
+                  </p>
+                  <div id="insp-block-chips" class="flex flex-wrap gap-1.5"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <!-- Floating Meta Liquid Glass Mobile Bottom Navbar -->
+        <div class="flex lg:hidden fixed inset-x-0 bottom-3 z-30 justify-center px-3 pointer-events-none">
+          <nav aria-label="Navegação inferior" class="meta-glass-pill pointer-events-auto grid h-[64px] w-full max-w-[366px] grid-cols-5 items-center rounded-[999px] px-1.5">
+            <button type="button" data-mobile-toast="Início" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="home" class="h-4 w-4"></i>
+              <span>Início</span>
+            </button>
+            <button type="button" data-mobile-toast="Cadeiras" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="book-open" class="h-4 w-4"></i>
+              <span>Cadeiras</span>
+            </button>
+            <button type="button" data-mobile-toast="Calendário" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="calendar" class="h-4 w-4"></i>
+              <span>Calendário</span>
+            </button>
+            <button type="button" data-mobile-toast="Anotações" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="file-text" class="h-4 w-4"></i>
+              <span>Anotações</span>
+            </button>
+            <button type="button" class="focus-ring mx-0.5 flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-semibold" style="background-color: var(--accent); color: var(--accent-2);">
+              <i data-lucide="more-horizontal" class="h-4 w-4"></i>
+              <span>Mais</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-box" class="pointer-events-none fixed bottom-20 right-4 z-50 flex flex-col gap-2 lg:bottom-5"></div>
+
+  <script>
+    (function () {
+      // 1. SVG Displacement Maps
+      function buildGlassMap(w, h, r, bw, blur, id) {
+        const edge = Math.min(w, h) * (bw * 0.5);
+        const svg = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="rg-${id}" x1="100%" y1="0%" x2="0%" y2="0%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="red"/></linearGradient><linearGradient id="bg-${id}" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="blue"/></linearGradient></defs><rect x="0" y="0" width="${w}" height="${h}" fill="black"/><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" fill="url(#rg-${id})"/><rect x="0" y="0" width="${w}" height="${h}" rx="${r}" fill="url(#bg-${id})" style="mix-blend-mode:difference"/><rect x="${edge}" y="${edge}" width="${w - edge * 2}" height="${h - edge * 2}" rx="${r}" fill="hsl(0 0% 50% / 0.93)" style="filter:blur(${blur}px)"/></svg>`;
+        return 'data:image/svg+xml,' + encodeURIComponent(svg);
+      }
+      const isWebkit = /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+      const isFirefox = /Firefox/.test(navigator.userAgent);
+      if (!isWebkit && !isFirefox) {
+        const dockMap = document.getElementById('meta-glass-dock-map');
+        const btnMap = document.getElementById('meta-glass-btn-map');
+        if (dockMap) dockMap.setAttribute('href', buildGlassMap(366, 64, 32, 0.07, 11, 'dock'));
+        if (btnMap) btnMap.setAttribute('href', buildGlassMap(80, 40, 20, 0.09, 8, 'btn'));
+        document.documentElement.classList.add('svg-glass-ok');
+      }
+
+      // 2. Engenharia de Software Curriculum Data (Exact 9 Semesters)
+      const AREAS = {
+        math: { label: 'Fundamentos da Matemática', short: 'Matemática', color: 'var(--area-math)' },
+        comp: { label: 'Fundamentos da Computação', short: 'Computação', color: 'var(--area-comp)' },
+        es: { label: 'Engenharia de Software', short: 'Eng. de Software', color: 'var(--area-es)' },
+        prof: { label: 'Contexto Profissional', short: 'Contexto Prof.', color: 'var(--area-prof)' },
+        undef: { label: 'Não Definido', short: 'CCCGs', color: 'var(--area-undef)' },
+      };
+
+      const COURSES = [
+        // 1º Semestre (Ímpar)
+        { id: 'lm', name: 'Lógica Matemática', sem: 1, area: 'math', prereqs: [] },
+        { id: 'md', name: 'Matemática Discreta', sem: 1, area: 'math', prereqs: [] },
+        { id: 'ap', name: 'Algoritmos e Programação', sem: 1, area: 'comp', prereqs: [] },
+        { id: 'rp1', name: 'Resolução de Problemas I', sem: 1, area: 'es', prereqs: [] },
+        // 2º Semestre (Par)
+        { id: 'bd', name: 'Banco de Dados', sem: 2, area: 'comp', prereqs: [] },
+        { id: 'poo', name: 'Programação Orientada a Objetos', sem: 2, area: 'comp', prereqs: ['ap'] },
+        { id: 'rp2', name: 'Resolução de Problemas II', sem: 2, area: 'es', prereqs: [] },
+        { id: 'ihc', name: 'Interação Humano-Computador', sem: 2, area: 'es', prereqs: [] },
+        { id: 'cs', name: 'Computação e Sociedade', sem: 2, area: 'prof', prereqs: [] },
+        // 3º Semestre (Ímpar)
+        { id: 'aoc', name: 'Arquitetura e Organização de Computadores', sem: 3, area: 'comp', prereqs: [] },
+        { id: 'ed', name: 'Estruturas de Dados', sem: 3, area: 'comp', prereqs: ['poo'] },
+        { id: 'lf', name: 'Linguagens Formais', sem: 3, area: 'comp', prereqs: [] },
+        { id: 'aps', name: 'Análise e Projeto de Software', sem: 3, area: 'es', prereqs: ['poo'] },
+        { id: 'rp3', name: 'Resolução de Problemas III', sem: 3, area: 'es', prereqs: ['rp1'] },
+        { id: 'ic', name: 'Inovação e Criatividade', sem: 3, area: 'prof', prereqs: [] },
+        // 4º Semestre (Par)
+        { id: 'pe', name: 'Probabilidade e Estatística', sem: 4, area: 'math', prereqs: [] },
+        { id: 'apa', name: 'Análise e Projeto de Algoritmo', sem: 4, area: 'comp', prereqs: ['ed'] },
+        { id: 'so', name: 'Sistemas Operacionais', sem: 4, area: 'comp', prereqs: [] },
+        { id: 'pqs', name: 'Processo e Qualidade de Software', sem: 4, area: 'es', prereqs: [] },
+        { id: 'rp4', name: 'Resolução de Problemas IV', sem: 4, area: 'es', prereqs: ['rp2', 'aps'] },
+        { id: 'vv', name: 'Verificação e Validação', sem: 4, area: 'es', prereqs: [] },
+        // 5º Semestre (Ímpar)
+        { id: 'rc', name: 'Redes de Computadores', sem: 5, area: 'comp', prereqs: [] },
+        { id: 'ma', name: 'Medição e Análise', sem: 5, area: 'es', prereqs: [] },
+        { id: 'rp5', name: 'Resolução de Problemas V', sem: 5, area: 'es', prereqs: ['rp1', 'rp2', 'poo', 'aps'] },
+        { id: 'ae', name: 'Administração e Empreendedorismo', sem: 5, area: 'prof', prereqs: [] },
+        { id: 'cccg5', name: 'CCCGs', sem: 5, area: 'undef', prereqs: [] },
+        // 6º Semestre (Par)
+        { id: 'mpa', name: 'Metodologia da Pesquisa Acadêmica', sem: 6, area: 'es', prereqs: [] },
+        { id: 'rp6', name: 'Resolução de Problemas VI', sem: 6, area: 'es', prereqs: ['rp1', 'rp2', 'poo', 'aps'] },
+        { id: 'cccg6', name: 'CCCGs', sem: 6, area: 'undef', prereqs: [] },
+        // 7º Semestre (Ímpar)
+        { id: 'ee', name: 'Engenharia Econômica', sem: 7, area: 'prof', prereqs: [] },
+        { id: 'el', name: 'Ética e Legislação', sem: 7, area: 'prof', prereqs: [] },
+        { id: 'tcc1', name: 'Trabalho de Conclusão de Curso I', sem: 7, area: 'es', prereqs: [] },
+        { id: 'cccg7', name: 'CCCGs', sem: 7, area: 'undef', prereqs: [] },
+        // 8º Semestre (Par)
+        { id: 'tc', name: 'Teoria da Computação', sem: 8, area: 'comp', prereqs: ['md'] },
+        { id: 'tcc2', name: 'Trabalho de Conclusão de Curso II', sem: 8, area: 'es', prereqs: ['tcc1'] },
+        { id: 'cccg8', name: 'CCCGs', sem: 8, area: 'undef', prereqs: [] },
+        // 9º Semestre (Ímpar)
+        { id: 'eo', name: 'Estágio Obrigatório', sem: 9, area: 'prof', prereqs: [] },
+      ];
+
+      const byId = new Map(COURSES.map((c) => [c.id, c]));
+      const dependentsMap = new Map();
+      COURSES.forEach((c) => {
+        c.prereqs.forEach((p) => {
+          if (!dependentsMap.has(p)) dependentsMap.set(p, []);
+          dependentsMap.get(p).push(c.id);
+        });
+      });
+
+      const state = {
+        theme: 'dark',
+        selectedId: null,
+        areaFilter: 'all',
+        showAllLines: false,
+      };
+
+      const nodeEls = new Map();
+
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto rounded-[10px] px-4 py-2.5 text-[14px] font-medium shadow-xl';
+        el.style.backgroundColor = 'var(--surface)';
+        el.style.color = 'var(--text)';
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 2200);
+      }
+
+      // 3. Ultra-Smooth GPU Wave Theme Switch
+      const lightBtn = document.getElementById('theme-light-btn');
+      const darkBtn = document.getElementById('theme-dark-btn');
+      const themeSlider = document.getElementById('theme-slider');
+      let switching = false;
+
+      function applyThemeClass(mode) {
+        state.theme = mode;
+        const isDark = mode === 'dark';
+        document.documentElement.setAttribute('data-theme', mode);
+        lightBtn.style.color = !isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        darkBtn.style.color = isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        if (themeSlider) themeSlider.style.transform = isDark ? 'translate3d(34px, 0, 0)' : 'translate3d(0, 0, 0)';
+      }
+
+      function waveSwitch(triggerEl, nextMode) {
+        if (switching || state.theme === nextMode) return;
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const rect = triggerEl.getBoundingClientRect();
+        const x = Math.round(rect.left + rect.width / 2);
+        const y = Math.round(rect.top + rect.height / 2);
+        const endRadius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)));
+        if (!reduced && typeof document.startViewTransition === 'function') {
+          switching = true;
+          document.documentElement.setAttribute('data-switching', 'true');
+          const tr = document.startViewTransition(() => {
+            applyThemeClass(nextMode);
+          });
+          tr.ready.then(() => {
+            document.documentElement.animate(
+              { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+              { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both', pseudoElement: '::view-transition-new(root)' }
+            );
+          }).catch(() => {});
+          tr.finished.finally(() => {
+            document.documentElement.removeAttribute('data-switching');
+            switching = false;
+          });
+        } else {
+          applyThemeClass(nextMode);
+        }
+      }
+      lightBtn.addEventListener('click', () => waveSwitch(lightBtn, 'light'));
+      darkBtn.addEventListener('click', () => waveSwitch(darkBtn, 'dark'));
+
+      // 4. Sidebar
+      function renderSidebar() {
+        const nav = document.getElementById('sidebar-nav');
+        const navItems = [
+          { id: 'inicio', label: 'Início', icon: 'home' },
+          { id: 'cadeiras', label: 'Cadeiras', icon: 'book-open' },
+          { id: 'grade', label: 'Grade', icon: 'git-branch', active: true },
+          { id: 'calendario', label: 'Calendário', icon: 'calendar' },
+          { id: 'horas', label: 'Horas', icon: 'clock' },
+          { id: 'anotacoes', label: 'Anotações', icon: 'file-text' },
+          { id: 'notificacoes', label: 'Notificações', icon: 'bell', badge: 3 },
+        ];
+        nav.innerHTML = '';
+        navItems.forEach((item) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium' + (item.active ? ' sidebar-nav-active' : '');
+          if (!item.active) btn.style.color = 'var(--text-muted)';
+          btn.innerHTML = `
+            <span class="flex items-center gap-3">
+              <i data-lucide="${item.icon}" class="h-4 w-4 shrink-0"></i>
+              <span>${item.label}</span>
+            </span>
+            ${item.badge ? `<span class="flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[11px] font-semibold" style="background-color: var(--danger); color: var(--primary-fg);">${item.badge}</span>` : ''}
+          `;
+          btn.addEventListener('click', () => {
+            if (!item.active) showToast(`Navegando para ${item.label}`);
+          });
+          nav.appendChild(btn);
+        });
+      }
+
+      // 5. Area Filter Pills
+      function renderAreaFilters() {
+        const container = document.getElementById('area-filters');
+        container.innerHTML = '';
+
+        const allBtn = document.createElement('button');
+        allBtn.type = 'button';
+        allBtn.className = 'focus-ring rounded-[999px] px-3.5 py-1.5 text-[12px] font-semibold transition-colors';
+        allBtn.textContent = 'Todas';
+        allBtn.style.backgroundColor = state.areaFilter === 'all' ? 'var(--primary)' : 'var(--surface)';
+        allBtn.style.color = state.areaFilter === 'all' ? 'var(--primary-fg)' : 'var(--text-muted)';
+        allBtn.addEventListener('click', () => {
+          state.areaFilter = 'all';
+          renderAreaFilters();
+          updateVisualState(false);
+        });
+        container.appendChild(allBtn);
+
+        Object.entries(AREAS).forEach(([key, meta]) => {
+          const active = state.areaFilter === key;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'focus-ring inline-flex items-center gap-2 rounded-[999px] px-3 py-1.5 text-[12px] font-medium transition-colors';
+          btn.style.backgroundColor = active ? 'var(--accent)' : 'var(--surface)';
+          btn.style.color = active ? 'var(--accent-2)' : 'var(--text-muted)';
+          btn.innerHTML = `
+            <span class="h-2 w-2 rounded-[999px]" style="background-color: ${meta.color};"></span>
+            <span>${meta.short}</span>
+          `;
+          btn.title = meta.label;
+          btn.addEventListener('click', () => {
+            state.areaFilter = active ? 'all' : key;
+            renderAreaFilters();
+            updateVisualState(false);
+          });
+          container.appendChild(btn);
+        });
+      }
+
+      // 6. Compute Upstream (Prereqs) & Downstream (Blocked) Chains
+      function getChain(selectedId) {
+        const ancestors = new Set();
+        const descendants = new Set();
+        const edges = [];
+
+        if (!selectedId || !byId.has(selectedId)) {
+          return { ancestors, descendants, edges };
+        }
+
+        const seenEdge = new Set();
+        const upQueue = [selectedId];
+        while (upQueue.length) {
+          const cur = upQueue.shift();
+          const node = byId.get(cur);
+          if (!node) continue;
+          node.prereqs.forEach((p) => {
+            const ek = `${p}->${cur}:prereq`;
+            if (!seenEdge.has(ek)) {
+              seenEdge.add(ek);
+              edges.push({ from: p, to: cur, kind: 'prereq' });
+            }
+            if (!ancestors.has(p)) {
+              ancestors.add(p);
+              upQueue.push(p);
+            }
+          });
+        }
+
+        const downQueue = [selectedId];
+        while (downQueue.length) {
+          const cur = downQueue.shift();
+          const deps = dependentsMap.get(cur) || [];
+          deps.forEach((d) => {
+            const ek = `${cur}->${d}:blocks`;
+            if (!seenEdge.has(ek)) {
+              seenEdge.add(ek);
+              edges.push({ from: cur, to: d, kind: 'blocks' });
+            }
+            if (!descendants.has(d)) {
+              descendants.add(d);
+              downQueue.push(d);
+            }
+          });
+        }
+
+        return { ancestors, descendants, edges };
+      }
+
+      // 7. Build 9-Semester Columns Once
+      function buildBoard() {
+        const track = document.getElementById('semesters-track');
+        track.innerHTML = '';
+        nodeEls.clear();
+
+        for (let sem = 1; sem <= 9; sem += 1) {
+          const isOdd = sem % 2 === 1;
+          const col = document.createElement('div');
+          col.className = 'flex w-[198px] shrink-0 flex-col gap-3.5';
+
+          const header = document.createElement('div');
+          header.className = 'flex items-center justify-between px-1';
+          header.innerHTML = `
+            <span class="text-[13px] font-semibold">${sem}º Semestre</span>
+            <span class="rounded-[999px] px-2 py-0.5 text-[10px] font-semibold" style="background-color: ${isOdd ? 'var(--accent)' : 'var(--surface-2)'}; color: ${isOdd ? 'var(--accent-2)' : 'var(--text-muted)'};">
+              ${isOdd ? 'Ímpar' : 'Par'}
+            </span>
+          `;
+          col.appendChild(header);
+
+          const list = document.createElement('div');
+          list.className = 'flex flex-col gap-4';
+
+          COURSES.filter((c) => c.sem === sem).forEach((course) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.courseId = course.id;
+            btn.className = 'course-node focus-ring flex min-h-[82px] w-full flex-col justify-between rounded-[12px] p-3 text-left';
+
+            const depCount = (dependentsMap.get(course.id) || []).length;
+            const reqCount = course.prereqs.length;
+            const metaColor = AREAS[course.area].color;
+
+            btn.innerHTML = `
+              <div class="flex items-center justify-between gap-2">
+                <span class="h-2.5 w-2.5 rounded-[999px]" style="background-color: ${metaColor};"></span>
+                <span class="node-status-tag hidden rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"></span>
+                <span class="node-hint-counts flex items-center gap-1.5 text-[10px] font-medium" style="color: var(--text-muted);">
+                  ${reqCount > 0 ? `<span title="${reqCount} pré-requisito(s)">←${reqCount}</span>` : ''}
+                  ${depCount > 0 ? `<span title="Libera ${depCount} cadeira(s)">→${depCount}</span>` : ''}
+                </span>
+              </div>
+              <p class="mt-2 text-[13px] font-semibold leading-snug">${course.name}</p>
+            `;
+
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              selectCourse(state.selectedId === course.id ? null : course.id, false);
+            });
+
+            list.appendChild(btn);
+            nodeEls.set(course.id, btn);
+          });
+
+          col.appendChild(list);
+          track.appendChild(col);
+        }
+      }
+
+      // 8. Clean Orthogonal Rounded-Corner Subway Routing (Zero Overlapping Cards, Zero Backward Loops!)
+      function buildRoundedPolyline(pts, radius) {
+        if (pts.length < 2) return '';
+        let d = `M ${pts[0].x} ${pts[0].y}`;
+        for (let i = 1; i < pts.length - 1; i += 1) {
+          const prev = pts[i - 1];
+          const curr = pts[i];
+          const next = pts[i + 1];
+          const v1x = curr.x - prev.x;
+          const v1y = curr.y - prev.y;
+          const v2x = next.x - curr.x;
+          const v2y = next.y - curr.y;
+          const len1 = Math.hypot(v1x, v1y);
+          const len2 = Math.hypot(v2x, v2y);
+          if (len1 < 0.5 || len2 < 0.5) continue;
+          const r = Math.min(radius, len1 / 2, len2 / 2);
+          const p1x = curr.x - (v1x / len1) * r;
+          const p1y = curr.y - (v1y / len1) * r;
+          const p2x = curr.x + (v2x / len2) * r;
+          const p2y = curr.y + (v2y / len2) * r;
+          d += ` L ${p1x.toFixed(1)} ${p1y.toFixed(1)} Q ${curr.x.toFixed(1)} ${curr.y.toFixed(1)} ${p2x.toFixed(1)} ${p2y.toFixed(1)}`;
+        }
+        const last = pts[pts.length - 1];
+        d += ` L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
+        return d;
+      }
+
+      function computeCorridorY(fromSem, toSem, preferY, cardRects, boardTop, boardBottom, laneIdx) {
+        // Check if any card in intermediate semesters (strictly between fromSem and toSem) overlaps preferY
+        const intermediate = cardRects.filter((c) => c.sem > fromSem && c.sem < toSem);
+        const hitsAny = (yVal) => intermediate.some((c) => yVal >= c.top - 6 && yVal <= c.bottom + 6);
+
+        if (!hitsAny(preferY)) return preferY;
+
+        // Collect all safe horizontal gaps between rows + top highway + bottom highway
+        const candidates = [];
+        // Top highway above row 1
+        candidates.push(boardTop + 6 + (laneIdx % 3) * 6);
+        // Bottom highway below all cards
+        candidates.push(boardBottom + 10 + (laneIdx % 4) * 7);
+
+        // Inter-row corridors from actual card bottoms
+        const uniqueBottoms = Array.from(new Set(intermediate.map((c) => Math.round(c.bottom)))).sort((a, b) => a - b);
+        uniqueBottoms.forEach((b) => {
+          const midCorridor = b + 8;
+          if (!hitsAny(midCorridor)) candidates.push(midCorridor);
+        });
+
+        // Pick the safe corridor closest to preferY
+        let best = candidates[0];
+        let bestDist = Infinity;
+        candidates.forEach((cy) => {
+          if (!hitsAny(cy)) {
+            const dist = Math.abs(cy - preferY);
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = cy;
+            }
+          }
+        });
+        return best;
+      }
+
+      function drawEdges(activeEdges) {
+        const board = document.getElementById('grade-board');
+        const svg = document.getElementById('dep-svg');
+        const bRect = board.getBoundingClientRect();
+
+        svg.setAttribute('width', board.scrollWidth);
+        svg.setAttribute('height', board.scrollHeight);
+        svg.innerHTML = '';
+
+        // Build list of edges to render:
+        // - If showAllLines is ON, always include all ambient edges first (behind active edges)
+        // - If a course is selected, render its glowing active edges on top
+        const activeKeySet = new Set(activeEdges.map((e) => `${e.from}->${e.to}`));
+        const ambientEdges = state.showAllLines
+          ? COURSES.flatMap((c) =>
+              c.prereqs
+                .filter((p) => !activeKeySet.has(`${p}->${c.id}`))
+                .map((p) => ({ from: p, to: c.id, kind: 'ambient' }))
+            )
+          : [];
+
+        const listToDraw = [...ambientEdges, ...activeEdges];
+        if (!listToDraw.length) return;
+
+        // Collect un-transformed card layout boxes relative to board scroll container
+        const cardRects = [];
+        let minCardTop = Infinity;
+        let maxCardBottom = 0;
+        COURSES.forEach((c) => {
+          const el = nodeEls.get(c.id);
+          if (!el) return;
+          const r = el.getBoundingClientRect();
+          const box = {
+            id: c.id,
+            sem: c.sem,
+            left: r.left - bRect.left + board.scrollLeft,
+            right: r.right - bRect.left + board.scrollLeft,
+            top: r.top - bRect.top + board.scrollTop,
+            bottom: r.bottom - bRect.top + board.scrollTop,
+            cy: r.top + r.height / 2 - bRect.top + board.scrollTop,
+          };
+          cardRects.push(box);
+          if (box.top < minCardTop) minCardTop = box.top;
+          if (box.bottom > maxCardBottom) maxCardBottom = box.bottom;
+        });
+        const boxById = new Map(cardRects.map((b) => [b.id, b]));
+
+        // Arrowhead markers
+        const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
+        [
+          { id: 'arrow-prereq', color: 'var(--prereq-line)' },
+          { id: 'arrow-blocks', color: 'var(--block-line)' },
+          { id: 'arrow-ambient', color: 'var(--ambient-line)' },
+        ].forEach(({ id, color }) => {
+          const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
+          marker.setAttribute('id', id);
+          marker.setAttribute('viewBox', '0 0 10 10');
+          marker.setAttribute('refX', '8.5');
+          marker.setAttribute('refY', '5');
+          marker.setAttribute('markerWidth', '6');
+          marker.setAttribute('markerHeight', '6');
+          marker.setAttribute('orient', 'auto');
+          const poly = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          poly.setAttribute('d', 'M 1 1.5 L 8.5 5 L 1 8.5 z');
+          poly.setAttribute('fill', color);
+          marker.appendChild(poly);
+          defs.appendChild(marker);
+        });
+        svg.appendChild(defs);
+
+        // Track port offsets per node so multiple outgoing/incoming arrows fan cleanly without stacking
+        const outCount = new Map();
+        const inCount = new Map();
+        listToDraw.forEach((e) => {
+          outCount.set(e.from, (outCount.get(e.from) || 0) + 1);
+          inCount.set(e.to, (inCount.get(e.to) || 0) + 1);
+        });
+        const outSeen = new Map();
+        const inSeen = new Map();
+
+        let jumpLane = 0;
+
+        listToDraw.forEach((edge) => {
+          const fromBox = boxById.get(edge.from);
+          const toBox = boxById.get(edge.to);
+          if (!fromBox || !toBox) return;
+
+          const oTotal = outCount.get(edge.from) || 1;
+          const oIdx = outSeen.get(edge.from) || 0;
+          outSeen.set(edge.from, oIdx + 1);
+
+          const iTotal = inCount.get(edge.to) || 1;
+          const iIdx = inSeen.get(edge.to) || 0;
+          inSeen.set(edge.to, iIdx + 1);
+
+          const yOffsetOut = (oIdx - (oTotal - 1) / 2) * 10;
+          const yOffsetIn = (iIdx - (iTotal - 1) / 2) * 10;
+
+          const x1 = fromBox.right + 2;
+          const y1 = fromBox.cy + yOffsetOut;
+          const x2 = toBox.left - 4;
+          const y2 = toBox.cy + yOffsetIn;
+
+          const span = toBox.sem - fromBox.sem;
+          let pts = [];
+
+          if (span <= 1) {
+            // Adjacent columns: clean straight line or rounded 1-step in the 48px gutter
+            if (Math.abs(y1 - y2) < 4) {
+              pts = [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+            } else {
+              const midX = x1 + (x2 - x1) * 0.5 + (oIdx - (oTotal - 1) / 2) * 4;
+              pts = [
+                { x: x1, y: y1 },
+                { x: midX, y: y1 },
+                { x: midX, y: y2 },
+                { x: x2, y: y2 },
+              ];
+            }
+          } else {
+            // Multi-semester jump: route cleanly through an empty horizontal corridor!
+            const preferY = (y1 + y2) / 2;
+            const corridorY = computeCorridorY(fromBox.sem, toBox.sem, preferY, cardRects, minCardTop - 26, maxCardBottom, jumpLane);
+            jumpLane += 1;
+            const gutterOut = x1 + 14 + (oIdx % 3) * 6;
+            const gutterIn = x2 - 14 - (iIdx % 3) * 6;
+            pts = [
+              { x: x1, y: y1 },
+              { x: gutterOut, y: y1 },
+              { x: gutterOut, y: corridorY },
+              { x: gutterIn, y: corridorY },
+              { x: gutterIn, y: y2 },
+              { x: x2, y: y2 },
+            ];
+          }
+
+          const d = buildRoundedPolyline(pts, 10);
+          const strokeColor =
+            edge.kind === 'prereq'
+              ? 'var(--prereq-line)'
+              : edge.kind === 'blocks'
+                ? 'var(--block-line)'
+                : 'var(--ambient-line)';
+
+          const basePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          basePath.setAttribute('d', d);
+          basePath.setAttribute('fill', 'none');
+          basePath.setAttribute('stroke', strokeColor);
+          basePath.setAttribute('stroke-linecap', 'round');
+          basePath.setAttribute('stroke-linejoin', 'round');
+
+          if (edge.kind === 'ambient') {
+            basePath.setAttribute('stroke-width', '1.6');
+            basePath.setAttribute('stroke-opacity', state.selectedId ? '0.16' : '0.46');
+            basePath.setAttribute('marker-end', 'url(#arrow-ambient)');
+            svg.appendChild(basePath);
+          } else {
+            basePath.setAttribute('stroke-width', '2.5');
+            basePath.setAttribute('stroke-opacity', '0.94');
+            basePath.setAttribute('marker-end', edge.kind === 'prereq' ? 'url(#arrow-prereq)' : 'url(#arrow-blocks)');
+            basePath.setAttribute('class', 'dep-edge-base');
+            svg.appendChild(basePath);
+            const len = Math.ceil(basePath.getTotalLength());
+            basePath.style.setProperty('--path-len', len);
+
+            const flowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            flowPath.setAttribute('d', d);
+            flowPath.setAttribute('fill', 'none');
+            flowPath.setAttribute('stroke', 'var(--primary-fg)');
+            flowPath.setAttribute('stroke-width', '1.4');
+            flowPath.setAttribute('stroke-opacity', '0.48');
+            flowPath.setAttribute('stroke-linecap', 'round');
+            flowPath.setAttribute('stroke-linejoin', 'round');
+            flowPath.setAttribute('class', 'dep-edge-flow');
+            svg.appendChild(flowPath);
+          }
+        });
+      }
+
+      // 9. Update Course Highlights + Spring Focus Pop + Inspector Panel
+      function updateVisualState(triggerPop) {
+        const { ancestors, descendants, edges } = getChain(state.selectedId);
+
+        COURSES.forEach((course) => {
+          const el = nodeEls.get(course.id);
+          if (!el) return;
+          const isSelected = state.selectedId === course.id;
+          const isPrereq = ancestors.has(course.id);
+          const isBlocked = descendants.has(course.id);
+          const areaDim = state.areaFilter !== 'all' && course.area !== state.areaFilter;
+          const graphDim = state.selectedId !== null && !isSelected && !isPrereq && !isBlocked;
+
+          el.classList.remove('just-popped');
+          el.classList.toggle('is-selected', isSelected);
+          el.classList.toggle('is-prereq', isPrereq);
+          el.classList.toggle('is-blocked', isBlocked);
+          el.classList.toggle('is-dimmed', areaDim || graphDim);
+
+          if (triggerPop && (isSelected || isPrereq || isBlocked)) {
+            void el.offsetWidth;
+            el.classList.add('just-popped');
+          }
+
+          const tag = el.querySelector('.node-status-tag');
+          const hints = el.querySelector('.node-hint-counts');
+          if (isSelected) {
+            tag.textContent = 'Selecionada';
+            tag.style.backgroundColor = 'var(--primary)';
+            tag.style.color = 'var(--primary-fg)';
+            tag.classList.remove('hidden');
+            hints.classList.add('hidden');
+          } else if (isPrereq) {
+            tag.textContent = 'Pré-requisito';
+            tag.style.backgroundColor = 'var(--prereq-pill-bg)';
+            tag.style.color = 'var(--prereq-text)';
+            tag.classList.remove('hidden');
+            hints.classList.add('hidden');
+          } else if (isBlocked) {
+            tag.textContent = 'Bloqueada';
+            tag.style.backgroundColor = 'var(--block-pill-bg)';
+            tag.style.color = 'var(--block-text)';
+            tag.classList.remove('hidden');
+            hints.classList.add('hidden');
+          } else {
+            tag.classList.add('hidden');
+            hints.classList.remove('hidden');
+          }
+        });
+
+        renderInspector(ancestors, descendants);
+        // Wait 1 frame so layout settles cleanly before measuring exact ports
+        requestAnimationFrame(() => drawEdges(edges));
+      }
+
+      function renderInspector(ancestors, descendants) {
+        const emptyEl = document.getElementById('inspector-empty');
+        const activeEl = document.getElementById('inspector-active');
+
+        if (!state.selectedId) {
+          emptyEl.classList.remove('hidden');
+          activeEl.classList.add('hidden');
+          return;
+        }
+
+        const course = byId.get(state.selectedId);
+        emptyEl.classList.add('hidden');
+        activeEl.classList.remove('hidden');
+
+        const parity = course.sem % 2 === 1 ? 'Oferta Ímpar' : 'Oferta Par';
+        document.getElementById('insp-dot').style.backgroundColor = AREAS[course.area].color;
+        document.getElementById('insp-title').textContent = course.name;
+        document.getElementById('insp-sem-badge').textContent = `${course.sem}º Semestre · ${parity}`;
+        document.getElementById('insp-area-badge').textContent = AREAS[course.area].label;
+
+        const impactEl = document.getElementById('insp-impact');
+        if (descendants.size > 0) {
+          impactEl.textContent = `Se reprovar nesta cadeira, ${descendants.size} cadeira${descendants.size > 1 ? 's ficam bloqueadas' : ' fica bloqueada'} em cascata (e ela só reabre em semestre ${course.sem % 2 === 1 ? 'ímpar' : 'par'}).`;
+        } else {
+          impactEl.textContent = `Nenhuma cadeira posterior depende desta. Oferta regular em semestre ${course.sem % 2 === 1 ? 'ímpar' : 'par'}.`;
+        }
+
+        document.getElementById('insp-prereq-heading').textContent = `Pré-requisitos (${ancestors.size})`;
+        document.getElementById('insp-block-heading').textContent = `Bloqueia se reprovar (${descendants.size})`;
+
+        const prereqChips = document.getElementById('insp-prereq-chips');
+        prereqChips.innerHTML = '';
+        if (ancestors.size === 0) {
+          prereqChips.innerHTML = `<span class="text-[12px]" style="color: var(--text-muted);">Sem pré-requisitos — pode cursar direto.</span>`;
+        } else {
+          Array.from(ancestors).sort((a, b) => byId.get(a).sem - byId.get(b).sem).forEach((id) => {
+            const c = byId.get(id);
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'focus-ring rounded-[999px] px-2.5 py-1 text-[12px] font-medium transition-opacity hover:opacity-80';
+            chip.style.backgroundColor = 'var(--prereq-pill-bg)';
+            chip.style.color = 'var(--prereq-text)';
+            chip.textContent = `${c.sem}º · ${c.name}`;
+            chip.addEventListener('click', () => selectCourse(c.id, true));
+            prereqChips.appendChild(chip);
+          });
+        }
+
+        const blockChips = document.getElementById('insp-block-chips');
+        blockChips.innerHTML = '';
+        if (descendants.size === 0) {
+          blockChips.innerHTML = `<span class="text-[12px]" style="color: var(--text-muted);">Não tranca nenhuma cadeira futura.</span>`;
+        } else {
+          Array.from(descendants).sort((a, b) => byId.get(a).sem - byId.get(b).sem).forEach((id) => {
+            const c = byId.get(id);
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'focus-ring rounded-[999px] px-2.5 py-1 text-[12px] font-medium transition-opacity hover:opacity-80';
+            chip.style.backgroundColor = 'var(--block-pill-bg)';
+            chip.style.color = 'var(--block-text)';
+            chip.textContent = `${c.sem}º · ${c.name}`;
+            chip.addEventListener('click', () => selectCourse(c.id, true));
+            blockChips.appendChild(chip);
+          });
+        }
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function selectCourse(id, scrollIntoView) {
+        state.selectedId = id;
+        updateVisualState(true);
+        if (scrollIntoView && id && nodeEls.has(id)) {
+          nodeEls.get(id).scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        }
+      }
+
+      // 10. Click-to-pan on Board + Resize Redraw
+      const board = document.getElementById('grade-board');
+      let isPanning = false;
+      let startX = 0;
+      let startScroll = 0;
+
+      board.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        isPanning = true;
+        startX = e.clientX;
+        startScroll = board.scrollLeft;
+        board.classList.add('is-panning');
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!isPanning) return;
+        board.scrollLeft = startScroll - (e.clientX - startX);
+      });
+      window.addEventListener('pointerup', () => {
+        if (!isPanning) return;
+        isPanning = false;
+        board.classList.remove('is-panning');
+      });
+      board.addEventListener('click', (e) => {
+        if (!e.target.closest('button') && state.selectedId) {
+          selectCourse(null, false);
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.selectedId) selectCourse(null, false);
+      });
+
+      window.addEventListener('resize', () => {
+        const { edges } = getChain(state.selectedId);
+        drawEdges(edges);
+      });
+
+      // Controls: Mostrar todas as linhas (works both with and without selection!)
+      const toggleLinesBtn = document.getElementById('toggle-all-lines');
+      const toggleLinesLabel = document.getElementById('toggle-all-label');
+      toggleLinesBtn.addEventListener('click', () => {
+        state.showAllLines = !state.showAllLines;
+        toggleLinesBtn.setAttribute('aria-pressed', String(state.showAllLines));
+        toggleLinesBtn.style.backgroundColor = state.showAllLines ? 'var(--accent)' : 'var(--surface)';
+        toggleLinesBtn.style.color = state.showAllLines ? 'var(--accent-2)' : 'var(--text-muted)';
+        toggleLinesLabel.textContent = state.showAllLines ? 'Ocultar linhas gerais' : 'Mostrar todas as linhas';
+        updateVisualState(false);
+      });
+
+      document.getElementById('clear-selection-btn').addEventListener('click', () => selectCourse(null, false));
+      document.querySelectorAll('[data-quick-select]').forEach((btn) => {
+        btn.addEventListener('click', () => selectCourse(btn.getAttribute('data-quick-select'), true));
+      });
+
+      document.getElementById('sync-btn').addEventListener('click', () => showToast('Grade sincronizada'));
+      document.getElementById('notif-bell-btn').addEventListener('click', () => showToast('Navegando para Notificações'));
+      document.getElementById('config-nav-btn').addEventListener('click', () => showToast('Navegando para Configurações'));
+      document.querySelectorAll('[data-mobile-toast]').forEach((btn) => {
+        btn.addEventListener('click', () => showToast(`Navegando para ${btn.getAttribute('data-mobile-toast')}`));
+      });
+
+      // Init
+      applyThemeClass('dark');
+      renderSidebar();
+      renderAreaFilters();
+      buildBoard();
+      updateVisualState(false);
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>

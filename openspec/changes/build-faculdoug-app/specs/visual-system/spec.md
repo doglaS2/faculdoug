@@ -98,7 +98,7 @@ O login SHALL ser o modal da landing portado de `docs/designs/landing/landingpag
 
 ### Requirement: Design Port Fidelity
 
-As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): marcação e visual copiados do `.html` de cada tela, com os dados trocados pelos da API e só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e todo código derivado do React Bits SHALL trazer o aviso de licença de `design.md` §4.
+As telas Início, Cadeiras, Calendário, Horas, Anotações, Notificações e Configurações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): marcação e visual copiados do `.html` de cada tela, com os dados trocados pelos da API e só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e todo código derivado do React Bits SHALL trazer o aviso de licença de `design.md` §4.
 
 #### Scenario: Sem dado de exemplo
 

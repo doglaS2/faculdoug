@@ -1,6 +1,7 @@
 import type { DashboardResponse, Deadline } from '../api-types';
 import { getMeta } from '../db/repositories/meta';
 import { DEADLINE_SELECT, loadCurrentTerm, toApiTerm, toDeadline, type DeadlineJoinRow, type Reader } from './common';
+import { currentAttendance } from './courses';
 import { notificationsQuery } from './notifications';
 
 const FOURTEEN_DAYS = 14 * 86400;
@@ -21,7 +22,7 @@ export async function dashboardQuery(db: Reader, now: number): Promise<Dashboard
     term: toApiTerm(await loadCurrentTerm(db, now))!,
     nextDeadline: upcoming.find((d) => d.submitted !== true) ?? null,
     upcoming,
-    attendance: [],
+    attendance: await currentAttendance(db, now),
     recent: await notificationsQuery(db, { unreadOnly: false, limit: 10 }),
     pinnedNotes: [],
   };

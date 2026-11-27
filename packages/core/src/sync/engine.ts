@@ -1,27 +1,35 @@
-// Orquestra a sincronização por fonte (design.md §6.11): Moodle e, a partir da Fase 2, GURI.
+// Orquestra a sincronização por fonte (design.md §6.11): Moodle e depois GURI. As fontes são
+// independentes: a falha de uma não impede a outra, e cada uma grava a sua linha em `sync_runs`.
 import type { DbAdapter } from '../db/adapter';
-import { setMeta } from '../db/repositories/meta';
+import { getMeta, setMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
 import { finishSyncRun, startSyncRun, type SyncSource } from '../db/repositories/sync-runs';
 import { syncErrorNotification } from '../domain/notification-rules';
+import { currentTerm, isSameTerm, type TermValue } from '../domain/semester';
 import { AuthError, MoodleAjaxError, ParseError, SessionExpired, type AuthCode } from '../errors';
+import type { GuriClient } from '../guri/client';
 import { HttpTransportError } from '../http/types';
 import type { MoodleClient } from '../moodle/client';
-import { syncMoodle, SyncAborted } from './moodle-sync';
+import { syncGuri } from './guri-sync';
+import { resyncMoodleContents, syncMoodle, SyncAborted } from './moodle-sync';
 
 export type AuthProblems = Record<SyncSource, AuthCode | null>;
 
 export interface SourceResult {
-  /** `false` quando a fonte foi pulada por estar pausada. */
+  /** `false` quando a fonte foi pulada por estar pausada (ou sem cliente). */
   ran: boolean;
   errorCode: string | null;
   /** Código que passou a pausar a fonte nesta execução. */
   authCode: AuthCode | null;
+  /** GURI: diários com `count_mismatch` (o resumo usou o cabeçalho). */
+  countMismatches?: number;
 }
 
 export interface RunSyncOptions {
   db: DbAdapter;
   moodle: MoodleClient;
+  /** Cliente do GURI (a partir da Fase 2). Sem ele, a fonte é pulada. */
+  guri?: GuriClient;
   /** Segundos Unix UTC. */
   now: number;
   credentials: { username: string; password: string };
@@ -35,6 +43,7 @@ export interface RunSyncOptions {
 export interface RunSyncResult {
   aborted: boolean;
   moodle: SourceResult;
+  guri: SourceResult;
   authProblem: AuthProblems;
 }
 
@@ -50,33 +59,65 @@ export function errorCodeFor(err: unknown): string {
 
 const SKIPPED: SourceResult = { ran: false, errorCode: null, authCode: null };
 
-export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
+/** Roda uma fonte: abre e fecha o `sync_run`, traduz o erro e aplica a pausa só a ela. */
+async function runSource(
+  source: SyncSource,
+  opts: RunSyncOptions,
+  authProblem: AuthProblems,
+  fn: () => Promise<{ partialParseError?: string | null; partialErrorCode?: string | null; countMismatches?: number }>,
+): Promise<SourceResult | 'aborted'> {
   const { db, now, signal } = opts;
+  const runId = await startSyncRun(db, source, now);
+  try {
+    const r = await fn();
+    const code = r.partialErrorCode ?? (r.partialParseError ? `parse_${r.partialParseError}` : null);
+    await finishSyncRun(db, runId, Math.floor(Date.now() / 1000), code);
+    return { ran: true, errorCode: code, authCode: null, ...(r.countMismatches !== undefined ? { countMismatches: r.countMismatches } : {}) };
+  } catch (err) {
+    if (err instanceof SyncAborted || signal?.aborted) return 'aborted';
+    const code = errorCodeFor(err);
+    const authCode = err instanceof AuthError && err.code !== 'login_unexpected' ? err.code : null;
+    if (authCode) {
+      authProblem[source] = authCode;
+      await setMeta(db, `auth_problem_${source}`, authCode);
+      await insertNotification(db, syncErrorNotification(source, authCode, now));
+    }
+    await finishSyncRun(db, runId, Math.floor(Date.now() / 1000), code);
+    return { ran: true, errorCode: code, authCode };
+  }
+}
+
+export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
+  const { db, now, signal, credentials } = opts;
   const authProblem: AuthProblems = { ...opts.authProblem };
   const wanted = (s: SyncSource) => (opts.sources ?? ['moodle', 'guri']).includes(s);
-  const result: RunSyncResult = { aborted: false, moodle: SKIPPED, authProblem };
+  const result: RunSyncResult = { aborted: false, moodle: SKIPPED, guri: SKIPPED, authProblem };
 
+  // Termo usado pelo Moodle nesta execução; só é preenchido se ele rodou sem erro (nem parcial).
+  let moodleTerm: TermValue | null = null;
   if (wanted('moodle') && authProblem.moodle === null) {
-    const runId = await startSyncRun(db, 'moodle', now);
-    try {
-      const r = await syncMoodle({ db, moodle: opts.moodle, now, credentials: opts.credentials, signal });
-      const code = r.partialParseError ? `parse_${r.partialParseError}` : null;
-      await finishSyncRun(db, runId, Math.floor(Date.now() / 1000), code);
-      result.moodle = { ran: true, errorCode: code, authCode: null };
-    } catch (err) {
-      if (err instanceof SyncAborted || signal?.aborted) {
-        result.aborted = true;
-        return result;
-      }
-      const code = errorCodeFor(err);
-      const authCode = err instanceof AuthError && err.code !== 'login_unexpected' ? err.code : null;
-      if (authCode) {
-        authProblem.moodle = authCode;
-        await setMeta(db, 'auth_problem_moodle', authCode);
-        await insertNotification(db, syncErrorNotification('moodle', authCode, now));
-      }
-      await finishSyncRun(db, runId, Math.floor(Date.now() / 1000), code);
-      result.moodle = { ran: true, errorCode: code, authCode };
+    const r = await runSource('moodle', opts, authProblem, async () => {
+      const m = await syncMoodle({ db, moodle: opts.moodle, now, credentials, signal });
+      if (m.partialParseError === null) moodleTerm = m.term;
+      return m;
+    });
+    if (r === 'aborted') return { ...result, aborted: true };
+    result.moodle = r;
+  }
+  const guri = opts.guri;
+  if (guri && wanted('guri') && authProblem.guri === null) {
+    const r = await runSource('guri', opts, authProblem, () => syncGuri({ db, guri, now, credentials, signal }));
+    if (r === 'aborted') return { ...result, aborted: true };
+    result.guri = r;
+
+    // F2.7 (§6.11, passo 8 do GURI): o GURI mudou o termo depois que o Moodle já tinha lido o conteúdo.
+    const term = currentTerm({ currentTerm: await getMeta(db, 'current_term'), source: await getMeta(db, 'current_term_source') }, now * 1000);
+    const usedTerm: TermValue | null = moodleTerm;
+    if (usedTerm !== null && !isSameTerm(usedTerm, term) && authProblem.moodle === null) {
+      const again = await runSource('moodle', opts, authProblem, () => resyncMoodleContents({ db, moodle: opts.moodle, now, signal }, term));
+      if (again === 'aborted') return { ...result, aborted: true };
+      // Um erro ou pausa da releitura prevalece no resultado do Moodle (sync_runs já tem as duas linhas).
+      if (again.errorCode !== null) result.moodle = again;
     }
   }
   return result;

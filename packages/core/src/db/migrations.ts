@@ -15,6 +15,12 @@ CREATE TABLE assignment_status (cmid INTEGER PRIMARY KEY, course_id INTEGER NOT 
 CREATE TABLE notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, url TEXT, course_id INTEGER, dedupe_key TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, read_at INTEGER, whatsapp_sent_at INTEGER);
 CREATE INDEX idx_deadlines_due ON deadlines(due_at);
 CREATE INDEX idx_notifications_created ON notifications(created_at DESC);`,
+  // M3 (Fase 2)
+  `CREATE TABLE guri_classes (plano_id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, term_year INTEGER NOT NULL, term_period INTEGER NOT NULL, ch_total INTEGER NOT NULL, aulas_lancadas INTEGER, presencas_mais_justificadas INTEGER, presencas INTEGER, justificadas INTEGER, faltas INTEGER, attendance_synced_at INTEGER, first_synced_at INTEGER NOT NULL);
+CREATE TABLE guri_attendance (plano_id INTEGER NOT NULL REFERENCES guri_classes(plano_id) ON DELETE CASCADE, seq INTEGER NOT NULL, date TEXT NOT NULL, modalidade TEXT, tipo TEXT, conteudo TEXT, status TEXT NOT NULL CHECK (status IN ('presente','falta','justificada')), PRIMARY KEY (plano_id, seq));
+CREATE TABLE course_links (moodle_course_id INTEGER PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE, guri_plano_id INTEGER UNIQUE REFERENCES guri_classes(plano_id) ON DELETE CASCADE, source TEXT NOT NULL CHECK (source IN ('auto','manual','none')));
+CREATE TABLE hour_groups (grupo TEXT NOT NULL, periodo TEXT NOT NULL, ch_solicitada INTEGER NOT NULL, ch_aprovada INTEGER NOT NULL, PRIMARY KEY (grupo, periodo));
+CREATE TABLE hour_requests (codigo TEXT PRIMARY KEY, titulo TEXT NOT NULL, carga_solicitada INTEGER NOT NULL, status TEXT NOT NULL, carga_aprovada INTEGER);`,
 ];
 
 function splitStatements(sql: string): string[] {

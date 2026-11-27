@@ -25,8 +25,21 @@ navegador.
 
 O servidor escuta **somente** em `127.0.0.1`: nada fica acessível para outras máquinas da rede.
 
-Com o servidor no ar, a sincronização com o Moodle roda 5 segundos depois de iniciar e, depois, a cada
-30 minutos. O botão "Sincronizar" da barra superior pede uma execução na hora.
+Com o servidor no ar, a sincronização com o Moodle e o GURI roda 5 segundos depois de iniciar e, depois,
+a cada 30 minutos. O botão "Sincronizar" da barra superior pede uma execução na hora.
+
+### Cadeira aparecendo duas vezes
+
+O app liga cada turma do GURI à cadeira do Moodle **pelo nome**. Ele só liga sozinho quando os nomes
+coincidem, ignorando acentos, maiúsculas e o código no começo. Se o professor abreviou ou acrescentou
+algo no Moodle (por exemplo "RP VI 2026.2" para "Resolução de Problemas VI"), a mesma cadeira aparece
+em dois cards:
+
+- um com o selo **Sem Moodle**, só com a frequência do GURI;
+- outro com o conteúdo do Moodle, sem frequência.
+
+Para juntar, abra **Configurações → Vínculos** e, na linha da cadeira do Moodle, escolha a turma do
+GURI. Fica um card só, com conteúdo e frequência, e a escolha vale nas próximas sincronizações.
 
 ### Iniciar junto com o computador
 

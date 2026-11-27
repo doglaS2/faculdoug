@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, formatTz, MoodleClient, setMeta } from '@faculdoug/core';
+import { createFetchHttpClient, GuriClient, formatTz, MoodleClient, setMeta } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
@@ -133,6 +133,36 @@ const CalendarResponse = z
   })
   .strict();
 const Settings = z.object({ hourTargets: z.record(z.string(), z.number()) }).strict();
+const GuriClassRef = z.object({ planoId: z.number().int(), code: z.string(), name: z.string(), term: Term.nullable() }).strict();
+const MoodleCourseRef = z.object({ id: z.number().int(), name: z.string(), term: Term.nullable() }).strict();
+const LinksResponse = z
+  .object({
+    links: z.array(
+      z
+        .object({
+          moodleCourseId: z.number().int(),
+          moodleName: z.string(),
+          guriPlanoId: z.number().int().nullable(),
+          guriName: z.string().nullable(),
+          source: z.enum(['auto', 'manual', 'none']),
+        })
+        .strict(),
+    ),
+    guriUnlinked: z.array(GuriClassRef),
+    moodleUnlinked: z.array(MoodleCourseRef),
+  })
+  .strict();
+const HoursResponse = z
+  .object({
+    groups: z.array(z.object({ grupo: z.string(), periodo: z.string(), chSolicitada: z.number(), chAprovada: z.number() }).strict()),
+    requests: z.array(
+      z
+        .object({ codigo: z.string(), titulo: z.string(), cargaSolicitada: z.number(), status: z.string(), cargaAprovada: z.number().nullable() })
+        .strict(),
+    ),
+    targets: z.record(z.string(), z.number()),
+  })
+  .strict();
 
 // ---------- ambiente ----------
 const PORT = 4317;
@@ -174,6 +204,7 @@ beforeEach(async () => {
     config,
     logger: createLogger({ write: () => undefined }),
     createMoodleClient: () => new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
+    createGuriClient: () => new GuriClient({ baseUrl: config.guriBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
   });
   app = createApp(ctx);
   // Fixa o termo atual em 2026/2 (o das fixtures), independente da data em que o teste roda.
@@ -203,7 +234,13 @@ describe('GET /api/dashboard', () => {
     expect(d.nextDeadline).toMatchObject({ courseName: 'Estruturas de Dados II', courseColor: 101 % 8, submitted: false, cmid: 5011 });
     expect(d.recent.length).toBeGreaterThan(0);
     expect(d.recent.length).toBeLessThanOrEqual(10);
-    expect(d.attendance).toEqual([]);
+    expect(d.attendance.map((a) => [a.guriPlanoId, a.courseName, a.frequencia, a.status])).toEqual([
+      [100102, 'Calculo Numerico', 100, 'ok'],
+      [100103, 'Engenharia de Software I', 80, 'atencao'],
+      [100101, 'Estruturas de Dados II', 86.4, 'ok'],
+      [100001, 'Resolução de Problemas VI', 96.7, 'ok'],
+    ]);
+    expect(d.attendance.find((a) => a.guriPlanoId === 100101)).toMatchObject({ aulasLancadas: 59, presencas: 51, justificadas: 0, faltas: 8 });
     expect(d.pinnedNotes).toEqual([]);
   });
 
@@ -226,17 +263,32 @@ describe('GET /api/dashboard', () => {
 describe('GET /api/courses', () => {
   it('scope=current retorna só o termo atual, inclusive o shortname livre', async () => {
     const cards = await getJson('/api/courses?scope=current', z.array(CourseCard));
-    expect(cards.map((c) => c.id).sort()).toEqual(['m101', 'm102', 'm103', 'm104']);
+    expect(cards.map((c) => c.id).sort()).toEqual(['g100001', 'm101', 'm102', 'm103', 'm104']);
     expect(cards.every((c) => c.term?.year === 2026 && c.term.period === 2)).toBe(true);
-    expect(cards.find((c) => c.id === 'm104')).toMatchObject({ moodleCourseId: 104, color: 0, badges: [], attendance: null });
+    expect(cards.find((c) => c.id === 'm104')).toMatchObject({ moodleCourseId: 104, guriPlanoId: null, color: 0, badges: [], attendance: null });
+    expect(cards.find((c) => c.id === 'm101')).toMatchObject({ guriPlanoId: 100101, attendance: { frequencia: 86.4, faltas: 8, status: 'ok' } });
+    // Turma do GURI sem cadeira no Moodle: selo "sem-moodle", frequência, sem pendências.
+    expect(cards.find((c) => c.id === 'g100001')).toEqual({
+      id: 'g100001',
+      moodleCourseId: null,
+      guriPlanoId: 100001,
+      name: 'Resolução de Problemas VI',
+      color: 100001 % 8,
+      term: { year: 2026, period: 2, label: '2º semestre de 2026' },
+      moodleUrl: null,
+      pendingCount: 0,
+      attendance: expect.objectContaining({ guriPlanoId: 100001, aulasLancadas: 30, faltas: 1, frequencia: 96.7 }) as unknown,
+      badges: ['sem-moodle'],
+    });
   });
 
   it('past em ordem de termo decrescente, com termo nulo por último', async () => {
     const cards = await getJson('/api/courses?scope=past', z.array(CourseCard));
-    expect(cards).toHaveLength(6);
+    expect(cards).toHaveLength(7);
     expect(cards.map((c) => c.term?.label ?? null)).toEqual([
       '1º semestre de 2026',
       '2º semestre de 2025',
+      '1º semestre de 2025',
       '1º semestre de 2025',
       '1º semestre de 2025',
       '1º semestre de 2024',
@@ -245,10 +297,26 @@ describe('GET /api/courses', () => {
     expect(cards.at(-1)?.id).toBe('m206');
   });
 
+  it('past lista a turma antiga só do GURI sem selo e sem frequência, sem duplicar a homônima do Moodle', async () => {
+    const cards = await getJson('/api/courses?scope=past', z.array(CourseCard));
+    // AL8002 (sem homônima) aparece; AL8001 tem "445001-ALGORITMOS E PROGRAMACAO" no mesmo termo e não.
+    expect(cards.find((c) => c.id === 'g90002')).toMatchObject({ name: 'Introdução À Extensão', badges: [], attendance: null, moodleCourseId: null });
+    expect(cards.some((c) => c.id === 'g90001')).toBe(false);
+    expect(cards.find((c) => c.id === 'm201')).toMatchObject({ attendance: null });
+  });
+
+  it('turma antiga com vínculo manual de nome divergente não duplica em past', async () => {
+    const res = await req('/api/links', { method: 'PUT', headers: MUT, body: JSON.stringify({ moodleCourseId: 203, guriPlanoId: 90002 }) });
+    expect(res.status).toBe(200);
+    const cards = await getJson('/api/courses?scope=past', z.array(CourseCard));
+    expect(cards.some((c) => c.id === 'g90002')).toBe(false);
+    expect(cards.find((c) => c.id === 'm203')).toMatchObject({ guriPlanoId: 90002, attendance: null });
+  });
+
   it('pendingCount conta prazos cuja tarefa não está enviada', async () => {
     const pending = async () =>
       Object.fromEntries((await getJson('/api/courses?scope=current', z.array(CourseCard))).map((c) => [c.id, c.pendingCount]));
-    expect(await pending()).toEqual({ m101: 1, m102: 1, m103: 1, m104: 0 });
+    expect(await pending()).toEqual({ m101: 1, m102: 1, m103: 1, m104: 0, g100001: 0 });
     // 2 prazos na cadeira 101, um deles com a tarefa (5012) já enviada para avaliação: 1 pendência
     await ctx.db.run(
       "INSERT INTO deadlines (event_id, course_id, cmid, instance, name, modname, event_type, due_at, overdue, action_name, actionable, url, synced_at) VALUES (9100, 101, 5012, 1, 'Lista 1', 'assign', 'due', 1, 0, NULL, 1, 'u', 1)",
@@ -278,12 +346,40 @@ describe('GET /api/courses/:id', () => {
       feedbackText: 'Boa resolução. Revise a questão 4.',
       files: ['lista1-resolucao.pdf'],
     });
-    expect(d.attendance).toBeNull();
+    expect(d.attendance?.summary).toMatchObject({ guriPlanoId: 100101, frequencia: 86.4, faltas: 8 });
+    expect(d.attendance?.records).toHaveLength(59);
+    expect(d.attendance?.records[0]).toEqual({
+      date: '2026-08-17',
+      modalidade: 'Presencial',
+      tipo: 'Aula Teórica',
+      conteudo: '[Ambos] Apresentação do plano de ensino.',
+      status: 'presente',
+    });
     expect(d.notes).toEqual([]);
   });
 
-  it('404 para cadeira inexistente, id g na Fase 1 e id malformado', async () => {
-    for (const id of ['m999', 'g100001', 'abc']) expect((await req(`/api/courses/${id}`, { headers: API })).status).toBe(404);
+  it('cadeira atual sem turma no GURI aparece sem frequência', async () => {
+    expect((await getJson('/api/courses/m104', CourseDetail)).attendance).toBeNull();
+  });
+
+  it('courses/g<id> retorna sections, assignments e notes vazios, com a frequência da turma', async () => {
+    const d = await getJson('/api/courses/g100001', CourseDetail);
+    expect(d.course).toMatchObject({ id: 'g100001', badges: ['sem-moodle'], moodleUrl: null });
+    expect(d.sections).toEqual([]);
+    expect(d.assignments).toEqual([]);
+    expect(d.notes).toEqual([]);
+    expect(d.attendance?.summary).toMatchObject({ aulasLancadas: 30, faltas: 1 });
+    expect(d.attendance?.records).toHaveLength(30);
+    // Turma antiga: sem frequência.
+    expect((await getJson('/api/courses/g90002', CourseDetail)).attendance).toBeNull();
+    // Turma já vinculada (AL9001↔101): g<id> devolve o detalhe da cadeira do Moodle.
+    const linked = await getJson('/api/courses/g100101', CourseDetail);
+    expect(linked.course).toMatchObject({ id: 'm101', badges: [] });
+    expect(linked.sections.length).toBeGreaterThan(0);
+  });
+
+  it('404 para cadeira inexistente, turma inexistente e id malformado', async () => {
+    for (const id of ['m999', 'g999', 'abc', 'g']) expect((await req(`/api/courses/${id}`, { headers: API })).status).toBe(404);
   });
 });
 
@@ -343,8 +439,95 @@ describe('notificações', () => {
   });
 });
 
-describe('GET /api/settings', () => {
-  it('na Fase 1, sem metas de horas', async () => {
+describe('settings (hourTargets)', () => {
+  it('GET começa sem metas; PUT grava e devolve; corpo inválido responde 400', async () => {
     expect(await getJson('/api/settings', Settings)).toEqual({ hourTargets: {} });
+    const put = await req('/api/settings', { method: 'PUT', headers: MUT, body: JSON.stringify({ hourTargets: { 'ACEE - Unipampa Cidadã': 120 } }) });
+    expect(put.status).toBe(200);
+    expect(Settings.parse(await put.json())).toEqual({ hourTargets: { 'ACEE - Unipampa Cidadã': 120 } });
+    expect(await getJson('/api/settings', Settings)).toEqual({ hourTargets: { 'ACEE - Unipampa Cidadã': 120 } });
+    // Corpo sem hourTargets não apaga as metas.
+    expect((await req('/api/settings', { method: 'PUT', headers: MUT, body: '{}' })).status).toBe(200);
+    expect((await getJson('/api/settings', Settings)).hourTargets).toEqual({ 'ACEE - Unipampa Cidadã': 120 });
+    for (const body of ['{"hourTargets":{"x":-1}}', '{"hourTargets":{"x":"10"}}', '{"theme":"dark"}', 'null']) {
+      expect((await req('/api/settings', { method: 'PUT', headers: MUT, body })).status).toBe(400);
+    }
+  });
+
+  it('PUT exige Origin local', async () => {
+    expect((await req('/api/settings', { method: 'PUT', headers: API, body: '{}' })).status).toBe(403);
+  });
+});
+
+describe('GET /api/hours', () => {
+  it('grupos e solicitações do GURI, com as metas', async () => {
+    await req('/api/settings', { method: 'PUT', headers: MUT, body: JSON.stringify({ hourTargets: { 'ACEE - Unipampa Cidadã': 120 } }) });
+    expect(await getJson('/api/hours', HoursResponse)).toEqual({
+      groups: [{ grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', chSolicitada: 60, chAprovada: 60 }],
+      requests: [{ codigo: 'A1', titulo: 'Projeto de extensão fictício', cargaSolicitada: 60, status: 'Deferido', cargaAprovada: 60 }],
+      targets: { 'ACEE - Unipampa Cidadã': 120 },
+    });
+  });
+});
+
+describe('links', () => {
+  it('GET: vínculos automáticos e pendentes só do termo atual', async () => {
+    const l = await getJson('/api/links', LinksResponse);
+    expect(l.links).toEqual([
+      { moodleCourseId: 101, moodleName: 'Estruturas de Dados II', guriPlanoId: 100101, guriName: 'Estruturas de Dados II', source: 'auto' },
+      { moodleCourseId: 102, moodleName: 'Calculo Numerico', guriPlanoId: 100102, guriName: 'Cálculo Numérico', source: 'auto' },
+      { moodleCourseId: 103, moodleName: 'Engenharia de Software I', guriPlanoId: 100103, guriName: 'Engenharia de Software I', source: 'auto' },
+    ]);
+    expect(l.guriUnlinked).toEqual([
+      { planoId: 100001, code: 'AL9999', name: 'Resolução de Problemas VI', term: { year: 2026, period: 2, label: '2º semestre de 2026' } },
+    ]);
+    expect(l.moodleUnlinked.map((c) => c.id)).toEqual([104]);
+  });
+
+  it('PUT manual faz a frequência aparecer no card e sobrevive a uma nova sincronização', async () => {
+    const res = await req('/api/links', { method: 'PUT', headers: MUT, body: JSON.stringify({ moodleCourseId: 104, guriPlanoId: 100001 }) });
+    expect(res.status).toBe(200);
+    const l = LinksResponse.parse(await res.json());
+    expect(l.links.find((x) => x.moodleCourseId === 104)).toMatchObject({ guriPlanoId: 100001, source: 'manual' });
+    expect(l.guriUnlinked).toEqual([]);
+    expect(l.moodleUnlinked).toEqual([]);
+    const cards = await getJson('/api/courses?scope=current', z.array(CourseCard));
+    expect(cards.find((c) => c.id === 'm104')?.attendance).toMatchObject({ guriPlanoId: 100001, faltas: 1 });
+    expect(cards.some((c) => c.id === 'g100001')).toBe(false);
+    await new Promise((r) => setTimeout(r, 1100)); // outro segundo, outra execução
+    ctx.scheduler.trigger('manual');
+    await ctx.scheduler.idle();
+    expect((await getJson('/api/links', LinksResponse)).links.find((x) => x.moodleCourseId === 104)).toMatchObject({ source: 'manual' });
+  });
+
+  it('PUT com guriPlanoId null grava none', async () => {
+    const res = await req('/api/links', { method: 'PUT', headers: MUT, body: JSON.stringify({ moodleCourseId: 101, guriPlanoId: null }) });
+    expect(res.status).toBe(200);
+    const l = LinksResponse.parse(await res.json());
+    expect(l.links.find((x) => x.moodleCourseId === 101)).toEqual({
+      moodleCourseId: 101,
+      moodleName: 'Estruturas de Dados II',
+      guriPlanoId: null,
+      guriName: null,
+      source: 'none',
+    });
+    expect(l.guriUnlinked.map((g) => g.planoId).sort()).toEqual([100001, 100101]);
+  });
+
+  it('PUT com plano já ligado a outra cadeira responde 409 plano_already_linked e nada muda', async () => {
+    const before = await getJson('/api/links', LinksResponse);
+    const res = await req('/api/links', { method: 'PUT', headers: MUT, body: JSON.stringify({ moodleCourseId: 104, guriPlanoId: 100101 }) });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'plano_already_linked' });
+    expect(await getJson('/api/links', LinksResponse)).toEqual(before);
+  });
+
+  it('PUT: 404 para cadeira ou turma inexistente, 400 para corpo inválido', async () => {
+    const put = (body: unknown) => req('/api/links', { method: 'PUT', headers: MUT, body: JSON.stringify(body) });
+    expect((await put({ moodleCourseId: 999, guriPlanoId: null })).status).toBe(404);
+    expect((await put({ moodleCourseId: 104, guriPlanoId: 999 })).status).toBe(404);
+    for (const body of [{}, { moodleCourseId: 104 }, { moodleCourseId: '104', guriPlanoId: null }, { moodleCourseId: 104, guriPlanoId: 1.5 }]) {
+      expect((await put(body)).status).toBe(400);
+    }
   });
 });

@@ -322,7 +322,7 @@
 
 ## Fase 2 — GURI (branch `fase-2-guri`)
 
-- [ ] F2.1 Criar os parsers GURI (`parseCurrentTerm`, `parseDiaryList`, `parseDiary`, `parseHours`).
+- [x] F2.1 Criar os parsers GURI (`parseCurrentTerm`, `parseDiaryList`, `parseDiary`, `parseHours`).
   - Covers: `guri-integration :: Current Term From GURI`, `:: Attendance Per Class`, `:: Class History`, `:: Complementary Hours`
   - Touch: design.md §6.7, Apêndice A
   - Verify: fixtures ISO-8859-1 (bytes em latin1 no mock) cobrindo:
@@ -335,7 +335,7 @@
     - texto com entidade combinante normalizado em NFC;
     - "60h" vira 60.
 
-- [ ] F2.2 Criar `domain/attendance.ts` e `domain/linking.ts`.
+- [x] F2.2 Criar `domain/attendance.ts` e `domain/linking.ts`.
   - Covers: `guri-integration :: Attendance Per Class`, `:: GURI To Moodle Linking`
   - Touch: design.md §6.8, §6.9
   - Verify:
@@ -348,7 +348,7 @@
     - duas turmas com o mesmo nome ficam sem vínculo;
     - cadeira já vinculada não é candidata.
 
-- [ ] F2.3 Criar a migration M3 e `sync/guri-sync.ts` na ordem de §6.11, com as notificações `new_absence` e `attendance_risk`. A partir daqui, o termo atual vem do GURI.
+- [x] F2.3 Criar a migration M3 e `sync/guri-sync.ts` na ordem de §6.11, com as notificações `new_absence` e `attendance_risk`. A partir daqui, o termo atual vem do GURI.
   - Covers: `guri-integration :: *`, `in-app-notifications :: Deterministic Notification Rules`
   - Verify: integração contra o mock cobrindo:
     - falha do GURI não impede o Moodle, e o contrário também;
@@ -361,7 +361,7 @@
     - `POST /api/sync/resume {source:'guri'}` limpa;
     - banner de captcha no E2E.
 
-- [ ] F2.4 Criar as rotas `hours`, `links` e `settings` (com `hourTargets`). Incluir a frequência em `dashboard`, `courses` e `courses/:id`. Cadeiras só do GURI com o selo `sem-moodle`.
+- [x] F2.4 Criar as rotas `hours`, `links` e `settings` (com `hourTargets`). Incluir a frequência em `dashboard`, `courses` e `courses/:id`. Cadeiras só do GURI com o selo `sem-moodle`.
   - Covers: `academic-dashboard :: Hours Screen`, `:: Settings Screen`, `:: Course Detail`, `:: Courses Split By Term`
   - Verify: testes de rota, incluindo:
     - `scope=past` lista a turma antiga só do GURI sem selo e sem frequência, e não duplica a homônima do Moodle do mesmo termo;
@@ -369,7 +369,7 @@
     - `PUT /api/links` com plano já ligado a outra cadeira retorna 409 `plano_already_linked`;
     - turma antiga com vínculo manual de nome divergente não duplica em `scope=past`.
 
-- [ ] F2.5 Interface:
+- [x] F2.5 Interface:
   - seção "Frequência" no Início;
   - resumo de frequência nos cards de Cadeiras;
   - "Frequência" no Detalhe;
@@ -384,17 +384,25 @@
     - axe;
     - screenshots.
 
-- [ ] F2.6 `smoke:live`, modo Fase 2: acrescenta
+- [x] F2.6 `smoke:live`, modo Fase 2: acrescenta
   - `guri.term.found`;
   - `guri.classes.all`, `guri.classes.current`;
   - `guri.diary.parsed`, `guri.diary.count_mismatch`;
   - `guri.hours.groups`;
   - `links.auto`, `links.pending`.
 
+- [x] F2.7 Ajustes vindos da auditoria (emenda de design.md §6.11, §6.12 e §7.4): rodar de novo o conteúdo do Moodle quando o GURI muda o termo na mesma execução; `{freq}` com vírgula; ordem cronológica de Inverno em `past`.
+  - Covers: `guri-integration :: Current Term From GURI`, `moodle-integration :: Course Contents`, `in-app-notifications :: Deterministic Notification Rules`, `academic-dashboard :: Courses Split By Term`
+  - Touch: design.md §6.11, §6.12, §7.4
+  - Verify:
+    - `engine.test.ts`: banco novo, relógio em 2027-03 e GURI em 2026/2. As cadeiras de 2026/2 têm conteúdo já na 1ª execução, sem `new_activity`.
+    - `courses.test.ts`: `past` com 2025/2, Inverno de 2025 e 2025/1, nessa ordem.
+    - `courses.spec.ts` passa com o relógio em 2027.
+
 ### Gate da Fase 2
 
-- [ ] F2.G1 Gate verde. Relatório escrito.
-- [ ] F2.G2 Critérios de aceite:
+- [x] F2.G1 Gate verde. Relatório escrito.
+- [x] F2.G2 Critérios de aceite:
   - AC2.1 `smoke:live` real com:
     - `guri.term.found=true`;
     - `guri.classes.current ≥ 1`;

@@ -1,0 +1,4 @@
+{
+  "groups": [{ "grupo": "ACEE - Unipampa Cidadã", "chSolicitada": "60h", "chAprovada": "60h", "periodo": "2026/1" }],
+  "requests": [{ "codigo": "A1", "titulo": "Projeto de extensão fictício", "cargaSolicitada": "60h", "status": "Deferido", "cargaAprovada": "60h" }]
+}

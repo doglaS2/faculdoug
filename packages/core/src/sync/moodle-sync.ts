@@ -25,7 +25,7 @@ import {
   moodleNotification,
   newActivityNotification,
 } from '../domain/notification-rules';
-import { currentTerm, isSameTerm, termFromMoodle, toTerm } from '../domain/semester';
+import { currentTerm, isSameTerm, termFromMoodle, toTerm, type TermValue } from '../domain/semester';
 import { displayCourseName } from '../domain/text';
 import { ParseError } from '../errors';
 import type { MoodleClient } from '../moodle/client';
@@ -62,6 +62,8 @@ export interface MoodleSyncOptions {
 export interface MoodleSyncResult {
   /** Página cuja estrutura não foi reconhecida numa tarefa (o resto da sincronização seguiu). */
   partialParseError: string | null;
+  /** Termo usado nos passos 6 a 8 desta execução. */
+  term: TermValue;
 }
 
 export async function courseNameMap(db: Pick<DbAdapter, 'all'>): Promise<Map<number, string>> {
@@ -159,8 +161,88 @@ export async function syncMoodle(opts: MoodleSyncOptions): Promise<MoodleSyncRes
   );
   const current = (await listCourses(db)).filter((c) => isSameTerm(toTerm(c.term_year, c.term_period), term));
   const names = await courseNameMap(db);
-  const removedCmids = new Set<number>();
+  const ctx: StepContext = { db, moodle, now, call, check, names };
+  const removedCmids = await syncContents(ctx, current);
+
+  // 7. Novidades desde a última sincronização.
+  const lastSync = Number(await getMeta(db, 'last_moodle_sync_at')) || null;
+  const since = lastSync ?? now - 30 * DAY;
+  const updatedAssigns = new Set<number>();
+  const assigns = await assignsOf(db, current);
+  const assignIds = new Set(assigns.map((a) => a.cmid));
   for (const course of current) {
+    const updates = parseUpdatesSince(await call(() => moodle.ajax('core_course_get_updates_since', { courseid: course.id, since })));
+    for (const [cmid, list] of updates) {
+      if (assignIds.has(cmid) && list.some((u) => FEEDBACK_UPDATES.has(u))) updatedAssigns.add(cmid);
+    }
+  }
+
+  // 8. Tarefas a ler: prazos primeiro, depois o menor checked_at; no máximo 30.
+  const partialParseError = await readAssignments(ctx, { deadlines, assigns, updatedAssigns, removedCmids });
+
+  // 9. Lembretes de prazo para tarefas não enviadas.
+  const submitted = new Set((await listAssignmentStatus(db)).filter((s) => s.submitted === 1).map((s) => s.cmid));
+  check();
+  await db.transaction(async (tx) => {
+    for (const d of await listDeadlines(tx)) {
+      if (d.cmid !== null && submitted.has(d.cmid)) continue;
+      const kind = deadlineReminderKind(d.due_at, now);
+      if (kind) await insertNotification(tx, deadlineNotification(d, kind, names.get(d.course_id) ?? '', now));
+    }
+    // 10. Carimbo da sincronização.
+    await setMeta(tx, 'last_moodle_sync_at', String(now));
+  });
+
+  return { partialParseError, term };
+}
+
+/**
+ * Passo 8 do GURI em §6.11 (F2.7): quando o GURI trouxe um termo diferente do que o Moodle usou nesta
+ * execução, roda de novo os passos 6 e 8 do Moodle só para as cadeiras do novo termo. Sem login: usa a
+ * sessão do Moodle já aberta nesta execução.
+ */
+export async function resyncMoodleContents(opts: Omit<MoodleSyncOptions, 'credentials'>, term: TermValue): Promise<MoodleSyncResult> {
+  const { db, moodle, now, signal } = opts;
+  const check = () => {
+    if (signal?.aborted) throw new SyncAborted();
+  };
+  const call = async <T>(fn: () => Promise<T>): Promise<T> => {
+    check();
+    const result = await moodle.withSession(fn);
+    check();
+    return result;
+  };
+  const courses = (await listCourses(db)).filter((c) => isSameTerm(toTerm(c.term_year, c.term_period), term));
+  const ctx: StepContext = { db, moodle, now, call, check, names: await courseNameMap(db) };
+  const removedCmids = await syncContents(ctx, courses);
+  const ids = new Set(courses.map((c) => c.id));
+  const deadlines = (await listDeadlines(db)).filter((d) => ids.has(d.course_id));
+  const assigns = await assignsOf(db, courses);
+  const partialParseError = await readAssignments(ctx, { deadlines, assigns, updatedAssigns: new Set(), removedCmids });
+  return { partialParseError, term };
+}
+
+/** Atividades `assign` das cadeiras dadas. */
+async function assignsOf(db: DbAdapter, courses: CourseRow[]): Promise<ActivityRow[]> {
+  const ids = new Set(courses.map((c) => c.id));
+  return (await db.all<ActivityRow>("SELECT * FROM activities WHERE modname = 'assign' ORDER BY cmid")).filter((a) => ids.has(a.course_id));
+}
+
+interface StepContext {
+  db: DbAdapter;
+  moodle: MoodleClient;
+  now: number;
+  call: <T>(fn: () => Promise<T>) => Promise<T>;
+  /** Lança `SyncAborted` se o sinal foi abortado. */
+  check: () => void;
+  names: Map<number, string>;
+}
+
+/** Passo 6 de §6.11 para as cadeiras dadas. Devolve os `cmid` apagados. */
+async function syncContents(ctx: StepContext, courses: CourseRow[]): Promise<Set<number>> {
+  const { db, moodle, now, call, names } = ctx;
+  const removedCmids = new Set<number>();
+  for (const course of courses) {
     const state = parseCourseState(await call(() => moodle.ajax<string>('core_courseformat_get_state', { courseid: course.id })));
     await db.transaction(async (tx) => {
       const wasSynced = course.contents_synced_at !== null;
@@ -192,24 +274,16 @@ export async function syncMoodle(opts: MoodleSyncOptions): Promise<MoodleSyncRes
       await setContentsSyncedAt(tx, course.id, now);
     });
   }
+  return removedCmids;
+}
 
-  // 7. Novidades desde a última sincronização.
-  const lastSync = Number(await getMeta(db, 'last_moodle_sync_at')) || null;
-  const since = lastSync ?? now - 30 * DAY;
-  const updatedAssigns = new Set<number>();
-  const currentIds = new Set(current.map((c) => c.id));
-  const assigns = (await db.all<ActivityRow>("SELECT * FROM activities WHERE modname = 'assign' ORDER BY cmid")).filter((a) =>
-    currentIds.has(a.course_id),
-  );
-  const assignIds = new Set(assigns.map((a) => a.cmid));
-  for (const course of current) {
-    const updates = parseUpdatesSince(await call(() => moodle.ajax('core_course_get_updates_since', { courseid: course.id, since })));
-    for (const [cmid, list] of updates) {
-      if (assignIds.has(cmid) && list.some((u) => FEEDBACK_UPDATES.has(u))) updatedAssigns.add(cmid);
-    }
-  }
-
-  // 8. Tarefas a ler: prazos primeiro, depois o menor checked_at; no máximo 30.
+/** Passo 8 de §6.11: lê até 30 tarefas (prazos primeiro) e grava o status. Devolve a página com erro, se houver. */
+async function readAssignments(
+  ctx: StepContext,
+  input: { deadlines: DeadlineRow[]; assigns: ActivityRow[]; updatedAssigns: Set<number>; removedCmids: Set<number> },
+): Promise<string | null> {
+  const { db, moodle, now, call, check, names } = ctx;
+  const { deadlines, assigns, updatedAssigns, removedCmids } = input;
   const statusByCmid = new Map((await listAssignmentStatus(db)).map((s) => [s.cmid, s]));
   const fromDeadlines = deadlines
     .filter((d) => d.modname === 'assign' && d.cmid !== null && !removedCmids.has(d.cmid))
@@ -284,18 +358,5 @@ export async function syncMoodle(opts: MoodleSyncOptions): Promise<MoodleSyncRes
     }
   });
 
-  // 9. Lembretes de prazo para tarefas não enviadas.
-  const submitted = new Set((await listAssignmentStatus(db)).filter((s) => s.submitted === 1).map((s) => s.cmid));
-  check();
-  await db.transaction(async (tx) => {
-    for (const d of await listDeadlines(tx)) {
-      if (d.cmid !== null && submitted.has(d.cmid)) continue;
-      const kind = deadlineReminderKind(d.due_at, now);
-      if (kind) await insertNotification(tx, deadlineNotification(d, kind, names.get(d.course_id) ?? '', now));
-    }
-    // 10. Carimbo da sincronização.
-    await setMeta(tx, 'last_moodle_sync_at', String(now));
-  });
-
-  return { partialParseError };
+  return partialParseError;
 }

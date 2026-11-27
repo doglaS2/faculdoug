@@ -74,6 +74,8 @@ export interface ContextOptions {
   syncRunner?: SyncRunner;
   /** Só para testes: troca a fábrica do cliente Moodle (ex.: sem throttle). */
   createMoodleClient?: () => MoodleClient;
+  /** Só para testes: troca o cliente GURI (ex.: sem throttle). */
+  createGuriClient?: () => GuriClient;
 }
 
 /**
@@ -86,6 +88,7 @@ export async function performSync(ctx: AppContext, opts: { sources?: SyncSource[
   const result = await runSync({
     db: ctx.db,
     moodle: ctx.moodle,
+    guri: ctx.guri,
     now: Math.floor(Date.now() / 1000),
     credentials,
     authProblem: { ...ctx.authProblem },
@@ -94,10 +97,11 @@ export async function performSync(ctx: AppContext, opts: { sources?: SyncSource[
   });
   if (result.aborted) return;
   if (result.moodle.authCode) ctx.authProblem = { ...ctx.authProblem, moodle: result.moodle.authCode };
-  ctx.logger.info(
-    { event: 'sync_finished', moodle: result.moodle.ran ? (result.moodle.errorCode ?? 'ok') : 'skipped' },
-    'sincronização terminada',
-  );
+  if (result.guri.authCode) ctx.authProblem = { ...ctx.authProblem, guri: result.guri.authCode };
+  // design.md §16: count_mismatch vira warning no log, só com a contagem (sem dados pessoais).
+  if (result.guri.countMismatches) ctx.logger.warn({ event: 'guri_count_mismatch', count: result.guri.countMismatches }, 'diário com contagem divergente');
+  const outcome = (r: { ran: boolean; errorCode: string | null }) => (r.ran ? (r.errorCode ?? 'ok') : 'skipped');
+  ctx.logger.info({ event: 'sync_finished', moodle: outcome(result.moodle), guri: outcome(result.guri) }, 'sincronização terminada');
 }
 
 export async function createContext(opts: ContextOptions): Promise<AppContext> {
@@ -112,7 +116,7 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
     credentials,
     db,
     moodle: createMoodleClient(),
-    guri: new GuriClient({ baseUrl: config.guriBaseUrl, userAgent: userAgent() }),
+    guri: opts.createGuriClient?.() ?? new GuriClient({ baseUrl: config.guriBaseUrl, userAgent: userAgent() }),
     authProblem: await loadAuthProblem(db),
     createMoodleClient,
   } as AppContext;

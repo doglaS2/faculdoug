@@ -7,31 +7,35 @@ async function openCourses() {
 }
 
 describe('Cadeiras e detalhe', () => {
-  it('Semestre atual tem as 4 cadeiras, com "RP VI 2026.2" (shortname livre) entre elas', async () => {
+  it('Semestre atual tem as 4 cadeiras do Moodle, com "RP VI 2026.2" (shortname livre), e a turma só do GURI', async () => {
     await viewport(1440, 900);
     await theme('light');
     await openCourses();
-    expect(await count('[data-tab-panel="atual"] [data-course-card]')).toBe(4);
+    expect(await count('[data-tab-panel="atual"] [data-course-card]')).toBe(5);
     const ids = await evalJs<string[]>(
       "[...document.querySelectorAll('[data-tab-panel=\"atual\"] [data-course-card]')].map(e => e.getAttribute('data-course-card')).sort()",
     );
-    expect(ids).toEqual(['m101', 'm102', 'm103', 'm104']);
+    expect(ids).toEqual(['g100001', 'm101', 'm102', 'm103', 'm104']);
     expect((await text('[data-course-card="m104"] [data-course-name]')).toUpperCase()).toBe('RP VI 2026.2');
     expect(await text('[data-course-card="m101"] [data-pending]')).toBe('1 pendência');
     expect(await text('[data-course-card="m104"] [data-pending]')).toBe('Nenhuma pendência');
   });
 
-  it('Anteriores tem 6 cadeiras agrupadas por termo, com "Sem semestre" por último', async () => {
+  it('Anteriores tem 6 cadeiras do Moodle e a turma antiga só do GURI, agrupadas por termo, com "Sem semestre" por último', async () => {
     await viewport(1440, 900);
     await openCourses();
     await click('[data-tab="anteriores"]');
     await wait('[data-tab-panel="anteriores"] [data-course-card]');
-    expect(await count('[data-tab-panel="anteriores"] [data-course-card]')).toBe(6);
+    expect(await count('[data-tab-panel="anteriores"] [data-course-card]')).toBe(7);
     const groups = await evalJs<string[]>(
       "[...document.querySelectorAll('[data-tab-panel=\"anteriores\"] [data-term-group]')].map(e => e.getAttribute('data-term-group'))",
     );
     expect(groups).toEqual(['1º semestre de 2026', '2º semestre de 2025', '1º semestre de 2025', '1º semestre de 2024', 'Sem semestre']);
     expect(await count('[data-term-group="1º semestre de 2025"] [data-course-card="m201"]')).toBe(1);
+    // AL8002 entra sem selo; AL8001 tem homônima no Moodle do mesmo termo e não duplica.
+    expect(await count('[data-term-group="1º semestre de 2025"] [data-course-card="g90002"]')).toBe(1);
+    expect(await count('[data-course-card="g90001"]')).toBe(0);
+    expect(await text('[data-course-card="g90002"]')).not.toContain('Sem Moodle');
   });
 
   it('detalhe mostra as seções em ordem e a tarefa com feedback e nota', async () => {

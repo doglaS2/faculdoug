@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { HourTargetsSettings, LinksSettings } from '@/components/app/GuriSettings';
 import { ThemeToggle } from '@/components/app/ThemeToggle';
 import {
   AlertDialog,
@@ -32,7 +33,7 @@ function Section({ title, children, id }: { title: string; children: React.React
 
 const when = (iso: string | null | undefined) => (iso ? shortDateTime(new Date(iso)) : '—');
 
-/** Configurações, versão Fase 1: tema, conta e sincronização (design.md §8.5). */
+/** Configurações: tema, conta, sincronização e, a partir da Fase 2, Vínculos e Metas de horas (design.md §8.5). */
 export default function SettingsPage() {
   const { data: session } = useSession();
   const { data: sync } = useSyncStatus();
@@ -113,6 +114,14 @@ export default function SettingsPage() {
             </dd>
           </div>
         </dl>
+      </Section>
+
+      <Section title="Vínculos GURI↔Moodle" id="vinculos">
+        <LinksSettings />
+      </Section>
+
+      <Section title="Metas de horas" id="metas">
+        <HourTargetsSettings />
       </Section>
     </div>
   );

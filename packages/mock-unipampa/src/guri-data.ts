@@ -1,0 +1,164 @@
+// Páginas do GURI do mock, montadas a partir das fixtures fictícias de fixtures/guri/ com a marcação
+// do Apêndice A de design.md. O servidor envia tudo em bytes ISO-8859-1.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { MockState } from './scenarios';
+
+const dir = fileURLToPath(new URL('../fixtures/guri/', import.meta.url));
+const read = (name: string) => readFileSync(dir + name, 'utf8');
+const json = <T>(name: string): T => JSON.parse(read(name)) as T;
+const fill = (tpl: string, vars: Record<string, string | number>) =>
+  tpl.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars[k] ?? ''));
+
+export type DiaryStatus = 'presente' | 'justificada' | 'falta';
+
+export interface GuriClassFixture {
+  planoId: number;
+  componente: string;
+  semestre: string;
+  chTotal: number;
+  ano: number;
+  diary: { presente: number; justificada: number; falta: number };
+}
+
+export interface HoursFixture {
+  groups: { grupo: string; chSolicitada: string; chAprovada: string; periodo: string }[];
+  requests: { codigo: string; titulo: string; cargaSolicitada: string; status: string; cargaAprovada: string }[];
+}
+
+/** Turmas do cenário `default` (design.md §9). */
+export const guriClasses = (): GuriClassFixture[] => json<GuriClassFixture[]>('classes.json');
+export const guriHours = (): HoursFixture => json<HoursFixture>('hours.json');
+
+/** Turma que ganha 1 falta no cenário `new-absence` e turma que ganha 2 no `attendance-risk`. */
+export const NEW_ABSENCE_PLANO = 100101;
+export const ATTENDANCE_RISK_PLANO = 100103;
+/** Termo atual selecionado em `meusHorarios`. */
+export const CURRENT_TERM = { year: 2026, semestre: '102' } as const;
+
+const ALT: Record<DiaryStatus, { img: string; alt: string }> = {
+  presente: { img: 'ok_16.png', alt: 'Presença' },
+  justificada: { img: 'ok_16_disabled.png', alt: 'Falta Justificada' },
+  falta: { img: 'delete_16.png', alt: 'Falta' },
+};
+
+/** Entidades combinantes, como o GURI real (Apêndice A): o parser normaliza com NFC. */
+const FIRST_CONTENT = '[Ambos] Apresentac&#807;a&#771;o do plano de ensino.';
+
+function dateOf(i: number): string {
+  const d = new Date(Date.UTC(2026, 7, 17 + i));
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+}
+
+export interface DiaryOptions {
+  base: string;
+  componente: string;
+  chTotal: number;
+  /** Cabeçalho "Aulas lançadas". */
+  aulas: number;
+  /** Cabeçalho "Presenças + Aulas recuperadas/Faltas Justificadas". */
+  pmj: number;
+  /** Uma linha de registro por item; `alt` livre gera uma imagem com outro texto. */
+  records: (DiaryStatus | { alt: string })[];
+  /** Sem a tabela de registros (estrutura não encontrada). */
+  omitRecords?: boolean;
+}
+
+export function renderDiary(o: DiaryOptions): string {
+  const rows = o.records
+    .map((r, i) => {
+      const { img, alt } = typeof r === 'string' ? ALT[r] : { img: 'x.png', alt: r.alt };
+      const conteudo = i === 0 ? FIRST_CONTENT : `Aula ${i + 1}: conteúdo fictício.`;
+      return `  <tr class="${i % 2 === 0 ? 'linha_par' : 'linha_impar'}"><td>${dateOf(i)}</td><td>Presencial</td><td>Aula Teórica</td><td>${conteudo}</td>
+    <td style='text-align:center' ><span><img src='${o.base}imgs/${img}' border="0" alt="${alt}" title="${alt}" /></span></td><td></td></tr>`;
+    })
+    .join('\n');
+  const html = fill(read('diario-visualizar.html'), {
+    base: o.base,
+    componente: o.componente,
+    chTeorica: Math.round(o.chTotal / 8),
+    chTotal: o.chTotal,
+    aulas: o.aulas,
+    pmj: o.pmj,
+    rows: o.omitRecords ? '' : rows,
+  });
+  return o.omitRecords ? html.replace(/<tr><th>Data da aula[\s\S]*?<\/table>/, '</table>') : html;
+}
+
+export function renderDiaryList(base: string, classes: Pick<GuriClassFixture, 'planoId' | 'componente' | 'semestre' | 'chTotal' | 'ano'>[]): string {
+  const rows = classes
+    .map(
+      (c, i) => `<tr id="linha_${i + 1}" onmouseover="overHighLight('${i + 1}')" onmouseout="outHighLight('#linha_${i + 1}')">
+  <td>${c.planoId}</td>
+  <td>${c.componente}</td>
+  <td>${c.semestre}</td>
+  <td class="text-center">${c.chTotal}</td>
+  <td class="text-center">${c.ano}</td>
+  <td width="30"><center><a class="btn btn-block btn-primary btn-sm" href ="${base}pta/diario/visualizar/${c.planoId}" title="Visualizar" id="bt_down"><i class="fa fa-search"></i> Visualizar</a></center></td>
+</tr>`,
+    )
+    .join('\n');
+  return fill(read('diario.html'), { rows });
+}
+
+export function renderCurrentTerm(year: number, semestre: string): string {
+  const anos = [year, year - 1]
+    .map((y) => `<option value="${y}" ${y === year ? "selected='selected'" : ''}>${y}</option>`)
+    .join('');
+  const semestres = [
+    ['101', '1. Semestre'],
+    ['102', '2. Semestre'],
+    ['104', 'Período Letivo Especial - Inverno'],
+  ]
+    .map(([v, label]) => `<option value="${v}" ${v === semestre ? "selected='selected'" : ''}>${label}</option>`)
+    .join('');
+  return fill(read('meus-horarios.html'), { anos, semestres });
+}
+
+export function renderHours(h: HoursFixture): string {
+  const groups = h.groups
+    .map((g) => `<tr><td>${g.grupo}</td><td>${g.chSolicitada}</td><td>${g.chAprovada}</td><td>${g.periodo}</td><td>Solicitações</td></tr>`)
+    .join('\n');
+  const requests = h.requests
+    .map(
+      (r) =>
+        `<tr><td>${r.codigo}</td><td>${r.titulo}</td><td>${r.cargaSolicitada}</td><td>${r.status}</td><td>${r.cargaAprovada}</td><td>Visualizar</td><td>Editar</td><td>Excluir</td></tr>`,
+    )
+    .join('\n');
+  return fill(read('aproveitamento.html'), { groups, requests });
+}
+
+/** Registros de uma turma: presenças, depois justificadas, depois faltas, mais as faltas do cenário. */
+export function classRecords(c: GuriClassFixture, extraFaltas = 0): DiaryStatus[] {
+  return [
+    ...Array<DiaryStatus>(c.diary.presente).fill('presente'),
+    ...Array<DiaryStatus>(c.diary.justificada).fill('justificada'),
+    ...Array<DiaryStatus>(c.diary.falta + extraFaltas).fill('falta'),
+  ];
+}
+
+export function diaryListHtml(base: string): string {
+  return renderDiaryList(base, guriClasses());
+}
+
+export function diaryHtml(state: MockState, base: string, planoId: number): string | null {
+  const c = guriClasses().find((x) => x.planoId === planoId);
+  if (!c) return null;
+  const records = classRecords(c, state.guri.extraFaltas.get(planoId) ?? 0);
+  return renderDiary({
+    base,
+    componente: c.componente,
+    chTotal: c.chTotal,
+    aulas: records.length,
+    pmj: c.diary.presente + c.diary.justificada,
+    records,
+  });
+}
+
+export function currentTermHtml(): string {
+  return renderCurrentTerm(CURRENT_TERM.year, CURRENT_TERM.semestre);
+}
+
+export function hoursHtml(): string {
+  return renderHours(guriHours());
+}

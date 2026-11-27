@@ -1,14 +1,15 @@
-import type { Deadline } from '@faculdoug/core';
+import type { AttendanceSummary, Deadline } from '@faculdoug/core';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import { AttendanceRing } from '@/components/app/AttendanceRing';
 import { CourseDot } from '@/components/app/CourseDot';
 import { NotificationItem } from '@/components/app/NotificationItem';
 import { StaggerItem } from '@/components/app/Stagger';
 import { useOpenNotification } from '@/components/app/useOpenNotification';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { countdownText, groupByDay, timeLabel, todayLongLabel } from '@/lib/format';
+import { absencesLine, ATTENDANCE_STATUS_LABEL, countdownText, groupByDay, timeLabel, todayLongLabel } from '@/lib/format';
 import { useDashboard, useSyncStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
@@ -103,6 +104,32 @@ function Upcoming({ items }: { items: Deadline[] }) {
   );
 }
 
+/** Grade "Frequência" (Fase 2): um card por cadeira atual com diário lido. */
+function Attendance({ items }: { items: AttendanceSummary[] }) {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2">
+      {items.map((a, i) => (
+        <StaggerItem
+          key={a.guriPlanoId}
+          index={i}
+          data-attendance-card={a.guriPlanoId}
+          data-attendance-status={a.status}
+          className="flex items-center gap-4 rounded-card border border-border bg-surface p-4"
+        >
+          <AttendanceRing frequencia={a.frequencia} status={a.status} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-text">{a.courseName}</span>
+            <span className="block text-xs text-text-muted" data-attendance-line>
+              {a.frequencia === null ? 'Sem aulas lançadas' : absencesLine(a.faltas, a.aulasLancadas)}
+            </span>
+            <span className="mt-1 block text-xs font-medium text-text-muted">{ATTENDANCE_STATUS_LABEL[a.status]}</span>
+          </span>
+        </StaggerItem>
+      ))}
+    </ul>
+  );
+}
+
 function HomeSkeleton() {
   return (
     <div data-home-loading className="flex flex-col gap-4">
@@ -148,6 +175,15 @@ export default function HomePage() {
               </h2>
               <Upcoming items={data.upcoming} />
             </section>
+            {data.attendance.length > 0 ? (
+              <section aria-labelledby="frequencia" data-attendance>
+                <h2 id="frequencia" className="mb-1 text-lg font-semibold text-text">
+                  Frequência
+                </h2>
+                <p className="mb-3 text-xs text-text-muted">Frequência até agora, pelo diário do GURI.</p>
+                <Attendance items={data.attendance} />
+              </section>
+            ) : null}
           </div>
           <section aria-labelledby="novidades" data-recent>
             <h2 id="novidades" className="mb-3 text-lg font-semibold text-text">

@@ -11,7 +11,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { startSync } from '@/lib/api';
 import { queryKeys, useNotifications, useRefreshAfterSync } from '@/lib/queries';
 import { cn } from '@/lib/utils';
-import { MAIN_NAV, MORE_NAV, NOTIFICATIONS_NAV, PAGE_TITLES, SETTINGS_NAV, type NavItem } from './nav';
+import { HOURS_NAV, MAIN_NAV, MORE_NAV, NOTIFICATIONS_NAV, PAGE_TITLES, SETTINGS_NAV, type NavItem } from './nav';
 import { NotificationBell } from './NotificationBell';
 import { NotificationToaster } from './NotificationToaster';
 import { ShellBanners } from './ShellBanners';
@@ -62,6 +62,7 @@ function Sidebar() {
         {MAIN_NAV.map((item) => (
           <SidebarLink key={item.to} item={item} />
         ))}
+        <SidebarLink item={HOURS_NAV} />
         <SidebarLink item={NOTIFICATIONS_NAV} badge={unread?.length ?? 0} />
       </nav>
       <div className="mt-auto flex flex-col gap-3">

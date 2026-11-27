@@ -1,0 +1,89 @@
+// F2.5: frequência no Início, nos cards de Cadeiras e no Detalhe; aviso de captcha do GURI (F2.3).
+import { describe, expect, it } from 'vitest';
+import { axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { mockScenario, syncNow } from './support/fixture';
+
+describe('Frequência', () => {
+  it('Início mostra a seção "Frequência" com o anel em 86,4% para Estruturas de Dados II', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    await open('/app');
+    await wait('[data-attendance] [data-attendance-card]');
+    expect(await count('[data-attendance-card]')).toBe(4);
+    expect(await text('[data-attendance-card="100101"] [data-attendance-percent]')).toBe('86,4%');
+    expect(await evalJs<string>("document.querySelector('[data-attendance-card=\"100101\"] [data-attendance-ring]').getAttribute('data-attendance-ring')")).toBe('86.4');
+    expect(await text('[data-attendance-card="100101"] [data-attendance-line]')).toBe('8 faltas · 59 aulas lançadas');
+    expect(await evalJs<string>("document.querySelector('[data-attendance-card=\"100103\"]').getAttribute('data-attendance-status')")).toBe('atencao');
+  });
+
+  it('cards de Cadeiras trazem o resumo; a turma só do GURI aparece com o selo "Sem Moodle"', async () => {
+    await viewport(1440, 900);
+    await open('/app/cadeiras');
+    await wait('[data-tab-panel="atual"] [data-course-card]');
+    expect(await text('[data-course-card="m101"] [data-attendance-mini]')).toBe('Frequência 86,4% · 8 faltas · 59 aulas lançadas');
+    expect(await count('[data-course-card="m104"] [data-attendance-mini]')).toBe(0);
+    expect(await text('[data-course-card="g100001"]')).toContain('Sem Moodle');
+    expect(await text('[data-course-card="g100001"] [data-attendance-mini]')).toContain('96,7%');
+  });
+
+  it('Detalhe mostra o resumo e a tabela de registros com data, tipo, conteúdo e status', async () => {
+    await viewport(1440, 900);
+    await open('/app/cadeiras/m101');
+    await wait('[data-section="frequencia"]');
+    expect(await text('[data-attendance-summary] [data-attendance-percent]')).toBe('86,4%');
+    expect(await count('[data-attendance-table] tbody tr')).toBe(59);
+    expect(await count('[data-attendance-record="falta"]')).toBe(8);
+    const first = await evalJs<string[]>("[...document.querySelectorAll('[data-attendance-table] tbody tr:first-child td')].map(e => e.textContent.trim())");
+    expect(first).toEqual(['17/08/2026', 'Aula Teórica', '[Ambos] Apresentação do plano de ensino.', 'Presença']);
+    // Ordem de §8.5: Tarefas, Conteúdo, Frequência.
+    const order = await evalJs<string[]>("[...document.querySelectorAll('[data-section]')].map(e => e.getAttribute('data-section'))");
+    expect(order).toEqual(['tarefas', 'conteudo', 'frequencia']);
+  });
+
+  it('turma só do GURI abre o detalhe com a frequência e sem Tarefas e Conteúdo', async () => {
+    await viewport(1440, 900);
+    await open('/app/cadeiras');
+    await wait('[data-course-card="g100001"]');
+    await click('[data-course-card="g100001"]');
+    await wait('[data-course-detail="g100001"]');
+    await wait('[data-section="frequencia"]');
+    expect(await count('[data-section="tarefas"]')).toBe(0);
+    expect(await count('[data-attendance-table] tbody tr')).toBe(30);
+  });
+
+  it('cenário captcha mostra o aviso do GURI; "Tentar de novo" limpa a pausa', async () => {
+    await viewport(1440, 900);
+    await mockScenario('captcha');
+    await syncNow();
+    await open('/app');
+    await wait('[data-shell-banner="captcha-guri"]');
+    expect(await text('[data-shell-banner="captcha-guri"]')).toContain(
+      'O GURI pediu captcha. Entre uma vez em guri.unipampa.edu.br pelo navegador e depois clique em Tentar de novo.',
+    );
+    await fetch('http://127.0.0.1:4400/__reset', { method: 'POST' });
+    await click('[data-shell-banner="captcha-guri"] button');
+    await wait(2500);
+    expect(await count('[data-shell-banner="captcha-guri"]')).toBe(0);
+  });
+
+  it('screenshots nos dois temas e axe no Início e no Detalhe', async () => {
+    await viewport(1440, 900);
+    await open('/app/cadeiras/m103');
+    await wait('[data-section="frequencia"]');
+    await snap('detalhe-frequencia', { settleMs: 1200 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait('[data-section="frequencia"]');
+      await axe();
+      await open('/app');
+      await wait('[data-attendance-card]');
+      await axe();
+      await open('/app/cadeiras/m103');
+      await wait('[data-section="frequencia"]');
+    }
+    await open('/app');
+    await wait('[data-attendance-card]');
+    await snap('inicio-frequencia', { settleMs: 1500 });
+  });
+});

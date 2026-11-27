@@ -23,6 +23,15 @@ export const SMOKE_KEYS = [
   'moodle.assign.with_submission_status',
   ...ASSIGN_FIELDS.map((f) => `moodle.assign.matchedLabels.${f}` as const),
   'moodle.firstName.found',
+  // Fase 2
+  'guri.term.found',
+  'guri.classes.all',
+  'guri.classes.current',
+  'guri.diary.parsed',
+  'guri.diary.count_mismatch',
+  'guri.hours.groups',
+  'links.auto',
+  'links.pending',
 ] as const;
 export type SmokeKey = (typeof SMOKE_KEYS)[number];
 export type SmokeValue = number | boolean | 'ok' | 'fail';

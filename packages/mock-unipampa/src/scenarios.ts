@@ -1,3 +1,5 @@
+import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO } from './guri-data';
+
 export const SCENARIOS = [
   'default',
   'invalid-credentials',
@@ -7,6 +9,8 @@ export const SCENARIOS = [
   'new-activity',
   'feedback',
   'slow',
+  'new-absence',
+  'attendance-risk',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -47,6 +51,12 @@ export interface MockState {
     /** Tarefas que aparecem como "Enviado para avaliação". */
     submittedCms: Set<number>;
   };
+  /** Dados do GURI: faltas extras por turma, ligadas pelos cenários `new-absence` e `attendance-risk`. */
+  guri: {
+    extraFaltas: Map<number, number>;
+    /** Gancho só dos testes de integração: troca o HTML de `meusHorarios`. */
+    currentTermOverride: string | null;
+  };
   /** Contadores para os testes conferirem quantos logins foram tentados. */
   counters: { moodleLoginPosts: number; guriLoginPosts: number };
 }
@@ -61,6 +71,7 @@ export function createState(): MockState {
     guriExpireNextPage: false,
     slow: false,
     moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set() },
+    guri: { extraFaltas: new Map(), currentTermOverride: null },
     counters: { moodleLoginPosts: 0, guriLoginPosts: 0 },
   };
 }
@@ -91,6 +102,12 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'feedback':
       state.moodle.feedback = true;
+      break;
+    case 'new-absence':
+      state.guri.extraFaltas.set(NEW_ABSENCE_PLANO, 1);
+      break;
+    case 'attendance-risk':
+      state.guri.extraFaltas.set(ATTENDANCE_RISK_PLANO, 2);
       break;
     case 'slow':
       state.slow = true;

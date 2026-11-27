@@ -1,6 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { getCalendar, getCourse, getCourses, getDashboard, getNotifications, getSession, getSyncStatus } from './api';
+import {
+  getCalendar,
+  getCourse,
+  getCourses,
+  getDashboard,
+  getHours,
+  getLinks,
+  getNotifications,
+  getSession,
+  getSettings,
+  getSyncStatus,
+} from './api';
 
 export const queryKeys = {
   session: ['session'] as const,
@@ -10,10 +21,13 @@ export const queryKeys = {
   course: (id: string) => ['course', id] as const,
   calendar: (month: string) => ['calendar', month] as const,
   notifications: (unread: boolean) => ['notifications', unread ? 'unread' : 'all'] as const,
+  hours: ['hours'] as const,
+  links: ['links'] as const,
+  settings: ['settings'] as const,
 };
 
 /** Chaves dos dados que mudam depois de uma sincronização. */
-export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications']] as const;
+export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links']] as const;
 
 export const useSession = () => useQuery({ queryKey: queryKeys.session, queryFn: getSession });
 
@@ -55,3 +69,9 @@ export const useCalendar = (month: string) =>
 
 export const useNotifications = (unread: boolean) =>
   useQuery({ queryKey: queryKeys.notifications(unread), queryFn: () => getNotifications(unread), refetchInterval: 60_000 });
+
+export const useHours = () => useQuery({ queryKey: queryKeys.hours, queryFn: getHours });
+
+export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: getLinks });
+
+export const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: getSettings });

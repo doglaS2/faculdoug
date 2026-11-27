@@ -1,0 +1,8 @@
+[
+  { "planoId": 100101, "componente": "AL9001-ESTRUTURAS DE DADOS II", "semestre": "2. Semestre", "chTotal": 60, "ano": 2026, "diary": { "presente": 51, "justificada": 0, "falta": 8 } },
+  { "planoId": 100102, "componente": "AL9002-CÁLCULO NUMÉRICO", "semestre": "2. Semestre", "chTotal": 60, "ano": 2026, "diary": { "presente": 40, "justificada": 0, "falta": 0 } },
+  { "planoId": 100103, "componente": "AL9003-ENGENHARIA DE SOFTWARE I", "semestre": "2. Semestre", "chTotal": 60, "ano": 2026, "diary": { "presente": 15, "justificada": 1, "falta": 4 } },
+  { "planoId": 100001, "componente": "AL9999-RESOLUÇÃO DE PROBLEMAS VI", "semestre": "2. Semestre", "chTotal": 120, "ano": 2026, "diary": { "presente": 29, "justificada": 0, "falta": 1 } },
+  { "planoId": 90001, "componente": "AL8001-ALGORITMOS E PROGRAMAÇÃO", "semestre": "1. Semestre", "chTotal": 60, "ano": 2025, "diary": { "presente": 30, "justificada": 0, "falta": 0 } },
+  { "planoId": 90002, "componente": "AL8002-INTRODUÇÃO À EXTENSÃO", "semestre": "1. Semestre", "chTotal": 30, "ano": 2025, "diary": { "presente": 15, "justificada": 0, "falta": 0 } }
+]

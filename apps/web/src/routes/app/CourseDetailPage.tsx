@@ -1,5 +1,8 @@
-import type { Activity, AssignmentStatus } from '@faculdoug/core';
+import type { Activity, AssignmentStatus, CourseDetail } from '@faculdoug/core';
 import {
+  CircleCheck,
+  CircleMinus,
+  CircleX,
   ClipboardList,
   ExternalLink,
   File,
@@ -12,11 +15,13 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useParams } from 'react-router';
+import { AttendanceRing, STATUS_COLOR } from '@/components/app/AttendanceRing';
 import { courseColorOf } from '@/components/app/CourseDot';
 import { StaggerItem } from '@/components/app/Stagger';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError } from '@/lib/api';
+import { ATTENDANCE_STATUS_LABEL, absencesLine } from '@/lib/format';
 import { useCourse } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
@@ -97,6 +102,88 @@ function ActivityRow({ a, index }: { a: Activity; index: number }) {
   );
 }
 
+const RECORD_STATUS: Record<string, { label: string; Icon: LucideIcon; color: string }> = {
+  presente: { label: 'Presença', Icon: CircleCheck, color: 'var(--success)' },
+  justificada: { label: 'Falta justificada', Icon: CircleMinus, color: 'var(--warning)' },
+  falta: { label: 'Falta', Icon: CircleX, color: 'var(--danger)' },
+};
+
+const isoToBr = (iso: string) => iso.split('-').reverse().join('/');
+
+function Attendance({ attendance }: { attendance: NonNullable<CourseDetail['attendance']> }) {
+  const { summary, records } = attendance;
+  const counts: [string, number | null][] = [
+    ['Aulas lançadas', summary.aulasLancadas],
+    ['Presenças', summary.presencas],
+    ['Justificadas', summary.justificadas],
+    ['Faltas', summary.faltas],
+  ];
+  return (
+    <section aria-labelledby="frequencia" data-section="frequencia">
+      <h2 id="frequencia" className="mb-3 text-lg font-semibold text-text">
+        Frequência
+      </h2>
+      <div className="flex flex-wrap items-center gap-5 rounded-card border border-border bg-surface p-4" data-attendance-summary>
+        <AttendanceRing frequencia={summary.frequencia} status={summary.status} size={88} />
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-semibold text-text">Frequência até agora</p>
+          <p className="text-sm text-text-muted" data-attendance-line>
+            {summary.frequencia === null ? 'Sem aulas lançadas' : absencesLine(summary.faltas, summary.aulasLancadas)}
+          </p>
+          <p className="flex items-center gap-2 text-xs font-medium text-text-muted">
+            <span aria-hidden className="inline-block size-2.5 rounded-full" style={{ backgroundColor: STATUS_COLOR[summary.status] }} />
+            {ATTENDANCE_STATUS_LABEL[summary.status]}
+          </p>
+        </div>
+        <dl className="ml-auto grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
+          {counts.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-text-muted">{label}</dt>
+              <dd className="text-sm font-medium text-text tabular-nums">{value ?? '—'}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      {records.length === 0 ? (
+        <p className="mt-3 text-sm text-text-muted" data-attendance-no-records>
+          Registros indisponíveis; mostrando o resumo do GURI.
+        </p>
+      ) : (
+        <div className="mt-3 overflow-x-auto rounded-card border border-border bg-surface">
+          <table className="w-full text-left text-sm" data-attendance-table>
+            <thead>
+              <tr className="border-b border-border text-xs text-text-muted">
+                <th scope="col" className="px-4 py-2 font-medium">Data</th>
+                <th scope="col" className="px-4 py-2 font-medium">Tipo</th>
+                <th scope="col" className="px-4 py-2 font-medium">Conteúdo</th>
+                <th scope="col" className="px-4 py-2 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {records.map((r, i) => {
+                const st = RECORD_STATUS[r.status] ?? RECORD_STATUS.falta!;
+                return (
+                  <tr key={i} className="border-b border-border last:border-0" data-attendance-record={r.status}>
+                    <td className="px-4 py-2 whitespace-nowrap text-text tabular-nums">{isoToBr(r.date)}</td>
+                    <td className="px-4 py-2 whitespace-nowrap text-text-muted">{r.tipo ?? '—'}</td>
+                    <td className="px-4 py-2 text-text">{r.conteudo ?? '—'}</td>
+                    <td className="px-4 py-2 whitespace-nowrap text-text">
+                      <span className="inline-flex items-center gap-1.5">
+                        <st.Icon className="size-4" style={{ color: st.color }} aria-hidden />
+                        {st.label}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** Detalhe da cadeira (design.md §8.5). */
 export default function CourseDetailPage() {
   const { id = '' } = useParams();
@@ -135,46 +222,52 @@ export default function CourseDetailPage() {
         </div>
       </header>
 
-      <section aria-labelledby="tarefas" data-section="tarefas">
-        <h2 id="tarefas" className="mb-3 text-lg font-semibold text-text">
-          Tarefas
-        </h2>
-        {data.assignments.length === 0 ? (
-          <p className="text-sm text-text-muted">Nenhuma tarefa lida ainda.</p>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {data.assignments.map((a) => (
-              <AssignmentCard key={a.cmid} a={a} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section aria-labelledby="conteudo" data-section="conteudo">
-        <h2 id="conteudo" className="mb-3 text-lg font-semibold text-text">
-          Conteúdo
-        </h2>
-        {data.sections.length === 0 ? (
-          <p className="text-sm text-text-muted">O conteúdo desta cadeira ainda não foi sincronizado.</p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {data.sections.map((s) => (
-              <div key={s.id} data-course-section={s.id} className="rounded-card border border-border bg-surface p-2">
-                <h3 className="px-3 pt-2 pb-1 text-sm font-semibold text-text">{s.title || 'Seção sem título'}</h3>
-                {s.activities.length === 0 ? (
-                  <p className="px-3 pb-2 text-sm text-text-muted">Sem atividades.</p>
-                ) : (
-                  <ul>
-                    {s.activities.map((a) => (
-                      <ActivityRow key={a.cmid} a={a} index={i++} />
-                    ))}
-                  </ul>
-                )}
+      {course.moodleCourseId !== null ? (
+        <>
+          <section aria-labelledby="tarefas" data-section="tarefas">
+            <h2 id="tarefas" className="mb-3 text-lg font-semibold text-text">
+              Tarefas
+            </h2>
+            {data.assignments.length === 0 ? (
+              <p className="text-sm text-text-muted">Nenhuma tarefa lida ainda.</p>
+            ) : (
+              <div className="grid gap-3 md:grid-cols-2">
+                {data.assignments.map((a) => (
+                  <AssignmentCard key={a.cmid} a={a} />
+                ))}
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+            )}
+          </section>
+
+          <section aria-labelledby="conteudo" data-section="conteudo">
+            <h2 id="conteudo" className="mb-3 text-lg font-semibold text-text">
+              Conteúdo
+            </h2>
+            {data.sections.length === 0 ? (
+              <p className="text-sm text-text-muted">O conteúdo desta cadeira ainda não foi sincronizado.</p>
+            ) : (
+              <div className="flex flex-col gap-4">
+                {data.sections.map((s) => (
+                  <div key={s.id} data-course-section={s.id} className="rounded-card border border-border bg-surface p-2">
+                    <h3 className="px-3 pt-2 pb-1 text-sm font-semibold text-text">{s.title || 'Seção sem título'}</h3>
+                    {s.activities.length === 0 ? (
+                      <p className="px-3 pb-2 text-sm text-text-muted">Sem atividades.</p>
+                    ) : (
+                      <ul>
+                        {s.activities.map((a) => (
+                          <ActivityRow key={a.cmid} a={a} index={i++} />
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      ) : null}
+
+      {data.attendance ? <Attendance attendance={data.attendance} /> : null}
     </div>
   );
 }

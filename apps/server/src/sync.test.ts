@@ -2,7 +2,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, getMeta, MoodleClient, setMeta, type SyncStatus } from '@faculdoug/core';
+import { createFetchHttpClient, GuriClient, getMeta, MoodleClient, setMeta, type SyncSource, type SyncStatus } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { createApp } from './app';
@@ -107,6 +107,57 @@ describe('Scheduler (fake timers, executor simulado)', () => {
     await scheduler.stop();
   });
 
+  it('retomada do GURI durante uma execução fica pendente e roda só o GURI quando ela termina (§7.4)', async () => {
+    const calls: (SyncSource[] | undefined)[] = [];
+    const scheduler = new Scheduler({
+      runner: async ({ sources }) => {
+        calls.push(sources);
+        await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+      },
+      hasCredential: () => true,
+      manualMinIntervalMs: 60000,
+    });
+    expect(scheduler.trigger('auto')).toBe(true);
+    scheduler.triggerOrQueue('resume', ['guri']);
+    expect(calls).toEqual([undefined]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls).toEqual([undefined, ['guri']]);
+    expect(scheduler.running).toBe(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(scheduler.running).toBe(false);
+    expect(calls).toHaveLength(2);
+    await scheduler.stop();
+  });
+
+  it('a pendência é descartada por lockAndWait e por stop', async () => {
+    const calls: (SyncSource[] | undefined)[] = [];
+    const scheduler = new Scheduler({
+      runner: async ({ sources, signal }) => {
+        calls.push(sources);
+        await new Promise<void>((resolve) => {
+          const t = setTimeout(resolve, 1000);
+          signal.addEventListener('abort', () => {
+            clearTimeout(t);
+            resolve();
+          });
+        });
+      },
+      hasCredential: () => true,
+      manualMinIntervalMs: 60000,
+    });
+    scheduler.trigger('auto');
+    scheduler.triggerOrQueue('resume', ['guri']);
+    await scheduler.lockAndWait();
+    scheduler.unlock();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toEqual([undefined]);
+    scheduler.trigger('auto');
+    scheduler.triggerOrQueue('resume', ['guri']);
+    await scheduler.stop();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls).toEqual([undefined, undefined]);
+  });
+
   it('lockAndWait aborta a execução em curso, espera e bloqueia novas até unlock', async () => {
     const { scheduler } = make({ runMs: 60000 });
     scheduler.trigger('auto');
@@ -153,6 +204,7 @@ async function build(over: Partial<Config> = {}) {
     logger: createLogger({ write: () => undefined }),
     // sem throttle, para o teste não esperar 400 ms por requisição
     createMoodleClient: () => new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
+    createGuriClient: () => new GuriClient({ baseUrl: config.guriBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
   });
   ctx.moodle = ctx.createMoodleClient();
   app = createApp(ctx);
@@ -195,7 +247,8 @@ describe('rotas de sincronização', () => {
     expect(s.running).toBe(false);
     expect(s.lastRun.moodle).toMatchObject({ ok: true, errorCode: null });
     expect(s.lastRun.moodle!.finishedAt).not.toBeNull();
-    expect(s.lastRun.guri).toBeUndefined();
+    expect(s.lastRun.guri).toMatchObject({ ok: true, errorCode: null });
+    expect(await getMeta(ctx.db, 'current_term_source')).toBe('guri');
     expect(await getMeta(ctx.db, 'first_name')).toBe('Aluno');
     expect((await ctx.db.all('SELECT * FROM courses')).length).toBe(10);
   });
@@ -270,8 +323,10 @@ describe('pausa por fonte', () => {
     const s = await status();
     expect(s.authProblem.moodle).toBe('invalid_credentials');
     expect(s.lastRun.moodle).toMatchObject({ ok: false, errorCode: 'invalid_credentials' });
-    expect(await ctx.db.all("SELECT * FROM notifications WHERE kind = 'sync_error'")).toHaveLength(1);
+    expect(await ctx.db.all("SELECT * FROM notifications WHERE kind = 'sync_error' AND dedupe_key LIKE 'err:moodle:%'")).toHaveLength(1);
     expect(await getMeta(ctx.db, 'auth_problem_moodle')).toBe('invalid_credentials');
+    // O GURI também recusa a senha no cenário: as duas fontes pausam, cada uma com o seu sync_error.
+    expect(s.authProblem.guri).toBe('invalid_credentials');
 
     const before = { ...loginPosts() };
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] });
@@ -340,6 +395,54 @@ describe('pausa por fonte', () => {
     await ctx.scheduler.idle();
     expect(loginPosts().guriLoginPosts).toBe(guriBefore);
     expect((await status()).authProblem.guri).toBe('captcha_required');
+  });
+});
+
+describe('captcha do GURI (F2.3)', () => {
+  async function pauseGuri() {
+    await scenario('captcha');
+    expect((await login()).status).toBe(200);
+    await ctx.scheduler.idle();
+    const s = await status();
+    expect(s.authProblem).toEqual({ moodle: null, guri: 'captcha_required' });
+    expect(s.lastRun.moodle).toMatchObject({ ok: true });
+    expect(s.lastRun.guri).toMatchObject({ ok: false, errorCode: 'captcha_required' });
+  }
+
+  it('pausa só o GURI; o Moodle segue sincronizando nas execuções seguintes', async () => {
+    await pauseGuri();
+    ctx.db.close();
+    await build({ manualSyncMinIntervalMs: 0 });
+    ctx.credentials.save({ username: '0000000000', password: 'senha-teste' });
+    const guriBefore = loginPosts().guriLoginPosts;
+    const moodleRuns = (await ctx.db.all("SELECT * FROM sync_runs WHERE source = 'moodle'")).length;
+    expect((await manualSync()).status).toBe(202);
+    await ctx.scheduler.idle();
+    expect(loginPosts().guriLoginPosts).toBe(guriBefore);
+    expect(await ctx.db.all("SELECT * FROM sync_runs WHERE source = 'moodle'")).toHaveLength(moodleRuns + 1);
+    expect(await ctx.db.all("SELECT * FROM notifications WHERE kind = 'sync_error'")).toHaveLength(1);
+  });
+
+  it('novo POST de sessão não limpa o captcha', async () => {
+    await pauseGuri();
+    expect((await login()).status).toBe(200);
+    await ctx.scheduler.idle();
+    expect(ctx.authProblem.guri).toBe('captcha_required');
+    expect(await getMeta(ctx.db, 'auth_problem_guri')).toBe('captcha_required');
+  });
+
+  it('POST /api/sync/resume {source:"guri"} limpa a pausa e roda só o GURI', async () => {
+    await pauseGuri();
+    await fetch(`${mock.url}/__reset`, { method: 'POST' });
+    const moodleRuns = (await ctx.db.all("SELECT * FROM sync_runs WHERE source = 'moodle'")).length;
+    const res = await req('/api/sync/resume', { method: 'POST', headers: MUT, body: '{"source":"guri"}' });
+    expect(res.status).toBe(202);
+    await ctx.scheduler.idle();
+    const s = await status();
+    expect(s.authProblem.guri).toBeNull();
+    expect(s.lastRun.guri).toMatchObject({ ok: true, errorCode: null });
+    expect(await ctx.db.all("SELECT * FROM sync_runs WHERE source = 'moodle'")).toHaveLength(moodleRuns);
+    expect(loginPosts().guriLoginPosts).toBe(1);
   });
 });
 

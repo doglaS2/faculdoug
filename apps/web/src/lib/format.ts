@@ -49,3 +49,28 @@ export function groupByDay<T>(items: T[], at: (item: T) => string, now: Date = n
   }
   return groups;
 }
+
+/** Frequência em pt-BR com 1 casa: 86.4 vira "86,4%". */
+export const percentLabel = (freq: number): string =>
+  `${freq.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
+/** "{faltas} faltas · {aulasLancadas} aulas lançadas", no singular quando é 1. */
+export const absencesLine = (faltas: number, aulas: number): string =>
+  `${plural(faltas, 'falta', 'faltas')} · ${plural(aulas, 'aula lançada', 'aulas lançadas')}`;
+
+export const ATTENDANCE_STATUS_LABEL = { ok: 'Em dia', atencao: 'Atenção', risco: 'Em risco' } as const;
+
+/** Um card por grupo (design.md §8.5): soma as cargas do mesmo grupo em períodos diferentes. */
+export function aggregateHourGroups<T extends { grupo: string; periodo: string; chSolicitada: number; chAprovada: number }>(
+  groups: T[],
+): { grupo: string; periodos: string[]; chSolicitada: number; chAprovada: number }[] {
+  const by = new Map<string, { grupo: string; periodos: string[]; chSolicitada: number; chAprovada: number }>();
+  for (const g of groups) {
+    const cur = by.get(g.grupo) ?? { grupo: g.grupo, periodos: [], chSolicitada: 0, chAprovada: 0 };
+    cur.periodos.push(g.periodo);
+    cur.chSolicitada += g.chSolicitada;
+    cur.chAprovada += g.chAprovada;
+    by.set(g.grupo, cur);
+  }
+  return [...by.values()];
+}

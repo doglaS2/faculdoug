@@ -98,7 +98,7 @@ O login SHALL ser o modal da landing portado de `docs/designs/landing/landingpag
 
 ### Requirement: Design Port Fidelity
 
-As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): estrutura e comportamento do `.tsx` de cada tela e visual do `.html` de cada tela, que prevalece onde os dois divergem, com só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e o componente `GlassSurface` dos designs MUST NOT entrar no repositório.
+As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): marcação e visual copiados do `.html` de cada tela, com os dados trocados pelos da API e só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e o componente `GlassSurface` dos designs MUST NOT entrar no repositório.
 
 #### Scenario: Sem dado de exemplo
 
@@ -113,7 +113,7 @@ As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do
 
 ### Requirement: Accessibility Baseline
 
-Toda página SHALL passar no axe sem violações `serious` ou `critical`, nos dois temas, e todo controle interativo SHALL ser operável por teclado com foco visível usando `--ring`.
+Toda página SHALL passar no axe sem violações `serious` ou `critical`, nos dois temas, e todo controle interativo SHALL ser operável por teclado com foco visível usando `--ring`. Exceção, por decisão do aprovador (`design.md` §13.4): nas rotas portadas dos designs, a regra `color-contrast` MUST NOT ser verificada, e as cores SHALL ficar iguais às dos designs.
 
 #### Scenario: Auditoria axe
 

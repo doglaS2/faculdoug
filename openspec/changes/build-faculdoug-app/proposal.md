@@ -41,12 +41,10 @@ Projeto novo (repositório vazio). Sete fases, executadas e auditadas uma por ve
   - alertas de falta nova e de frequência em risco.
 - **Fase 3 — Anotações:** mural de post-its arrastáveis, com cadeira e data opcionais, que aparecem no Calendário e no Detalhe da cadeira.
 - **Fase 4 — Entrega de trabalho:** envio de arquivo para tarefa do Moodle pelo próprio app, com confirmação explícita e verificação do resultado.
-- **Fase 5 — Landing local:**
-  - página de apresentação com enxame de cursores que constrói a página conforme a rolagem;
-  - prévia do sistema revelada no scroll;
-  - hub de integrações (GURI, Moodle, WhatsApp "em breve");
-  - bento de recursos;
-  - mockup de celular com dados fictícios.
+- **Fase 5 — Port dos designs do aprovador:**
+  - landing e login (modal) portados do HTML pronto do aprovador, com dados fictícios e só recursos reais na prévia;
+  - telas Início, Cadeiras, Calendário, Horas e Anotações portadas do código pronto, ligadas aos dados reais;
+  - paleta violeta dos designs nos dois temas.
 - **Fase 6 — WhatsApp + Android:**
   - lembretes no WhatsApp pessoal via Baileys, usando um número secundário do aluno;
   - app Android (Capacitor) com sincronização ao abrir e lembretes locais agendados.

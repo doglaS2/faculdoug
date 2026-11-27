@@ -133,7 +133,7 @@
     - screenshots do shell nos dois temas (helper `snap`) e axe sem violações `serious` ou `critical`.
 
 - [x] F0.9 Criar a tela de Login de §8.5, com GSAP SplitText, `MeshGradient`, os cards flutuantes e o mapeamento de erros.
-  - Covers: `visual-system :: Animated Login Screen`, `:: Motion Discipline`
+  - Covers: `visual-system :: Login Modal And Reauth Screen`, `:: Motion Discipline`
   - Touch: design.md §8.5 (Login), §8.3 (Movimento)
   - Verify: E2E `login.spec.ts` contra o mock:
     - login válido leva a `/app`;
@@ -515,48 +515,50 @@
 
 ---
 
-## Fase 5 — Landing local (branch `fase-5-landing`)
+## Fase 5 — Port dos designs: landing, login e telas (branch `fase-5-designs`)
 
-- [ ] F5.1 Criar a rota `/` condicional, `/sobre`, `demo-data.ts` (fictício) e o Lenis integrado ao ScrollTrigger só nesta rota.
-  - Covers: `landing-page :: Local Landing Route`
-  - Touch: design.md §8.1, §13.1 (Geral)
-  - Verify: E2E: visitante em `/` vê a landing; autenticado em `/` vai para `/app`; `/sobre` sempre mostra a landing.
+> Emenda do aprovador: esta fase porta o código pronto de `docs/designs/` (design.md §13.4). A regra é copiar e ligar aos dados, nunca redesenhar.
 
-- [ ] F5.2 Criar a navbar, o hero (`MeshGradient` diagonal, SplitText, `iphone` + `safari` com demo) e o rodapé com o aviso não oficial.
-  - Covers: `landing-page :: Landing Sections`, `:: Local Landing Route`
-  - Verify: E2E: textos exatos do título, do subtítulo e do aviso; o botão "Entrar" leva a `/login`; axe sem violações `serious` ou `critical`; screenshots nos dois temas.
+- [ ] F5.1 Tokens e base visual: `tokens.ts`/`tokens.css` com os valores de `docs/designs/inicio/tokens.css` (§13.4 item 2), fontes Fontsource de §4 e `components/app/Glass.tsx` (§13.4 item 4).
+  - Covers: `visual-system :: Dual Theme Tokens`, `visual-system :: Typography And Shape`, `visual-system :: Design Port Fidelity`
+  - Touch: design.md §4, §8.3, §13.4
+  - Verify: `tokens.test.ts` atualizado: cada par de §13.4 item 2 ≥ 4.5:1 nos dois temas e `tokens.css` igual a `tokens.ts`; teste que falha se algum arquivo de `apps/web/src` ou `docs/designs` contiver `feDisplacementMap` ou se algum de `apps/web/src` importar `GlassSurface`; os exports de mesh e `glassPanel` continuam até a F5.5.
 
-- [ ] F5.3 Criar o enxame de cursores, conforme §13.1 item 3.
-  - Covers: `landing-page :: Cursor Swarm Build-Up`
-  - Verify: E2E `swarm.spec.ts` em 1440 px:
-    - rótulos dos cursores como chip (`--surface` + `--text`), com axe sem violações;
-    - pin feito só por ScrollTrigger (`end:'+=300%'`), sem `position:sticky` na seção;
-    - `scrollSection('swarm', 0.5)` resulta em 5 a 7 blocos `[data-swarm-block]` com `opacityOf > 0.9`, e o `[data-swarm-hud]` mostra o `k` igual a essa contagem; `scrollSection('swarm', 1)` resulta em 12;
-    - no fim da seção, 12 blocos;
-    - com `reducedMotion()` ou `viewport(390, 844)`, sem pin, sem cursores e com os 12 blocos visíveis depois do fade;
-    - teste unitário do PRNG mulberry32 com seed 7, verificando a sequência determinística.
+- [ ] F5.2 `AppShell` com o visual do design (§13.4 item 3), mantendo todos os comportamentos de §8.4.
+  - Covers: `visual-system :: Application Shell`, `visual-system :: Theme Selection Without Flash`
+  - Touch: design.md §8.4, §13.4
+  - Verify: os E2E existentes de shell, tema, sincronização, notificações e avisos continuam verdes (seletores podem ser atualizados, as asserções não); axe e screenshots nos dois temas, em 1440 e 390 px.
 
-- [ ] F5.4 Criar a prévia revelada no scroll, as integrações (`animated-beam`, WhatsApp "em breve") e o bento com 5 cards.
-  - Covers: `landing-page :: Scroll Reveal Preview`, `:: Landing Sections`
-  - Verify: E2E: depois de `scrollSection('preview', 1)`, `evalJs` de `getComputedStyle` do elemento `[data-preview-frame]` retorna `transform` igual a `none` ou a uma matriz sem rotação nem escala diferente de 1; 3 nós, com o selo "em breve" no WhatsApp; 5 cards no bento; axe e screenshots nos dois temas.
+- [ ] F5.3 Port das telas Início, Cadeiras, Calendário e Horas (§13.4 itens 1, 6).
+  - Covers: `visual-system :: Design Port Fidelity`, `academic-dashboard :: Home Screen`, `academic-dashboard :: Courses Split By Term`, `academic-dashboard :: Monthly Calendar`, `academic-dashboard :: Hours Screen`
+  - Touch: design.md §8.5, §13.4; `docs/designs/{inicio,cadeiras,calendario,horas}/`
+  - Verify: os E2E existentes dessas telas continuam verdes, com seletores trocados por `data-*` nos elementos portados e as asserções de texto atualizadas onde o design muda o texto (a saudação vira "Bom dia/Boa tarde/Boa noite, {firstName}"); E2E novo confirma que nenhum texto de exemplo do design ("Ana") aparece em `/app` com o mock; teste de unidade do mapeamento de Horas (§13.4 item 1); axe e screenshots nos dois temas, em 1440 e 390 px.
 
-- [ ] F5.5 Criar `check:chunks`, a pausa do shader fora da viewport, o shader estático com movimento reduzido e o build com manifest.
-  - Covers: `landing-page :: Landing Performance Isolation`, `visual-system :: Motion Discipline`
-  - Verify: `pnpm --filter web check:chunks` verde, e um teste do próprio script com um manifest falso contendo gsap num chunk de `/app` sai com código ≠ 0.
-  - Verify: E2E com `reducedMotion()` confirma `data-shader-speed="0"` no `MeshGradient` do login e do hero.
+- [ ] F5.4 Port de Anotações (§13.4 item 5).
+  - Covers: `visual-system :: Design Port Fidelity`, `student-notes :: Sticky Note Board`, `student-notes :: Note Editing`, `student-notes :: Notes Linked To Course And Date`
+  - Touch: design.md §11, §13.4; `docs/designs/anotacoes/`
+  - Verify: os E2E e testes existentes de Anotações (teclado, persistência da posição, ligar cadeira, data, exclusão com confirmação) continuam verdes, com seletores `data-*` atualizados; axe e screenshots nos dois temas.
+
+- [ ] F5.5 Landing e login a partir de `docs/designs/landing/landingpage.html` (§13.4 itens 7, 8), `demo-data.ts`, rota `/` condicional e `/sobre`; remoção de GSAP, Lenis e Paper Shaders.
+  - Covers: `landing-page :: Local Landing Route`, `landing-page :: Landing Sections`, `landing-page :: Landing Performance Isolation`, `visual-system :: Login Modal And Reauth Screen`, `visual-system :: Motion Discipline`
+  - Touch: design.md §8.1, §8.5 (mensagens de erro), §13.4
+  - Verify:
+    - E2E: visitante em `/` vê a landing; autenticado em `/` vai para `/app`; `/sobre` sempre mostra a landing;
+    - E2E: "Entrar no sistema" abre o modal; login válido leva a `/app`; 401 mostra "Matrícula ou senha incorretas." e mantém a matrícula; `/login?reauth=1` mostra o formulário com a matrícula preenchida;
+    - E2E: a prévia não contém "Nota", "Já feitas", "A cursar" nem "Progresso"; o rodapé mostra o aviso não oficial;
+    - E2E com `reducedMotion()`: `data-shader-speed="0"` no shader;
+    - `scripts/check-chunks.mjs` criado e `pnpm --filter web check:chunks` verde (nenhum chunk de `/app/*` alcança o chunk da landing), com teste do próprio script usando um manifest falso;
+    - `login.spec.ts` reescrito para o modal e para `/login` (sai o que testava shader, cards flutuantes e SplitText);
+    - `apps/web/package.json` sem `gsap`, `@gsap/react`, `lenis` e `@paper-design/shaders-react`;
+    - axe e screenshots nos dois temas, em 1440 e 390 px.
 
 ### Gate da Fase 5
 
-- [ ] F5.G1 Gate verde. Relatório escrito.
+- [ ] F5.G1 Gate verde. Relatório escrito, com screenshots de cada tela portada nos dois temas.
 - [ ] F5.G2 Critérios de aceite:
-  - AC5.1 O aprovador rola a landing em 1440 px nos dois temas e aprova visualmente:
-    - hero no estilo da referência clara;
-    - enxame construindo a página;
-    - prévia;
-    - hub;
-    - bento.
-  - AC5.2 Vídeo da rolagem completa gravado com o helper `record` (agent-browser `record start`/`record stop`, WebM), percorrendo a landing com `scrollTo` em passos de 200 px do topo ao rodapé, anexado ao relatório. O teste que grava o vídeo declara `timeout: 300000` (5 min) no próprio `it`. Cada passo já espera o assentamento definido em §10.1; o vídeo não faz asserção de estado.
-  - AC5.3 Nenhuma marca da Unipampa; todos os dados são fictícios (o auditor lê `demo-data.ts`).
+  - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Calendário, Horas e Anotações nos dois temas e confirma que estão iguais aos designs dele, agora com os dados reais.
+  - AC5.2 Vídeo da rolagem completa da landing gravado com o helper `record` (agent-browser `record start`/`record stop`, WebM), em passos de 200 px do topo ao rodapé, anexado ao relatório. O teste que grava o vídeo declara `timeout: 300000` no próprio `it`.
+  - AC5.3 Nenhuma marca da Unipampa; nenhum dado pessoal real no repositório (o auditor busca em `docs/designs/`, `demo-data.ts` e fixtures); nenhum `feDisplacementMap`, `GlassSurface` ou código do React Bits em `apps/web/src` nem em `docs/designs/`; a prévia da landing só mostra recursos que o app tem.
 
 ---
 
@@ -666,13 +668,13 @@
 | Capability | Requirements | Tasks |
 |---|---|---|
 | local-runtime | Loopback, Guarding, Keyring, Scheduled Sync, Polite Traffic, Autostart, Data Dir | F0.1–F0.3, F0.6, F1.5, F1.9 |
-| visual-system | Tokens, Theme, Typography, Motion, Shell, Login, A11y | F0.7–F0.10, F1.7, F5.5 |
+| visual-system | Tokens, Theme, Typography, Motion, Shell, Login, Design Port, A11y | F0.7–F0.10, F1.7, F5.1–F5.5 |
 | moodle-integration | Login, Semester, Deadlines, Contents, Assign Status, Notifications, First Name | F0.5, F1.1–F1.4 |
 | guri-integration | Login/Session, Current Term, Attendance, History, Hours, Linking | F0.5, F2.1–F2.5 |
-| academic-dashboard | Home, Courses, Detail, Calendar, Hours, Settings | F1.6–F1.8, F2.4–F2.5 |
+| academic-dashboard | Home, Courses, Detail, Calendar, Hours, Settings | F1.6–F1.8, F2.4–F2.5, F5.3 |
 | in-app-notifications | Rules, Surfaces, Auth Notice | F1.4, F1.5, F1.7, F2.3 |
-| student-notes | Board, Editing, Linked | F3.1–F3.3 |
+| student-notes | Board, Editing, Linked | F3.1–F3.3, F5.4 |
 | assignment-submission | Discovery, Confirmed Submission, Submit Gate, No Automated Real | F4.1–F4.4 |
-| landing-page | Route, Sections, Swarm, Preview, Performance | F5.1–F5.5 |
+| landing-page | Route, Sections, Performance | F5.5 |
 | whatsapp-reminders | Connection, Delivery Policy | F6.1–F6.3 |
 | android-app | Build, Sync & Reminders, Scope Limits | F6.4–F6.7 |

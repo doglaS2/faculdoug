@@ -103,7 +103,7 @@ Use pnpm. Instale com `pnpm add`, fixando o **major** indicado (`^`), exceto ond
 - animação: `motion@^12`, `gsap@^3.13`, `@gsap/react@^2`, `lenis@^1`;
 - shader: `@paper-design/shaders-react`, com a **versão exata** resolvida na instalação fixada no `package.json`;
 - utilitários: `@dnd-kit/core@^6`, `@dnd-kit/utilities@^3`, `date-fns@^4`, `@date-fns/tz@^1`, `lucide-react`, `sonner@^2`, `clsx`, `tailwind-merge`, `class-variance-authority`;
-- fontes: `@fontsource-variable/geist`, `@fontsource/instrument-serif`.
+- fontes: `@fontsource-variable/geist`, `@fontsource/instrument-serif`; a partir da Fase 5 (§13.4), também `@fontsource-variable/inter`, `@fontsource-variable/jetbrains-mono`, `@fontsource-variable/plus-jakarta-sans` e `@fontsource-variable/syne`, as fontes da landing do aprovador.
 - tipos (dev): `@types/react@^19`, `@types/react-dom@^19` (o React 19 não publica tipos próprios).
 
 **Execução e build (sem bundler de servidor):**
@@ -775,7 +775,7 @@ Toda rota `/app/*` sem sessão redireciona para `/login`. As rotas de login e la
 
 ### 8.5 Telas
 
-**Login (Fase 0):**
+**Login (Fase 0):** a partir da Fase 5, o visual do login é o modal da landing (§13.4 item 8); as mensagens de erro abaixo continuam valendo.
 - **Desktop:** duas colunas.
   - Esquerda (55%): `MeshGradient` com o título em Instrument Serif 64 px, "Sua faculdade inteira, num lugar só.", revelado com GSAP SplitText (chars, stagger 0.02, 0.6 s, `power3.out`). Três cards de vidro fictícios flutuam (`y ±8 px`, yoyo, 4 s, defasados): "Vence em 2 dias · Trabalho de Estruturas", "Frequência 92%", "Nova tarefa em Cálculo".
   - Direita: card com o título "Entrar" e o subtítulo "Use sua matrícula e a senha da Unipampa — a mesma do GURI e do Moodle.". Campos Matrícula (`inputMode="numeric"`) e Senha (botão mostrar/ocultar), botão "Entrar" e a nota com ícone de cadeado "Sua senha fica só no chaveiro deste computador."
@@ -1079,6 +1079,8 @@ O tamanho máximo do upload aceito pelo servidor local é `min(maxBytes, 100 MB)
 
 ### 13.1 Landing (`/` não autenticado e `/sobre`)
 
+> **Substituída por §13.4** (port dos designs do aprovador). O texto abaixo fica só como histórico e não é executado.
+
 Geral:
 - Lenis ativo **só** nesta rota, criado ao montar e destruído ao desmontar, e integrado ao ScrollTrigger: `lenis.on('scroll', ScrollTrigger.update)` mais `gsap.ticker.add(t => lenis.raf(t * 1000))`;
 - todo dado mostrado vem de `routes/landing/demo-data.ts` (fictício: aluna "Ana", cadeiras inventadas);
@@ -1203,6 +1205,57 @@ Se qualquer um dos três falhar, **PARKED**.
 **Distribuição:**
 - `pnpm --filter mobile build:apk` gera o APK de debug assinado com a chave de debug, em `apps/mobile/android/app/build/outputs/apk/debug/`;
 - a instalação é manual; não há loja.
+
+### 13.4 Port dos designs do aprovador (Fase 5, prevalece)
+
+O aprovador entregou o visual pronto das telas. O código está versionado em `docs/designs/`, já sem nenhum dado pessoal real:
+
+| Pasta | Conteúdo | Destino no app |
+|---|---|---|
+| `docs/designs/landing/landingpage.html` | landing + modal de login, em HTML com Tailwind v3 por CDN | rota `/` (não autenticado) e `/sobre`; o modal de login também é a tela `/login` |
+| `docs/designs/inicio/InicioScreen.tsx` | Início | `/app` |
+| `docs/designs/cadeiras/CadeirasScreen.tsx` | Cadeiras | `/app/cadeiras` |
+| `docs/designs/calendario/CalendarioScreen.tsx` | Calendário | `/app/calendario` |
+| `docs/designs/horas/HorasScreen.tsx` | Horas | `/app/horas` |
+| `docs/designs/anotacoes/AnotacoesScreen.tsx` | Anotações | `/app/anotacoes` |
+| `docs/designs/*/tokens.css` | tokens de cor dos dois temas (idênticos nas cinco pastas) | `src/styles/tokens.ts` e `tokens.css` |
+
+As prévias estáticas `.html` das telas internas não são versionadas: o `.tsx` é a única fonte. O aprovador compara o resultado com os arquivos originais dele.
+
+**Regra geral:** o executor **porta o código como está**: mesma marcação, mesmas classes, espaçamentos, raios, sombras, textos, ícones e animações. Não redesenha, não reinterpreta e não "melhora" o visual. O que esta seção não lista como adaptação permitida fica idêntico ao arquivo de origem. Esta seção prevalece sobre os valores de cor de §8.3, sobre o visual de §8.4 e §8.5 e sobre §13.1 (seções da landing). O comportamento de §8.4, §8.5, §11 e §12 continua valendo, salvo onde esta seção diz o contrário.
+
+**Adaptações permitidas (e só estas):**
+
+1. **Dados:** cada prop que a tela recebe é ligada às queries de `src/lib/api.ts` e aos DTOs de `api-types.ts`. Valores padrão escritos no código (`studentName = "Ana"`, listas de exemplo) saem; nada de dado fixo nas telas do app. O cumprimento usa `firstName` do dashboard, e `greetingLabel` é "Bom dia" (05:00–11:59), "Boa tarde" (12:00–17:59) ou "Boa noite" (18:00–04:59) no fuso de §6.
+   - Elementos do design sem dado na API ficam de fora, sem placeholder. Isso vale para os chips de filtro por dia de "Próximos 14 dias", que filtram só no cliente e por isso ficam, e para a busca em "Anteriores" de Cadeiras, que filtra no cliente pelo nome e também fica. Ficam de fora: categorias fixas de Horas sem correspondência nos dados, o código e o semestre de cada pedido de horas quando o DTO não os tiver, e qualquer contagem que a API não forneça.
+   - O ícone de cada cadeira é o padrão do design (`Layers`) para todas.
+   - Em todas as telas (Início `PinnedNote`, Calendário `CalendarNote`, Anotações), `courseLabel` é o nome de exibição da cadeira de `courseId` e `dateLabel` é `dueDate` formatado `dd/MM/yyyy`; sem cadeira ou sem data, o rótulo correspondente não aparece.
+   - **Horas:** adaptações permitidas no `HorasScreen.tsx`: `HourCategoryId` vira `string`; `getCategoryIcon` sai e o ícone é sempre `Award`; `categoryId` e `categoryLabel` saem de `HourRequestItem`; `selectedCategory`, o filtro de solicitações e os chips saem, e os cards de categoria viram `div` sem `onClick`, `aria-pressed` nem anel de seleção; `goalHours` vira opcional (`goalHours?: number`). Cada grupo de `aggregateHourGroups(groups)` (`lib/format.ts`) vira uma `HourCategorySummary` com `id` = `grupo`, `name` e `shortLabel` = `grupo`, `approvedHours` = `chAprovada`, `requestedHours` = `chSolicitada`, `goalHours` = `targets[grupo]` e `tone` cíclico na ordem `success, primary, accent2, warning, muted`. Sem meta, o card omite "meta N h", a barra e o percentual; se nenhum grupo tem meta, o resumo do topo mostra só "{N} h aprovadas", sem barra nem percentual. Cada `HourRequest` vira `HourRequestItem` com `code` = `codigo`, `title` = `titulo`, `requestedHours` = `cargaSolicitada`, `approvedHours` = `cargaAprovada ?? 0` e `status` como vem do GURI; `semester` não aparece. Complementos: `goalHours` igual a 0 conta como sem meta; com meta em parte dos grupos, o total aprovado e a barra do topo consideram só os grupos com meta; o `<p>` com `categoryLabel · semester` de cada solicitação sai, e a descrição do dialog vira "Código #{code}"; o wrapper da lista fica sem `key` de categoria, e o texto vazio vira "Nenhuma solicitação registrada."; `RequestStatus` vira `string`, e status desconhecido usa o tom e o ícone de "Em análise".
+   - **Atributos de teste:** o executor PODE acrescentar atributos `data-*` aos elementos portados para os E2E. Isso não conta como mudança de marcação.
+2. **Tokens:** `tokens.ts` e `tokens.css` passam a ter os valores de `docs/designs/inicio/tokens.css`, nos dois temas, com a classe `.dark` (no lugar de `html.dark`). Correção obrigatória de contraste: `--accent` vira fundo (pílulas, seleção) e **nunca** é usado como cor de texto; o texto de destaque usa `--accent-2`. Mais duas correções obrigatórias de contraste, onde o design falha: (a) no tema escuro, todo texto que o design pinta com `--primary` passa a usar `--accent-2`; (b) texto em `--success`, `--warning` ou `--danger` só fica sobre `--surface`; quando o design o põe sobre `--surface-2` ou `--accent`, o texto usa `--text` e só o ícone ou o ponto mantém a cor de status. O teste de tokens verifica ≥ 4.5:1 para `--text` e `--text-muted` sobre `--bg`, `--surface` e `--surface-2`, `--primary-fg` sobre `--primary`, `--primary` sobre `--surface` no tema claro, `--accent-2` sobre `--surface` e sobre `--accent`, e `--success`, `--warning` e `--danger` sobre `--surface`, nos dois temas. **Cores de cadeira:** os designs não usam cor por cadeira, e o port não as acrescenta; os pontos, bordas e destaques "na cor da cadeira" de §8.5 ficam substituídos pelo estilo do design. Os exports de mesh e `glassPanel` de `tokens.ts` ficam até a F5.5, porque o login antigo ainda os usa.
+3. **Moldura:** a sidebar, a topbar e a navegação móvel, repetidas nas cinco telas, viram um único `AppShell` com o visual do design. Dentro dele continuam, com o estilo do design, todos os comportamentos de §8.4: pill de sincronização com os três estados, botão Sincronizar, sino com dropdown das 8 últimas e "Ver todas", badge de não lidas, avisos persistentes de `authProblem` e de chaveiro, alternador de tema com as três opções (Claro, Escuro e Sistema) e a barra inferior abaixo de 1024 px com a sheet "Mais". A troca de tema por View Transitions do design fica, com fallback sem animação quando o navegador não suporta ou com movimento reduzido.
+4. **Vidro:** o `GlassSurface.tsx` dos designs **não** entra no repositório (é derivado de código de licença proibida em §4). O executor cria `components/app/Glass.tsx`, implementação própria com `backdrop-filter: blur(11px) saturate(1.2)`, fundo `color-mix(in srgb, var(--surface) 72%, transparent)`, borda de 1 px `color-mix(in srgb, var(--text) 8%, transparent)` e o mesmo `borderRadius` que cada uso passava, sem filtro SVG de deslocamento. Cada `<GlassSurface …>` vira `<Glass radius={…}>`.
+5. **Anotações:** o visual do mural vem do design. O arrastar continua com `@dnd-kit` e as regras de §11 (rotação `((id*37)%7)-3`, setas 16/64 px, "Nova anotação" por botão, persistência), no lugar do `drag` do motion e da pilha de arrastar do design. Onde o design grava valor fixo, entra o comportamento de §11 com o visual do design:
+   - "Ligar a uma cadeira" abre um submenu (o mesmo `DropdownMenu` do design) com as cadeiras do semestre atual e "Nenhuma";
+   - "Definir data" abre o dialog de edição atual de §11 com o `input type="date"` e "Remover data";
+   - "Excluir" pede confirmação com `AlertDialog` ("Excluir esta anotação?", botões "Cancelar" e "Excluir");
+   - o limite de 2000 caracteres e o layout em coluna abaixo de 1024 px de §11 continuam.
+6. **Estados que o design não desenha:** skeletons e "Buscando seus dados no Moodle…" antes da primeira sincronização, estados vazios de §8.5, o selo `sem-moodle` e o fluxo de entrega de §12 (botão "Entregar" abre o `SubmissionDialog` existente) entram com o visual do design (mesmos cards, tipografia e cores).
+7. **Landing (`landingpage.html` → React):**
+   - converte o HTML para componentes React em `routes/landing/`, mantendo seções, ordem, textos, classes e animações: botão de tema flutuante, hero com o shader de nuvens em WebGL e o wordmark FACULDADE→FACULDOUG, a prévia do dashboard, a seção "unificação", a seção open source e o rodapé (os textos do hero e das seções já foram ajustados aos recursos reais pelo auditor; a prévia do dashboard, na marcação e no JS com `subjectData` e afins, ainda mostra recursos que o app não tem e é substituída conforme o item abaixo; os nomes de cadeira e as notas (médias) que aparecem nela são fictícios);
+   - classes do Tailwind v3 viram as equivalentes do Tailwind v4; a config inline (`tailwind.config`, como `lavender`) vira `@theme` no CSS da landing; `lucide` UMD vira `lucide-react`; as fontes do Google viram pacotes Fontsource (§4);
+   - **a prévia do dashboard mostra só recursos que o app tem**, com dados de `routes/landing/demo-data.ts` (fictícios, aluna "Ana"): o card "Disciplinas da Grade" vira as cadeiras do semestre com frequência; "Progresso da Graduação" vira "Horas complementares" (aprovadas por grupo); "Horários da Semana" vira "Próximos prazos"; o card de calendário fica. Somem notas, "Já feitas", "A cursar", progresso do curso, a busca de matéria e os botões `subjects` ("Grade Curricular") e `schedule` ("Horários da Semana") da barra da prévia, com as views deles; ficam `overview` e `calendar`;
+   - o comando `git clone` usa `https://github.com/doglaS2/faculdoug.git`; o link do rodapé aponta para o mesmo repositório;
+   - o rodapé ganha a linha "Projeto independente de um aluno. Não é um sistema oficial da Unipampa.", no estilo do rodapé;
+   - o shader pausa fora da viewport (IntersectionObserver) e fica parado (um quadro) com movimento reduzido, expondo `data-shader-speed="0"`; a landing inteira fica num chunk separado, carregado por `React.lazy`.
+8. **Login (modal da landing):**
+   - o botão "Entrar no sistema" abre o modal do design; `/login` renderiza o mesmo formulário e o mesmo painel em página cheia (para `?reauth=1` e para quem chega sem passar pela landing);
+   - o campo vira "Matrícula" (`inputMode="numeric"`, `autocomplete="username"`), sem "ou e-mail institucional", porque o GURI e o Moodle só aceitam matrícula;
+   - o envio chama `POST /api/session` e mostra as mensagens de erro exatas de §8.5 por código; sucesso leva a `/app`; `?reauth=1` preenche a matrícula; a nota "Sua senha fica só no chaveiro deste computador." entra abaixo do botão, no estilo do formulário.
+
+**Telas sem design ainda** (Detalhe da cadeira, Notificações, Configurações): mantêm a estrutura atual e só herdam os tokens novos, o `AppShell` e o `Glass`. Quando o aprovador entregar os designs delas, uma emenda própria as porta.
+
+**Fora do port:** GSAP, ScrollTrigger, SplitText, Lenis e Paper Shaders deixam de ser usados (a landing do design não usa e o login vira o modal). Na F5.5, o executor remove os imports, `MeshBackground`, o login antigo, os exports de mesh e `glassPanel` de `tokens.ts` e o teste de mesh, e tira as dependências do `apps/web/package.json`. Ficam sem efeito, a partir da Fase 5: as linhas "animação" e "shader" de §4 (fica só `motion@^12`), a frase de §8.1 sobre GSAP e Lenis, e em §10.1 os ganchos `window.__lenis`, `window.ScrollTrigger`, `data-scroll-section`, `data-swarm-block`, `data-swarm-hud` e o helper `scrollSection` (o `scrollTo` já cai em `window.scrollTo`). O executor **cria** `scripts/check-chunks.mjs` (`pnpm --filter web check:chunks`) e liga `build.manifest: true` no Vite; o script lê o manifest e sai com código ≠ 0 se algum chunk alcançável a partir das rotas `/app/*` importar o chunk da landing, `gsap`, `lenis` ou `@paper-design`.
 
 ## 14. Protocolo executor ↔ auditor
 

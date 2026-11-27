@@ -1,0 +1,59 @@
+/* FACULDOUG — Borderless Apple Glass & Tonal Layering Tokens (Light + Dark via html.dark)
+ * Inspirado em shadcn-admin (variant inset) + separação tonal sem linhas secas.
+ * Todos os pares texto/fundo com contraste WCAG AA >= 4.5:1.
+ */
+
+:root {
+  --bg: #F3F4FA;
+  --surface: #FFFFFF;
+  --surface-2: #EAEBF5;
+  --text: #0F101C;
+  --text-muted: #55576E;
+  --border: #E5E7F2;
+  --primary: #7C3AED;
+  --primary-fg: #FFFFFF;
+  --accent: #EDE9FE;
+  --accent-2: #5B21B6;
+  --success: #047857;
+  --warning: #B45309;
+  --danger: #BE123C;
+  --ring: #7C3AED;
+}
+
+html.dark {
+  --bg: #080810;
+  --surface: #121220;
+  --surface-2: #1B1B2E;
+  --text: #F4F5FA;
+  --text-muted: #9D9FB8;
+  --border: #232338;
+  --primary: #7C3AED;
+  --primary-fg: #FFFFFF;
+  --accent: #221B42;
+  --accent-2: #C4B5FD;
+  --success: #34D399;
+  --warning: #FBBF24;
+  --danger: #FB7185;
+  --ring: #A78BFA;
+}
+
+/* Native View Transitions API: onda circular limpa na troca de tema */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}

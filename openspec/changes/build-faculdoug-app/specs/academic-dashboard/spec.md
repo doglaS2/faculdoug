@@ -66,7 +66,7 @@ O detalhe da cadeira SHALL mostrar tarefas com status e feedback, conteúdo por 
 
 ### Requirement: Monthly Calendar
 
-O Calendário SHALL mostrar a grade mensal, com prazos na cor da cadeira e anotações com data. O usuário SHALL poder navegar entre meses e abrir a lista de um dia.
+O Calendário SHALL mostrar a grade mensal, com os prazos e as anotações com data de cada dia. O usuário SHALL poder navegar entre meses e abrir a lista de um dia.
 
 #### Scenario: Dia com prazo
 

@@ -9,6 +9,7 @@ export default tseslint.config(
       '**/dist-mobile/**',
       '**/coverage/**',
       'openspec/**',
+      'docs/designs/**',
       'apps/web/src/components/ui/**',
       'apps/web/src/components/magicui/**',
     ],

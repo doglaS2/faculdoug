@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FACULDOUG — GURI e Moodle em um só sistema</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            display: ['Syne', 'Inter', 'sans-serif'],
+            accent: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            marker: ['"Rubik Spray Paint"', 'cursive'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            ink: '#09090E',
+            paper: '#F8F8FB',
+            lavender: {
+              50: '#F5F3FF',
+              100: '#EDE9FE',
+              200: '#DDD6FE',
+              300: '#C4B5FD',
+              400: '#A78BFA',
+              500: '#8B5CF6',
+              600: '#7C3AED',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-page: #F8F8FB;
+      --bg-section-alt: #EFEFF7;
+      --bg-card: rgba(255, 255, 255, 0.78);
+      --bg-card-solid: #FFFFFF;
+      --border-subtle: rgba(15, 23, 42, 0.09);
+      --text-main: #0A0A10;
+      --text-muted: #525266;
+      --accent: #7C3AED;
+      --slash-color: #F43F5E;
+      --spotlight-color: rgba(124, 58, 237, 0.14);
+    }
+
+    html.dark {
+      --bg-page: #07070C;
+      --bg-section-alt: #0D0D16;
+      --bg-card: rgba(17, 17, 27, 0.76);
+      --bg-card-solid: #11111B;
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --text-main: #F5F5FA;
+      --text-muted: #9A9AB0;
+      --accent: #A78BFA;
+      --slash-color: #FB7185;
+      --spotlight-color: rgba(167, 139, 250, 0.2);
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Native View Transitions API: crisp circular wave */
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) { z-index: 9999; }
+
+    html.theme-switching *,
+    html.theme-switching *::before,
+    html.theme-switching *::after {
+      transition: none !important;
+    }
+
+    .theme-wave-fallback {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9998;
+      will-change: clip-path, opacity;
+    }
+
+    /* Modern Purple Accent Typography (replacing italic serif) */
+    .purple-highlight {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      background: linear-gradient(110deg, #7C3AED 0%, #9333EA 48%, #6366F1 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    html.dark .purple-highlight {
+      background: linear-gradient(110deg, #C4B5FD 0%, #A78BFA 48%, #818CF8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* ===================== ELEGANT 3D KINETIC MORPH: FACULDADE -> FACULDOUG ===================== */
+    .wordmark-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: nowrap;
+      line-height: 1;
+      letter-spacing: -0.045em;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .wordmark-base {
+      font-family: 'Syne', 'Inter', sans-serif;
+      font-weight: 800;
+      font-size: clamp(2.6rem, 10vw, 7.2rem);
+    }
+
+    .morph-suffix-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    /* Individual 3D kinetic letter rollers */
+    .morph-letter {
+      position: relative;
+      display: inline-block;
+      overflow: hidden;
+      height: 1.04em;
+      line-height: 1.04em;
+      perspective: 420px;
+    }
+
+    .morph-letter-sizer {
+      visibility: hidden;
+      display: inline-block;
+    }
+
+    .morph-old,
+    .morph-new {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backface-visibility: hidden;
+      will-change: transform, opacity;
+      transition:
+        transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.48s ease;
+    }
+
+    .morph-old {
+      transform: translateY(0%) rotateX(0deg);
+      opacity: 1;
+    }
+
+    .morph-new {
+      transform: translateY(105%) rotateX(-65deg);
+      opacity: 0;
+      background: linear-gradient(125deg, #7C3AED 0%, #9333EA 45%, #4F46E5 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    html.dark .morph-new {
+      background: linear-gradient(125deg, #DDD6FE 0%, #A78BFA 48%, #818CF8 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .ml-1 .morph-old, .ml-1 .morph-new { transition-delay: 0.00s; }
+    .ml-2 .morph-old, .ml-2 .morph-new { transition-delay: 0.09s; }
+    .ml-3 .morph-old, .ml-3 .morph-new { transition-delay: 0.18s; }
+    .ml-4 .morph-old, .ml-4 .morph-new { transition-delay: 0.27s; }
+
+    .wordmark-morphed .morph-old {
+      transform: translateY(-105%) rotateX(65deg);
+      opacity: 0;
+    }
+
+    .wordmark-morphed .morph-new {
+      transform: translateY(0%) rotateX(0deg);
+      opacity: 1;
+    }
+
+    /* Animated floating text inside Login ribbons panel */
+    .login-ribbon-word {
+      display: inline-block;
+      opacity: 0;
+      transform: translate3d(0, 14px, 0);
+      will-change: transform, opacity;
+    }
+
+    .login-text-active .login-ribbon-word {
+      animation: ribbonWordReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .login-text-active .rw-1 { animation-delay: 0.08s; }
+    .login-text-active .rw-2 { animation-delay: 0.18s; }
+    .login-text-active .rw-3 { animation-delay: 0.28s; }
+    .login-text-active .rw-4 { animation-delay: 0.42s; }
+
+    @keyframes ribbonWordReveal {
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .login-shimmer-text {
+      background: linear-gradient(110deg, #FFFFFF 20%, #DDD6FE 48%, #FFFFFF 76%);
+      background-size: 220% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: textShimmer 5.5s ease-in-out infinite;
+    }
+
+    @keyframes textShimmer {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    /* ===================== GPU-ACCELERATED ANIMATED BORDER BUTTON ===================== */
+    .uiverse-glow-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+      border-radius: 9999px;
+      overflow: hidden;
+      isolation: isolate;
+      transition: transform 0.2s ease, box-shadow 0.25s ease;
+    }
+
+    .uiverse-glow-btn::before {
+      content: '';
+      position: absolute;
+      inset: -120%;
+      z-index: -1;
+      background: conic-gradient(
+        rgba(124, 58, 237, 0.18) 0deg,
+        #8B5CF6 90deg,
+        #F43F5E 180deg,
+        #38BDF8 270deg,
+        rgba(124, 58, 237, 0.18) 360deg
+      );
+      will-change: transform;
+      animation: spinBorderGpu 4s linear infinite;
+    }
+
+    .uiverse-glow-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 30px -6px rgba(124, 58, 237, 0.45);
+    }
+
+    .uiverse-glow-btn-inner {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-radius: 9999px;
+      background: #0B0B12;
+      color: #FFFFFF;
+      padding: 0.62rem 1.25rem;
+      font-weight: 600;
+      font-size: 0.875rem;
+      transition: background-color 0.2s ease;
+    }
+
+    html.dark .uiverse-glow-btn-inner { background: #121220; }
+    .uiverse-glow-btn:hover .uiverse-glow-btn-inner { background: #171726; }
+
+    @keyframes spinBorderGpu {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ===================== UIVERSE-INSPIRED THEME BUTTON ===================== */
+    .uiverse-theme-btn {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.18);
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .uiverse-theme-btn:hover {
+      transform: scale(1.08) rotate(10deg);
+      border-color: rgba(139, 92, 246, 0.5);
+      box-shadow: 0 0 22px rgba(139, 92, 246, 0.35);
+    }
+
+    .uiverse-theme-btn:active { transform: scale(0.94); }
+
+    /* ===================== APPLE LIQUID GLASS LOGIN MODAL (GPU-OPTIMIZED) ===================== */
+    .apple-glass-modal {
+      background: linear-gradient(
+        135deg,
+        rgba(18, 18, 32, 0.84) 0%,
+        rgba(12, 12, 22, 0.78) 100%
+      );
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow:
+        0 32px 90px -16px rgba(0, 0, 0, 0.65),
+        inset 0 1px 1px rgba(255, 255, 255, 0.36),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .apple-glass-input {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    /* Pure GPU-composited flowing iridescent silk ribbons (0 JS frame cost, locked 60-120fps) */
+    .ribbon-stage {
+      background: linear-gradient(145deg, #1A1642 0%, #2D2678 52%, #1C1438 100%);
+    }
+
+    .silk-ribbon {
+      position: absolute;
+      left: -35%;
+      width: 175%;
+      border-radius: 9999px;
+      border-top: 1.5px solid rgba(255, 255, 255, 0.42);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .silk-r1 {
+      top: 6%;
+      height: 108px;
+      background: linear-gradient(95deg, rgba(199, 210, 254, 0.78) 0%, rgba(129, 140, 248, 0.32) 55%, rgba(251, 113, 133, 0.78) 100%);
+      animation: driftRibbon1 9s ease-in-out infinite alternate;
+    }
+
+    .silk-r2 {
+      top: 32%;
+      height: 124px;
+      background: linear-gradient(100deg, rgba(224, 231, 255, 0.85) 0%, rgba(99, 102, 241, 0.36) 52%, rgba(244, 63, 94, 0.72) 100%);
+      animation: driftRibbon2 11s ease-in-out infinite alternate;
+    }
+
+    .silk-r3 {
+      top: 58%;
+      height: 116px;
+      background: linear-gradient(90deg, rgba(196, 181, 253, 0.78) 0%, rgba(124, 58, 237, 0.34) 55%, rgba(251, 146, 60, 0.65) 100%);
+      animation: driftRibbon3 10s ease-in-out infinite alternate;
+    }
+
+    .silk-r4 {
+      top: 82%;
+      height: 98px;
+      background: linear-gradient(105deg, rgba(165, 180, 252, 0.72) 0%, rgba(79, 70, 229, 0.28) 55%, rgba(244, 114, 182, 0.68) 100%);
+      animation: driftRibbon1 12s ease-in-out infinite alternate-reverse;
+    }
+
+    @keyframes driftRibbon1 {
+      0%   { transform: translate3d(-4%, -8px, 0) rotate(-22deg) scaleY(1); }
+      100% { transform: translate3d(5%, 18px, 0) rotate(-17deg) scaleY(1.06); }
+    }
+
+    @keyframes driftRibbon2 {
+      0%   { transform: translate3d(5%, 14px, 0) rotate(-24deg) scaleY(1.04); }
+      100% { transform: translate3d(-5%, -14px, 0) rotate(-19deg) scaleY(0.96); }
+    }
+
+    @keyframes driftRibbon3 {
+      0%   { transform: translate3d(-3%, 10px, 0) rotate(-20deg) scaleY(0.98); }
+      100% { transform: translate3d(4%, -16px, 0) rotate(-25deg) scaleY(1.05); }
+    }
+
+    .apple-glass-input:focus {
+      background: rgba(255, 255, 255, 0.11);
+      border-color: rgba(196, 181, 253, 0.7);
+      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      outline: none;
+    }
+
+    .apple-glass-pill {
+      background: rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(20px) saturate(180%);
+      -webkit-backdrop-filter: blur(20px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 12px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    @keyframes modalPopIn {
+      0% { opacity: 0; transform: scale(0.94) translateY(14px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-pop {
+      animation: modalPopIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ===================== SPOTLIGHT CARD ===================== */
+    .spotlight-card {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      transition: border-color 0.3s ease, transform 0.3s ease;
+    }
+
+    .spotlight-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(
+        340px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        var(--spotlight-color),
+        transparent 65%
+      );
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    .spotlight-card:hover::before { opacity: 1; }
+    .spotlight-card:hover {
+      border-color: rgba(139, 92, 246, 0.4);
+      transform: translateY(-2px);
+    }
+
+    /* Segmented progress bar ticks (like reference dashboard) */
+    .seg-bar {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 2px;
+      height: 12px;
+    }
+    .seg-bar span {
+      border-radius: 2px;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .cloud-mask {
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 68%, rgba(0,0,0,0) 100%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 68%, rgba(0,0,0,0) 100%);
+    }
+
+    .sidebar-btn-active {
+      background: linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%);
+      color: #FFFFFF;
+      box-shadow: 0 8px 20px -4px rgba(124, 58, 237, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-lavender-500/30 selection:text-lavender-600 dark:selection:text-lavender-200">
+
+  <!-- ===================== FLOATING THEME TOGGLE (NO NAVBAR / NO HEADER) ===================== -->
+  <div class="fixed top-4 right-4 sm:top-6 sm:right-6 z-40">
+    <button
+      id="theme-toggle"
+      type="button"
+      aria-label="Alternar modo escuro"
+      title="Alternar tema"
+      class="uiverse-theme-btn"
+    >
+      <span id="icon-moon" class="flex items-center justify-center">
+        <i data-lucide="moon-star" class="w-5 h-5"></i>
+      </span>
+      <span id="icon-sun" class="hidden items-center justify-center text-amber-300">
+        <i data-lucide="sun" class="w-5 h-5"></i>
+      </span>
+    </button>
+  </div>
+
+  <!-- ===================== HERO WITH CLOUD SHADER ===================== -->
+  <main id="topo">
+    <section class="relative pt-20 pb-20 sm:pt-28 sm:pb-24 flex flex-col justify-center overflow-hidden">
+      <canvas
+        id="cloud-shader-canvas"
+        aria-hidden="true"
+        class="cloud-mask absolute inset-x-0 top-0 w-full h-[640px] pointer-events-none"
+      ></canvas>
+
+      <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 text-center">
+        <!-- ELEGANT 3D KINETIC WORDMARK: FACULDADE -> FACULDOUG -->
+        <div class="flex flex-col items-center justify-center">
+          <h1
+            id="hero-wordmark"
+            title="Clique para alternar FACULDADE ↔ FACULDOUG"
+            class="wordmark-wrap"
+            aria-label="FACULDOUG"
+          >
+            <span class="wordmark-base text-ink dark:text-white">FACUL</span>
+            <span class="morph-suffix-wrap">
+              <span class="wordmark-base morph-letter ml-1">
+                <span class="morph-letter-sizer" aria-hidden="true">D</span>
+                <span class="morph-old text-ink dark:text-white" aria-hidden="true">D</span>
+                <span class="morph-new">D</span>
+              </span>
+              <span class="wordmark-base morph-letter ml-2">
+                <span class="morph-letter-sizer" aria-hidden="true">O</span>
+                <span class="morph-old text-ink dark:text-white" aria-hidden="true">A</span>
+                <span class="morph-new">O</span>
+              </span>
+              <span class="wordmark-base morph-letter ml-3">
+                <span class="morph-letter-sizer" aria-hidden="true">U</span>
+                <span class="morph-old text-ink dark:text-white" aria-hidden="true">D</span>
+                <span class="morph-new">U</span>
+              </span>
+              <span class="wordmark-base morph-letter ml-4">
+                <span class="morph-letter-sizer" aria-hidden="true">G</span>
+                <span class="morph-old text-ink dark:text-white" aria-hidden="true">E</span>
+                <span class="morph-new">G</span>
+              </span>
+            </span>
+          </h1>
+        </div>
+
+        <p class="mt-7 text-2xl sm:text-4xl md:text-[46px] tracking-[-0.03em] leading-[1.14] font-bold text-ink dark:text-white">
+          Uma visão geral e completa
+          <span class="purple-highlight block sm:inline">de tudo que o estudante precisa.</span>
+        </p>
+
+        <p class="mt-5 max-w-2xl mx-auto text-base sm:text-lg text-neutral-600 dark:text-neutral-300 leading-relaxed">
+          <strong class="text-ink dark:text-white">GURI e Moodle reunidos em um só sistema.</strong> Acompanhe prazos, frequência, horas complementares e o calendário de entregas sem trocar de aba.
+        </p>
+
+        <div class="mt-8 flex items-center justify-center">
+          <button
+            id="open-login-hero"
+            type="button"
+            class="uiverse-glow-btn"
+          >
+            <span class="uiverse-glow-btn-inner !px-8 !py-3.5 !text-sm sm:!text-base">
+              <span>Entrar no sistema</span>
+              <i data-lucide="arrow-right" class="w-4 h-4 text-lavender-400"></i>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ===================== RICH SAAS DASHBOARD PREVIEW (INSPIRED BY REFERENCE 1) ===================== -->
+      <div id="visao-geral" class="relative z-10 max-w-6xl mx-auto w-full px-3 sm:px-6 mt-14 sm:mt-18 scroll-mt-10">
+        <div class="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#0E0E17] border border-black/10 dark:border-white/12 shadow-2xl shadow-lavender-600/10 dark:shadow-black/60 overflow-hidden flex flex-col md:flex-row transition-colors">
+
+          <!-- Slim Dark Left Sidebar Rail -->
+          <aside class="bg-[#0F111A] text-neutral-400 md:w-16 px-3 py-3 md:py-5 flex md:flex-col items-center justify-start gap-4 border-b md:border-b-0 md:border-r border-white/10 shrink-0">
+            <div class="w-9 h-9 rounded-full bg-lavender-500/25 border border-lavender-400/45 text-lavender-200 text-sm font-bold flex items-center justify-center shrink-0" title="Ana">
+              D
+            </div>
+
+            <div class="flex md:flex-col items-center gap-1.5" role="tablist" aria-label="Seções do painel">
+              <button type="button" data-dash-view="overview" title="Visão Geral" class="dash-nav-btn sidebar-btn-active w-10 h-10 rounded-xl flex items-center justify-center hover:text-white transition-all">
+                <i data-lucide="home" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-dash-view="subjects" title="Grade Curricular" class="dash-nav-btn w-10 h-10 rounded-xl flex items-center justify-center hover:text-white transition-all">
+                <i data-lucide="book-open" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-dash-view="schedule" title="Horários da Semana" class="dash-nav-btn w-10 h-10 rounded-xl flex items-center justify-center hover:text-white transition-all">
+                <i data-lucide="clock-3" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-dash-view="calendar" title="Calendário Acadêmico" class="dash-nav-btn w-10 h-10 rounded-xl flex items-center justify-center hover:text-white transition-all">
+                <i data-lucide="calendar-days" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </aside>
+
+          <!-- Main Dashboard Workspace -->
+          <div class="flex-1 p-4 sm:p-6 bg-[#F6F7FB]/85 dark:bg-[#0B0B13]/85 text-ink dark:text-white">
+            <!-- Top Workspace Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+              <div>
+                <h2 class="text-lg sm:text-xl font-bold tracking-tight">Bom dia, Ana</h2>
+                <p class="text-xs text-neutral-500 dark:text-neutral-400">Resumo completo do seu semestre · GURI + Moodle</p>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <div class="relative">
+                  <i data-lucide="search" class="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                  <input
+                    id="dash-search"
+                    type="text"
+                    placeholder="Buscar matéria..."
+                    class="w-40 sm:w-52 pl-8 pr-3 py-1.5 rounded-xl text-xs bg-white dark:bg-white/[0.06] border border-black/[0.08] dark:border-white/10 focus:outline-none focus:ring-2 focus:ring-lavender-500"
+                  />
+                </div>
+                <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-mono text-[11px]">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  Sync ativo
+                </span>
+              </div>
+            </div>
+
+            <!-- Bento Grid inside Dashboard -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+              <!-- CARD 1: Matérias Cursando + Já Feitas + A Cursar (Tabs) -->
+              <div id="dash-card-subjects" class="lg:col-span-7 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <h3 class="text-sm font-bold tracking-tight">Disciplinas da Grade</h3>
+                  <div class="inline-flex items-center p-0.5 rounded-lg bg-black/[0.05] dark:bg-white/[0.07] text-[11px] font-medium">
+                    <button type="button" data-subj-tab="cursando" class="subj-tab-btn px-2.5 py-1 rounded-md bg-white dark:bg-lavender-600 text-ink dark:text-white shadow-sm transition-all">Cursando (3)</button>
+                    <button type="button" data-subj-tab="feitas" class="subj-tab-btn px-2.5 py-1 rounded-md text-neutral-500 dark:text-neutral-300 hover:text-ink dark:hover:text-white transition-all">Já feitas (28)</button>
+                    <button type="button" data-subj-tab="futuras" class="subj-tab-btn px-2.5 py-1 rounded-md text-neutral-500 dark:text-neutral-300 hover:text-ink dark:hover:text-white transition-all">A cursar (11)</button>
+                  </div>
+                </div>
+
+                <!-- Column Headers -->
+                <div class="grid grid-cols-12 text-[11px] font-medium text-neutral-400 pb-2 border-b border-black/[0.06] dark:border-white/[0.07]">
+                  <span class="col-span-5">Disciplina</span>
+                  <span class="col-span-4">Progresso / Freq.</span>
+                  <span class="col-span-3 text-right">Status / Nota</span>
+                </div>
+
+                <div id="subjects-list" class="divide-y divide-black/[0.05] dark:divide-white/[0.06]"></div>
+              </div>
+
+              <!-- CARD 2: Progresso do Curso (Donut Ring Chart like Reference 1) -->
+              <div id="dash-card-progress" class="lg:col-span-5 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-3">
+                  <h3 class="text-sm font-bold tracking-tight">Progresso da Graduação</h3>
+                  <span class="text-[11px] font-mono text-neutral-400">42 matérias</span>
+                </div>
+
+                <div class="flex items-center gap-4 sm:gap-5 my-1">
+                  <!-- Multi-color SVG Donut Ring -->
+                  <div class="relative w-28 h-28 shrink-0">
+                    <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90">
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" class="text-black/[0.06] dark:text-white/[0.08]" stroke-width="11" />
+                      <!-- Concluídas: 65% (28/43) -->
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="#10B981" stroke-width="11" stroke-linecap="round" stroke-dasharray="188 289" stroke-dashoffset="0" />
+                      <!-- Cursando: 9% (4/43) -->
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="#8B5CF6" stroke-width="11" stroke-linecap="round" stroke-dasharray="28 289" stroke-dashoffset="-196" />
+                      <!-- A cursar: 26% (11/43) -->
+                      <circle cx="60" cy="60" r="46" fill="none" stroke="#38BDF8" stroke-width="11" stroke-linecap="round" stroke-dasharray="58 289" stroke-dashoffset="-231" />
+                    </svg>
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                      <span class="text-xl font-extrabold tracking-tight">67%</span>
+                      <span class="text-[10px] text-neutral-400">concluído</span>
+                    </div>
+                  </div>
+
+                  <!-- Breakdown Legend -->
+                  <div class="flex-1 space-y-2 text-xs">
+                    <div class="flex items-center justify-between">
+                      <span class="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Já feitas
+                      </span>
+                      <span class="font-bold font-mono">28</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
+                        <span class="w-2.5 h-2.5 rounded-full bg-lavender-500"></span> Cursando
+                      </span>
+                      <span class="font-bold font-mono">03</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <span class="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
+                        <span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span> A cursar
+                      </span>
+                      <span class="font-bold font-mono">11</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Bottom Mini Completion Pill -->
+                <div class="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between text-xs">
+                  <span class="text-neutral-500 dark:text-neutral-400">CRA acumulado (GURI)</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono font-semibold">8,64</span>
+                </div>
+              </div>
+
+              <!-- CARD 3: Horários da Semana (Grade Noturna) -->
+              <div id="dash-card-schedule" class="lg:col-span-6 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3.5">
+                  <div>
+                    <h3 class="text-sm font-bold tracking-tight">Horários da Semana</h3>
+                    <p class="text-[11px] text-neutral-400">Grade noturna sincronizada do GURI</p>
+                  </div>
+                  <span class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-lavender-500/12 text-lavender-700 dark:text-lavender-300">Noite · 19h–22h30</span>
+                </div>
+
+                <div class="grid grid-cols-5 gap-2 text-center">
+                  <div class="space-y-1.5">
+                    <span class="block text-[11px] font-semibold text-neutral-400">SEG</span>
+                    <div class="p-2 rounded-xl bg-lavender-500/15 border border-lavender-500/25 text-left">
+                      <p class="text-[11px] font-bold text-lavender-700 dark:text-lavender-300 truncate" title="Análise e Projeto de Software">APS</p>
+                      <p class="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">19:00</p>
+                    </div>
+                    <div class="p-2 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-left">
+                      <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 truncate" title="Programação Orientada a Objetos">POO</p>
+                      <p class="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">21:00</p>
+                    </div>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <span class="block text-[11px] font-semibold text-neutral-400">TER</span>
+                    <div class="p-2 rounded-xl bg-amber-500/12 border border-amber-500/25 text-left">
+                      <p class="text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate" title="Projeto Integrador IV">RP IV</p>
+                      <p class="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">19:00</p>
+                    </div>
+                    <div class="p-2 rounded-xl bg-lavender-500/15 border border-lavender-500/25 text-left">
+                      <p class="text-[11px] font-bold text-lavender-700 dark:text-lavender-300 truncate" title="Análise e Projeto de Software">APS</p>
+                      <p class="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">21:00</p>
+                    </div>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <span class="block text-[11px] font-semibold text-neutral-400">QUA</span>
+                    <div class="p-2 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-left">
+                      <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 truncate" title="Programação Orientada a Objetos">POO</p>
+                      <p class="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">19:00</p>
+                    </div>
+                    <div class="p-2 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-left">
+                      <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 truncate" title="Laboratório de POO">Lab POO</p>
+                      <p class="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">21:00</p>
+                    </div>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <span class="block text-[11px] font-semibold text-neutral-400">QUI</span>
+                    <div class="p-2 rounded-xl bg-lavender-500/15 border border-lavender-500/25 text-left">
+                      <p class="text-[11px] font-bold text-lavender-700 dark:text-lavender-300 truncate" title="Análise e Projeto de Software">APS</p>
+                      <p class="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">19:00</p>
+                    </div>
+                    <div class="p-2 rounded-xl bg-amber-500/12 border border-amber-500/25 text-left">
+                      <p class="text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate" title="Projeto Integrador IV">RP IV</p>
+                      <p class="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">21:00</p>
+                    </div>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <span class="block text-[11px] font-semibold text-neutral-400">SEX</span>
+                    <div class="p-2 rounded-xl bg-amber-500/12 border border-amber-500/25 text-left">
+                      <p class="text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate" title="Projeto Integrador IV">RP IV</p>
+                      <p class="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">19:00</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- CARD 4: Calendário com o que cada matéria tem em cada dia -->
+              <div id="dash-card-calendar" class="lg:col-span-6 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 class="text-sm font-bold tracking-tight">Calendário da Semana</h3>
+                    <p class="text-[11px] text-neutral-400">Clique em um dia para ver o que cada matéria tem</p>
+                  </div>
+                  <span id="cal-pending-badge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                    Moodle + GURI
+                  </span>
+                </div>
+
+                <!-- Day selector strip -->
+                <div id="calendar-days" class="grid grid-cols-5 gap-1.5 mb-3"></div>
+
+                <!-- Day events list -->
+                <ul id="calendar-events" class="space-y-2"></ul>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== UNIFICAÇÃO SECTION (SPOTLIGHT CARDS) ===================== -->
+    <section id="unificacao" class="py-20 sm:py-28 border-t border-black/[0.06] dark:border-white/[0.07]" style="background-color: var(--bg-section-alt);">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6">
+        <div class="reveal flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div>
+            <p class="font-mono text-xs uppercase tracking-widest text-lavender-600 dark:text-lavender-400 mb-3">
+              Dois sistemas. Uma visão.
+            </p>
+            <h2 class="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.1]">
+              Tudo que o estudante precisa,
+              <span class="purple-highlight block sm:inline">sem ruído.</span>
+            </h2>
+          </div>
+
+          <div class="inline-flex items-center p-1 rounded-full bg-black/[0.06] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/10 self-start md:self-auto">
+            <button type="button" id="mode-after-btn" class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-ink text-white dark:bg-white dark:text-ink transition-all">
+              Com FACULDOUG
+            </button>
+            <button type="button" id="mode-before-btn" class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-neutral-600 dark:text-neutral-300 hover:text-ink dark:hover:text-white transition-all">
+              Antes (2 abas)
+            </button>
+          </div>
+        </div>
+
+        <div id="comparison-banner" class="reveal mb-10 rounded-2xl border border-lavender-500/30 bg-lavender-500/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all">
+          <div class="flex items-start gap-3.5">
+            <div class="w-10 h-10 rounded-xl bg-lavender-500/20 text-lavender-600 dark:text-lavender-300 flex items-center justify-center shrink-0">
+              <i data-lucide="sparkles" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 id="comparison-title" class="font-semibold text-base sm:text-lg">
+                Um login, uma tela, visão completa do semestre
+              </h3>
+              <p id="comparison-desc" class="text-sm text-neutral-600 dark:text-neutral-300 mt-1">
+                Frequência e horas do GURI aparecem lado a lado com as tarefas, os prazos e o calendário do Moodle.
+              </p>
+            </div>
+          </div>
+          <span id="comparison-badge" class="font-mono text-xs px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 self-start sm:self-center shrink-0">
+            1 painel unificado
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <article class="spotlight-card reveal rounded-2xl p-6">
+            <div class="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mb-5">
+              <i data-lucide="graduation-cap" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-lg font-semibold">Frequência por cadeira</h3>
+            <p class="mt-2 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+              Veja quantas faltas você tem em cada cadeira e saiba quando a frequência entra em risco.
+            </p>
+          </article>
+
+          <article class="spotlight-card reveal rounded-2xl p-6">
+            <div class="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center mb-5">
+              <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-lg font-semibold">Prazos e Calendário</h3>
+            <p class="mt-2 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+              Sua semana inteira organizada com as tarefas e os prazos do Moodle, dia a dia.
+            </p>
+          </article>
+
+          <article class="spotlight-card reveal rounded-2xl p-6">
+            <div class="w-11 h-11 rounded-xl bg-lavender-500/15 text-lavender-600 dark:text-lavender-300 flex items-center justify-center mb-5">
+              <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-lg font-semibold">Visão geral real</h3>
+            <p class="mt-2 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+              Tudo que importa em um painel rápido, bonito e sem precisar ficar caçando menus antigos.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== OPEN SOURCE CTA ===================== -->
+    <section id="open-source" class="py-20 sm:py-28 border-t border-black/[0.06] dark:border-white/[0.07]">
+      <div class="max-w-4xl mx-auto px-4 sm:px-6 text-center reveal">
+        <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-lavender-100 dark:bg-lavender-500/15 border border-lavender-200 dark:border-lavender-500/30 font-mono text-xs text-lavender-700 dark:text-lavender-300 mb-6">
+          <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>
+          <span>Open Source · Feito por doglaS2</span>
+        </span>
+
+        <h2 class="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.08]">
+          Simples de usar.
+          <span class="purple-highlight block">Pronto para evoluir.</span>
+        </h2>
+
+        <p class="mt-5 max-w-xl mx-auto text-base sm:text-lg text-neutral-600 dark:text-neutral-300 leading-relaxed">
+          Clone a base, conecte suas rotas do GURI e Moodle e tenha sua faculdade inteira em um painel rápido e moderno.
+        </p>
+
+        <div class="mt-8 max-w-xl mx-auto rounded-2xl bg-ink dark:bg-[#12121F] border border-black/10 dark:border-white/10 text-white p-2 pl-4 flex items-center justify-between gap-3 shadow-xl shadow-lavender-600/10">
+          <code id="clone-cmd" class="font-mono text-xs sm:text-sm text-neutral-200 truncate text-left">
+            git clone https://github.com/doglaS2/faculdoug.git
+          </code>
+          <button
+            id="copy-cmd-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-lavender-600 hover:bg-lavender-500 text-white text-xs sm:text-sm font-medium shrink-0 transition-colors"
+          >
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span id="copy-cmd-label">Copiar</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================== MINIMAL FOOTER ===================== -->
+  <footer class="border-t border-black/[0.06] dark:border-white/[0.07] py-9">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex items-center justify-center">
+      <p class="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
+        Desenvolvido por
+        <a
+          href="https://github.com/doglaS2/faculdoug"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="ml-1 font-semibold font-mono text-lavender-600 dark:text-lavender-400 hover:underline underline-offset-4 transition-colors"
+        >
+          faculdoug
+        </a>
+      </p>
+    </div>
+  </footer>
+
+  <!-- ===================== APPLE LIQUID GLASS + ANIMATED SPLIT LOGIN MODAL ===================== -->
+  <div id="login-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+    <!-- Static ambient aurora glow (no per-frame re-blur cost) -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden flex items-center justify-center">
+      <div class="w-[520px] h-[520px] rounded-full bg-gradient-to-tr from-rose-500/25 via-violet-600/30 to-sky-400/20 blur-3xl"></div>
+    </div>
+
+    <div class="modal-pop apple-glass-modal relative w-full max-w-3xl rounded-[28px] overflow-hidden grid grid-cols-1 md:grid-cols-12 text-white">
+      <!-- Close button cleanly inset inside the component -->
+      <button
+        id="close-login-modal"
+        type="button"
+        aria-label="Fechar login"
+        class="absolute top-5 right-5 md:top-7 md:right-7 z-20 w-9 h-9 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 backdrop-blur-md text-white flex items-center justify-center transition-all"
+      >
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+
+      <!-- LEFT COLUMN: Ultra-clean Apple Glass Login Form -->
+      <div class="md:col-span-6 p-7 sm:p-10 flex flex-col justify-center">
+        <h3 id="login-modal-title" class="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+          Bem-vindo
+        </h3>
+        <p class="mt-2 text-sm text-white/65 leading-relaxed">
+          Acesse sua conta para sincronizar seu GURI e Moodle em uma só interface.
+        </p>
+
+        <form id="login-form" class="mt-7 space-y-4">
+          <div>
+            <label for="login-matricula" class="block text-xs font-medium text-white/80 mb-1.5">
+              Matrícula ou e-mail institucional
+            </label>
+            <input
+              id="login-matricula"
+              type="text"
+              required
+              placeholder="Digite sua matrícula ou e-mail"
+              class="apple-glass-input w-full px-4 py-3 rounded-2xl text-sm text-white placeholder:text-white/40"
+            />
+          </div>
+
+          <div>
+            <label for="login-password" class="block text-xs font-medium text-white/80 mb-1.5">
+              Senha
+            </label>
+            <div class="relative">
+              <input
+                id="login-password"
+                type="password"
+                required
+                placeholder="Digite sua senha"
+                class="apple-glass-input w-full pl-4 pr-11 py-3 rounded-2xl text-sm text-white placeholder:text-white/40"
+              />
+              <button
+                id="toggle-password-btn"
+                type="button"
+                aria-label="Mostrar ou ocultar senha"
+                class="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 text-white/55 hover:text-white transition-colors"
+              >
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full !mt-6 py-3.5 rounded-2xl bg-white text-ink font-semibold text-sm hover:bg-lavender-100 active:scale-[0.99] transition-all shadow-lg shadow-white/10"
+          >
+            Entrar
+          </button>
+        </form>
+
+        <div id="login-success" class="hidden mt-4 p-3.5 rounded-2xl bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-xs sm:text-sm flex items-center gap-2.5">
+          <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+          <span>Acesso autenticado na demonstração! Pronto para conectar sua API.</span>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: GPU-Accelerated Flowing Iridescent Ribbons + Animated Floating Typography -->
+      <div class="hidden md:block md:col-span-6 p-3.5">
+        <div class="ribbon-stage relative w-full h-full min-h-[410px] rounded-[22px] overflow-hidden border border-white/20 shadow-inner flex items-end p-7">
+          <div class="silk-ribbon silk-r1" aria-hidden="true"></div>
+          <div class="silk-ribbon silk-r2" aria-hidden="true"></div>
+          <div class="silk-ribbon silk-r3" aria-hidden="true"></div>
+          <div class="silk-ribbon silk-r4" aria-hidden="true"></div>
+          <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0D0A24]/75 via-transparent to-transparent"></div>
+          <div id="login-ribbon-text" class="relative z-10 text-left select-none">
+            <p class="font-display text-3xl lg:text-[34px] font-extrabold tracking-tight leading-[1.08] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.45)]">
+              <span class="login-ribbon-word rw-1 login-shimmer-text">GURI</span>
+              <span class="login-ribbon-word rw-2 text-white/75 font-semibold text-2xl mx-1">e</span>
+              <span class="login-ribbon-word rw-3 login-shimmer-text">MOODLE,</span>
+            </p>
+            <p class="login-ribbon-word rw-4 mt-1.5 font-accent text-lg lg:text-xl font-medium tracking-tight text-lavender-200/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.45)]">
+              em um só lugar.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SCRIPTS ===================== -->
+  <script>
+    (function () {
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+
+      // ================================================================
+      // 1. WEBGL VOLUMETRIC CLOUD SHADER (Hero Background)
+      // ================================================================
+      const canvas = document.getElementById('cloud-shader-canvas');
+      let targetDarkFloat = 0.0;
+      let currentDarkFloat = 0.0;
+      let mouseX = 0.5;
+      let mouseY = 0.5;
+
+      window.addEventListener('pointermove', (e) => {
+        mouseX = e.clientX / Math.max(window.innerWidth, 1);
+        mouseY = 1.0 - e.clientY / Math.max(window.innerHeight, 1);
+      });
+
+      function initCloudShader() {
+        const gl = canvas.getContext('webgl', { alpha: true, antialias: true });
+        if (!gl) {
+          initCloudFallback2D();
+          return;
+        }
+
+        const vsSource = `
+          attribute vec2 a_pos;
+          void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
+        `;
+
+        const fsSource = `
+          precision mediump float;
+          uniform vec2 u_res;
+          uniform float u_time;
+          uniform float u_dark;
+          uniform vec2 u_mouse;
+
+          float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          }
+
+          float noise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+              mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+              u.y
+            );
+          }
+
+          float fbm(vec2 p) {
+            float v = 0.0;
+            float a = 0.54;
+            mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+            for (int i = 0; i < 3; i++) {
+              v += a * noise(p);
+              p = rot * p * 2.02 + vec2(1.7, 9.2);
+              a *= 0.5;
+            }
+            return v;
+          }
+
+          void main() {
+            vec2 uv = gl_FragCoord.xy / u_res.xy;
+            vec2 p = (gl_FragCoord.xy - 0.5 * u_res.xy) / min(u_res.x, u_res.y);
+
+            float t = u_time * 0.075;
+            vec2 drift = vec2(t * 1.15, t * 0.25) + (u_mouse - 0.5) * 0.18;
+
+            vec2 q = vec2(
+              fbm(p * 1.6 + drift),
+              fbm(p * 1.6 + vec2(5.2, 1.3) - drift * 0.6)
+            );
+            float f = fbm(p * 2.1 + 2.4 * q + vec2(t * 0.45, -t * 0.2));
+            float cloud = smoothstep(0.28, 0.88, f);
+            float wisp = smoothstep(0.45, 0.95, fbm(p * 3.4 - drift * 1.4));
+
+            vec3 lightSkyTop = vec3(0.85, 0.88, 0.99);
+            vec3 lightSkyBot = vec3(0.97, 0.97, 0.99);
+            vec3 lightSky = mix(lightSkyBot, lightSkyTop, uv.y);
+            vec3 lightCloud = vec3(1.0, 1.0, 1.0);
+            vec3 lightTint = vec3(0.83, 0.77, 0.99);
+            vec3 colLight = mix(lightSky, lightTint, wisp * 0.35);
+            colLight = mix(colLight, lightCloud, cloud * 0.85);
+
+            vec3 darkSkyTop = vec3(0.05, 0.04, 0.12);
+            vec3 darkSkyBot = vec3(0.03, 0.03, 0.05);
+            vec3 darkSky = mix(darkSkyBot, darkSkyTop, uv.y);
+            vec3 darkCloud = vec3(0.26, 0.17, 0.48);
+            vec3 darkGlow = vec3(0.49, 0.31, 0.88);
+            vec3 colDark = mix(darkSky, darkCloud, cloud * 0.82);
+            colDark = mix(colDark, darkGlow, wisp * cloud * 0.52);
+
+            gl_FragColor = vec4(mix(colLight, colDark, u_dark), 1.0);
+          }
+        `;
+
+        function compile(type, src) {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          return sh;
+        }
+
+        const prog = gl.createProgram();
+        gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSource));
+        gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSource));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]),
+          gl.STATIC_DRAW
+        );
+        const posLoc = gl.getAttribLocation(prog, 'a_pos');
+        gl.enableVertexAttribArray(posLoc);
+        gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+        const uRes = gl.getUniformLocation(prog, 'u_res');
+        const uTime = gl.getUniformLocation(prog, 'u_time');
+        const uDark = gl.getUniformLocation(prog, 'u_dark');
+        const uMouse = gl.getUniformLocation(prog, 'u_mouse');
+
+        let cloudVisible = true;
+        let cloudModalOpen = false;
+        let lastElapsed = 0;
+        window.__setCloudPaused = (paused) => { cloudModalOpen = paused; };
+        window.__renderCloudOnce = (darkVal) => {
+          currentDarkFloat = darkVal;
+          targetDarkFloat = darkVal;
+          gl.uniform2f(uRes, canvas.width, canvas.height);
+          gl.uniform1f(uTime, lastElapsed);
+          gl.uniform1f(uDark, darkVal);
+          gl.uniform2f(uMouse, mouseX, mouseY);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        };
+
+        if ('IntersectionObserver' in window) {
+          new IntersectionObserver((entries) => {
+            cloudVisible = entries[0].isIntersecting;
+          }, { threshold: 0.01 }).observe(canvas);
+        }
+
+        function resize() {
+          // Soft volumetric clouds look identical at 0.42x internal scale while cutting GPU fill-rate by ~90%
+          const scale = 0.42;
+          canvas.width = Math.max(160, Math.floor(canvas.clientWidth * scale));
+          canvas.height = Math.max(100, Math.floor(canvas.clientHeight * scale));
+          gl.viewport(0, 0, canvas.width, canvas.height);
+        }
+
+        resize();
+        window.addEventListener('resize', resize);
+
+        const start = performance.now();
+        function frame(now) {
+          if (cloudVisible && !cloudModalOpen && !document.hidden) {
+            const elapsed = (now - start) * 0.001;
+            lastElapsed = elapsed;
+            currentDarkFloat += (targetDarkFloat - currentDarkFloat) * 0.16;
+            gl.uniform2f(uRes, canvas.width, canvas.height);
+            gl.uniform1f(uTime, elapsed);
+            gl.uniform1f(uDark, currentDarkFloat);
+            gl.uniform2f(uMouse, mouseX, mouseY);
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+          }
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+      }
+
+      function initCloudFallback2D() {
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        function draw() {
+          canvas.width = canvas.clientWidth;
+          canvas.height = canvas.clientHeight;
+          const isDark = document.documentElement.classList.contains('dark');
+          const grad = ctx.createRadialGradient(
+            canvas.width * 0.5, canvas.height * 0.25, 20,
+            canvas.width * 0.5, canvas.height * 0.35, canvas.width * 0.7
+          );
+          if (isDark) {
+            grad.addColorStop(0, 'rgba(124, 58, 237, 0.32)');
+            grad.addColorStop(1, 'rgba(7, 7, 12, 0)');
+          } else {
+            grad.addColorStop(0, 'rgba(196, 181, 253, 0.45)');
+            grad.addColorStop(1, 'rgba(248, 248, 251, 0)');
+          }
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        draw();
+        window.addEventListener('resize', draw);
+      }
+
+      initCloudShader();
+
+      // ================================================================
+      // 3. EXPANDING CIRCULAR WAVE DARK MODE
+      // ================================================================
+      const themeToggleBtn = document.getElementById('theme-toggle');
+      const iconMoon = document.getElementById('icon-moon');
+      const iconSun = document.getElementById('icon-sun');
+
+      function applyThemeClass(isDark) {
+        document.documentElement.classList.toggle('dark', isDark);
+        targetDarkFloat = isDark ? 1.0 : 0.0;
+        currentDarkFloat = targetDarkFloat;
+        if (isDark) {
+          iconMoon.classList.add('hidden');
+          iconSun.classList.remove('hidden');
+          iconSun.classList.add('flex');
+        } else {
+          iconSun.classList.add('hidden');
+          iconSun.classList.remove('flex');
+          iconMoon.classList.remove('hidden');
+        }
+        try { localStorage.setItem('faculdoug-theme', isDark ? 'dark' : 'light'); } catch (_) {}
+      }
+
+      try {
+        if (localStorage.getItem('faculdoug-theme') === 'dark') applyThemeClass(true);
+      } catch (_) {}
+
+      let isThemeTransitioning = false;
+
+      themeToggleBtn.addEventListener('click', () => {
+        if (isThemeTransitioning) return;
+        const rect = themeToggleBtn.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const endRadius = Math.hypot(
+          Math.max(x, window.innerWidth - x),
+          Math.max(y, window.innerHeight - y)
+        );
+        const nextIsDark = !document.documentElement.classList.contains('dark');
+
+        if (typeof document.startViewTransition === 'function') {
+          isThemeTransitioning = true;
+          if (window.__setCloudPaused) window.__setCloudPaused(true);
+          document.documentElement.classList.add('theme-switching');
+
+          const transition = document.startViewTransition(() => {
+            applyThemeClass(nextIsDark);
+            if (window.__renderCloudOnce) window.__renderCloudOnce(nextIsDark ? 1.0 : 0.0);
+          });
+
+          transition.ready.then(() => {
+            document.documentElement.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${x}px ${y}px)`,
+                  `circle(${endRadius}px at ${x}px ${y}px)`,
+                ],
+              },
+              {
+                duration: 540,
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                pseudoElement: '::view-transition-new(root)',
+              }
+            );
+          }).catch(() => {});
+
+          transition.finished.finally(() => {
+            document.documentElement.classList.remove('theme-switching');
+            if (window.__setCloudPaused) window.__setCloudPaused(false);
+            isThemeTransitioning = false;
+          });
+        } else {
+          const wave = document.createElement('div');
+          wave.className = 'theme-wave-fallback';
+          wave.style.background = nextIsDark ? '#07070C' : '#F8F8FB';
+          document.body.appendChild(wave);
+          const anim = wave.animate(
+            [
+              { clipPath: `circle(0px at ${x}px ${y}px)`, opacity: 0.95 },
+              { clipPath: `circle(${endRadius}px at ${x}px ${y}px)`, opacity: 0.95 },
+            ],
+            { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+          );
+          anim.onfinish = () => {
+            applyThemeClass(nextIsDark);
+            if (window.__renderCloudOnce) window.__renderCloudOnce(nextIsDark ? 1.0 : 0.0);
+            wave.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 180 }).onfinish = () => wave.remove();
+          };
+        }
+      });
+
+      // ================================================================
+      // 4. ELEGANT 3D KINETIC MORPH IN CONTINUOUS LOOP (FACULDADE <-> FACULDOUG)
+      // ================================================================
+      const heroWordmark = document.getElementById('hero-wordmark');
+      let morphTimer = null;
+
+      function scheduleNextMorph() {
+        if (morphTimer) clearTimeout(morphTimer);
+        const isDoug = heroWordmark.classList.contains('wordmark-morphed');
+        // Stay slightly longer on FACULDOUG (3.2s) and cleanly pause on FACULDADE (2.2s)
+        const delay = isDoug ? 3200 : 2200;
+        morphTimer = setTimeout(() => {
+          heroWordmark.classList.toggle('wordmark-morphed');
+          scheduleNextMorph();
+        }, delay);
+      }
+
+      // Initial smooth morph after a short 1.4s beat on FACULDADE
+      morphTimer = setTimeout(() => {
+        heroWordmark.classList.add('wordmark-morphed');
+        scheduleNextMorph();
+      }, 1400);
+
+      // Clicking toggles immediately and resets the loop cleanly
+      heroWordmark.addEventListener('click', () => {
+        heroWordmark.classList.toggle('wordmark-morphed');
+        scheduleNextMorph();
+      });
+
+      // ================================================================
+      // 5. RICH DASHBOARD: SUBJECTS (CURSANDO / FEITAS / FUTURAS) + SEARCH
+      // ================================================================
+      const subjectData = {
+        cursando: [
+          { name: 'Análise e Projeto de Software', sub: 'GURI · Noturno', pct: 94, status: '9,0', color: 'bg-lavender-500' },
+          { name: 'Programação Orientada a Objetos', sub: 'GURI · Noturno', pct: 90, status: '8,8', color: 'bg-emerald-500' },
+          { name: 'Projeto Integrador IV', sub: 'GURI · Noturno', pct: 86, status: '8,5', color: 'bg-amber-500' },
+        ],
+        feitas: [
+          { name: 'Estruturas de Dados II', sub: 'Concluída · 2025/2', pct: 100, status: '9,4', color: 'bg-emerald-500' },
+          { name: 'Banco de Dados', sub: 'Concluída · 2025/2', pct: 100, status: '9,1', color: 'bg-emerald-500' },
+          { name: 'Sistemas Operacionais', sub: 'Concluída · 2025/1', pct: 100, status: '8,7', color: 'bg-emerald-500' },
+          { name: 'Cálculo Numérico', sub: 'Concluída · 2025/1', pct: 100, status: '8,3', color: 'bg-emerald-500' },
+        ],
+        futuras: [
+          { name: 'Trabalho de Conclusão II', sub: 'Prevista · 8º sem.', pct: 0, status: 'A cursar', color: 'bg-sky-400' },
+          { name: 'Segurança da Informação', sub: 'Prevista · 8º sem.', pct: 0, status: 'A cursar', color: 'bg-sky-400' },
+          { name: 'Compiladores', sub: 'Prevista · 7º sem.', pct: 0, status: 'A cursar', color: 'bg-sky-400' },
+          { name: 'Aprendizado de Máquina', sub: 'Optativa · Livre', pct: 0, status: 'A cursar', color: 'bg-lavender-400' },
+        ],
+      };
+
+      let activeSubjectTab = 'cursando';
+      let searchQuery = '';
+      const subjectsListEl = document.getElementById('subjects-list');
+      const dashSearchInput = document.getElementById('dash-search');
+
+      function buildSegBar(pct, colorClass) {
+        const filled = Math.round((pct / 100) * 12);
+        let html = '<div class="seg-bar">';
+        for (let i = 0; i < 12; i++) {
+          html += `<span class="${i < filled ? colorClass : 'bg-black/[0.08] dark:bg-white/[0.1]'}"></span>`;
+        }
+        html += '</div>';
+        return html;
+      }
+
+      function renderSubjects() {
+        const list = subjectData[activeSubjectTab].filter((item) =>
+          item.name.toLowerCase().includes(searchQuery.toLowerCase())
+        );
+        subjectsListEl.innerHTML = '';
+
+        if (list.length === 0) {
+          subjectsListEl.innerHTML = '<p class="py-6 text-center text-xs text-neutral-400">Nenhuma matéria encontrada.</p>';
+          return;
+        }
+
+        list.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-12 items-center gap-2 py-2.5';
+          row.innerHTML = `
+            <div class="col-span-5 min-w-0">
+              <p class="text-xs sm:text-sm font-semibold truncate">${item.name}</p>
+              <p class="text-[11px] text-neutral-400 truncate">${item.sub}</p>
+            </div>
+            <div class="col-span-4 flex items-center gap-2">
+              <div class="flex-1">${buildSegBar(item.pct, item.color)}</div>
+              <span class="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 w-8 text-right">${item.pct}%</span>
+            </div>
+            <div class="col-span-3 text-right">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-black/[0.04] dark:bg-white/[0.07]">
+                ${item.status}
+              </span>
+            </div>
+          `;
+          subjectsListEl.appendChild(row);
+        });
+      }
+
+      document.querySelectorAll('.subj-tab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeSubjectTab = btn.getAttribute('data-subj-tab');
+          document.querySelectorAll('.subj-tab-btn').forEach((b) => {
+            b.className = 'subj-tab-btn px-2.5 py-1 rounded-md text-neutral-500 dark:text-neutral-300 hover:text-ink dark:hover:text-white transition-all';
+          });
+          btn.className = 'subj-tab-btn px-2.5 py-1 rounded-md bg-white dark:bg-lavender-600 text-ink dark:text-white shadow-sm transition-all';
+          renderSubjects();
+        });
+      });
+
+      dashSearchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        renderSubjects();
+      });
+
+      renderSubjects();
+
+      // ================================================================
+      // 6. INTERACTIVE WEEKLY CALENDAR (EVENTS PER SUBJECT PER DAY)
+      // ================================================================
+      const weekCalendar = [
+        {
+          id: 'seg', label: 'SEG', num: '24',
+          events: [
+            { id: 'e1', subject: 'Análise e Projeto de Software', title: 'Entrega Diagrama de Classes (UML)', time: '23:59', tag: 'Moodle', done: false },
+            { id: 'e2', subject: 'Programação Orientada a Objetos', title: 'Aula prática: Polimorfismo e Interfaces', time: '21:00', tag: 'GURI', done: true },
+          ],
+        },
+        {
+          id: 'ter', label: 'TER', num: '25',
+          events: [
+            { id: 'e3', subject: 'Projeto Integrador IV', title: 'Checkpoint do Projeto em Equipe', time: '19:00', tag: 'GURI', done: false },
+            { id: 'e4', subject: 'Análise e Projeto de Software', title: 'Revisão de Casos de Uso', time: '21:00', tag: 'GURI', done: false },
+          ],
+        },
+        {
+          id: 'qua', label: 'QUA', num: '26',
+          events: [
+            { id: 'e5', subject: 'Programação Orientada a Objetos', title: 'Lista 3 — Herança e Exceções', time: '23:59', tag: 'Moodle', done: false },
+            { id: 'e6', subject: 'Programação Orientada a Objetos', title: 'Laboratório de Código em Java', time: '21:00', tag: 'GURI', done: false },
+          ],
+        },
+        {
+          id: 'qui', label: 'QUI', num: '27',
+          events: [
+            { id: 'e7', subject: 'Análise e Projeto de Software', title: 'Avaliação Parcial — Padrões de Projeto', time: '19:00', tag: 'GURI', done: false },
+            { id: 'e8', subject: 'Projeto Integrador IV', title: 'Envio do Relatório Parcial', time: '23:59', tag: 'Moodle', done: false },
+          ],
+        },
+        {
+          id: 'sex', label: 'SEX', num: '28',
+          events: [
+            { id: 'e9', subject: 'Projeto Integrador IV', title: 'Apresentação da Sprint Noturna', time: '19:00', tag: 'GURI', done: false },
+          ],
+        },
+      ];
+
+      let activeDayId = 'seg';
+      const calDaysEl = document.getElementById('calendar-days');
+      const calEventsEl = document.getElementById('calendar-events');
+
+      function renderCalendar() {
+        calDaysEl.innerHTML = '';
+        weekCalendar.forEach((day) => {
+          const isActive = day.id === activeDayId;
+          const pendingCount = day.events.filter((e) => !e.done).length;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className =
+            'py-2 px-1 rounded-xl border text-center transition-all ' +
+            (isActive
+              ? 'bg-lavender-600 text-white border-lavender-600 shadow-md shadow-lavender-600/25'
+              : 'bg-black/[0.025] dark:bg-white/[0.04] border-black/[0.06] dark:border-white/[0.07] hover:border-lavender-500/40');
+          btn.innerHTML = `
+            <span class="block text-[10px] font-semibold ${isActive ? 'text-lavender-100' : 'text-neutral-400'}">${day.label}</span>
+            <span class="block text-sm font-bold">${day.num}</span>
+            <span class="mt-0.5 inline-block w-1.5 h-1.5 rounded-full ${pendingCount > 0 ? (isActive ? 'bg-amber-300' : 'bg-lavender-500') : 'bg-emerald-400'}"></span>
+          `;
+          btn.addEventListener('click', () => {
+            activeDayId = day.id;
+            renderCalendar();
+          });
+          calDaysEl.appendChild(btn);
+        });
+
+        const currentDay = weekCalendar.find((d) => d.id === activeDayId);
+        calEventsEl.innerHTML = '';
+        currentDay.events.forEach((ev) => {
+          const li = document.createElement('li');
+          li.className =
+            'flex items-center justify-between gap-3 p-2.5 rounded-xl border cursor-pointer transition-all ' +
+            (ev.done
+              ? 'bg-black/[0.015] dark:bg-white/[0.015] border-black/[0.04] dark:border-white/[0.04] opacity-60'
+              : 'bg-black/[0.025] dark:bg-white/[0.04] border-black/[0.06] dark:border-white/[0.08] hover:border-lavender-500/40');
+          li.innerHTML = `
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-4 h-4 rounded-md border flex items-center justify-center shrink-0 ${
+                ev.done ? 'bg-lavender-600 border-lavender-600 text-white' : 'border-black/25 dark:border-white/30 text-transparent'
+              }">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>
+              </span>
+              <div class="min-w-0">
+                <p class="text-xs font-semibold truncate ${ev.done ? 'line-through text-neutral-400' : ''}">${ev.title}</p>
+                <p class="text-[11px] text-neutral-400 truncate">${ev.subject} · ${ev.time}</p>
+              </div>
+            </div>
+            <span class="font-mono text-[10px] px-2 py-0.5 rounded-md shrink-0 ${
+              ev.tag === 'Moodle'
+                ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+            }">${ev.tag}</span>
+          `;
+          li.addEventListener('click', () => {
+            ev.done = !ev.done;
+            renderCalendar();
+          });
+          calEventsEl.appendChild(li);
+        });
+      }
+
+      renderCalendar();
+
+      // ================================================================
+      // 7. SIDEBAR RAIL VIEW FOCUS
+      // ================================================================
+      const dashCards = {
+        subjects: document.getElementById('dash-card-subjects'),
+        progress: document.getElementById('dash-card-progress'),
+        schedule: document.getElementById('dash-card-schedule'),
+        calendar: document.getElementById('dash-card-calendar'),
+      };
+
+      document.querySelectorAll('.dash-nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const view = btn.getAttribute('data-dash-view');
+          document.querySelectorAll('.dash-nav-btn').forEach((b) => b.classList.remove('sidebar-btn-active'));
+          btn.classList.add('sidebar-btn-active');
+
+          Object.values(dashCards).forEach((el) => {
+            el.classList.remove('hidden', 'lg:col-span-12');
+          });
+          dashCards.subjects.classList.add('lg:col-span-7');
+          dashCards.progress.classList.add('lg:col-span-5');
+          dashCards.schedule.classList.add('lg:col-span-6');
+          dashCards.calendar.classList.add('lg:col-span-6');
+
+          if (view === 'subjects') {
+            dashCards.schedule.classList.add('hidden');
+            dashCards.calendar.classList.add('hidden');
+          } else if (view === 'schedule') {
+            dashCards.subjects.classList.add('hidden');
+            dashCards.progress.classList.add('hidden');
+            dashCards.calendar.classList.add('hidden');
+            dashCards.schedule.classList.remove('lg:col-span-6');
+            dashCards.schedule.classList.add('lg:col-span-12');
+          } else if (view === 'calendar') {
+            dashCards.subjects.classList.add('hidden');
+            dashCards.progress.classList.add('hidden');
+            dashCards.schedule.classList.add('hidden');
+            dashCards.calendar.classList.remove('lg:col-span-6');
+            dashCards.calendar.classList.add('lg:col-span-12');
+          }
+        });
+      });
+
+      // ================================================================
+      // 8. SPOTLIGHT CARDS + BEFORE/AFTER + COPY COMMAND
+      // ================================================================
+      document.querySelectorAll('.spotlight-card').forEach((card) => {
+        card.addEventListener('pointermove', (e) => {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty('--mouse-x', `${e.clientX - r.left}px`);
+          card.style.setProperty('--mouse-y', `${e.clientY - r.top}px`);
+        });
+      });
+
+      const modeAfterBtn = document.getElementById('mode-after-btn');
+      const modeBeforeBtn = document.getElementById('mode-before-btn');
+      const compBanner = document.getElementById('comparison-banner');
+      const compTitle = document.getElementById('comparison-title');
+      const compDesc = document.getElementById('comparison-desc');
+      const compBadge = document.getElementById('comparison-badge');
+
+      function setComparisonMode(mode) {
+        const activeCls = 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-ink text-white dark:bg-white dark:text-ink transition-all';
+        const idleCls = 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-neutral-600 dark:text-neutral-300 hover:text-ink dark:hover:text-white transition-all';
+        if (mode === 'after') {
+          modeAfterBtn.className = activeCls;
+          modeBeforeBtn.className = idleCls;
+          compBanner.className = 'reveal visible mb-10 rounded-2xl border border-lavender-500/30 bg-lavender-500/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all';
+          compTitle.textContent = 'Um login, uma tela, visão completa do semestre';
+          compDesc.textContent = 'Frequência e horas do GURI aparecem lado a lado com as tarefas, os prazos e o calendário do Moodle.';
+          compBadge.className = 'font-mono text-xs px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 self-start sm:self-center shrink-0';
+          compBadge.textContent = '1 painel unificado';
+        } else {
+          modeBeforeBtn.className = activeCls;
+          modeAfterBtn.className = idleCls;
+          compBanner.className = 'reveal visible mb-10 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all';
+          compTitle.textContent = 'Dois portais desconectados e prazos perdidos';
+          compDesc.textContent = 'Você abre o GURI para checar suas faltas, depois entra no Moodle disciplina por disciplina para descobrir o que vence amanhã.';
+          compBadge.className = 'font-mono text-xs px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 self-start sm:self-center shrink-0';
+          compBadge.textContent = '2 sistemas separados';
+        }
+      }
+
+      modeAfterBtn.addEventListener('click', () => setComparisonMode('after'));
+      modeBeforeBtn.addEventListener('click', () => setComparisonMode('before'));
+
+      const copyBtn = document.getElementById('copy-cmd-btn');
+      const copyLabel = document.getElementById('copy-cmd-label');
+      const cloneCmd = document.getElementById('clone-cmd');
+
+      copyBtn.addEventListener('click', () => {
+        const text = cloneCmd.textContent.trim();
+        const doneFeedback = () => {
+          copyLabel.textContent = 'Copiado!';
+          setTimeout(() => { copyLabel.textContent = 'Copiar'; }, 1800);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(doneFeedback).catch(() => fallbackCopy(text, doneFeedback));
+        } else {
+          fallbackCopy(text, doneFeedback);
+        }
+      });
+
+      function fallbackCopy(text, cb) {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try { document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(textarea);
+        cb();
+      }
+
+      // ================================================================
+      // 9. APPLE LIQUID GLASS LOGIN MODAL
+      // ================================================================
+      const loginModal = document.getElementById('login-modal');
+      const openLoginBtns = [
+        document.getElementById('open-login-hero'),
+      ];
+      const closeLoginBtn = document.getElementById('close-login-modal');
+      const loginForm = document.getElementById('login-form');
+      const loginSuccess = document.getElementById('login-success');
+      const loginMatricula = document.getElementById('login-matricula');
+      const loginPassword = document.getElementById('login-password');
+      const togglePasswordBtn = document.getElementById('toggle-password-btn');
+
+      togglePasswordBtn.addEventListener('click', () => {
+        const isPwd = loginPassword.type === 'password';
+        loginPassword.type = isPwd ? 'text' : 'password';
+        togglePasswordBtn.innerHTML = isPwd
+          ? '<i data-lucide="eye-off" class="w-4 h-4"></i>'
+          : '<i data-lucide="eye" class="w-4 h-4"></i>';
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      const loginRibbonText = document.getElementById('login-ribbon-text');
+
+      function openLoginModal() {
+        if (window.__setCloudPaused) window.__setCloudPaused(true);
+        loginModal.classList.remove('hidden');
+        loginSuccess.classList.add('hidden');
+        if (loginRibbonText) {
+          loginRibbonText.classList.remove('login-text-active');
+          void loginRibbonText.offsetWidth;
+          loginRibbonText.classList.add('login-text-active');
+        }
+        setTimeout(() => loginMatricula.focus(), 60);
+      }
+
+      function closeLoginModal() {
+        loginModal.classList.add('hidden');
+        if (window.__setCloudPaused) window.__setCloudPaused(false);
+      }
+
+      openLoginBtns.forEach((btn) => {
+        if (btn) btn.addEventListener('click', openLoginModal);
+      });
+      closeLoginBtn.addEventListener('click', closeLoginModal);
+      loginModal.addEventListener('click', (e) => {
+        if (e.target === loginModal) closeLoginModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !loginModal.classList.contains('hidden')) closeLoginModal();
+      });
+
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!loginMatricula.value.trim() || !loginPassword.value.trim()) return;
+        loginSuccess.classList.remove('hidden');
+        loginPassword.value = '';
+      });
+
+      // ================================================================
+      // 10. SCROLL REVEAL
+      // ================================================================
+      const revealEls = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.12 }
+        );
+        revealEls.forEach((el) => observer.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add('visible'));
+      }
+    })();
+  </script>
+</body>
+</html>

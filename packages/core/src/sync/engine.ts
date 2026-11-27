@@ -93,12 +93,12 @@ export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
   const wanted = (s: SyncSource) => (opts.sources ?? ['moodle', 'guri']).includes(s);
   const result: RunSyncResult = { aborted: false, moodle: SKIPPED, guri: SKIPPED, authProblem };
 
-  // Termo usado pelo Moodle nesta execução; só é preenchido se a sincronização dele terminou.
+  // Termo usado pelo Moodle nesta execução; só é preenchido se ele rodou sem erro (nem parcial).
   let moodleTerm: TermValue | null = null;
   if (wanted('moodle') && authProblem.moodle === null) {
     const r = await runSource('moodle', opts, authProblem, async () => {
       const m = await syncMoodle({ db, moodle: opts.moodle, now, credentials, signal });
-      moodleTerm = m.term;
+      if (m.partialParseError === null) moodleTerm = m.term;
       return m;
     });
     if (r === 'aborted') return { ...result, aborted: true };
@@ -116,6 +116,8 @@ export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
     if (usedTerm !== null && !isSameTerm(usedTerm, term) && authProblem.moodle === null) {
       const again = await runSource('moodle', opts, authProblem, () => resyncMoodleContents({ db, moodle: opts.moodle, now, signal }, term));
       if (again === 'aborted') return { ...result, aborted: true };
+      // Um erro ou pausa da releitura prevalece no resultado do Moodle (sync_runs já tem as duas linhas).
+      if (again.errorCode !== null) result.moodle = again;
     }
   }
   return result;

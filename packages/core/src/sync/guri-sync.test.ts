@@ -175,6 +175,48 @@ describe('termo atual do GURI e a data do relógio', () => {
     expect(await db.all("SELECT source FROM sync_runs ORDER BY id")).toEqual([{ source: 'moodle' }, { source: 'guri' }]);
   });
 
+  it('com o Moodle terminando com erro parcial, a mudança de termo não dispara a releitura (§6.11: "sem erro")', async () => {
+    const later = Date.parse('2027-03-10T15:00:00Z') / 1000;
+    mock.state.clockNow = later * 1000;
+    const real = createFetchHttpClient({ userAgent: 'test' });
+    const broken: HttpClient = {
+      send: async (req) => {
+        const res = await real.send(req);
+        if (!req.url.includes('/mod/assign/view.php')) return res;
+        return { ...res, text: () => '<html><body>outra página</body></html>' };
+      },
+      clearCookies: () => real.clearCookies(),
+    };
+    moodle = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http: broken });
+    const r = await sync({ now: later });
+    expect(r.moodle.errorCode).toMatch(/^parse_/);
+    expect(await getMeta(db, 'current_term')).toBe('2026-2');
+    expect(await db.get('SELECT COUNT(*) AS n FROM sections')).toEqual({ n: 0 });
+    expect(await db.all('SELECT source FROM sync_runs ORDER BY id')).toEqual([{ source: 'moodle' }, { source: 'guri' }]);
+  });
+
+  it('erro de rede na releitura aparece em result.moodle e na terceira linha de sync_runs', async () => {
+    const later = Date.parse('2027-03-10T15:00:00Z') / 1000;
+    mock.state.clockNow = later * 1000;
+    const real = createFetchHttpClient({ userAgent: 'test' });
+    const failing: HttpClient = {
+      // Em 2027 a primeira passada não tem cadeira atual: todo get_state é da releitura.
+      send: (req) =>
+        typeof req.body === 'string' && req.body.includes('core_courseformat_get_state')
+          ? Promise.reject(new HttpTransportError('timeout', 'lento'))
+          : real.send(req),
+      clearCookies: () => real.clearCookies(),
+    };
+    moodle = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http: failing });
+    const r = await sync({ now: later });
+    expect(r.moodle).toMatchObject({ ran: true, errorCode: 'network' });
+    expect(await db.all('SELECT source, error_code FROM sync_runs ORDER BY id')).toEqual([
+      { source: 'moodle', error_code: null },
+      { source: 'guri', error_code: null },
+      { source: 'moodle', error_code: 'network' },
+    ]);
+  });
+
   it('com o Moodle pausado, a mudança de termo não dispara a releitura do conteúdo', async () => {
     const later = Date.parse('2027-03-10T15:00:00Z') / 1000;
     mock.state.clockNow = later * 1000;

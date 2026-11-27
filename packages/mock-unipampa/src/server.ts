@@ -15,6 +15,15 @@ import {
   popupNotificationsData,
   updatesSinceData,
 } from './moodle-data';
+import {
+  confirmSubmitHtml,
+  editSubmissionHtml,
+  handleAssignPost,
+  handleDraftDelete,
+  handleUpload,
+  submissionConfig,
+  SUBMISSION_CMID,
+} from './submission-data';
 import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
@@ -122,9 +131,45 @@ export function createMockApp(state: MockState = createState()) {
   });
 
   app.get('/moodle/mod/assign/view.php', (c) => {
-    if (!requireMoodle(c)) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
-    const html = assignViewHtml(state, Number(c.req.query('id')));
-    return html === null ? c.html('<h1>Módulo de curso incorreto</h1>', 404) : c.html(html);
+    const s = requireMoodle(c);
+    if (!s) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
+    const cmid = Number(c.req.query('id'));
+    const html = assignViewHtml(state, cmid, wwwroot(c));
+    if (html === null) return c.html('<h1>Módulo de curso incorreto</h1>', 404);
+    const action = c.req.query('action');
+    // Fase 4 (§12): formulário de edição e confirmação do envio para avaliação. Só leitura.
+    if (action === 'editsubmission') return c.html(editSubmissionHtml(state, wwwroot(c), s.sesskey, cmid, []));
+    if (action === 'submit' && submissionConfig(state) && cmid === SUBMISSION_CMID) {
+      return c.html(confirmSubmitHtml(state, wwwroot(c), s.sesskey, cmid));
+    }
+    return c.html(html);
+  });
+
+  // ---------- Moodle: escrita da Fase 4, só nos cenários submission* ----------
+  app.post('/moodle/mod/assign/view.php', async (c) => {
+    const s = requireMoodle(c);
+    if (!s) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
+    const form = await c.req.parseBody();
+    const cmid = Number(form.id);
+    const result = handleAssignPost(state, form, s.sesskey, {
+      edit: () => editSubmissionHtml(state, wwwroot(c), s.sesskey, cmid, []),
+      confirm: () => confirmSubmitHtml(state, wwwroot(c), s.sesskey, cmid),
+    });
+    if (result === 'redirect') return c.redirect(`${wwwroot(c)}/mod/assign/view.php?id=${cmid}`, 303);
+    if ('html' in result) return c.html(result.html);
+    return c.html('<h1>Requisição inválida</h1>', 400);
+  });
+
+  app.post('/moodle/repository/repository_ajax.php', async (c) => {
+    const s = requireMoodle(c);
+    if (!s || c.req.query('action') !== 'upload') return c.json({ error: 'Requisição inválida.' });
+    return c.json(handleUpload(state, await c.req.parseBody(), s.sesskey, wwwroot(c)));
+  });
+
+  app.post('/moodle/repository/draftfiles_ajax.php', async (c) => {
+    const s = requireMoodle(c);
+    if (!s || c.req.query('action') !== 'delete') return c.json({ error: 'Requisição inválida.' });
+    return c.json(handleDraftDelete(state, await c.req.parseBody(), s.sesskey));
   });
 
   app.post('/moodle/lib/ajax/service.php', async (c) => {

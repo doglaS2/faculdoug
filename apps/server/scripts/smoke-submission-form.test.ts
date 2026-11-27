@@ -264,8 +264,8 @@ describe('runSubmissionFormSmoke (contra o mock, nunca contra o Moodle real)', (
     }
   });
 
-  it('página sem formulário (mock sem editsubmission): form.found=false e sai com 1', async () => {
-    const { code, lines, log } = await run({});
+  it('página sem formulário de view.php: form.found=false e sai com 1', async () => {
+    const { code, lines, log } = await run({ edit: '<html><body>Sem formulário</body></html>' });
     expect(lines).toContain('submission_form.form.found=false');
     expect(code).toBe(1);
     expect(log.filter((r) => r.method !== 'GET')).toEqual([{ method: 'POST', path: '/moodle/login/index.php' }]);

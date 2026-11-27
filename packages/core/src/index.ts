@@ -26,6 +26,8 @@ export * from './moodle/parsers/notifications';
 export * from './moodle/parsers/updates-since';
 export * from './moodle/parsers/profile';
 export * from './moodle/parsers/assign-view';
+export * from './moodle/parsers/submission-form';
+export * from './moodle/submission';
 export * from './db/repositories/courses';
 export * from './db/repositories/contents';
 export * from './db/repositories/deadlines';

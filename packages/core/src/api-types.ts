@@ -216,3 +216,21 @@ export interface CourseDetail {
 export interface CalendarResponse {
   days: { date: string; deadlines: Deadline[]; notes: Note[] }[];
 }
+
+/** `GET /api/assignments/:cmid/submission-form` (design.md §12). */
+export interface SubmissionFormResponse {
+  supported: boolean;
+  acceptedTypes: string[];
+  maxBytes: number;
+  maxFiles: number;
+  existingFiles: string[];
+  requiresSubmitForGrading: boolean;
+  requiresStatement: boolean;
+  statementText: string | null;
+  statementOnSave: boolean;
+}
+
+/** Resposta de `POST /api/assignments/:cmid/submission` e de `.../submit-for-grading`. */
+export interface SubmissionResult {
+  status: AssignmentStatus;
+}

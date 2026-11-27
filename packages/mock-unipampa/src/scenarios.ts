@@ -1,5 +1,8 @@
 import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO } from './guri-data';
 
+/** Tarefa da Fase 4 (igual a `SUBMISSION_CMID` de submission-data.ts). */
+const SUBMISSION_CMID = 5011;
+
 export const SCENARIOS = [
   'default',
   'invalid-credentials',
@@ -11,6 +14,11 @@ export const SCENARIOS = [
   'slow',
   'new-absence',
   'attendance-risk',
+  // Fase 4 (design.md §12): fluxo de entrega na tarefa SUBMISSION_CMID e variantes.
+  'submission',
+  'submission-not-persisted',
+  'submission-no-drafts',
+  'submission-multi',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -57,8 +65,30 @@ export interface MockState {
     /** Gancho só dos testes de integração: troca o HTML de `meusHorarios`. */
     currentTermOverride: string | null;
   };
-  /** Contadores para os testes conferirem quantos logins foram tentados. */
-  counters: { moodleLoginPosts: number; guriLoginPosts: number };
+  /**
+   * Entrega (Fase 4): arquivos e status salvos por cmid (sobrepõem a fixture) e áreas de rascunho
+   * por itemid. Os testes de integração podem semear `files` direto.
+   */
+  submission: {
+    files: Map<number, string[]>;
+    status: Map<number, 'draft' | 'submitted'>;
+    drafts: Map<number, { cmid: number; clientId: string; files: string[] }>;
+  };
+  /** Contadores para os testes conferirem logins e cada requisição de escrita da Fase 4. */
+  counters: {
+    moodleLoginPosts: number;
+    guriLoginPosts: number;
+    uploads: number;
+    draftDeletes: number;
+    saves: number;
+    confirmSubmits: number;
+    lastDeleted: string | null;
+    lastSaveStatement: string | null;
+  };
+}
+
+export function isSubmissionScenario(name: ScenarioName): boolean {
+  return name.startsWith('submission');
 }
 
 export function createState(): MockState {
@@ -72,7 +102,17 @@ export function createState(): MockState {
     slow: false,
     moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set() },
     guri: { extraFaltas: new Map(), currentTermOverride: null },
-    counters: { moodleLoginPosts: 0, guriLoginPosts: 0 },
+    submission: { files: new Map(), status: new Map(), drafts: new Map() },
+    counters: {
+      moodleLoginPosts: 0,
+      guriLoginPosts: 0,
+      uploads: 0,
+      draftDeletes: 0,
+      saves: 0,
+      confirmSubmits: 0,
+      lastDeleted: null,
+      lastSaveStatement: null,
+    },
   };
 }
 
@@ -111,6 +151,9 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'slow':
       state.slow = true;
+      break;
+    case 'submission-multi':
+      state.submission.files.set(SUBMISSION_CMID, ['a.pdf']);
       break;
     default:
       break;

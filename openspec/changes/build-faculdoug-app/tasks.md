@@ -445,7 +445,7 @@
 ### Gate da Fase 3
 
 - [x] F3.G1 Gate verde. Relatório escrito.
-- [ ] F3.G2 Critérios de aceite:
+- [x] F3.G2 Critérios de aceite:
   - AC3.1 O aprovador cria, arrasta, liga e fixa notas no próprio app. Tudo persiste depois de reiniciar o servidor.
   - AC3.2 Os screenshots do mural nos dois temas são aprovados.
 

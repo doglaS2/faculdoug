@@ -6,7 +6,7 @@
   - Conferi sobre o working tree do `main` antes de começar e de novo depois de marcar os checkboxes; marcar não muda o valor. O método é o do contrato: arquivos do diretório da change em ordem, caminho relativo ao diretório da change, `[x]` normalizado para `[ ]` no `tasks.md`, manifesto `<sha>  <path>\n`.
   - Marquei os checkboxes preservando o CRLF do `tasks.md` (sem `sed`).
   - `npx openspec validate build-faculdoug-app --strict --no-interactive` responde "Change 'build-faculdoug-app' is valid".
-- **Status:** F3.1–F3.3 concluídas e gate verde (F3.G1). F3.G2 (critérios de aceite) fica para o auditor e o aprovador.
+- **Status:** F3.1–F3.3 concluídas e gate verde (F3.G1). F3.G2 concluída: a auditoria deu PASS e o aprovador conferiu AC3.1 na tela (com reinício do servidor) e aprovou os screenshots do AC3.2.
 
 ## Tasks concluídas
 

@@ -1,6 +1,5 @@
 import { Bell } from 'lucide-react';
 import { Link } from 'react-router';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,12 +8,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useNotifications } from '@/lib/queries';
 import { NotificationBody } from './NotificationItem';
 import { useOpenNotification } from './useOpenNotification';
 
-/** Sino da topbar: as 8 notificações mais recentes, badge de não lidas e "Ver todas" (design.md §8.4). */
+/**
+ * Sino da topbar: as 8 notificações mais recentes, badge de não lidas e "Ver todas" (design.md §8.4). O botão é o
+ * dos `.html`; o dropdown (que os `.html` não têm) usa a superfície do menu do post-it de anotacoes.html.
+ */
 export function NotificationBell() {
   const { data: all } = useNotifications(false);
   const { data: unread } = useNotifications(true);
@@ -23,32 +24,32 @@ export function NotificationBell() {
   const latest = (all ?? []).slice(0, 8);
   return (
     <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button
+      <DropdownMenuTrigger asChild>
+            <button
               type="button"
-              variant="ghost"
-              size="icon"
               data-notification-bell
               aria-label={`Notificações, ${count} não lidas`}
-              className="relative h-10 w-10 rounded-[999px] bg-[var(--surface)] text-[var(--text)] shadow-xs hover:bg-[var(--surface-2)] focus-visible:ring-[var(--ring)]"
+              title="Notificações"
+              className="meta-glass-control focus-ring relative flex h-10 w-10 items-center justify-center rounded-[999px]"
+              style={{ color: 'var(--text)' }}
             >
               <Bell className="h-4 w-4" />
               {count > 0 && (
                 <span
                   data-unread-badge
-                  className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-[999px] bg-[var(--danger)] px-1 text-[11px] font-semibold text-[var(--primary-fg)]"
+                  className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-[999px] px-1 text-[11px] font-semibold"
+                  style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}
                 >
                   {count > 99 ? '99+' : count}
                 </span>
               )}
-            </Button>
-          </DropdownMenuTrigger>
-        </TooltipTrigger>
-        <TooltipContent>Notificações</TooltipContent>
-      </Tooltip>
-      <DropdownMenuContent align="end" className="w-80 rounded-[14px] border-[var(--border)] bg-[var(--surface)] p-1 text-[var(--text)]">
+            </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        className="w-80 rounded-[14px] border-0 p-1.5 shadow-2xl"
+        style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', boxShadow: '0 20px 50px -12px rgba(0,0,0,0.38), 0 0 0 1px var(--border)' }}
+      >
         <DropdownMenuLabel>Notificações</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {latest.length === 0 ? (

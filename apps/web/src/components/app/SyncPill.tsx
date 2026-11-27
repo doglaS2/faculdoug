@@ -24,7 +24,10 @@ export function useSyncLabel(): { state: SyncState; label: string; errorCode: st
 
 const ICONS = { running: Loader2, error: AlertTriangle, ok: RefreshCw, never: CircleDashed } as const;
 
-/** Pill de sincronização da topbar, com o estilo das pills dos designs. Abaixo de 640 px, só o ícone fica visível. */
+/**
+ * Pill de sincronização da topbar (§8.4). Os `.html` não têm a pill: ela usa o vidro `.meta-glass-control` dos
+ * botões vizinhos. Abaixo de 640 px, só o ícone fica visível.
+ */
 export function SyncPill() {
   const { state, label, errorCode } = useSyncLabel();
   const Icon = ICONS[state];
@@ -33,10 +36,12 @@ export function SyncPill() {
       data-sync-pill={state}
       role="status"
       tabIndex={state === 'error' ? 0 : undefined}
-      className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[999px] bg-[var(--surface)] px-3 text-[12px] font-semibold text-[var(--text-muted)] shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+      className="meta-glass-control focus-ring inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[999px] px-3 text-[12px] font-semibold"
+      style={{ color: 'var(--text-muted)' }}
     >
       <Icon
-        className={`h-3.5 w-3.5 shrink-0 ${state === 'running' ? 'animate-spin' : ''} ${state === 'error' ? 'text-[var(--danger)]' : ''}`}
+        className={`h-3.5 w-3.5 shrink-0 ${state === 'running' ? 'animate-spin' : ''} `}
+        style={state === 'error' ? { color: 'var(--danger)' } : undefined}
         aria-hidden
       />
       <span className="sr-only sm:not-sr-only">{label}</span>

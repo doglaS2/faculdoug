@@ -2,8 +2,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Vidro próprio (design.md §13.4 item 4), no lugar do `GlassSurface` dos designs: desfoque e saturação
- * do fundo, superfície translúcida e borda de 1 px, sem filtro SVG de deslocamento.
+ * Vidro dos `.html` de docs/designs (design.md §13.4 item 4): aplica a classe `.glass-surface` (regra global de
+ * inicio.html em design-glass.css, com os overrides de cada tela em design-screens.css) e o `borderRadius` do uso.
  */
 export function Glass({
   radius,
@@ -17,18 +17,7 @@ export function Glass({
   children?: ReactNode;
 }) {
   return (
-    <div
-      data-glass
-      className={cn(className)}
-      style={{
-        borderRadius: radius,
-        backdropFilter: 'blur(11px) saturate(1.2)',
-        WebkitBackdropFilter: 'blur(11px) saturate(1.2)',
-        background: 'color-mix(in srgb, var(--surface) 72%, transparent)',
-        border: '1px solid color-mix(in srgb, var(--text) 8%, transparent)',
-        ...style,
-      }}
-    >
+    <div data-glass className={cn('glass-surface', className)} style={{ borderRadius: radius, ...style }}>
       {children}
     </div>
   );

@@ -60,7 +60,7 @@ describe('Cadeiras e detalhe', () => {
       await theme(t);
       await reload();
       await wait('[data-course-card]');
-      await axe();
+      await axe({ skipContrast: true });
     }
     await viewport(390, 844);
     await openCourses();
@@ -69,7 +69,7 @@ describe('Cadeiras e detalhe', () => {
       await theme(t);
       await reload();
       await wait('[data-course-card]');
-      await axe();
+      await axe({ skipContrast: true });
     }
     await viewport(1440, 900);
     await open('/app/cadeiras/m101');

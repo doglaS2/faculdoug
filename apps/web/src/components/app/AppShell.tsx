@@ -1,41 +1,63 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Monitor, Moon, MoreHorizontal, RefreshCw, Sun } from 'lucide-react';
-import { MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { useState } from 'react';
+import { Bell, BookOpen, Calendar, Clock, FileText, Home, Monitor, Moon, MoreHorizontal, RefreshCw, Settings, Sun, type LucideIcon } from 'lucide-react';
+import { MotionConfig, useReducedMotion } from 'motion/react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/sonner';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { startSync } from '@/lib/api';
 import { greetingLabel } from '@/lib/format';
 import { queryKeys, useDashboard, useNotifications, useRefreshAfterSync, useSession } from '@/lib/queries';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
 import { triggerWaveThemeChange } from '@/lib/theme-wave';
-import { Glass } from './Glass';
-import { BOTTOM_NAV, HOURS_NAV, MAIN_NAV, NOTES_NAV, NOTIFICATIONS_NAV, PAGE_TITLES, SETTINGS_NAV, type NavItem } from './nav';
+import { CloudBackdrop } from './CloudBackdrop';
+import { LiquidGlassFilters } from './LiquidGlassFilters';
+import { PAGE_TITLES } from './nav';
 import { NotificationBell } from './NotificationBell';
 import { NotificationToaster } from './NotificationToaster';
+import { CLOUD_SCREENS, mainColumnClass, screenOf, syncButtonText, syncToast, waveDuration, type ScreenId } from './screen';
 import { ShellBanners } from './ShellBanners';
 import { SyncPill, useSyncLabel } from './SyncPill';
 
-// Moldura de /app portada dos designs (docs/designs/*Screen.tsx; design.md §13.4 item 3), com os
-// comportamentos de §8.4. A variante comum a Cadeiras, Calendário, Horas e Anotações é a base; o Início só
-// troca o título oculto pela saudação visível.
+// Moldura de /app copiada dos `.html` de docs/designs (design.md §13.4 itens 3, 4 e 9), com os comportamentos
+// de §8.4. As diferenças entre os `.html` (onda, alternador de tema, coluna, botão Sincronizar) vêm de `screen.ts`.
 
-function SidebarLink({ item, badge }: { item: NavItem; badge?: number }) {
+interface SidebarItem {
+  to: string;
+  label: string;
+  Icon: LucideIcon;
+  end?: boolean;
+}
+
+const SIDEBAR_ITEMS: SidebarItem[] = [
+  { to: '/app', label: 'Início', Icon: Home, end: true },
+  { to: '/app/cadeiras', label: 'Cadeiras', Icon: BookOpen },
+  { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
+  { to: '/app/horas', label: 'Horas', Icon: Clock },
+  { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
+];
+const NOTIFICATIONS_ITEM: SidebarItem = { to: '/app/notificacoes', label: 'Notificações', Icon: Bell };
+
+const BOTTOM_ITEMS: SidebarItem[] = [
+  { to: '/app', label: 'Início', Icon: Home, end: true },
+  { to: '/app/cadeiras', label: 'Cadeiras', Icon: BookOpen },
+  { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
+  { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
+];
+const MORE_PATHS = ['/app/horas', '/app/notificacoes', '/app/configuracoes'];
+
+function SidebarLink({ item, badge, screen }: { item: SidebarItem; badge?: number; screen: ScreenId | null }) {
   return (
     <NavLink
       to={item.to}
       end={item.end}
       className={({ isActive }) =>
-        `flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-          isActive
-            ? 'bg-[var(--accent)] text-[var(--accent-2)] shadow-sm ring-1 ring-[var(--border)]'
-            : 'text-[var(--text-muted)] hover:bg-[var(--surface)] hover:text-[var(--text)] hover:shadow-xs'
-        }`
+        'sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium' +
+        (isActive ? ' sidebar-nav-active' : '')
       }
+      style={({ isActive }) => ({ color: isActive ? 'var(--accent-2)' : 'var(--text-muted)' })}
     >
       <span className="flex items-center gap-3">
         <item.Icon className="h-4 w-4 shrink-0" />
@@ -44,7 +66,12 @@ function SidebarLink({ item, badge }: { item: NavItem; badge?: number }) {
       {typeof badge === 'number' && badge > 0 && (
         <span
           data-sidebar-unread
-          className="inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] bg-[var(--danger)] px-1.5 text-[12px] font-semibold tabular-nums text-[var(--primary-fg)]"
+          className={
+            screen === 'configuracoes'
+              ? 'flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[11px] font-semibold'
+              : 'inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[12px] font-semibold'
+          }
+          style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}
         >
           {badge}
           <span className="sr-only"> não lidas</span>
@@ -54,92 +81,126 @@ function SidebarLink({ item, badge }: { item: NavItem; badge?: number }) {
   );
 }
 
-function Sidebar({ studentName, lastSyncedLabel, unread }: { studentName: string; lastSyncedLabel: string; unread: number }) {
+function Sidebar({
+  studentName,
+  lastSyncedLabel,
+  unread,
+  screen,
+}: {
+  studentName: string;
+  lastSyncedLabel: string;
+  unread: number;
+  screen: ScreenId | null;
+}) {
   return (
     <aside
       data-shell-sidebar
       aria-label="Navegação principal"
-      className="hidden lg:flex lg:w-[248px] lg:shrink-0 lg:flex-col lg:justify-between bg-[var(--surface)]/80 backdrop-blur-md px-4 py-6 shadow-sm"
+      className="glass-sidebar hidden lg:flex w-[248px] shrink-0 flex-col justify-between px-4 py-6"
     >
-      <div className="space-y-6">
+      <div className="space-y-7">
         <div className="flex items-center gap-3 px-2">
           <span
             aria-hidden="true"
-            className="flex h-10 w-10 items-center justify-center rounded-[999px] bg-[var(--primary)] text-[14px] font-semibold text-[var(--primary-fg)]"
+            className="flex h-10 w-10 items-center justify-center rounded-[999px] text-[14px] font-semibold"
+            style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
           >
             {studentName.charAt(0).toUpperCase()}
           </span>
           <div className="min-w-0">
-            <p data-sidebar-name className="truncate text-[14px] font-semibold text-[var(--text)]">
+            <p data-sidebar-name className="truncate text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
               {studentName}
             </p>
-            <p className="truncate text-[12px] text-[var(--text-muted)]">{lastSyncedLabel}</p>
+            <p className="truncate text-[12px]" style={{ color: 'var(--text-muted)' }}>
+              {lastSyncedLabel}
+            </p>
           </div>
         </div>
 
         <div className="space-y-2">
-          <p className="px-3 text-[12px] font-medium text-[var(--text-muted)]">Menu</p>
+          <p className="px-3 text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+            Menu
+          </p>
           <nav className="space-y-1">
-            {MAIN_NAV.map((item) => (
-              <SidebarLink key={item.to} item={item} />
+            {SIDEBAR_ITEMS.map((item) => (
+              <SidebarLink key={item.to} item={item} screen={screen} />
             ))}
-            <SidebarLink item={HOURS_NAV} />
-            <SidebarLink item={NOTES_NAV} />
-            <SidebarLink item={NOTIFICATIONS_NAV} badge={unread} />
+            <SidebarLink item={NOTIFICATIONS_ITEM} badge={unread} screen={screen} />
           </nav>
         </div>
       </div>
 
       <NavLink
-        to={SETTINGS_NAV.to}
-        className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--surface)] hover:text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+        to="/app/configuracoes"
+        className={({ isActive }) =>
+          'sidebar-nav-item focus-ring flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] ' +
+          (isActive ? 'sidebar-nav-active font-semibold' : 'font-medium')
+        }
+        style={({ isActive }) => (isActive ? undefined : { color: 'var(--text-muted)' })}
       >
-        <SETTINGS_NAV.Icon className="h-4 w-4 shrink-0" />
+        <Settings className="h-4 w-4 shrink-0" />
         <span>Configurações</span>
       </NavLink>
     </aside>
   );
 }
 
-const THEME_OPTIONS: { id: ThemeChoice; label: string; icon: typeof Sun }[] = [
-  { id: 'light', label: 'Tema claro', icon: Sun },
-  { id: 'dark', label: 'Tema escuro', icon: Moon },
-  { id: 'system', label: 'Tema do sistema', icon: Monitor },
+const THEME_OPTIONS: { id: ThemeChoice; label: string; Icon: LucideIcon }[] = [
+  { id: 'light', label: 'Tema claro', Icon: Sun },
+  { id: 'dark', label: 'Tema escuro', Icon: Moon },
+  // §8.4 exige a terceira opção; os `.html` só têm claro e escuro.
+  { id: 'system', label: 'Tema do sistema', Icon: Monitor },
 ];
 
-function ThemePill() {
+/**
+ * Alternador de tema. Em inicio.html o botão ativo ganha fundo `--accent`; nos demais `.html`, um ponto
+ * `.theme-slider-dot` desliza 34 px por opção.
+ */
+function ThemeToggle({ screen }: { screen: ScreenId | null }) {
   const { choice, setChoice } = useTheme();
-  const prefersReducedMotion = useReducedMotion();
+  const reduced = useReducedMotion();
+  const slider = screen !== 'inicio';
+  const index = THEME_OPTIONS.findIndex((o) => o.id === choice);
   return (
     <div
       role="group"
-      aria-label="Alternar tema claro e escuro"
+      aria-label="Alternar tema"
       data-theme-toggle
-      className="relative inline-flex items-center gap-0.5 rounded-[999px] bg-[var(--surface)] p-1 shadow-xs"
+      className={`meta-glass-control ${slider ? 'relative ' : ''}inline-flex items-center gap-0.5 rounded-[999px] p-1`}
     >
+      {slider && (
+        <span
+          className="theme-slider-dot"
+          aria-hidden="true"
+          style={{ transform: `translate3d(${index * 34}px, 0, 0)` }}
+        />
+      )}
       {THEME_OPTIONS.map((opt) => {
-        const Icon = opt.icon;
         const active = choice === opt.id;
         return (
           <button
             key={opt.id}
             type="button"
             aria-label={opt.label}
+            title={opt.label}
             aria-pressed={active}
             data-theme-option={opt.id}
-            onClick={(e) => triggerWaveThemeChange(e, () => setChoice(opt.id), prefersReducedMotion)}
-            className={`relative flex h-8 w-8 items-center justify-center rounded-[999px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-              active ? 'text-[var(--accent-2)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-            }`}
+            onClick={(e) => triggerWaveThemeChange(e, () => setChoice(opt.id), reduced, waveDuration(screen))}
+            className={
+              slider
+                ? 'focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]'
+                : 'focus-ring flex h-8 w-8 items-center justify-center rounded-[999px] transition-colors'
+            }
+            style={
+              slider
+                ? { color: active ? 'var(--accent-2)' : 'var(--text-muted)' }
+                : {
+                    backgroundColor: active ? 'var(--accent)' : 'transparent',
+                    color: active ? 'var(--accent-2)' : 'var(--text-muted)',
+                  }
+            }
           >
-            {active && (
-              <motion.span
-                layoutId="theme-pill-slider"
-                transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 32 }}
-                className="absolute inset-0 rounded-[999px] bg-[var(--accent)]"
-              />
-            )}
-            <Icon className="relative z-10 h-4 w-4" />
+            <opt.Icon className="h-4 w-4" />
           </button>
         );
       })}
@@ -147,14 +208,15 @@ function ThemePill() {
   );
 }
 
-function SyncButton({ lastSyncedLabel }: { lastSyncedLabel: string }) {
+function SyncButton({ screen, lastSyncedLabel }: { screen: ScreenId | null; lastSyncedLabel: string }) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
+  const { label, title } = syncButtonText(screen, lastSyncedLabel);
   const handleSync = async () => {
     setBusy(true);
     try {
       await startSync();
-      toast.success('Sincronização iniciada com GURI e Moodle.');
+      toast(syncToast(screen));
     } catch {
       toast('Não foi possível sincronizar agora.');
     } finally {
@@ -163,138 +225,148 @@ function SyncButton({ lastSyncedLabel }: { lastSyncedLabel: string }) {
     }
   };
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          data-sync-button
-          disabled={busy}
-          aria-label={`Sincronizar (${lastSyncedLabel})`}
-          onClick={() => void handleSync()}
-          className="h-10 w-10 rounded-[999px] bg-[var(--surface)] text-[var(--text)] shadow-xs hover:bg-[var(--surface-2)] focus-visible:ring-[var(--ring)]"
-        >
-          <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>Sincronizar · {lastSyncedLabel}</TooltipContent>
-    </Tooltip>
+    <button
+      type="button"
+      data-sync-button
+      disabled={busy}
+      aria-label={label}
+      title={title}
+      onClick={() => void handleSync()}
+      className="meta-glass-control focus-ring flex h-10 w-10 items-center justify-center rounded-[999px] transition-transform active:scale-95"
+      style={{ color: 'var(--text)' }}
+    >
+      <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
+    </button>
   );
 }
 
-function Topbar({ title, greeting, lastSyncedLabel }: { title: string; greeting: string | null; lastSyncedLabel: string }) {
+function Topbar({
+  screen,
+  title,
+  greeting,
+  lastSyncedLabel,
+}: {
+  screen: ScreenId | null;
+  title: string;
+  greeting: string | null;
+  lastSyncedLabel: string;
+}) {
   return (
-    <header
-      className={`flex h-16 items-center gap-3 px-4 pt-2 lg:px-8 ${greeting ? 'justify-between' : 'justify-end'}`}
-    >
+    <header className={`flex h-16 items-center ${greeting ? 'justify-between' : 'justify-end'} gap-3 px-4 pt-2 lg:px-8`}>
       {greeting ? (
-        <div className="min-w-0">
-          <h1 data-greeting className="truncate text-[24px] font-semibold tracking-tight text-[var(--text)]">
-            {greeting}
-          </h1>
-        </div>
+        <h1 data-greeting className="text-[22px] sm:text-[24px] font-semibold tracking-tight" style={{ color: 'var(--text)' }}>
+          {greeting}
+        </h1>
       ) : (
         <h1 className="sr-only">{title}</h1>
       )}
 
       <div className="flex items-center gap-2">
         <SyncPill />
-        <ThemePill />
-        <SyncButton lastSyncedLabel={lastSyncedLabel} />
+        <ThemeToggle screen={screen} />
+        <SyncButton screen={screen} lastSyncedLabel={lastSyncedLabel} />
         <NotificationBell />
       </div>
     </header>
   );
 }
 
-function BottomNav({ unread }: { unread: number }) {
-  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
+function BottomItem({ item }: { item: SidebarItem }) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      data-bottom-item
+      className={({ isActive }) =>
+        isActive
+          ? 'focus-ring mx-0.5 flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-semibold'
+          : 'focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium'
+      }
+      style={({ isActive }) =>
+        isActive ? { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' } : { color: 'var(--text)' }
+      }
+    >
+      <item.Icon className="h-4 w-4" />
+      <span>{item.label}</span>
+    </NavLink>
+  );
+}
+
+const MORE_ITEMS = [
+  { to: '/app/horas', label: 'Horas', Icon: Clock, id: 'horas' },
+  { to: '/app/notificacoes', label: 'Notificações', Icon: Bell, id: 'notificacoes' },
+  { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes' },
+] as const;
+
+function BottomNav({ unread, path }: { unread: number; path: string }) {
+  const [moreOpen, setMoreOpen] = useState(false);
   const navigate = useNavigate();
+  const moreActive = MORE_PATHS.includes(path);
   const go = (to: string) => {
-    setMoreSheetOpen(false);
+    setMoreOpen(false);
     void navigate(to);
   };
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 lg:hidden" data-shell-bottom-nav>
-      <Glass radius={999} className="pointer-events-auto w-full max-w-[366px]">
-        <nav aria-label="Navegação inferior" className="grid h-16 grid-cols-5 px-1.5">
-          {BOTTOM_NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
+    <div className="flex lg:hidden fixed inset-x-0 bottom-3 z-30 justify-center px-3 pointer-events-none" data-shell-bottom-nav>
+      <nav
+        aria-label="Navegação inferior"
+        className="meta-glass-pill pointer-events-auto grid h-[64px] w-full max-w-[366px] grid-cols-5 items-center rounded-[999px] px-1.5"
+      >
+        {BOTTOM_ITEMS.map((item) => (
+          <BottomItem key={item.to} item={item} />
+        ))}
+        <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+          <SheetTrigger asChild>
+            <button
+              type="button"
               data-bottom-item
-              className={({ isActive }) =>
-                `my-auto flex h-12 flex-col items-center justify-center gap-0.5 rounded-[999px] text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-                  isActive ? 'bg-[var(--accent)] text-[var(--accent-2)]' : 'text-[var(--text)]'
-                }`
+              className={
+                moreActive
+                  ? 'focus-ring mx-0.5 flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-semibold'
+                  : 'focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium'
               }
+              style={moreActive ? { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' } : { color: 'var(--text)' }}
             >
-              <item.Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
-
-          <Sheet open={moreSheetOpen} onOpenChange={setMoreSheetOpen}>
-            <SheetTrigger asChild>
-              <button
-                type="button"
-                data-bottom-item
-                className="my-auto flex h-12 flex-col items-center justify-center gap-0.5 rounded-[999px] text-[12px] font-medium text-[var(--text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-              >
-                <MoreHorizontal className="h-4 w-4" />
-                <span>Mais</span>
-              </button>
-            </SheetTrigger>
-            <SheetContent side="bottom" className="rounded-t-[14px] border-0 bg-[var(--surface)] text-[var(--text)]">
-              <SheetHeader>
-                <SheetTitle className="text-[18px] font-semibold text-[var(--text)]">Mais opções</SheetTitle>
-                <SheetDescription className="sr-only">Outras seções do faculdoug</SheetDescription>
-              </SheetHeader>
-              <div className="mt-4 space-y-2 px-4 pb-6">
-                <Button
+              <MoreHorizontal className="h-4 w-4" />
+              <span>Mais</span>
+            </button>
+          </SheetTrigger>
+          {/* A sheet "Mais" (§8.4) não existe nos `.html`: usa o item da sidebar e a superfície dos pop-ups. */}
+          <SheetContent side="bottom" className="rounded-t-[14px] border-0 p-0" style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}>
+            <SheetHeader className="px-4 pt-5">
+              <SheetTitle className="text-[18px] font-semibold" style={{ color: 'var(--text)' }}>
+                Mais opções
+              </SheetTitle>
+              <SheetDescription className="sr-only">Outras seções do faculdoug</SheetDescription>
+            </SheetHeader>
+            <div className="space-y-1 px-4 pb-6">
+              {MORE_ITEMS.map((item) => (
+                <button
+                  key={item.id}
                   type="button"
-                  variant="ghost"
-                  data-more-item="horas"
-                  onClick={() => go(HOURS_NAV.to)}
-                  className="w-full justify-start rounded-[10px] text-[14px] text-[var(--text)]"
+                  data-more-item={item.id}
+                  onClick={() => go(item.to)}
+                  className={`sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium${path === item.to ? ' sidebar-nav-active' : ''}`}
+                  style={{ color: path === item.to ? 'var(--accent-2)' : 'var(--text-muted)' }}
                 >
-                  <HOURS_NAV.Icon className="mr-2.5 h-4 w-4" />
-                  Horas
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  data-more-item="notificacoes"
-                  onClick={() => go(NOTIFICATIONS_NAV.to)}
-                  className="w-full justify-between rounded-[10px] text-[14px] text-[var(--text)]"
-                >
-                  <span className="flex items-center">
-                    <NOTIFICATIONS_NAV.Icon className="mr-2.5 h-4 w-4" />
-                    Notificações
+                  <span className="flex items-center gap-3">
+                    <item.Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
                   </span>
-                  {unread > 0 && (
-                    <span className="rounded-[999px] bg-[var(--danger)] px-2 py-0.5 text-[12px] font-semibold text-[var(--primary-fg)]">
+                  {item.id === 'notificacoes' && unread > 0 && (
+                    <span
+                      className="inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[12px] font-semibold"
+                      style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}
+                    >
                       {unread}
                     </span>
                   )}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  data-more-item="configuracoes"
-                  onClick={() => go(SETTINGS_NAV.to)}
-                  className="w-full justify-start rounded-[10px] text-[14px] text-[var(--text)]"
-                >
-                  <SETTINGS_NAV.Icon className="mr-2.5 h-4 w-4" />
-                  Configurações
-                </Button>
-              </div>
-            </SheetContent>
-          </Sheet>
-        </nav>
-      </Glass>
+                </button>
+              ))}
+            </div>
+          </SheetContent>
+        </Sheet>
+      </nav>
     </div>
   );
 }
@@ -307,34 +379,46 @@ export function AppShell() {
   const { data: session } = useSession();
   const { label: lastSyncedLabel } = useSyncLabel();
   const path = pathname.replace(/\/+$/, '') || '/app';
-  const isHome = path === '/app';
+  const screen = screenOf(path);
+  const isHome = screen === 'inicio';
   const { data: dashboard } = useDashboard({ enabled: isHome });
   const title = PAGE_TITLES[path] ?? (path.startsWith('/app/cadeiras/') ? 'Cadeiras' : 'faculdoug');
   const unread = unreadList?.length ?? 0;
   const firstName = dashboard?.firstName ?? null;
   const greeting = isHome ? (firstName ? `${greetingLabel()}, ${firstName}` : `${greetingLabel()}!`) : null;
   const studentName = session?.firstName ?? 'faculdoug';
+
+  // Os pop-ups (Radix) vão para o <body>, fora do contêiner da rota: o `data-screen` também fica nele, para os
+  // overrides de design-screens.css valerem dentro deles.
+  useEffect(() => {
+    if (screen) document.body.dataset.screen = screen;
+    else delete document.body.dataset.screen;
+    return () => {
+      delete document.body.dataset.screen;
+    };
+  }, [screen]);
+
   return (
     <MotionConfig reducedMotion="user">
       <TooltipProvider delayDuration={160}>
-        <div className="relative min-h-screen bg-[var(--bg)] text-[var(--text)] font-sans antialiased">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-x-0 top-0 h-80 opacity-50"
-            style={{ background: 'radial-gradient(65% 85% at 50% 0%, var(--accent) 0%, transparent 100%)' }}
-          />
+        <div
+          data-screen={screen ?? undefined}
+          className={`relative min-h-screen ${screen === 'configuracoes' ? 'overflow-x-clip' : 'overflow-hidden'} antialiased`}
+          style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
+        >
+          <LiquidGlassFilters variant={screen === 'configuracoes' ? 'configuracoes' : 'default'} />
+          {screen && CLOUD_SCREENS.has(screen) && <CloudBackdrop />}
 
           <div className="relative z-10 flex min-h-screen">
-            <Sidebar studentName={studentName} lastSyncedLabel={lastSyncedLabel} unread={unread} />
+            <Sidebar studentName={studentName} lastSyncedLabel={lastSyncedLabel} unread={unread} screen={screen} />
 
-            <div className="flex min-w-0 flex-1 flex-col pb-24 lg:pb-0">
+            <div className={mainColumnClass(screen)}>
               <ShellBanners />
-              <Topbar title={title} greeting={greeting} lastSyncedLabel={lastSyncedLabel} />
+              <Topbar screen={screen} title={title} greeting={greeting} lastSyncedLabel={lastSyncedLabel} />
               <Outlet />
+              <BottomNav unread={unread} path={path} />
             </div>
           </div>
-
-          <BottomNav unread={unread} />
         </div>
         <Toaster />
         <NotificationToaster />

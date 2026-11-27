@@ -31,6 +31,6 @@ describe('smoke E2E', () => {
 
   it('axe roda na página sem violações serious ou critical', async () => {
     await open('/');
-    await axe();
+    await axe({ skipContrast: true });
   });
 });

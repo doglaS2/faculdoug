@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 
 /**
- * Área de conteúdo das telas que ainda não têm design do aprovador (Detalhe da cadeira, Notificações e
- * Configurações): mantêm a estrutura anterior dentro do `AppShell` (design.md §13.4).
+ * Área de conteúdo da tela que ainda não tem design do aprovador (Detalhe da cadeira): mantém a estrutura
+ * anterior dentro do `AppShell` (design.md §13.4).
  */
 export function PageMain({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();

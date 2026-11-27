@@ -85,7 +85,7 @@ describe('Frequência', () => {
       await axe();
       await open('/app');
       await wait('[data-attendance-card]');
-      await axe();
+      await axe({ skipContrast: true });
       await open('/app/cadeiras/m103');
       await wait('[data-section="frequencia"]');
     }

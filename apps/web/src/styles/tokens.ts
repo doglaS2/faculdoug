@@ -56,6 +56,46 @@ export const tokens: Record<ThemeName, Record<TokenName, string>> = {
   },
 };
 
+/**
+ * Variáveis de vidro e tintas de inicio.html (design.md §13.4 item 2, emenda F5.6), globais nos dois temas.
+ * Os valores diferentes de cada outro .html ficam em design-screens.css, sob [data-screen].
+ */
+export const GLASS_TOKEN_NAMES = ['glass-bg', 'glass-sidebar', 'glass-btn', 'glass-btn-shadow', 'glass-nav-active', 'glass-nav-active-shadow', 'glass-nav-hover', 'glass-primary-shadow', 'glass-card-shadow', 'hero-tint', 'card-warn-tint', 'card-danger-tint', 'card-ok-tint'] as const;
+export type GlassTokenName = (typeof GLASS_TOKEN_NAMES)[number];
+
+export const glassTokens: Record<ThemeName, Record<GlassTokenName, string>> = {
+  light: {
+    'glass-bg': 'rgba(255, 255, 255, 0.72)',
+    'glass-sidebar': 'rgba(255, 255, 255, 0.68)',
+    'glass-btn': 'linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 245, 252, 0.72) 100%)',
+    'glass-btn-shadow': '0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(15, 16, 28, 0.04)',
+    'glass-nav-active': 'linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(167, 139, 250, 0.10) 100%)',
+    'glass-nav-active-shadow': '0 6px 18px -6px rgba(124, 58, 237, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.92), inset 0 0 0 1px rgba(124, 58, 237, 0.18)',
+    'glass-nav-hover': 'rgba(255, 255, 255, 0.78)',
+    'glass-primary-shadow': '0 8px 22px -6px rgba(124, 58, 237, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.38)',
+    'glass-card-shadow': '0 12px 32px -12px rgba(15, 16, 28, 0.09), inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.55)',
+    'hero-tint': 'linear-gradient(135deg, rgba(237, 233, 254, 0.92) 0%, rgba(255, 255, 255, 0.85) 68%, rgba(224, 231, 255, 0.78) 100%)',
+    'card-warn-tint': 'linear-gradient(160deg, rgba(254, 243, 199, 0.6) 0%, rgba(255, 255, 255, 0.88) 58%)',
+    'card-danger-tint': 'linear-gradient(160deg, rgba(255, 228, 230, 0.62) 0%, rgba(255, 255, 255, 0.88) 58%)',
+    'card-ok-tint': 'linear-gradient(160deg, rgba(209, 250, 229, 0.58) 0%, rgba(255, 255, 255, 0.88) 58%)',
+  },
+  dark: {
+    'glass-bg': 'rgba(18, 18, 32, 0.76)',
+    'glass-sidebar': 'rgba(16, 16, 28, 0.78)',
+    'glass-btn': 'linear-gradient(180deg, rgba(32, 32, 54, 0.85) 0%, rgba(22, 22, 38, 0.78) 100%)',
+    'glass-btn-shadow': '0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12)',
+    'glass-nav-active': 'linear-gradient(135deg, rgba(124, 58, 237, 0.30) 0%, rgba(99, 102, 241, 0.16) 100%)',
+    'glass-nav-active-shadow': '0 8px 20px -6px rgba(124, 58, 237, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18)',
+    'glass-nav-hover': 'rgba(255, 255, 255, 0.06)',
+    'glass-primary-shadow': '0 8px 24px -6px rgba(124, 58, 237, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.25)',
+    'glass-card-shadow': '0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09)',
+    'hero-tint': 'linear-gradient(135deg, rgba(46, 30, 96, 0.82) 0%, rgba(18, 18, 32, 0.86) 70%, rgba(30, 27, 75, 0.78) 100%)',
+    'card-warn-tint': 'linear-gradient(160deg, rgba(180, 83, 9, 0.18) 0%, rgba(18, 18, 32, 0.88) 58%)',
+    'card-danger-tint': 'linear-gradient(160deg, rgba(190, 18, 60, 0.2) 0%, rgba(18, 18, 32, 0.88) 58%)',
+    'card-ok-tint': 'linear-gradient(160deg, rgba(4, 120, 87, 0.18) 0%, rgba(18, 18, 32, 0.88) 58%)',
+  },
+};
+
 /** Cores de cadeira (índice = `color`): ponto, borda esquerda e etiqueta; nunca cor de texto. */
 export const courseColors = ['#6D5BD0', '#D83F87', '#E98074', '#376E6F', '#3B82C4', '#C99A2E', '#8E5BA8', '#4F8A5B'] as const;
 
@@ -75,7 +115,7 @@ export const CONTRAST_PAIRS: readonly (readonly [TokenName, TokenName])[] = [
   ['danger', 'surface'],
 ];
 
-/** Pares exigidos só no tema claro: no escuro, texto que o design pinta com `--primary` usa `--accent-2`. */
+/** Pares exigidos só no tema claro (design.md §13.4 item 2). */
 export const LIGHT_ONLY_CONTRAST_PAIRS: readonly (readonly [TokenName, TokenName])[] = [['primary', 'surface']];
 
 /** Cores de papel dos post-its (design.md §11), na ordem do enum de `Note['color']`. */

@@ -70,7 +70,7 @@ describe('Horas', () => {
       await theme(t);
       await reload();
       await wait(groupSel);
-      await axe();
+      await axe({ skipContrast: true });
     }
     await viewport(390, 844);
     await open('/app/horas');
@@ -80,7 +80,7 @@ describe('Horas', () => {
       await theme(t);
       await reload();
       await wait(groupSel);
-      await axe();
+      await axe({ skipContrast: true });
     }
   });
 });

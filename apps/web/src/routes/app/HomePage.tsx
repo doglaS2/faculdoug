@@ -2,18 +2,13 @@ import type { Deadline } from '@faculdoug/core';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { ArrowRight, Calendar, Clock, ExternalLink, Pin, Sparkles } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { attendanceToneVar, DesignRing } from '@/components/app/DesignRing';
+import { attendanceTintVar, attendanceToneVar, DesignRing } from '@/components/app/DesignRing';
+import { HtmlDialog, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { SubmissionDialog } from '@/components/app/SubmissionDialog';
 import { useCourseNames } from '@/components/app/useNoteActions';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/app/design-card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Skeleton } from '@/components/ui/skeleton';
 import {
   absencesLine,
   ATTENDANCE_STATUS_LABEL,
@@ -27,7 +22,8 @@ import { noteDateLabel } from '@/lib/notes';
 import { useDashboard, useSyncStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
-// Início portado de docs/designs/inicio/InicioScreen.tsx (design.md §13.4). A moldura fica no AppShell.
+// Início copiado de docs/designs/inicio/inicio.html (design.md §13.4, emenda F5.6), com os dados da API.
+// A moldura (sidebar, topbar com a saudação, barra inferior e o canvas de nuvens) fica no AppShell.
 
 /** Relógio que muda a cada minuto, para a contagem regressiva. */
 function useMinuteClock(): Date {
@@ -49,65 +45,56 @@ const submissionTarget = (d: Deadline) => ({
   moodleUrl: d.url,
 });
 
-function HomeSkeleton() {
-  return (
-    <div data-home-loading className="space-y-6">
-      <p className="text-[14px] text-[var(--text-muted)]" role="status">
-        Buscando seus dados no Moodle…
-      </p>
-      <Skeleton className="h-44 rounded-[14px] bg-[var(--surface)]" />
-      <Skeleton className="h-24 rounded-[14px] bg-[var(--surface)]" />
-      <Skeleton className="h-24 rounded-[14px] bg-[var(--surface)]" />
-    </div>
-  );
-}
+const MAIN_CLASS = 'main-grid-12 enter-fade mx-auto grid w-full max-w-[1200px] flex-1 grid-cols-1 gap-6 px-4 py-5 lg:grid-cols-12 lg:px-8';
 
 /** Início (design.md §8.5 e §13.4). */
 export default function HomePage() {
-  const prefersReducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const now = useMinuteClock();
   const { data: sync } = useSyncStatus();
   const { data, isPending, isError, refetch } = useDashboard();
   const courseNames = useCourseNames();
   const [selectedDay, setSelectedDay] = useState<string>('all');
-  const [selectedTask, setSelectedTask] = useState<{ deadline: Deadline; timeInfo: string } | null>(null);
+  const [details, setDetails] = useState<{ deadline: Deadline; desc: string } | null>(null);
   const [delivering, setDelivering] = useState<Deadline | null>(null);
   // Até existir uma execução do Moodle terminada, a tela mostra o carregamento (§8.5).
   const neverSynced = sync !== undefined && !sync.lastRun.moodle?.finishedAt;
 
-  const pageTransition = prefersReducedMotion
-    ? { initial: { opacity: 1, y: 0 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0 } }
-    : {
-        initial: { opacity: 0, y: 8 },
-        animate: { opacity: 1, y: 0 },
-        transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const },
-      };
-
+  // Estados que o .html não desenha (§13.4 item 6), com a superfície dos cards vizinhos.
   if (isError && !data) {
     return (
-      <motion.main {...pageTransition} className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 lg:px-8">
-        <div data-home-error className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-[var(--surface)] p-5 shadow-xs">
-          <p role="alert" className="text-[14px] text-[var(--text)]">
+      <main className={MAIN_CLASS}>
+        <section
+          data-home-error
+          className="glass-surface main-span flex flex-wrap items-center justify-between gap-3 rounded-[14px] p-5 lg:col-span-8"
+        >
+          <p role="alert" className="text-[14px]" style={{ color: 'var(--text)' }}>
             Não consegui carregar o Início. Tente de novo.
           </p>
-          <Button
+          <button
             type="button"
             onClick={() => void refetch()}
-            className="h-10 rounded-[10px] bg-[var(--primary)] px-5 text-[14px] font-medium text-[var(--primary-fg)] hover:opacity-90 focus-visible:ring-[var(--ring)]"
+            className="glass-btn-primary focus-ring inline-flex h-10 items-center justify-center rounded-[10px] px-5 text-[14px] font-medium"
           >
             Tentar de novo
-          </Button>
-        </div>
-      </motion.main>
+          </button>
+        </section>
+      </main>
     );
   }
 
   if (neverSynced || isPending || !data) {
     return (
-      <motion.main {...pageTransition} className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-5 lg:px-8">
-        <HomeSkeleton />
-      </motion.main>
+      <main className={MAIN_CLASS}>
+        <div data-home-loading className="main-span space-y-6 lg:col-span-8">
+          <p className="text-[14px]" style={{ color: 'var(--text-muted)' }} role="status">
+            Buscando seus dados no Moodle…
+          </p>
+          <div className="glass-surface h-44 animate-pulse rounded-[14px]" />
+          <div className="glass-surface h-24 animate-pulse rounded-[14px]" />
+          <div className="glass-surface h-24 animate-pulse rounded-[14px]" />
+        </div>
+      </main>
     );
   }
 
@@ -117,339 +104,346 @@ export default function HomePage() {
   const priorityHref = priority ? safeHttpUrl(priority.url) : null;
 
   return (
-    <motion.main
-      {...pageTransition}
-      className="mx-auto grid w-full max-w-[1200px] flex-1 grid-cols-1 gap-6 px-4 py-5 lg:grid-cols-12 lg:px-8"
-    >
+    <main className={MAIN_CLASS}>
       {/* CENTER COLUMN (8 cols) */}
-      <div className="space-y-6 lg:col-span-8">
+      <div className="main-span space-y-6 lg:col-span-8">
         {priority ? (
-          <Card
+          <section
             data-next-deadline={priority.eventId}
-            className="border-0 rounded-[14px] shadow-xs"
-            style={{ background: 'linear-gradient(135deg, var(--accent) 0%, var(--surface) 72%)' }}
+            className="rounded-[14px] p-6 space-y-5"
+            style={{ background: 'var(--hero-tint)', boxShadow: 'var(--glass-card-shadow)' }}
           >
-            <CardContent className="flex flex-col justify-between gap-5 p-6">
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge
-                    variant="secondary"
-                    className="rounded-[999px] bg-[var(--surface)] px-3 py-1 text-[12px] font-semibold text-[var(--accent-2)]"
-                  >
-                    Vence primeiro
-                  </Badge>
-                  <span className="inline-flex items-center gap-1.5 rounded-[999px] bg-[var(--surface)] px-3 py-1 text-[12px] font-semibold text-[var(--warning)]">
-                    <Clock className="h-3.5 w-3.5" />
-                    <span data-countdown>{countdownText(new Date(priority.dueAt), now)}</span>
-                  </span>
-                </div>
-
-                <h2
-                  data-next-deadline-name
-                  className="text-[24px] font-semibold leading-snug tracking-tight text-[var(--text)]"
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className="rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--accent-2)' }}
                 >
-                  {priority.name}
-                </h2>
-
-                <p className="text-[14px] text-[var(--text-muted)]">{priority.courseName}</p>
+                  Vence primeiro
+                </span>
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--warning)' }}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  <span data-countdown>{countdownText(new Date(priority.dueAt), now)}</span>
+                </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                {canSubmit(priority) ? (
-                  <Button
-                    type="button"
-                    data-submission-open={priority.cmid}
-                    onClick={() => {
-                      setDelivering(priority);
-                      toast.success('Fluxo de entrega aberto para a tarefa.');
-                    }}
-                    className="h-10 rounded-[10px] bg-[var(--primary)] px-5 text-[14px] font-medium text-[var(--primary-fg)] hover:opacity-90 focus-visible:ring-[var(--ring)]"
-                  >
-                    Entregar
-                  </Button>
-                ) : null}
+              <h2
+                data-next-deadline-name
+                className="text-[20px] sm:text-[24px] font-semibold leading-snug tracking-tight"
+                style={{ color: 'var(--text)' }}
+              >
+                {priority.name}
+              </h2>
 
-                <Button
-                  asChild
-                  variant="ghost"
-                  className="h-10 rounded-[10px] bg-[var(--surface)] px-4 text-[14px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] focus-visible:ring-[var(--ring)]"
+              <p className="text-[14px]" style={{ color: 'var(--text-muted)' }}>
+                {priority.courseName}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {canSubmit(priority) ? (
+                <button
+                  type="button"
+                  data-submission-open={priority.cmid}
+                  onClick={() => {
+                    setDelivering(priority);
+                    toast('Fluxo de entrega aberto para a tarefa.');
+                  }}
+                  className="glass-btn-primary focus-ring inline-flex h-10 items-center justify-center rounded-[10px] px-5 text-[14px] font-medium"
                 >
-                  <Link to={`/app/cadeiras/m${priority.courseId}`}>
-                    <span>Ver detalhes</span>
-                    <ArrowRight className="ml-1.5 h-4 w-4" />
-                  </Link>
-                </Button>
-
-                {priorityHref ? (
-                  <Button
-                    asChild
-                    variant="ghost"
-                    className="h-10 rounded-[10px] bg-[var(--surface)] px-4 text-[14px] font-medium text-[var(--text)] hover:bg-[var(--surface-2)] focus-visible:ring-[var(--ring)]"
-                  >
-                    <a href={priorityHref} target="_blank" rel="noopener noreferrer">
-                      <span>Abrir no Moodle</span>
-                      <ExternalLink className="ml-1.5 h-4 w-4" />
-                    </a>
-                  </Button>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
+                  Entregar
+                </button>
+              ) : null}
+              {/* §8.5: "Ver detalhes" leva ao detalhe da cadeira (no .html, abre o pop-up). */}
+              <Link
+                to={`/app/cadeiras/m${priority.courseId}`}
+                className="glass-btn focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] px-4 text-[14px] font-medium"
+                style={{ color: 'var(--text)' }}
+              >
+                <span>Ver detalhes</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              {priorityHref ? (
+                <a
+                  href={priorityHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="glass-btn focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] px-4 text-[14px] font-medium"
+                  style={{ color: 'var(--text)' }}
+                >
+                  <span>Abrir no Moodle</span>
+                  <ExternalLink className="h-4 w-4" />
+                </a>
+              ) : null}
+            </div>
+          </section>
         ) : null}
 
         {data.attendance.length > 0 ? (
-          <section aria-labelledby="freq-title" className="space-y-3" data-attendance>
+          <section className="space-y-3" data-attendance>
             <div>
-              <h2 id="freq-title" className="text-[16px] font-semibold text-[var(--text)]">
+              <h2 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
                 Frequência
               </h2>
-              <p className="text-[12px] text-[var(--text-muted)]">Frequência até agora, pelo diário do GURI.</p>
+              <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                Frequência até agora, pelo diário do GURI.
+              </p>
             </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {data.attendance.map((item, idx) => {
-                const toneVar = attendanceToneVar(item.status);
+            <div className="freq-grid-3 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {data.attendance.map((item) => {
+                const tone = attendanceToneVar(item.status);
                 return (
-                  <motion.div
+                  <article
                     key={item.guriPlanoId}
                     data-attendance-card={item.guriPlanoId}
                     data-attendance-status={item.status}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.24, delay: prefersReducedMotion ? 0 : idx * 0.05 }}
+                    className="rounded-[14px] p-5 flex flex-col justify-between gap-4"
+                    style={{ background: attendanceTintVar(item.status), boxShadow: 'var(--glass-card-shadow)' }}
                   >
-                    <Card className="h-full border-0 rounded-[14px] bg-[var(--surface)] shadow-xs">
-                      <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
-                        <div className="flex items-center justify-between gap-2">
-                          <DesignRing
-                            percentage={item.frequencia ?? 0}
-                            label={item.frequencia === null ? '' : percentLabel(item.frequencia)}
-                            toneVar={toneVar}
-                            ringValue={item.frequencia === null ? 'none' : String(item.frequencia)}
-                          />
-                          <span className="rounded-[999px] bg-[var(--surface-2)] px-2.5 py-1 text-[12px] font-semibold text-[var(--text)]">
-                            {ATTENDANCE_STATUS_LABEL[item.status]}
-                          </span>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="line-clamp-2 text-[14px] font-semibold leading-snug text-[var(--text)]">
-                            {item.courseName}
-                          </p>
-                          <p className="text-[12px] text-[var(--text-muted)]" data-attendance-line>
-                            {item.frequencia === null ? 'Sem aulas lançadas' : absencesLine(item.faltas, item.aulasLancadas)}
-                          </p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
+                    <div className="flex items-center justify-between gap-2">
+                      <DesignRing
+                        percentage={item.frequencia ?? 0}
+                        label={item.frequencia === null ? '' : percentLabel(item.frequencia)}
+                        toneVar={tone}
+                        ringValue={item.frequencia === null ? 'none' : String(item.frequencia)}
+                      />
+                      <span
+                        className="rounded-[999px] px-2.5 py-1 text-[12px] font-semibold"
+                        style={{ backgroundColor: 'var(--surface)', color: tone }}
+                      >
+                        {ATTENDANCE_STATUS_LABEL[item.status]}
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="line-clamp-2 text-[14px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>
+                        {item.courseName}
+                      </p>
+                      <p className="text-[12px]" style={{ color: 'var(--text-muted)' }} data-attendance-line>
+                        {item.frequencia === null ? 'Sem aulas lançadas' : absencesLine(item.faltas, item.aulasLancadas)}
+                      </p>
+                    </div>
+                  </article>
                 );
               })}
             </div>
           </section>
         ) : null}
 
-        <Card className="border-0 rounded-[14px] bg-[var(--surface)] shadow-xs" data-recent>
-          <CardHeader className="pb-3 pt-5 px-5">
-            <CardTitle className="text-[16px] font-semibold text-[var(--text)]">Novidades</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2.5 px-5 pb-5">
+        <section className="glass-surface rounded-[14px] p-5 space-y-3.5" data-recent>
+          <h2 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
+            Novidades
+          </h2>
+          <div className="space-y-2.5">
             {data.recent.length === 0 ? (
-              <p className="text-[14px] text-[var(--text-muted)]">Nenhuma novidade por enquanto.</p>
+              <p className="text-[14px]" style={{ color: 'var(--text-muted)' }}>
+                Nenhuma novidade por enquanto.
+              </p>
             ) : (
               data.recent.map((item) => (
                 <div
                   key={item.id}
                   data-recent-item={item.id}
-                  className="flex items-start gap-3.5 rounded-[14px] bg-[var(--surface-2)] p-3.5"
+                  className="flex items-start gap-3.5 rounded-[14px] p-3.5"
+                  style={{ backgroundColor: 'var(--surface-2)' }}
                 >
                   <span
-                    aria-hidden="true"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent)] text-[var(--accent-2)]"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
                   >
                     <Sparkles className="h-4 w-4" />
                   </span>
                   <div className="min-w-0 space-y-0.5">
-                    <p className="text-[14px] font-medium leading-snug text-[var(--text)]">{item.title}</p>
-                    <p className="text-[12px] text-[var(--text-muted)]">
+                    <p className="text-[14px] font-medium leading-snug" style={{ color: 'var(--text)' }}>
+                      {item.title}
+                    </p>
+                    <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
                       {item.body ? `${item.body} · ` : ''}há {formatDistanceToNowStrict(new Date(item.createdAt), { locale: ptBR })}
                     </p>
                   </div>
                 </div>
               ))
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       </div>
 
       {/* RIGHT RAIL (4 cols): Próximos 14 dias + Anotações fixadas */}
-      <div className="space-y-6 lg:col-span-4">
-        <Card className="border-0 rounded-[14px] bg-[var(--surface)] shadow-xs" data-upcoming>
-          <CardHeader className="pb-3 pt-5 px-5">
-            <CardTitle className="text-[16px] font-semibold text-[var(--text)]">Próximos 14 dias</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4 px-5 pb-5">
-            {upcomingGroups.length === 0 ? (
-              <p className="text-[14px] text-[var(--text-muted)]">Nada vencendo nos próximos 14 dias.</p>
-            ) : (
-              <>
-                <div role="tablist" aria-label="Filtrar por data" className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedDay === 'all'}
-                    onClick={() => setSelectedDay('all')}
-                    className={`rounded-[10px] px-3 py-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-                      selectedDay === 'all'
-                        ? 'bg-[var(--accent)] text-[var(--accent-2)]'
-                        : 'bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    Todos
-                  </button>
-                  {upcomingGroups.map((g) => {
-                    const active = selectedDay === g.label;
+      <div className="main-span space-y-6 lg:col-span-4">
+        <section className="glass-surface rounded-[14px] p-5 space-y-4" data-upcoming>
+          <h2 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
+            Próximos 14 dias
+          </h2>
+          {upcomingGroups.length === 0 ? (
+            <p className="text-[14px]" style={{ color: 'var(--text-muted)' }}>
+              Nada vencendo nos próximos 14 dias.
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-1.5">
+                {[{ key: 'all', label: 'Todos', value: 'all' }, ...upcomingGroups.map((g) => ({ key: g.key, label: g.label, value: g.label }))].map(
+                  (pill) => {
+                    const active = selectedDay === pill.value;
                     return (
                       <button
-                        key={g.key}
+                        key={pill.key}
                         type="button"
-                        role="tab"
-                        data-day-chip={g.key}
-                        aria-selected={active}
-                        onClick={() => setSelectedDay(g.label)}
-                        className={`rounded-[10px] px-3 py-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-                          active
-                            ? 'bg-[var(--accent)] text-[var(--accent-2)]'
-                            : 'bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text)]'
-                        }`}
+                        data-day-chip={pill.key === 'all' ? undefined : pill.key}
+                        aria-pressed={active}
+                        onClick={() => setSelectedDay(pill.value)}
+                        className="glass-btn focus-ring rounded-[10px] px-3 py-1.5 text-[12px] font-semibold"
+                        style={{
+                          backgroundColor: active ? 'var(--accent)' : 'var(--surface-2)',
+                          color: active ? 'var(--accent-2)' : 'var(--text-muted)',
+                        }}
                       >
-                        {g.label}
+                        {pill.label}
                       </button>
                     );
-                  })}
-                </div>
-
-                <div className="space-y-2.5">
-                  {visibleGroups.map((group) =>
-                    group.items.map((item) => (
-                      <button
-                        key={item.eventId}
-                        type="button"
-                        data-upcoming-item={item.eventId}
-                        onClick={() =>
-                          setSelectedTask({ deadline: item, timeInfo: `${group.label} às ${timeLabel(new Date(item.dueAt))}` })
-                        }
-                        className="flex w-full items-start gap-3 rounded-[14px] bg-[var(--surface-2)] p-3.5 text-left transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                  },
+                )}
+              </div>
+              <div className="space-y-2.5">
+                {visibleGroups.map((group) =>
+                  group.items.map((item) => (
+                    <button
+                      key={item.eventId}
+                      type="button"
+                      data-upcoming-item={item.eventId}
+                      onClick={() =>
+                        setDetails({ deadline: item, desc: `${item.courseName} · ${group.label} às ${timeLabel(new Date(item.dueAt))}` })
+                      }
+                      className="focus-ring flex w-full items-start gap-3 rounded-[14px] p-3.5 text-left transition-opacity hover:opacity-90"
+                      style={{ backgroundColor: 'var(--surface-2)' }}
+                    >
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+                        style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent)] text-[var(--accent-2)]"
-                        >
-                          <Calendar className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <p className="line-clamp-2 text-[14px] font-medium leading-snug text-[var(--text)]">{item.name}</p>
-                          <p className="truncate text-[12px] text-[var(--text-muted)]">{item.courseName}</p>
-                          <p className="text-[12px] font-semibold text-[var(--accent-2)]">
-                            {group.label} · {timeLabel(new Date(item.dueAt))}
-                          </p>
-                        </div>
-                      </button>
-                    )),
-                  )}
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+                        <Calendar className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-0.5">
+                        <p className="line-clamp-2 text-[14px] font-medium leading-snug" style={{ color: 'var(--text)' }}>
+                          {item.name}
+                        </p>
+                        <p className="truncate text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                          {item.courseName}
+                        </p>
+                        <p className="text-[12px] font-semibold" style={{ color: 'var(--accent-2)' }}>
+                          {group.label} · {timeLabel(new Date(item.dueAt))}
+                        </p>
+                      </div>
+                    </button>
+                  )),
+                )}
+              </div>
+            </>
+          )}
+        </section>
 
         {data.pinnedNotes.length > 0 ? (
-          <Card className="border-0 rounded-[14px] bg-[var(--surface)] shadow-xs" data-pinned-notes>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3 pt-5 px-5">
-              <CardTitle className="text-[16px] font-semibold text-[var(--text)]">Anotações fixadas</CardTitle>
+          <section className="glass-surface rounded-[14px] p-5 space-y-3" data-pinned-notes>
+            <div className="flex items-center justify-between">
+              <h2 className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
+                Anotações fixadas
+              </h2>
               <button
                 type="button"
                 onClick={() => void navigate('/app/anotacoes')}
-                className="rounded-[10px] px-2 py-1 text-[12px] font-medium text-[var(--accent-2)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                className="focus-ring rounded-[10px] px-2 py-1 text-[12px] font-medium hover:underline"
+                style={{ color: 'var(--accent-2)' }}
               >
                 Abrir o mural
               </button>
-            </CardHeader>
-            <CardContent className="space-y-2.5 px-5 pb-5">
-              {data.pinnedNotes.slice(0, 3).map((note) => {
-                const courseLabel = note.courseId !== null ? courseNames.get(note.courseId) : undefined;
-                return (
-                  <button
-                    key={note.id}
-                    type="button"
-                    data-pinned-note={note.id}
-                    onClick={() => void navigate('/app/anotacoes')}
-                    className="block w-full rounded-[14px] bg-[var(--accent)] p-4 text-left transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                  >
-                    <div className="mb-2 flex flex-wrap items-center gap-1.5">
-                      <Pin className="h-3.5 w-3.5 shrink-0 text-[var(--accent-2)]" />
-                      {courseLabel ? (
-                        <span className="max-w-[140px] truncate rounded-[999px] bg-[var(--surface)] px-2.5 py-0.5 text-[12px] font-medium text-[var(--text)]">
-                          {courseLabel}
-                        </span>
-                      ) : null}
-                      {note.dueDate ? (
-                        <span className="rounded-[999px] bg-[var(--surface)] px-2.5 py-0.5 text-[12px] font-medium tabular-nums text-[var(--text-muted)]">
-                          {noteDateLabel(note.dueDate)}
-                        </span>
-                      ) : null}
-                    </div>
-                    <p className="text-[14px] leading-relaxed text-[var(--text)]">{note.text}</p>
-                  </button>
-                );
-              })}
-            </CardContent>
-          </Card>
+            </div>
+            {data.pinnedNotes.slice(0, 3).map((note) => {
+              const courseLabel = note.courseId !== null ? courseNames.get(note.courseId) : undefined;
+              return (
+                <button
+                  key={note.id}
+                  type="button"
+                  data-pinned-note={note.id}
+                  onClick={() => void navigate('/app/anotacoes')}
+                  className="focus-ring block w-full rounded-[14px] p-4 text-left transition-opacity hover:opacity-95"
+                  style={{ backgroundColor: 'var(--accent)' }}
+                >
+                  <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                    <Pin className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-2)' }} />
+                    {courseLabel ? (
+                      <span
+                        className="max-w-[140px] truncate rounded-[999px] px-2.5 py-0.5 text-[12px] font-medium"
+                        style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                      >
+                        {courseLabel}
+                      </span>
+                    ) : null}
+                    {note.dueDate ? (
+                      <span
+                        className="rounded-[999px] px-2.5 py-0.5 text-[12px] font-medium tabular-nums"
+                        style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+                      >
+                        {noteDateLabel(note.dueDate)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="text-[14px] leading-relaxed" style={{ color: 'var(--text)' }}>
+                    {note.text}
+                  </p>
+                </button>
+              );
+            })}
+          </section>
         ) : null}
       </div>
 
-      {/* Task Details Dialog */}
-      <Dialog
-        open={Boolean(selectedTask)}
+      <HtmlDialog
+        open={Boolean(details)}
         onOpenChange={(open) => {
-          if (!open) setSelectedTask(null);
+          if (!open) setDetails(null);
         }}
+        backdropClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
+        panelClassName="w-full max-w-md rounded-[14px] p-6 space-y-4 shadow-2xl"
+        panelStyle={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+        contentProps={{ 'data-details-dialog': '' }}
       >
-        <DialogContent className="rounded-[14px] border-0 bg-[var(--surface)] text-[var(--text)] shadow-xl">
-          <DialogHeader>
-            <DialogTitle className="text-[18px] font-semibold text-[var(--text)]">{selectedTask?.deadline.name}</DialogTitle>
-            <DialogDescription className="text-[14px] text-[var(--text-muted)]">
-              {selectedTask?.deadline.courseName} · {selectedTask?.timeInfo}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:justify-end">
-            <Button
+        <div className="space-y-1.5">
+          <HtmlDialogTitle className="text-[18px] font-semibold">{details?.deadline.name}</HtmlDialogTitle>
+          <HtmlDialogDescription className="text-[14px]" style={{ color: 'var(--text-muted)' }}>
+            {details?.desc}
+          </HtmlDialogDescription>
+        </div>
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setDetails(null)}
+            className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium"
+            style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+          >
+            Fechar
+          </button>
+          {details && canSubmit(details.deadline) ? (
+            <button
               type="button"
-              variant="ghost"
-              onClick={() => setSelectedTask(null)}
-              className="rounded-[10px] bg-[var(--surface-2)] text-[var(--text)]"
+              data-dialog-deliver
+              onClick={() => {
+                setDelivering(details.deadline);
+                setDetails(null);
+                toast('Fluxo de entrega aberto.');
+              }}
+              className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium"
+              style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
             >
-              Fechar
-            </Button>
-            {selectedTask && canSubmit(selectedTask.deadline) ? (
-              <Button
-                type="button"
-                onClick={() => {
-                  setDelivering(selectedTask.deadline);
-                  setSelectedTask(null);
-                  toast.success('Entrega aberta.');
-                }}
-                className="rounded-[10px] bg-[var(--primary)] text-[var(--primary-fg)]"
-              >
-                Entregar
-              </Button>
-            ) : null}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              Entregar
+            </button>
+          ) : null}
+        </div>
+      </HtmlDialog>
 
       {delivering && delivering.cmid !== null ? (
         <SubmissionDialog target={submissionTarget(delivering)} onClose={() => setDelivering(null)} />
       ) : null}
-    </motion.main>
+    </main>
   );
 }

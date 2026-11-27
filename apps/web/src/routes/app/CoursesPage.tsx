@@ -1,17 +1,13 @@
 import type { CourseCard } from '@faculdoug/core';
 import { ArrowUpRight, Layers, Search, Sparkles } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
-import { attendanceToneVar, DesignRing } from '@/components/app/DesignRing';
-import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/app/design-card';
-import { Input } from '@/components/ui/input';
-import { Skeleton } from '@/components/ui/skeleton';
+import { attendanceTintVar, attendanceToneVar, DesignRing } from '@/components/app/DesignRing';
 import { absencesLine, percentLabel } from '@/lib/format';
 import { useCourses } from '@/lib/queries';
 
-// Cadeiras portado de docs/designs/cadeiras/CadeirasScreen.tsx (design.md §13.4). A moldura fica no AppShell.
+// Cadeiras copiado de docs/designs/cadeiras/cadeiras.html (design.md §13.4, emenda F5.6), com os dados da API.
+// A moldura fica no AppShell. O clique no card abre o detalhe da cadeira (§8.5), no lugar do pop-up do .html.
 
 export const pendingLabel = (n: number): string =>
   n === 0 ? 'Nenhuma pendência' : n === 1 ? '1 pendência' : `${n} pendências`;
@@ -28,273 +24,269 @@ function groupByTerm(cards: CourseCard[]) {
   return groups;
 }
 
-function Loading() {
+/** `.reveal-card` do .html: entra com atraso de 45 ms por card (até 320 ms) quando ganha a classe `shown`. */
+function useReveal(deps: unknown[]) {
+  const [shown, setShown] = useState(false);
+  useLayoutEffect(() => {
+    setShown(false);
+    const id = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return (idx: number) => ({
+    className: `reveal-card${shown ? ' shown' : ''}`,
+    style: { animationDelay: `${Math.min(idx * 45, 320)}ms` } as CSSProperties,
+  });
+}
+
+/** Selo `sem-moodle` (§13.4 item 6), no estilo da pílula de pendências. */
+function SemMoodleBadge() {
   return (
-    <div className="grid grid-cols-1 gap-5 md:grid-cols-3" aria-busy="true">
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-44 rounded-[14px] bg-[var(--surface)]" />
-      ))}
-    </div>
+    <span
+      data-sem-moodle
+      className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+      style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+    >
+      Sem Moodle
+    </span>
   );
 }
 
-function SemMoodleBadge() {
-  return (
-    <Badge
-      variant="secondary"
-      className="rounded-[999px] bg-[var(--surface-2)] px-3 py-1 text-[12px] font-semibold text-[var(--text-muted)]"
-    >
-      Sem Moodle
-    </Badge>
-  );
-}
+const TABS = [
+  { id: 'atual', label: 'Semestre atual' },
+  { id: 'anteriores', label: 'Anteriores' },
+] as const;
 
 /** Cadeiras: abas Semestre atual e Anteriores (design.md §8.5 e §13.4). */
 export default function CoursesPage() {
-  const prefersReducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const { data: currentCourses } = useCourses('current');
   const { data: pastCourses } = useCourses('past');
-  const [activeTab, setActiveTab] = useState<'atual' | 'anteriores'>('atual');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [tab, setTab] = useState<'atual' | 'anteriores'>('atual');
+  const [search, setSearch] = useState('');
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [slider, setSlider] = useState<{ width: number; left: number }>({ width: 0, left: 0 });
 
-  const normalizedQuery = searchTerm.trim().toLowerCase();
+  useLayoutEffect(() => {
+    const update = () => {
+      const el = tabRefs.current[tab];
+      if (el) setSlider({ width: el.offsetWidth, left: el.offsetLeft });
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [tab]);
+
+  const q = search.trim().toLowerCase();
   const pastSemesters = useMemo(() => groupByTerm(pastCourses ?? []), [pastCourses]);
-  const filteredPastSemesters = useMemo(() => {
-    if (!normalizedQuery) return pastSemesters;
-    return pastSemesters
-      .map((group) => ({ ...group, courses: group.courses.filter((c) => c.name.toLowerCase().includes(normalizedQuery)) }))
-      .filter((g) => g.courses.length > 0);
-  }, [pastSemesters, normalizedQuery]);
-
+  const filteredPast = useMemo(
+    () =>
+      pastSemesters
+        .map((g) => ({ ...g, courses: q ? g.courses.filter((c) => c.name.toLowerCase().includes(q)) : g.courses }))
+        .filter((g) => g.courses.length > 0),
+    [pastSemesters, q],
+  );
+  const reveal = useReveal([tab, q, currentCourses, pastCourses]);
   const openCourse = (id: string) => void navigate(`/app/cadeiras/${id}`);
 
   return (
-    <motion.main
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: prefersReducedMotion ? 0 : 0.28 }}
-      className="mx-auto w-full max-w-[1200px] flex-1 space-y-6 px-4 py-5 lg:px-8"
-    >
-      {/* Controls Row: Glass Segmented Tabs + Search (when viewing Anteriores) */}
+    <main className="mx-auto w-full max-w-[1200px] flex-1 space-y-6 px-4 py-5 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="tablist"
-          aria-label="Período das cadeiras"
-          className="inline-flex items-center gap-1 rounded-[999px] bg-[var(--surface)] p-1.5 shadow-xs"
-        >
-          {(
-            [
-              { id: 'atual', label: 'Semestre atual' },
-              { id: 'anteriores', label: 'Anteriores' },
-            ] as const
-          ).map((tab) => {
-            const selected = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                data-tab={tab.id}
-                aria-selected={selected}
-                onClick={() => setActiveTab(tab.id)}
-                className={`relative rounded-[999px] px-4 py-2 text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
-                  selected ? 'text-[var(--primary-fg)]' : 'text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                {selected && (
-                  <motion.span
-                    layoutId="cadeiras-tab-pill"
-                    transition={prefersReducedMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 32 }}
-                    className="absolute inset-0 rounded-[999px] bg-[var(--primary)] shadow-xs"
-                  />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            );
-          })}
+        <div role="tablist" aria-label="Período das cadeiras" className="glass-surface relative inline-flex items-center gap-1 rounded-[999px] p-1.5">
+          <span
+            className="tab-slider-pill"
+            aria-hidden="true"
+            style={{ width: `${slider.width}px`, transform: `translate3d(${slider.left}px, 0, 0)` }}
+          />
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
+              type="button"
+              role="tab"
+              data-tab={t.id}
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className="focus-ring relative z-10 rounded-[999px] px-4 py-2 text-[14px] font-semibold transition-colors"
+              style={{ color: tab === t.id ? 'var(--primary-fg)' : 'var(--text-muted)' }}
+            >
+              {t.label}
+            </button>
+          ))}
         </div>
 
-        {activeTab === 'anteriores' && (
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
-            <Input
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar cadeira..."
-              aria-label="Buscar cadeira anterior"
-              className="h-10 rounded-[10px] border-0 bg-[var(--surface)] pl-9 text-[14px] text-[var(--text)] shadow-xs placeholder:text-[var(--text-muted)] focus-visible:ring-[var(--ring)]"
-            />
-          </div>
-        )}
+        <div className={`${tab === 'anteriores' ? '' : 'hidden '}relative w-full sm:w-64`}>
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+            style={{ color: 'var(--text-muted)' }}
+          />
+          <input
+            id="course-search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar cadeira..."
+            aria-label="Buscar cadeira anterior"
+            className="glass-surface focus-ring h-10 w-full rounded-[10px] pl-9 pr-3 text-[14px]"
+            style={{ color: 'var(--text)' }}
+          />
+        </div>
       </div>
 
-      {/* TAB CONTENT */}
-      <AnimatePresence mode="wait">
-        {activeTab === 'atual' ? (
-          <motion.section
-            key="atual"
-            data-tab-panel="atual"
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.24 }}
-            aria-label="Semestre atual"
-            className="grid grid-cols-1 gap-5 md:grid-cols-3"
-          >
+      <div id="courses-stage">
+        {tab === 'atual' ? (
+          <div data-tab-panel="atual" aria-label="Semestre atual" className="cards-grid-3 grid grid-cols-1 gap-5 md:grid-cols-3">
             {!currentCourses ? (
-              <div className="md:col-span-3">
-                <Loading />
-              </div>
+              [0, 1, 2].map((i) => <div key={i} aria-busy="true" className="glass-surface h-44 animate-pulse rounded-[14px]" />)
             ) : currentCourses.length === 0 ? (
-              <p className="text-[14px] text-[var(--text-muted)] md:col-span-3">Nenhuma cadeira neste semestre.</p>
+              <p className="py-10 text-center text-[14px] md:col-span-3" style={{ color: 'var(--text-muted)' }}>
+                Nenhuma cadeira neste semestre.
+              </p>
             ) : (
               currentCourses.map((course, idx) => {
                 const a = course.attendance;
-                const toneVar = a ? attendanceToneVar(a.status) : 'var(--text-muted)';
+                const tone = a ? attendanceToneVar(a.status) : 'var(--accent-2)';
+                const r = reveal(idx);
                 return (
-                  <motion.div
+                  <button
                     key={course.id}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: prefersReducedMotion ? 0 : 0.24, delay: prefersReducedMotion ? 0 : idx * 0.05 }}
+                    type="button"
+                    data-course-card={course.id}
+                    onClick={() => openCourse(course.id)}
+                    className={`course-card ${r.className} focus-ring flex h-full flex-col justify-between gap-5 rounded-[14px] p-6 text-left${a ? '' : ' glass-surface'}`}
+                    style={{
+                      ...r.style,
+                      ...(a ? { background: attendanceTintVar(a.status), boxShadow: 'var(--glass-card-shadow)' } : {}),
+                    }}
                   >
-                    <Card
-                      data-course-card={course.id}
-                      onClick={() => openCourse(course.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openCourse(course.id);
-                        }
-                      }}
-                      className="group h-full cursor-pointer border-0 rounded-[14px] bg-[var(--surface)] shadow-xs transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
-                    >
-                      <CardContent className="flex h-full flex-col justify-between gap-5 p-6">
-                        <div className="space-y-4">
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              aria-hidden="true"
-                              className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[var(--accent)] text-[var(--accent-2)] transition-transform group-hover:scale-105"
-                            >
-                              <Layers className="h-5 w-5" />
-                            </span>
+                    <div className="space-y-4 w-full">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="course-icon-box flex h-11 w-11 items-center justify-center rounded-[12px]"
+                          style={{ backgroundColor: 'var(--surface)', color: 'var(--accent-2)', boxShadow: 'var(--glass-btn-shadow)' }}
+                        >
+                          <Layers className="h-5 w-5" />
+                        </span>
+                        <span className="flex flex-wrap items-center justify-end gap-1.5">
+                          {course.badges.includes('sem-moodle') ? <SemMoodleBadge /> : null}
+                          <span
+                            data-pending
+                            className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+                            style={{ backgroundColor: 'var(--surface)', color: course.pendingCount > 0 ? tone : 'var(--text-muted)' }}
+                          >
+                            {course.pendingCount > 0 ? (
+                              <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: tone }} />
+                            ) : null}
+                            {pendingLabel(course.pendingCount)}
+                          </span>
+                        </span>
+                      </div>
+                      <h2 data-course-name className="text-[18px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>
+                        {course.name}
+                      </h2>
+                    </div>
 
-                            <span className="flex flex-wrap items-center justify-end gap-1.5">
-                              {course.badges.includes('sem-moodle') ? <SemMoodleBadge /> : null}
-                              <Badge
-                                variant="secondary"
-                                data-pending
-                                className="rounded-[999px] bg-[var(--surface-2)] px-3 py-1 text-[12px] font-semibold"
-                                style={{ color: course.pendingCount > 0 ? 'var(--text)' : 'var(--text-muted)' }}
-                              >
-                                {pendingLabel(course.pendingCount)}
-                              </Badge>
-                            </span>
-                          </div>
-
-                          <h2 data-course-name className="text-[18px] font-semibold leading-snug text-[var(--text)]">
-                            {course.name}
-                          </h2>
+                    {a ? (
+                      <div className="flex w-full items-center gap-3.5 rounded-[14px] p-3.5" style={{ backgroundColor: 'var(--surface)' }}>
+                        <DesignRing
+                          size="course"
+                          percentage={a.frequencia ?? 0}
+                          label={a.frequencia === null ? '' : percentLabel(a.frequencia)}
+                          toneVar={tone}
+                          ringValue={a.frequencia === null ? 'none' : String(a.frequencia)}
+                        />
+                        <div className="min-w-0 flex-1 space-y-0.5" data-attendance-mini={a.status}>
+                          {a.frequencia === null ? (
+                            <p className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>
+                              Sem aulas lançadas
+                            </p>
+                          ) : (
+                            <>
+                              <p className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>
+                                Frequência {percentLabel(a.frequencia)}
+                              </p>
+                              <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                                {absencesLine(a.faltas, a.aulasLancadas)}
+                              </p>
+                            </>
+                          )}
                         </div>
-
-                        {a ? (
-                          <div className="flex items-center justify-between gap-4 rounded-[14px] bg-[var(--surface-2)] p-3.5">
-                            <DesignRing
-                              percentage={a.frequencia ?? 0}
-                              label={a.frequencia === null ? '' : percentLabel(a.frequencia)}
-                              toneVar={toneVar}
-                              ringValue={a.frequencia === null ? 'none' : String(a.frequencia)}
-                            />
-                            <div className="min-w-0 flex-1 space-y-0.5" data-attendance-mini={a.status}>
-                              {a.frequencia === null ? (
-                                <p className="text-[12px] font-semibold text-[var(--text)]">Sem aulas lançadas</p>
-                              ) : (
-                                <>
-                                  <p className="text-[12px] font-semibold text-[var(--text)]">
-                                    Frequência {percentLabel(a.frequencia)}
-                                  </p>
-                                  <p className="text-[12px] text-[var(--text-muted)]">{absencesLine(a.faltas, a.aulasLancadas)}</p>
-                                </>
-                              )}
-                            </div>
-                            <ArrowUpRight className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                          </div>
-                        ) : null}
-                      </CardContent>
-                    </Card>
-                  </motion.div>
+                        <ArrowUpRight className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                      </div>
+                    ) : null}
+                  </button>
                 );
               })
             )}
-          </motion.section>
+          </div>
         ) : (
-          <motion.section
-            key="anteriores"
-            data-tab-panel="anteriores"
-            initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.24 }}
-            aria-label="Cadeiras anteriores"
-            className="space-y-8"
-          >
+          <div data-tab-panel="anteriores" aria-label="Cadeiras anteriores" className="space-y-8">
             {!pastCourses ? (
-              <Loading />
+              <div aria-busy="true" className="glass-surface h-44 animate-pulse rounded-[14px]" />
             ) : pastCourses.length === 0 ? (
-              <p className="text-[14px] text-[var(--text-muted)]">Nenhuma cadeira de semestres anteriores.</p>
+              <p className="py-10 text-center text-[14px]" style={{ color: 'var(--text-muted)' }}>
+                Nenhuma cadeira de semestres anteriores.
+              </p>
+            ) : filteredPast.length === 0 ? (
+              <p data-search-empty className="py-10 text-center text-[14px]" style={{ color: 'var(--text-muted)' }}>
+                Nenhuma cadeira encontrada para "{search}".
+              </p>
             ) : (
-              filteredPastSemesters.map((semester) => (
-                <div key={semester.semesterLabel} className="space-y-3.5" data-term-group={semester.semesterLabel}>
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      className="flex h-7 w-7 items-center justify-center rounded-[999px] bg-[var(--accent)] text-[var(--accent-2)]"
-                    >
-                      <Sparkles className="h-3.5 w-3.5" />
-                    </span>
-                    <h2 className="text-[18px] font-semibold text-[var(--text)]">{semester.semesterLabel}</h2>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {semester.courses.map((course, idx) => (
-                      <motion.button
-                        key={course.id}
-                        type="button"
-                        data-course-card={course.id}
-                        initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: prefersReducedMotion ? 0 : 0.22, delay: prefersReducedMotion ? 0 : idx * 0.04 }}
-                        onClick={() => openCourse(course.id)}
-                        className="group flex items-start gap-3.5 rounded-[14px] bg-[var(--surface)] p-4 text-left shadow-xs transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+              (() => {
+                let idx = 0;
+                return filteredPast.map((sem) => (
+                  <section key={sem.semesterLabel} className="space-y-3.5" data-term-group={sem.semesterLabel}>
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="flex h-7 w-7 items-center justify-center rounded-[999px]"
+                        style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
                       >
-                        <span
-                          aria-hidden="true"
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--surface-2)] text-[var(--accent-2)] transition-transform group-hover:scale-105"
-                        >
-                          <Layers className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <p data-course-name className="text-[14px] font-semibold leading-snug text-[var(--text)]">
-                            {course.name}
-                          </p>
-                          <p data-pending className="text-[12px] text-[var(--text-muted)]">
-                            {pendingLabel(course.pendingCount)}
-                          </p>
-                          {course.badges.includes('sem-moodle') ? <SemMoodleBadge /> : null}
-                        </div>
-                      </motion.button>
-                    ))}
-                  </div>
-                </div>
-              ))
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </span>
+                      <h2 className="text-[18px] font-semibold" style={{ color: 'var(--text)' }}>
+                        {sem.semesterLabel}
+                      </h2>
+                    </div>
+                    <div className="cards-grid-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {sem.courses.map((course) => {
+                        const r = reveal(idx++);
+                        return (
+                          <button
+                            key={course.id}
+                            type="button"
+                            data-course-card={course.id}
+                            onClick={() => openCourse(course.id)}
+                            className={`course-card ${r.className} glass-surface focus-ring flex items-start gap-3.5 rounded-[14px] p-4 text-left`}
+                            style={r.style}
+                          >
+                            <span
+                              className="course-icon-box flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
+                              style={{ backgroundColor: 'var(--surface-2)', color: 'var(--accent-2)' }}
+                            >
+                              <Layers className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p data-course-name className="text-[14px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>
+                                {course.name}
+                              </p>
+                              <p data-pending className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                                {pendingLabel(course.pendingCount)}
+                              </p>
+                              {course.badges.includes('sem-moodle') ? <SemMoodleBadge /> : null}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ));
+              })()
             )}
-          </motion.section>
+          </div>
         )}
-      </AnimatePresence>
-    </motion.main>
+      </div>
+    </main>
   );
 }

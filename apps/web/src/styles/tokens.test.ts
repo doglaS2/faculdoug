@@ -2,7 +2,18 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CONTRAST_PAIRS, LIGHT_ONLY_CONTRAST_PAIRS, NOTE_COLORS, paperColors, paperText, TOKEN_NAMES, tokens, type ThemeName } from './tokens';
+import {
+  CONTRAST_PAIRS,
+  GLASS_TOKEN_NAMES,
+  glassTokens,
+  LIGHT_ONLY_CONTRAST_PAIRS,
+  NOTE_COLORS,
+  paperColors,
+  paperText,
+  TOKEN_NAMES,
+  tokens,
+  type ThemeName,
+} from './tokens';
 
 function rgb(hex: string): [number, number, number] {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -90,14 +101,68 @@ describe('tokens de §13.4 item 2', () => {
       ['.dark', 'dark'],
     ] as const) {
       const vars = block(selector);
-      expect(Object.keys(vars).sort()).toEqual([...TOKEN_NAMES].sort());
+      expect(Object.keys(vars).sort()).toEqual([...TOKEN_NAMES, ...GLASS_TOKEN_NAMES].sort());
       for (const name of TOKEN_NAMES) expect(vars[name]?.toUpperCase()).toBe(tokens[theme][name].toUpperCase());
+      for (const name of GLASS_TOKEN_NAMES) expect(vars[name]).toBe(glassTokens[theme][name]);
     }
   });
 });
 
-describe('vidro próprio (design.md §13.4 item 4)', () => {
-  const root = fileURLToPath(new URL('../../../../', import.meta.url));
+const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+const SCREENS = ['inicio', 'cadeiras', 'calendario', 'horas', 'anotacoes', 'notificacoes', 'configuracoes'] as const;
+const squash = (v: string) => v.replace(/\s+/g, ' ').trim();
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Variáveis do primeiro bloco `seletor { … }` com esse seletor exato, no início de uma linha. */
+function varBlock(css: string, selector: string): Record<string, string> {
+  const m = css.match(new RegExp(`(?:^|\\n)\\s*${escapeRe(selector)} \\{([^}]*)\\}`));
+  if (!m) return {};
+  return Object.fromEntries([...m[1]!.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((x) => [x[1]!, squash(x[2]!)]));
+}
+
+function htmlStyle(screen: string): string {
+  const html = readFileSync(join(repoRoot, 'docs/designs', screen, `${screen}.html`), 'utf8').replace(/\r\n/g, '\n');
+  return html.match(/<style>([\s\S]*?)<\/style>/)![1]!.replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+const isGlassVar = (name: string) => name.startsWith('glass-') || name.endsWith('-tint');
+
+describe('vidro e tintas dos .html (design.md §13.4 item 2, F5.6)', () => {
+  const screensCss = readFileSync(new URL('./design-screens.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const inicio = htmlStyle('inicio');
+
+  it('as variáveis --glass-* e --*-tint globais são as de inicio.html, nos dois temas', () => {
+    const pick = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).filter(([k]) => isGlassVar(k)));
+    const light = pick(varBlock(inicio, ':root'));
+    const dark = pick(varBlock(inicio, 'html.dark'));
+    expect(Object.keys(light).sort()).toEqual([...GLASS_TOKEN_NAMES].sort());
+    expect(glassTokens.light).toEqual(light);
+    expect(glassTokens.dark).toEqual(dark);
+  });
+
+  for (const screen of SCREENS.slice(1)) {
+    it(`${screen}: o valor efetivo (global mais override [data-screen]) é o de ${screen}.html, nos dois temas`, () => {
+      const style = htmlStyle(screen);
+      const htmlLight = varBlock(style, ':root');
+      const htmlDark = { ...htmlLight, ...varBlock(style, 'html.dark') };
+      const overLight = varBlock(screensCss, `[data-screen="${screen}"]`);
+      const overDark = varBlock(screensCss, `.dark [data-screen="${screen}"]`);
+      const names = Object.keys(htmlDark).filter(isGlassVar);
+      expect(names.length).toBeGreaterThan(0);
+      const globalLight: Record<string, string> = glassTokens.light;
+      const globalDark: Record<string, string> = glassTokens.dark;
+      for (const name of names) {
+        // cascata: o override escuro vence o claro, que vence o global do tema
+        const effLight = overLight[name] ?? globalLight[name];
+        const effDark = overDark[name] ?? overLight[name] ?? globalDark[name];
+        expect({ name, light: effLight }).toEqual({ name, light: htmlLight[name] });
+        expect({ name, dark: effDark }).toEqual({ name, dark: htmlDark[name] });
+      }
+    });
+  }
+});
+
+describe('licença do React Bits (design.md §4)', () => {
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
@@ -105,21 +170,25 @@ describe('vidro próprio (design.md §13.4 item 4)', () => {
     });
   // Montado em partes para este arquivo não casar com a própria busca.
   const displacement = ['fe', 'Displacement', 'Map'].join('');
-  const gs = ['Glass', 'Surface'].join('');
-  const glassSurfaceImport = new RegExp(
-    `import\\s*\\{[^}]*\\b${gs}\\b[^}]*\\}|import\\s+${gs}\\b|from\\s*['"][^'"]*${gs}[^'"]*['"]`,
-  );
+  const NOTICE =
+    'Derivado de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz, MIT + Commons Clause; ver LICENSE-react-bits.md';
+  const hasNotice = (text: string) => text.replace(/^﻿/, '').split(/\r?\n/)[0]!.includes(NOTICE);
 
-  it(`nenhum arquivo de apps/web/src nem de docs/designs contém ${displacement}`, () => {
-    const files = [...walk(join(root, 'apps/web/src')), ...walk(join(root, 'docs/designs'))];
+  it(`todo arquivo de apps/web/src com ${displacement} começa com o aviso de licença`, () => {
+    const files = walk(join(repoRoot, 'apps/web/src')).filter((f) => readFileSync(f, 'utf8').includes(displacement));
     expect(files.length).toBeGreaterThan(0);
-    expect(files.filter((f) => readFileSync(f, 'utf8').includes(displacement))).toEqual([]);
+    expect(files.filter((f) => !hasNotice(readFileSync(f, 'utf8')))).toEqual([]);
   });
 
-  it('nenhum arquivo de apps/web/src importa GlassSurface', () => {
-    // o detector reconhece o import que os designs fazem
-    expect(glassSurfaceImport.test(readFileSync(join(root, 'docs/designs/inicio/InicioScreen.tsx'), 'utf8'))).toBe(true);
-    const files = walk(join(root, 'apps/web/src')).filter((f) => /\.(ts|tsx)$/.test(f));
-    expect(files.filter((f) => glassSurfaceImport.test(readFileSync(f, 'utf8')))).toEqual([]);
+  it('o detector recusa arquivo sem o aviso na primeira linha', () => {
+    expect(hasNotice(`// outro comentário\n// ${NOTICE}\n<${displacement} />`)).toBe(false);
+    expect(hasNotice(`// ${NOTICE}\n<${displacement} />`)).toBe(true);
+  });
+
+  it('LICENSE-react-bits.md existe em apps/web/src/components/app e é igual ao de docs/designs', () => {
+    const read = (p: string) => readFileSync(join(repoRoot, p), 'utf8').replace(/\r\n/g, '\n');
+    const app = read('apps/web/src/components/app/LICENSE-react-bits.md');
+    expect(app).toBe(read('docs/designs/LICENSE-react-bits.md'));
+    expect(app).toContain('Commons Clause');
   });
 });

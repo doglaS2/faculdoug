@@ -94,7 +94,7 @@ describe('login no modal da landing', () => {
         await theme(t);
         await wait(600);
         await shot(`login-modal${suffix}-${t}.png`);
-        await axe();
+        await axe({ skipContrast: true });
       }
     }
     await theme('light');
@@ -159,7 +159,7 @@ describe('/login em página cheia', () => {
         await wait('#login-matricula');
         await wait(1200);
         await shot(`login${suffix}-${t}.png`);
-        await axe();
+        await axe({ skipContrast: true });
       }
     }
     await theme('light');

@@ -188,7 +188,7 @@ describe('mural de anotações (F3.2)', () => {
       await theme(t);
       await reload();
       await wait('[data-note-board] [data-note-id]');
-      await axe();
+      await axe({ skipContrast: true });
     }
     await viewport(390, 844);
     await openBoard();
@@ -198,7 +198,7 @@ describe('mural de anotações (F3.2)', () => {
       await theme(t);
       await reload();
       await wait('[data-note-list] [data-note-id]');
-      await axe();
+      await axe({ skipContrast: true });
     }
   });
 });

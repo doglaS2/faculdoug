@@ -1,0 +1,1139 @@
+/* Gerado de docs/designs/<tela>/<tela>.html por um script (design.md §13.4 itens 2 e 4, emenda F5.6): variáveis e regras de cada outro .html, escopadas em [data-screen]. Não editar à mão. */
+
+/* cadeiras.html */
+[data-screen="cadeiras"] {
+  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+  --card-warn-tint: linear-gradient(155deg, rgba(254, 243, 199, 0.62) 0%, rgba(255, 255, 255, 0.86) 56%);
+  --card-danger-tint: linear-gradient(155deg, rgba(255, 228, 230, 0.64) 0%, rgba(255, 255, 255, 0.86) 56%);
+  --card-ok-tint: linear-gradient(155deg, rgba(209, 250, 229, 0.58) 0%, rgba(255, 255, 255, 0.86) 56%);
+}
+
+.dark [data-screen="cadeiras"] {
+  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --card-warn-tint: linear-gradient(155deg, rgba(180, 83, 9, 0.22) 0%, rgba(18, 18, 32, 0.88) 58%);
+  --card-danger-tint: linear-gradient(155deg, rgba(190, 18, 60, 0.24) 0%, rgba(18, 18, 32, 0.88) 58%);
+  --card-ok-tint: linear-gradient(155deg, rgba(4, 120, 87, 0.22) 0%, rgba(18, 18, 32, 0.88) 58%);
+}
+
+html.theme-switching [data-screen="cadeiras"] *,
+html.theme-switching [data-screen="cadeiras"] *::before,
+html.theme-switching [data-screen="cadeiras"] *::after {
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+
+html.theme-switching [data-screen="cadeiras"] .glass-sidebar,
+html.theme-switching [data-screen="cadeiras"] .glass-surface,
+html.theme-switching [data-screen="cadeiras"] .meta-glass-control {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-screen="cadeiras"] .theme-slider-dot {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  will-change: transform;
+}
+
+[data-screen="cadeiras"] .glass-sidebar {
+  background: var(--glass-sidebar);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+
+.dark [data-screen="cadeiras"] .glass-sidebar {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+}
+
+[data-screen="cadeiras"] .glass-surface {
+  background: var(--glass-bg);
+  box-shadow: var(--glass-card-shadow);
+  backdrop-filter: blur(14px) saturate(150%);
+}
+
+[data-screen="cadeiras"] .sidebar-nav-item {
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+[data-screen="cadeiras"] .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+  background: var(--glass-nav-hover);
+  box-shadow: var(--glass-btn-shadow);
+  color: var(--text) !important;
+}
+
+[data-screen="cadeiras"] .sidebar-nav-active {
+  background: var(--glass-nav-active) !important;
+  box-shadow: var(--glass-nav-active-shadow) !important;
+  color: var(--accent-2) !important;
+}
+
+[data-screen="cadeiras"] .meta-glass-pill {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow:
+  0 14px 36px -8px rgba(15, 16, 28, 0.18),
+  inset 0 1px 0 0 rgba(255, 255, 255, 0.78),
+  inset 0 -1px 0 0 rgba(255, 255, 255, 0.35),
+  inset 0 0 20px 1px rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="cadeiras"] .meta-glass-pill {
+  backdrop-filter: url(#meta-glass-dock) saturate(1.35);
+}
+
+.dark [data-screen="cadeiras"] .meta-glass-pill {
+  background: rgba(16, 16, 30, 0.22);
+  box-shadow:
+  0 18px 42px -10px rgba(0, 0, 0, 0.65),
+  inset 0 1px 0 0 rgba(255, 255, 255, 0.32),
+  inset 0 -1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+[data-screen="cadeiras"] .meta-glass-control {
+  background: rgba(255, 255, 255, 0.26);
+  box-shadow:
+  0 6px 18px -6px rgba(15, 16, 28, 0.14),
+  inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+  inset 0 -1px 0 0 rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(14px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="cadeiras"] .meta-glass-control {
+  backdrop-filter: url(#meta-glass-btn) saturate(1.3);
+}
+
+.dark [data-screen="cadeiras"] .meta-glass-control {
+  background: rgba(22, 22, 40, 0.32);
+  box-shadow:
+  0 8px 22px -6px rgba(0, 0, 0, 0.55),
+  inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+}
+
+[data-screen="cadeiras"] .cloud-mask {
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0) 100%);
+}
+
+[data-screen="cadeiras"] .course-card {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+[data-screen="cadeiras"] .course-card:hover {
+  transform: translateY(-3px);
+}
+
+[data-screen="cadeiras"] .course-card:hover .course-icon-box {
+  transform: scale(1.08) rotate(-4deg);
+}
+
+[data-screen="cadeiras"] .course-icon-box {
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+[data-screen="cadeiras"] .reveal-card {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+[data-screen="cadeiras"] .reveal-card.shown {
+  animation: fadeUp8 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-screen="cadeiras"] .reveal-card {
+    opacity: 1; transform: none;
+  }
+  
+  [data-screen="cadeiras"] .reveal-card.shown {
+    animation: none;
+  }
+  
+  }
+
+[data-screen="cadeiras"] .tab-slider-pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  border-radius: 999px;
+  background-color: var(--primary);
+  box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.32);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), width 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-screen="cadeiras"] .tab-slider-pill {
+    transition: none;
+  }
+  
+  }
+
+/* calendario.html */
+[data-screen="calendario"] {
+  --glass-bg: rgba(255, 255, 255, 0.76);
+  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.09), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  --day-marked-bg: linear-gradient(150deg, rgba(237, 233, 254, 0.92) 0%, rgba(255, 255, 255, 0.92) 100%);
+  --modal-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 245, 253, 0.94) 100%);
+  --modal-item-bg: #FFFFFF;
+  --modal-item-shadow: 0 8px 24px -8px rgba(15, 16, 28, 0.10), 0 0 0 1px rgba(124, 58, 237, 0.12);
+  --modal-note-bg: linear-gradient(145deg, #FEF3C7 0%, #FFFBEB 100%);
+  --modal-note-shadow: 0 8px 22px -8px rgba(180, 83, 9, 0.16), 0 0 0 1px rgba(217, 119, 6, 0.22);
+}
+
+.dark [data-screen="calendario"] {
+  --glass-bg: rgba(18, 18, 32, 0.76);
+  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --day-marked-bg: linear-gradient(150deg, rgba(46, 30, 96, 0.85) 0%, rgba(18, 18, 32, 0.92) 100%);
+  --modal-glass-bg: linear-gradient(165deg, rgba(22, 22, 38, 0.94) 0%, rgba(14, 14, 25, 0.96) 100%);
+  --modal-item-bg: rgba(30, 30, 52, 0.82);
+  --modal-item-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(167, 139, 250, 0.16);
+  --modal-note-bg: linear-gradient(145deg, rgba(180, 83, 9, 0.24) 0%, rgba(36, 26, 48, 0.82) 100%);
+  --modal-note-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(251, 191, 36, 0.24);
+}
+
+html.theme-switching [data-screen="calendario"] *,
+html.theme-switching [data-screen="calendario"] *::before,
+html.theme-switching [data-screen="calendario"] *::after {
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+
+html.theme-switching [data-screen="calendario"] .glass-sidebar,
+html.theme-switching [data-screen="calendario"] .glass-surface,
+html.theme-switching [data-screen="calendario"] .meta-glass-control {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-screen="calendario"] .glass-sidebar {
+  background: var(--glass-sidebar);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  backdrop-filter: blur(16px) saturate(150%);
+}
+
+.dark [data-screen="calendario"] .glass-sidebar {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+}
+
+[data-screen="calendario"] .glass-surface {
+  background: var(--glass-bg);
+  box-shadow: var(--glass-card-shadow);
+  backdrop-filter: blur(14px) saturate(150%);
+}
+
+[data-screen="calendario"] .sidebar-nav-item {
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+[data-screen="calendario"] .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+  background: var(--glass-nav-hover);
+  box-shadow: var(--glass-btn-shadow);
+  color: var(--text) !important;
+}
+
+[data-screen="calendario"] .sidebar-nav-active {
+  background: var(--glass-nav-active) !important;
+  box-shadow: var(--glass-nav-active-shadow) !important;
+  color: var(--accent-2) !important;
+}
+
+[data-screen="calendario"] .theme-slider-dot {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  will-change: transform;
+}
+
+[data-screen="calendario"] .meta-glass-pill {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow:
+  0 14px 36px -8px rgba(15, 16, 28, 0.18),
+  inset 0 1px 0 0 rgba(255, 255, 255, 0.78),
+  inset 0 -1px 0 0 rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="calendario"] .meta-glass-pill {
+  backdrop-filter: url(#meta-glass-dock) saturate(1.35);
+}
+
+.dark [data-screen="calendario"] .meta-glass-pill {
+  background: rgba(16, 16, 30, 0.22);
+  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+}
+
+[data-screen="calendario"] .meta-glass-control {
+  background: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="calendario"] .meta-glass-control {
+  backdrop-filter: url(#meta-glass-btn) saturate(1.3);
+}
+
+.dark [data-screen="calendario"] .meta-glass-control {
+  background: rgba(22, 22, 40, 0.32);
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+}
+
+[data-screen="calendario"] .cloud-mask {
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0) 100%);
+}
+
+[data-screen="calendario"] .day-tile-marked {
+  background: var(--day-marked-bg);
+  box-shadow: var(--glass-card-shadow);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+[data-screen="calendario"] .day-tile-marked:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 34px -12px rgba(124, 58, 237, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+}
+
+@keyframes monthFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+[data-screen="calendario"] .month-enter {
+  animation: monthFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-screen="calendario"] .popup-backdrop {
+  background: rgba(8, 8, 16, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+@keyframes popupSpring {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+[data-screen="calendario"] .popup-card {
+  background: var(--modal-glass-bg);
+  box-shadow: 0 28px 80px -16px rgba(15, 16, 28, 0.32), 0 0 0 1px rgba(124, 58, 237, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.85);
+  will-change: transform, opacity;
+  animation: popupSpring 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes popupItemIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+[data-screen="calendario"] .popup-stagger {
+  opacity: 0;
+  animation: popupItemIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+[data-screen="calendario"] .moodle-cta-btn {
+  background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
+  color: #FFFFFF;
+  box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+[data-screen="calendario"] .moodle-cta-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+[data-screen="calendario"] .moodle-cta-btn:hover .moodle-arrow {
+  transform: translate(2px, -2px);
+}
+
+[data-screen="calendario"] .moodle-arrow {
+  transition: transform 0.2s ease;
+}
+
+.dark [data-screen="calendario"] .popup-card {
+  box-shadow: 0 32px 84px -16px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* horas.html */
+[data-screen="horas"] {
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.09), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  --hero-tint: linear-gradient(135deg, rgba(237, 233, 254, 0.92) 0%, rgba(255, 255, 255, 0.92) 68%, rgba(209, 250, 229, 0.55) 100%);
+  --modal-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 245, 253, 0.95) 100%);
+}
+
+.dark [data-screen="horas"] {
+  --glass-bg: rgba(18, 18, 32, 0.78);
+  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --hero-tint: linear-gradient(135deg, rgba(46, 30, 96, 0.85) 0%, rgba(18, 18, 32, 0.92) 70%, rgba(6, 78, 59, 0.35) 100%);
+  --modal-glass-bg: linear-gradient(165deg, rgba(22, 22, 38, 0.96) 0%, rgba(14, 14, 25, 0.97) 100%);
+}
+
+html.theme-switching [data-screen="horas"] *,
+html.theme-switching [data-screen="horas"] *::before,
+html.theme-switching [data-screen="horas"] *::after {
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+
+html.theme-switching [data-screen="horas"] .glass-sidebar,
+html.theme-switching [data-screen="horas"] .glass-surface,
+html.theme-switching [data-screen="horas"] .meta-glass-control {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-screen="horas"] .glass-sidebar {
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+}
+
+.dark [data-screen="horas"] .glass-sidebar {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+}
+
+[data-screen="horas"] .glass-surface {
+  background: var(--surface);
+  box-shadow: var(--glass-card-shadow);
+}
+
+[data-screen="horas"] .sidebar-nav-item {
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+[data-screen="horas"] .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+  background: var(--glass-nav-hover);
+  box-shadow: var(--glass-btn-shadow);
+  color: var(--text) !important;
+}
+
+[data-screen="horas"] .sidebar-nav-active {
+  background: var(--glass-nav-active) !important;
+  box-shadow: var(--glass-nav-active-shadow) !important;
+  color: var(--accent-2) !important;
+}
+
+[data-screen="horas"] .theme-slider-dot {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  will-change: transform;
+}
+
+[data-screen="horas"] .meta-glass-pill {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 36px -8px rgba(15, 16, 28, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="horas"] .meta-glass-pill {
+  backdrop-filter: url(#meta-glass-dock) saturate(1.35);
+}
+
+.dark [data-screen="horas"] .meta-glass-pill {
+  background: rgba(16, 16, 30, 0.22);
+  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+}
+
+[data-screen="horas"] .meta-glass-control {
+  background: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="horas"] .meta-glass-control {
+  backdrop-filter: url(#meta-glass-btn) saturate(1.3);
+}
+
+.dark [data-screen="horas"] .meta-glass-control {
+  background: rgba(22, 22, 40, 0.32);
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+}
+
+[data-screen="horas"] .cloud-mask {
+  mask-image: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0) 100%);
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0) 100%);
+}
+
+[data-screen="horas"] .primary-cta {
+  background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
+  color: #FFFFFF;
+  box-shadow: 0 8px 22px -6px rgba(124, 58, 237, 0.52), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+[data-screen="horas"] .primary-cta:hover {
+  transform: translateY(-1px); filter: brightness(1.06);
+}
+
+[data-screen="horas"] .cat-card {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+[data-screen="horas"] .cat-card:hover {
+  transform: translateY(-3px);
+}
+
+[data-screen="horas"] .cat-card:hover .cat-icon {
+  transform: scale(1.1) rotate(-5deg);
+}
+
+[data-screen="horas"] .cat-icon {
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+[data-screen="horas"] .enter-fade {
+  animation: fadeUp8 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-screen="horas"] .popup-backdrop {
+  background: rgba(8, 8, 16, 0.42);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+[data-screen="horas"] .popup-card {
+  background: var(--modal-glass-bg);
+  box-shadow: 0 28px 80px -16px rgba(15, 16, 28, 0.32), 0 0 0 1px rgba(124, 58, 237, 0.16);
+  will-change: transform, opacity;
+  animation: popupSpring 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* anotacoes.html */
+[data-screen="anotacoes"] {
+  --border: #E2E4F0;
+  --board-bg: #F8F8FD;
+  --board-dot: rgba(99, 102, 241, 0.16);
+  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+  --note-amarelo-bg: linear-gradient(160deg, #FEF08A 0%, #FDE047 100%);
+  --note-amarelo-fg: #422006;
+  --note-rosa-bg: linear-gradient(160deg, #FBCFE8 0%, #F9A8D4 100%);
+  --note-rosa-fg: #500724;
+  --note-lilas-bg: linear-gradient(160deg, #DDD6FE 0%, #C4B5FD 100%);
+  --note-lilas-fg: #2E1065;
+  --note-verde-bg: linear-gradient(160deg, #BBF7D0 0%, #86EFAC 100%);
+  --note-verde-fg: #052E16;
+  --note-azul-bg: linear-gradient(160deg, #BAE6FD 0%, #7DD3FC 100%);
+  --note-azul-fg: #082F49;
+  --note-pessego-bg: linear-gradient(160deg, #FED7AA 0%, #FDBA74 100%);
+  --note-pessego-fg: #431407;
+}
+
+.dark [data-screen="anotacoes"] {
+  --border: #232338;
+  --board-bg: #0D0D17;
+  --board-dot: rgba(167, 139, 250, 0.16);
+  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+html.theme-switching [data-screen="anotacoes"] *,
+html.theme-switching [data-screen="anotacoes"] *::before,
+html.theme-switching [data-screen="anotacoes"] *::after {
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+
+[data-screen="anotacoes"] .glass-sidebar {
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+}
+
+.dark [data-screen="anotacoes"] .glass-sidebar {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+}
+
+[data-screen="anotacoes"] .sidebar-nav-item {
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+[data-screen="anotacoes"] .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+  background: var(--glass-nav-hover);
+  box-shadow: var(--glass-btn-shadow);
+  color: var(--text) !important;
+}
+
+[data-screen="anotacoes"] .sidebar-nav-active {
+  background: var(--glass-nav-active) !important;
+  box-shadow: var(--glass-nav-active-shadow) !important;
+  color: var(--accent-2) !important;
+}
+
+[data-screen="anotacoes"] .theme-slider-dot {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  will-change: transform;
+}
+
+[data-screen="anotacoes"] .meta-glass-pill {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 36px -8px rgba(15, 16, 28, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="anotacoes"] .meta-glass-pill {
+  backdrop-filter: url(#meta-glass-dock) saturate(1.35);
+}
+
+.dark [data-screen="anotacoes"] .meta-glass-pill {
+  background: rgba(16, 16, 30, 0.22);
+  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+}
+
+[data-screen="anotacoes"] .meta-glass-control {
+  background: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="anotacoes"] .meta-glass-control {
+  backdrop-filter: url(#meta-glass-btn) saturate(1.3);
+}
+
+.dark [data-screen="anotacoes"] .meta-glass-control {
+  background: rgba(22, 22, 40, 0.32);
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+}
+
+[data-screen="anotacoes"] .mural-wall {
+  background-color: var(--board-bg);
+  background-image: radial-gradient(var(--board-dot) 1.5px, transparent 1.5px);
+  background-size: 26px 26px;
+  box-shadow: inset 0 2px 24px rgba(15, 16, 28, 0.05), 0 0 0 1px var(--border);
+}
+
+.dark [data-screen="anotacoes"] .mural-wall {
+  box-shadow: inset 0 2px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border);
+}
+
+[data-screen="anotacoes"] .sticky-note {
+  position: absolute;
+  width: 230px;
+  min-height: 205px;
+  border-radius: 4px 4px 16px 4px;
+  padding: 20px 16px 16px 16px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  will-change: transform;
+  box-shadow:
+  0 10px 22px -8px rgba(15, 16, 28, 0.22),
+  0 2px 6px rgba(15, 16, 28, 0.08),
+  inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transition: box-shadow 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-screen="anotacoes"] .sticky-note::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 58px;
+  height: 18px;
+  transform: translateX(-50%) rotate(-1.5deg);
+  background: rgba(255, 255, 255, 0.36);
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+
+.dark [data-screen="anotacoes"] .sticky-note::before {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+[data-screen="anotacoes"] .sticky-note::after {
+  content: '';
+  position: absolute;
+  right: 10px;
+  bottom: 6px;
+  width: 55%;
+  height: 16px;
+  background: rgba(0, 0, 0, 0.18);
+  filter: blur(7px);
+  transform: rotate(3deg);
+  z-index: -1;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+[data-screen="anotacoes"] .sticky-note.is-dragging {
+  cursor: grabbing;
+  transition: box-shadow 0.16s ease;
+  box-shadow:
+  0 28px 46px -12px rgba(15, 16, 28, 0.36),
+  0 10px 18px -6px rgba(15, 16, 28, 0.16);
+}
+
+[data-screen="anotacoes"] .sticky-note.is-dragging::after {
+  opacity: 0.4;
+  transform: translateY(8px) rotate(4deg);
+}
+
+@keyframes stickSlap {
+  0%   { transform: translate3d(var(--nx), var(--ny), 0) rotate(var(--nrot)) scale(1.09); }
+  55%  { transform: translate3d(var(--nx), var(--ny), 0) rotate(var(--nrot)) scale(0.975); }
+  100% { transform: translate3d(var(--nx), var(--ny), 0) rotate(var(--nrot)) scale(1); }
+}
+
+[data-screen="anotacoes"] .sticky-note.just-stuck {
+  animation: stickSlap 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+[data-screen="anotacoes"] .postit-stack-pad {
+  position: relative;
+  width: 118px;
+  height: 106px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+[data-screen="anotacoes"] .postit-stack-pad:active {
+  cursor: grabbing;
+}
+
+[data-screen="anotacoes"] .stack-sheet {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px 4px 14px 4px;
+  box-shadow: 0 6px 14px -4px rgba(15, 16, 28, 0.22);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-screen="anotacoes"] .stack-sheet-3 {
+  transform: translate(6px, 8px) rotate(3deg); opacity: 0.72;
+}
+
+[data-screen="anotacoes"] .stack-sheet-2 {
+  transform: translate(3px, 4px) rotate(1.5deg); opacity: 0.86;
+}
+
+[data-screen="anotacoes"] .stack-sheet-top {
+  transform: translate(0, 0) rotate(-1.5deg);
+  box-shadow: 0 10px 22px -6px rgba(15, 16, 28, 0.28), inset 0 1px 0 rgba(255,255,255,0.45);
+}
+
+[data-screen="anotacoes"] .postit-stack-pad:hover .stack-sheet-top {
+  transform: translate(-3px, -5px) rotate(-4deg);
+}
+
+/* notificacoes.html */
+[data-screen="notificacoes"] {
+  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+
+.dark [data-screen="notificacoes"] {
+  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+html.theme-switching [data-screen="notificacoes"] *,
+html.theme-switching [data-screen="notificacoes"] *::before,
+html.theme-switching [data-screen="notificacoes"] *::after {
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+
+html.theme-switching [data-screen="notificacoes"] .glass-sidebar,
+html.theme-switching [data-screen="notificacoes"] .glass-surface,
+html.theme-switching [data-screen="notificacoes"] .meta-glass-control,
+html.theme-switching [data-screen="notificacoes"] .meta-glass-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-screen="notificacoes"] .glass-sidebar {
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+}
+
+.dark [data-screen="notificacoes"] .glass-sidebar {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+}
+
+[data-screen="notificacoes"] .glass-surface {
+  background: var(--surface);
+  box-shadow: var(--glass-card-shadow);
+}
+
+[data-screen="notificacoes"] .sidebar-nav-item {
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+[data-screen="notificacoes"] .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+  background: var(--glass-nav-hover);
+  box-shadow: var(--glass-btn-shadow);
+  color: var(--text) !important;
+}
+
+[data-screen="notificacoes"] .sidebar-nav-active {
+  background: var(--glass-nav-active) !important;
+  box-shadow: var(--glass-nav-active-shadow) !important;
+  color: var(--accent-2) !important;
+}
+
+[data-screen="notificacoes"] .theme-slider-dot {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  will-change: transform;
+}
+
+[data-screen="notificacoes"] .tab-slider-pill {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: 0;
+  border-radius: 999px;
+  background-color: var(--primary);
+  box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.32);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+[data-screen="notificacoes"] .meta-glass-pill {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 36px -8px rgba(15, 16, 28, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="notificacoes"] .meta-glass-pill {
+  backdrop-filter: url(#meta-glass-dock) saturate(1.35);
+}
+
+.dark [data-screen="notificacoes"] .meta-glass-pill {
+  background: rgba(16, 16, 30, 0.22);
+  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+}
+
+[data-screen="notificacoes"] .meta-glass-control {
+  background: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="notificacoes"] .meta-glass-control {
+  backdrop-filter: url(#meta-glass-btn) saturate(1.3);
+}
+
+.dark [data-screen="notificacoes"] .meta-glass-control {
+  background: rgba(22, 22, 40, 0.32);
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+}
+
+[data-screen="notificacoes"] .notif-card {
+  transition: transform 0.2s ease, opacity 0.22s ease, box-shadow 0.2s ease;
+}
+
+[data-screen="notificacoes"] .notif-card:hover {
+  transform: translateY(-2px);
+}
+
+[data-screen="notificacoes"] .enter-fade {
+  animation: fadeUp8 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* configuracoes.html */
+[data-screen="configuracoes"] {
+  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+}
+
+.dark [data-screen="configuracoes"] {
+  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+html.theme-switching [data-screen="configuracoes"] *,
+html.theme-switching [data-screen="configuracoes"] *::before,
+html.theme-switching [data-screen="configuracoes"] *::after {
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+
+html.theme-switching [data-screen="configuracoes"] .glass-sidebar,
+html.theme-switching [data-screen="configuracoes"] .glass-surface,
+html.theme-switching [data-screen="configuracoes"] .meta-glass-control,
+html.theme-switching [data-screen="configuracoes"] .meta-glass-pill {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+[data-screen="configuracoes"] .glass-sidebar {
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+}
+
+.dark [data-screen="configuracoes"] .glass-sidebar {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+}
+
+[data-screen="configuracoes"] .glass-surface {
+  background: var(--surface);
+  box-shadow: var(--glass-card-shadow);
+}
+
+[data-screen="configuracoes"] .sidebar-nav-item {
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+[data-screen="configuracoes"] .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+  background: var(--glass-nav-hover);
+  box-shadow: var(--glass-btn-shadow);
+  color: var(--text) !important;
+}
+
+[data-screen="configuracoes"] .sidebar-nav-active {
+  background: var(--glass-nav-active) !important;
+  box-shadow: var(--glass-nav-active-shadow) !important;
+  color: var(--accent-2) !important;
+}
+
+[data-screen="configuracoes"] .theme-slider-dot {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: var(--accent);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  will-change: transform;
+}
+
+[data-screen="configuracoes"] .meta-glass-pill {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 36px -8px rgba(15, 16, 28, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-pill {
+  backdrop-filter: url(#meta-glass-dock) saturate(1.35);
+}
+
+.dark [data-screen="configuracoes"] .meta-glass-pill {
+  background: rgba(16, 16, 30, 0.22);
+  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+}
+
+[data-screen="configuracoes"] .meta-glass-control {
+  background: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px) saturate(170%);
+}
+
+html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
+  backdrop-filter: url(#meta-glass-btn) saturate(1.3);
+}
+
+.dark [data-screen="configuracoes"] .meta-glass-control {
+  background: rgba(22, 22, 40, 0.32);
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+}
+
+[data-screen="configuracoes"] .glass-select-trigger {
+  background-color: var(--surface);
+  color: var(--text);
+  box-shadow: var(--glass-btn-shadow);
+  transition: box-shadow 0.2s ease, background-color 0.2s ease, transform 0.18s ease;
+}
+
+[data-screen="configuracoes"] .glass-select-trigger:hover {
+  box-shadow: 0 8px 20px -8px rgba(124, 58, 237, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+[data-screen="configuracoes"] .glass-select-trigger[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--ring), 0 10px 24px -8px rgba(124, 58, 237, 0.32);
+}
+
+[data-screen="configuracoes"] .glass-select-trigger .select-chevron {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-screen="configuracoes"] .glass-select-trigger[aria-expanded="true"] .select-chevron {
+  transform: rotate(180deg);
+}
+
+[data-screen="configuracoes"] .glass-select-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 100%;
+  min-width: 280px;
+  z-index: 45;
+  border-radius: 14px;
+  padding: 6px;
+  background: var(--surface);
+  box-shadow: 0 20px 44px -12px rgba(15, 16, 28, 0.22), 0 0 0 1px var(--border), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  opacity: 0;
+  transform: translate3d(0, -6px, 0) scale(0.97);
+  transform-origin: top right;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.dark [data-screen="configuracoes"] .glass-select-menu {
+  background: #171729;
+  box-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+[data-screen="configuracoes"] .glass-select-menu.open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+
+[data-screen="configuracoes"] .glass-select-opt {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 9px 10px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+[data-screen="configuracoes"] .glass-select-opt:hover,
+[data-screen="configuracoes"] .glass-select-opt:focus-visible {
+  background-color: var(--surface-2);
+  outline: none;
+}
+
+[data-screen="configuracoes"] .glass-select-opt.is-selected {
+  background: var(--glass-nav-active);
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+[data-screen="configuracoes"] .glass-select-opt.is-unlink {
+  color: var(--text-muted);
+}
+
+[data-screen="configuracoes"] .glass-select-opt.is-unlink:hover,
+[data-screen="configuracoes"] .glass-select-opt.is-unlink:focus-visible {
+  color: var(--warning);
+}
+
+[data-screen="configuracoes"] .glass-select-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background-color: var(--border);
+  opacity: 0.7;
+}
+
+[data-screen="configuracoes"] .goal-input::-webkit-outer-spin-button,
+[data-screen="configuracoes"] .goal-input::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+
+[data-screen="configuracoes"] .goal-input[type=number] {
+  -moz-appearance: textfield;
+}
+
+[data-screen="configuracoes"] .modal-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+[data-screen="configuracoes"] .modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+[data-screen="configuracoes"] .modal-panel {
+  transform: translate3d(0, 10px, 0) scale(0.97);
+  opacity: 0;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  will-change: transform, opacity;
+}
+
+[data-screen="configuracoes"] .modal-backdrop.open .modal-panel {
+  transform: translate3d(0, 0, 0) scale(1);
+  opacity: 1;
+}
+
+[data-screen="configuracoes"] .enter-fade {
+  animation: fadeUp8 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes softPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.86); }
+}
+
+[data-screen="configuracoes"] .sync-pulse {
+  animation: softPulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-screen="configuracoes"] .enter-fade,
+  [data-screen="configuracoes"] .sync-pulse {
+    animation: none !important;
+  }
+  
+  [data-screen="configuracoes"] .theme-slider-dot,
+  [data-screen="configuracoes"] .modal-panel,
+  [data-screen="configuracoes"] .modal-backdrop {
+    transition: none !important;
+  }
+  
+  }

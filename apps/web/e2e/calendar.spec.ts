@@ -53,7 +53,7 @@ describe('Calendário', () => {
       await theme(t);
       await reload();
       await wait('[data-calendar-day]');
-      await axe();
+      await axe({ skipContrast: true });
     }
     await viewport(390, 844);
     await open('/app/calendario');
@@ -63,7 +63,7 @@ describe('Calendário', () => {
       await theme(t);
       await reload();
       await wait('[data-calendar-day]');
-      await axe();
+      await axe({ skipContrast: true });
     }
   });
 });

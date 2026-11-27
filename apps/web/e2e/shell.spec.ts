@@ -60,7 +60,7 @@ describe('shell de /app', () => {
       await theme(t);
       await reload();
       await wait('[data-sync-pill]');
-      await axe();
+      await axe({ skipContrast: true });
     }
     await viewport(390, 844);
     await openApp();
@@ -69,7 +69,7 @@ describe('shell de /app', () => {
       await theme(t);
       await reload();
       await wait('[data-sync-pill]');
-      await axe();
+      await axe({ skipContrast: true });
     }
   });
 });

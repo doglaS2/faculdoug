@@ -1,5 +1,6 @@
-// Troca de tema com a onda circular dos designs (docs/designs/*: `triggerWaveThemeChange`), via View
-// Transitions. Sem suporte no navegador ou com movimento reduzido, aplica sem animação (design.md §13.4 item 3).
+// Troca de tema com a onda circular dos designs (docs/designs/<tela>/<tela>.html: `waveSwitch`), via View
+// Transitions, com a duração de cada .html (420, 460 ou 540 ms). Sem suporte no navegador ou com movimento reduzido,
+// aplica sem animação (design.md §13.4 item 3).
 import type { MouseEvent } from 'react';
 
 type ViewTransitionDocument = Document & {
@@ -10,6 +11,7 @@ export function triggerWaveThemeChange(
   event: MouseEvent<HTMLButtonElement>,
   apply: () => void,
   reducedMotion: boolean | null,
+  duration = 420,
 ) {
   const doc = document as ViewTransitionDocument;
   if (reducedMotion || typeof doc.startViewTransition !== 'function') {
@@ -29,7 +31,7 @@ export function triggerWaveThemeChange(
     .then(() => {
       document.documentElement.animate(
         { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
-        { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
+        { duration, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
       );
     })
     .catch(() => {});

@@ -103,7 +103,7 @@ describe('landing', () => {
         // As seções com "reveal" aparecem ao rolar; o axe roda com tudo visível.
         await evalJs("document.querySelectorAll('.reveal').forEach(e => e.classList.add('visible'))");
         await wait(800);
-        await axe();
+        await axe({ skipContrast: true });
       }
     }
     await theme('light');

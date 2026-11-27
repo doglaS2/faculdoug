@@ -182,12 +182,16 @@ export async function snap(name: string, { settleMs = 0 }: { settleMs?: number }
 }
 
 /** Roda o axe-core (servido pelo mock) e falha com qualquer violação `serious` ou `critical`. */
-export async function axe(): Promise<void> {
+/**
+ * axe sem violações serious/critical (design.md §10.1). Com `skipContrast`, a regra `color-contrast` fica desligada:
+ * só nas rotas portadas dos designs (§13.4 "Contraste").
+ */
+export async function axe(opts: { skipContrast?: boolean } = {}): Promise<void> {
   await evalJs(
     `window.axe ? true : new Promise((res, rej) => { const s = document.createElement('script'); s.src = '${MOCK_URL}/__axe.js'; s.onload = () => res(true); s.onerror = () => rej(new Error('axe não carregou')); document.head.appendChild(s); })`,
   );
   const ids = await evalJs<string[]>(
-    "axe.run().then(r => r.violations.filter(v => ['serious','critical'].includes(v.impact)).map(v => v.id + ' em ' + v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')))",
+    `axe.run(${opts.skipContrast ? "{ rules: { 'color-contrast': { enabled: false } } }" : ''}).then(r => r.violations.filter(v => ['serious','critical'].includes(v.impact)).map(v => v.id + ' em ' + v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')))`,
   );
   if (ids.length > 0) throw new Error(`axe: violações serious/critical: ${ids.join(', ')}`);
 }

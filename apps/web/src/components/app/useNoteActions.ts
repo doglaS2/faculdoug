@@ -61,9 +61,9 @@ export function useNoteActions() {
   );
 
   const create = useCallback(
-    async (x: number, y: number): Promise<Note | null> => {
+    async (x: number, y: number, color: Note['color'] = 'amarelo'): Promise<Note | null> => {
       try {
-        const note = await createNote({ text: '', color: 'amarelo', x, y });
+        const note = await createNote({ text: '', color, x, y });
         setNotes((list) => [...list, note]);
         return note;
       } catch {

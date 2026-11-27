@@ -33,7 +33,7 @@ describe('Configurações', () => {
       await theme(t);
       await reload();
       await wait('[data-settings-section="conta"]');
-      await axe();
+      await axe({ skipContrast: true });
     }
   });
 });

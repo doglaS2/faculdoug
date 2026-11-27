@@ -49,3 +49,4 @@ export * from './queries/calendar';
 export * from './queries/hours';
 export * from './queries/links';
 export * from './queries/notes';
+export * from './queries/assignments';

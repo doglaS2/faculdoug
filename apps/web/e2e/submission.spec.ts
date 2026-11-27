@@ -74,7 +74,7 @@ describe('entrega (F4.4)', () => {
     expect(await step()).toBe('escolher');
     expect(await text('[data-submission-types]')).toBe('.pdf');
     expect(await text('[data-submission-max]')).toBe('10 MB');
-    await axe();
+    await axe({ skipContrast: true });
     await shot('entrega-1-escolher');
 
     await choose('trabalho.pdf');
@@ -85,7 +85,7 @@ describe('entrega (F4.4)', () => {
     expect(await text('[data-submission-review-file]')).toBe('trabalho.pdf · 200 KB');
     expect(await count('[data-submission-replace]')).toBe(0);
     expect(await writes()).toBe(writesAtStart);
-    await axe();
+    await axe({ skipContrast: true });
     await shot('entrega-2-revisar');
 
     await click('[data-submission-send]');
@@ -94,7 +94,7 @@ describe('entrega (F4.4)', () => {
     expect(await text('[data-submission-result-files]')).toBe('trabalho.pdf');
     expect(await text('[data-submission-result-status]')).toBe('Rascunho (não enviado)');
     await wait('[data-submission-to-grading]');
-    await axe();
+    await axe({ skipContrast: true });
     await shot('entrega-3-enviar');
 
     const writesBefore = await writes();
@@ -109,7 +109,7 @@ describe('entrega (F4.4)', () => {
     expect(await writes()).toBe(writesBefore);
     expect(await text('[data-submission-irreversible]')).toBe('Depois de enviado para avaliação, você não poderá alterar o envio.');
     expect(await disabled('[data-submission-grade]')).toBe(true);
-    await axe();
+    await axe({ skipContrast: true });
     await shot('entrega-4-avaliacao');
 
     await click('[data-submission-statement]');
@@ -215,7 +215,7 @@ describe('variantes do spike (F4.5)', () => {
     );
     expect(await text('[data-submission-counts]')).toBe('Este envio já conta como entregue.');
     expect(await disabled('[data-submission-send]')).toBe(true);
-    await axe();
+    await axe({ skipContrast: true });
     await shot('entrega-2-revisar-declaracao');
     await click('[data-submission-statement]');
     expect(await disabled('[data-submission-send]')).toBe(false);

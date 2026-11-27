@@ -109,7 +109,8 @@ describe('tokens de §13.4 item 2', () => {
 });
 
 const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
-const SCREENS = ['inicio', 'cadeiras', 'calendario', 'horas', 'anotacoes', 'notificacoes', 'configuracoes'] as const;
+const SCREENS = ['inicio', 'cadeiras', 'calendario', 'horas', 'anotacoes', 'notificacoes', 'configuracoes', 'cadeira-detalhe', 'grade'] as const;
+const HTML_FILE: Record<string, string> = { 'cadeira-detalhe': 'cadeira-detalhe/cadeira_detalhe.html', grade: 'grade-curricular/grade_curricular.html' };
 const squash = (v: string) => v.replace(/\s+/g, ' ').trim();
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -121,8 +122,13 @@ function varBlock(css: string, selector: string): Record<string, string> {
 }
 
 function htmlStyle(screen: string): string {
-  const html = readFileSync(join(repoRoot, 'docs/designs', screen, `${screen}.html`), 'utf8').replace(/\r\n/g, '\n');
-  return html.match(/<style>([\s\S]*?)<\/style>/)![1]!.replace(/\/\*[\s\S]*?\*\//g, '');
+  const file = HTML_FILE[screen] ?? `${screen}/${screen}.html`;
+  const html = readFileSync(join(repoRoot, 'docs/designs', file), 'utf8').replace(/\r\n/g, '\n');
+  // cadeira_detalhe.html e grade_curricular.html trocam o tema por atributo (html[data-theme="dark"])
+  return html
+    .match(/<style>([\s\S]*?)<\/style>/)![1]!
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replaceAll('html[data-theme="dark"]', 'html.dark');
 }
 
 const isGlassVar = (name: string) => name.startsWith('glass-') || name.endsWith('-tint');
@@ -141,16 +147,17 @@ describe('vidro e tintas dos .html (design.md §13.4 item 2, F5.6)', () => {
   });
 
   for (const screen of SCREENS.slice(1)) {
-    it(`${screen}: o valor efetivo (global mais override [data-screen]) é o de ${screen}.html, nos dois temas`, () => {
+    it(`${screen}: o valor efetivo (global mais override [data-screen]) de cada variável do .html é o dele, nos dois temas`, () => {
       const style = htmlStyle(screen);
       const htmlLight = varBlock(style, ':root');
       const htmlDark = { ...htmlLight, ...varBlock(style, 'html.dark') };
       const overLight = varBlock(screensCss, `[data-screen="${screen}"]`);
       const overDark = varBlock(screensCss, `.dark [data-screen="${screen}"]`);
-      const names = Object.keys(htmlDark).filter(isGlassVar);
-      expect(names.length).toBeGreaterThan(0);
-      const globalLight: Record<string, string> = glassTokens.light;
-      const globalDark: Record<string, string> = glassTokens.dark;
+      // todas as variáveis do .html: vidro e tintas, tokens base e as que só essa tela define
+      const names = Object.keys(htmlDark);
+      expect(names.filter(isGlassVar).length).toBeGreaterThan(0);
+      const globalLight: Record<string, string> = { ...tokens.light, ...glassTokens.light };
+      const globalDark: Record<string, string> = { ...tokens.dark, ...glassTokens.dark };
       for (const name of names) {
         // cascata: o override escuro vence o claro, que vence o global do tema
         const effLight = overLight[name] ?? globalLight[name];

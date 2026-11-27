@@ -1,11 +1,21 @@
 // Tela portada de cada rota (design.md §13.4 itens 2, 9 e 10): escolhe o `[data-screen]` dos overrides de
 // design-screens.css e as diferenças de moldura entre os `.html`.
 
-export type ScreenId = 'inicio' | 'cadeiras' | 'calendario' | 'horas' | 'anotacoes' | 'notificacoes' | 'configuracoes';
+export type ScreenId =
+  | 'inicio'
+  | 'cadeiras'
+  | 'cadeira-detalhe'
+  | 'grade'
+  | 'calendario'
+  | 'horas'
+  | 'anotacoes'
+  | 'notificacoes'
+  | 'configuracoes';
 
 const BY_PATH: Record<string, ScreenId> = {
   '/app': 'inicio',
   '/app/cadeiras': 'cadeiras',
+  '/app/grade': 'grade',
   '/app/calendario': 'calendario',
   '/app/horas': 'horas',
   '/app/anotacoes': 'anotacoes',
@@ -13,9 +23,10 @@ const BY_PATH: Record<string, ScreenId> = {
   '/app/configuracoes': 'configuracoes',
 };
 
-/** `null` nas rotas sem design (Detalhe da cadeira): ficam com os valores globais de inicio.html. */
+/** Tela da rota; `null` numa rota sem design (fica com os valores globais de inicio.html). */
 export function screenOf(pathname: string): ScreenId | null {
   const path = pathname.replace(/\/+$/, '') || '/app';
+  if (/^\/app\/cadeiras\/[^/]+$/.test(path)) return 'cadeira-detalhe';
   return BY_PATH[path] ?? null;
 }
 
@@ -33,6 +44,8 @@ export function waveDuration(screen: ScreenId | null): number {
 export function mainColumnClass(screen: ScreenId | null): string {
   if (screen === 'inicio' || screen === 'cadeiras' || screen === 'calendario') return 'flex min-w-0 flex-1 flex-col';
   if (screen === 'configuracoes') return 'flex min-w-0 flex-1 flex-col pb-24 lg:pb-10';
+  if (screen === 'cadeira-detalhe') return 'flex min-w-0 flex-1 flex-col pb-24 lg:pb-12';
+  if (screen === 'grade') return 'flex min-w-0 flex-1 flex-col pb-24 lg:pb-6';
   return 'flex min-w-0 flex-1 flex-col pb-24 lg:pb-0';
 }
 
@@ -56,7 +69,17 @@ export function syncToast(screen: ScreenId | null): string {
       return 'Mural sincronizado.';
     case 'notificacoes':
       return 'Notificações atualizadas.';
+    case 'cadeira-detalhe':
+      return 'Sincronizando GURI e Moodle...';
+    case 'grade':
+      return 'Grade sincronizada';
     default:
       return 'Sincronizando com GURI e Moodle...';
   }
 }
+
+/** Telas cujo .html monta os mapas do vidro líquido com 366 px no dock e desfoque de 8 px no botão. */
+export const WIDE_DOCK_SCREENS: ReadonlySet<ScreenId> = new Set(['configuracoes', 'cadeira-detalhe', 'grade']);
+
+/** Telas cujo contêiner usa overflow-x-clip em vez de overflow-hidden. */
+export const CLIP_X_SCREENS: ReadonlySet<ScreenId> = new Set(['configuracoes', 'cadeira-detalhe', 'grade']);

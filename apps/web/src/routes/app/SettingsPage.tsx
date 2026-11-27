@@ -306,7 +306,8 @@ function LinkSelect({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Cadeira no Moodle para ${row.guriName}`}
+        // nome acessível começa pelo texto visível (axe label-content-name-mismatch); no .html, só "Cadeira no Moodle para …"
+        aria-label={`${selected?.name ?? 'Não vincular'}, cadeira no Moodle para ${row.guriName}`}
         onClick={() => setOpen((o) => !o)}
         className="glass-select-trigger focus-ring flex h-10 w-full items-center justify-between gap-2.5 rounded-[10px] px-3 text-[13px] font-medium"
       >

@@ -227,14 +227,13 @@ describe('anotações em outras telas (F3.3)', () => {
     expect(await text(`[data-day-note="${n.id}"]`)).toContain('Entregar maquete');
   });
 
-  it('nota ligada aparece no Detalhe da cadeira, e só lá', async () => {
+  it('a partir da Fase 5, o Detalhe da cadeira não tem seção de anotações (§13.4 item 11)', async () => {
     await viewport(1440, 900);
-    const linked = await createNote({ text: 'Perguntar sobre a prova', x: 100, y: 100, courseId: 104 });
-    const loose = await createNote({ text: 'Sem cadeira', x: 400, y: 100 });
+    await createNote({ text: 'Perguntar sobre a prova', x: 100, y: 100, courseId: 104 });
     await open('/app/cadeiras/m104');
-    await wait(`[data-course-note="${linked.id}"]`);
-    expect(await text(`[data-course-note="${linked.id}"]`)).toContain('Perguntar sobre a prova');
-    expect(await count(`[data-course-note="${loose.id}"]`)).toBe(0);
+    await wait('[data-course-detail="m104"]');
+    expect(await count('[data-section="anotacoes"]')).toBe(0);
+    expect(await evalJs<string>('document.body.innerText')).not.toContain('Perguntar sobre a prova');
   });
 
   it('nota fixada aparece no Início, no máximo 3', async () => {

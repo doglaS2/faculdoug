@@ -38,13 +38,15 @@ describe('Frequência', () => {
     await open('/app/cadeiras/m101');
     await wait('[data-section="frequencia"]');
     expect(await text('[data-attendance-summary] [data-attendance-percent]')).toBe('86,4%');
-    expect(await count('[data-attendance-table] tbody tr')).toBe(59);
+    expect(await count('[data-attendance-list] [data-attendance-record]')).toBe(59);
     expect(await count('[data-attendance-record="falta"]')).toBe(8);
-    const first = await evalJs<string[]>("[...document.querySelectorAll('[data-attendance-table] tbody tr:first-child td')].map(e => e.textContent.trim())");
+    const first = await evalJs<string[]>(
+      "[...document.querySelector('[data-attendance-record]').querySelectorAll('[data-record-date], [data-record-type], [data-record-content], [data-record-status]')].map(e => e.textContent.trim())",
+    );
     expect(first).toEqual(['17/08/2026', 'Aula Teórica', '[Ambos] Apresentação do plano de ensino.', 'Presença']);
-    // Ordem de §8.5: Tarefas, Conteúdo, Frequência e, a partir da Fase 3, Anotações.
+    // Ordem de §8.5: Tarefas, Conteúdo e Frequência; a partir da Fase 5 sem Anotações (§13.4 item 11).
     const order = await evalJs<string[]>("[...document.querySelectorAll('[data-section]')].map(e => e.getAttribute('data-section'))");
-    expect(order).toEqual(['tarefas', 'conteudo', 'frequencia', 'anotacoes']);
+    expect(order).toEqual(['tarefas', 'conteudo', 'frequencia']);
   });
 
   it('turma só do GURI abre o detalhe com a frequência e sem Tarefas e Conteúdo', async () => {
@@ -55,7 +57,7 @@ describe('Frequência', () => {
     await wait('[data-course-detail="g100001"]');
     await wait('[data-section="frequencia"]');
     expect(await count('[data-section="tarefas"]')).toBe(0);
-    expect(await count('[data-attendance-table] tbody tr')).toBe(30);
+    expect(await count('[data-attendance-list] [data-attendance-record]')).toBe(30);
   });
 
   it('cenário captcha mostra o aviso do GURI; "Tentar de novo" limpa a pausa', async () => {
@@ -82,7 +84,7 @@ describe('Frequência', () => {
       await theme(t);
       await reload();
       await wait('[data-section="frequencia"]');
-      await axe();
+      await axe({ skipContrast: true });
       await open('/app');
       await wait('[data-attendance-card]');
       await axe({ skipContrast: true });

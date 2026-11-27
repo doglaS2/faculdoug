@@ -37,7 +37,7 @@ describe('Horas', () => {
     await wait(`${groupSel} [data-hour-progress]`);
     expect(await text(`${groupSel} [data-hour-approved]`)).toBe('60 h');
     expect(await text(`${groupSel} [data-hour-requested]`)).toBe('60 h solicitadas · meta 120 h');
-    expect(await hoursTotal()).toBe('60 h aprovadas de 120 h (50%)');
+    expect(await hoursTotal()).toBe('60 h aprovadas de 120 h · 50% concluído');
     expect(await attr(`${groupSel} [data-hour-progress]`, 'data-hour-progress')).toBe('50');
     // A barra do design ocupa 50% da largura.
     expect(await evalJs<string>(`document.querySelector('${groupSel} [data-hour-progress]').style.width`)).toBe('50%');

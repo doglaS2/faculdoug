@@ -1,8 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, BookOpen, Calendar, Clock, FileText, Home, Monitor, Moon, MoreHorizontal, RefreshCw, Settings, Sun, type LucideIcon } from 'lucide-react';
+import {
+  ArrowLeft,
+  Bell,
+  BookOpen,
+  Calendar,
+  Clock,
+  FileText,
+  GitBranch,
+  Home,
+  Monitor,
+  Moon,
+  MoreHorizontal,
+  RefreshCw,
+  Settings,
+  Sun,
+  type LucideIcon,
+} from 'lucide-react';
 import { MotionConfig, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/sonner';
@@ -17,7 +33,17 @@ import { LiquidGlassFilters } from './LiquidGlassFilters';
 import { PAGE_TITLES } from './nav';
 import { NotificationBell } from './NotificationBell';
 import { NotificationToaster } from './NotificationToaster';
-import { CLOUD_SCREENS, mainColumnClass, screenOf, syncButtonText, syncToast, waveDuration, type ScreenId } from './screen';
+import {
+  CLIP_X_SCREENS,
+  CLOUD_SCREENS,
+  mainColumnClass,
+  screenOf,
+  syncButtonText,
+  syncToast,
+  waveDuration,
+  WIDE_DOCK_SCREENS,
+  type ScreenId,
+} from './screen';
 import { ShellBanners } from './ShellBanners';
 import { SyncPill, useSyncLabel } from './SyncPill';
 
@@ -34,6 +60,8 @@ interface SidebarItem {
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { to: '/app', label: 'Início', Icon: Home, end: true },
   { to: '/app/cadeiras', label: 'Cadeiras', Icon: BookOpen },
+  // Grade (emenda F5.8): entre Cadeiras e Calendário, como em cadeira_detalhe.html e grade_curricular.html
+  { to: '/app/grade', label: 'Grade', Icon: GitBranch },
   { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
   { to: '/app/horas', label: 'Horas', Icon: Clock },
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
@@ -46,7 +74,7 @@ const BOTTOM_ITEMS: SidebarItem[] = [
   { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
 ];
-const MORE_PATHS = ['/app/horas', '/app/notificacoes', '/app/configuracoes'];
+const MORE_PATHS = ['/app/grade', '/app/horas', '/app/notificacoes', '/app/configuracoes'];
 
 function SidebarLink({ item, badge, screen }: { item: SidebarItem; badge?: number; screen: ScreenId | null }) {
   return (
@@ -67,7 +95,7 @@ function SidebarLink({ item, badge, screen }: { item: SidebarItem; badge?: numbe
         <span
           data-sidebar-unread
           className={
-            screen === 'configuracoes'
+            screen && WIDE_DOCK_SCREENS.has(screen)
               ? 'flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[11px] font-semibold'
               : 'inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[12px] font-semibold'
           }
@@ -252,8 +280,37 @@ function Topbar({
   lastSyncedLabel: string;
 }) {
   return (
-    <header className={`flex h-16 items-center ${greeting ? 'justify-between' : 'justify-end'} gap-3 px-4 pt-2 lg:px-8`}>
-      {greeting ? (
+    <header
+      className={`flex h-16 items-center ${greeting || screen === 'cadeira-detalhe' || screen === 'grade' ? 'justify-between' : 'justify-end'} gap-3 px-4 pt-2 lg:px-8`}
+    >
+      {screen === 'cadeira-detalhe' ? (
+        // cadeira_detalhe.html: botão de volta no lugar do título (o h1 fica no card da cadeira)
+        <Link
+          to="/app/cadeiras"
+          data-back-courses
+          className="glass-surface focus-ring inline-flex h-9 items-center gap-2 rounded-[999px] px-3.5 text-[13px] font-medium transition-opacity hover:opacity-85"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Cadeiras</span>
+        </Link>
+      ) : screen === 'grade' ? (
+        <>
+          <h1 className="sr-only">Grade Curricular — Engenharia de Software</h1>
+          <div className="hidden sm:flex items-center gap-2.5">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+            >
+              <GitBranch className="h-3.5 w-3.5" />
+              Engenharia de Software
+            </span>
+            <span className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+              Clique em uma cadeira para ver requisitos e o que ela tranca.
+            </span>
+          </div>
+        </>
+      ) : greeting ? (
         <h1 data-greeting className="text-[22px] sm:text-[24px] font-semibold tracking-tight" style={{ color: 'var(--text)' }}>
           {greeting}
         </h1>
@@ -261,7 +318,7 @@ function Topbar({
         <h1 className="sr-only">{title}</h1>
       )}
 
-      <div className="flex items-center gap-2">
+      <div className={`${screen === 'grade' ? 'ml-auto ' : ''}flex items-center gap-2`}>
         <SyncPill />
         <ThemeToggle screen={screen} />
         <SyncButton screen={screen} lastSyncedLabel={lastSyncedLabel} />
@@ -293,6 +350,7 @@ function BottomItem({ item }: { item: SidebarItem }) {
 }
 
 const MORE_ITEMS = [
+  { to: '/app/grade', label: 'Grade', Icon: GitBranch, id: 'grade' },
   { to: '/app/horas', label: 'Horas', Icon: Clock, id: 'horas' },
   { to: '/app/notificacoes', label: 'Notificações', Icon: Bell, id: 'notificacoes' },
   { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes' },
@@ -403,10 +461,10 @@ export function AppShell() {
       <TooltipProvider delayDuration={160}>
         <div
           data-screen={screen ?? undefined}
-          className={`relative min-h-screen ${screen === 'configuracoes' ? 'overflow-x-clip' : 'overflow-hidden'} antialiased`}
+          className={`relative min-h-screen ${screen && CLIP_X_SCREENS.has(screen) ? 'overflow-x-clip' : 'overflow-hidden'} antialiased`}
           style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
         >
-          <LiquidGlassFilters variant={screen === 'configuracoes' ? 'configuracoes' : 'default'} />
+          <LiquidGlassFilters variant={screen && WIDE_DOCK_SCREENS.has(screen) ? 'configuracoes' : 'default'} />
           {screen && CLOUD_SCREENS.has(screen) && <CloudBackdrop />}
 
           <div className="relative z-10 flex min-h-screen">

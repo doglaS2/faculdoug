@@ -11,6 +11,8 @@ const SCREENS: [path: string, ready: string][] = [
   ['/app/anotacoes', '[data-notes-page]'],
   ['/app/notificacoes', '[data-notification-list]'],
   ['/app/configuracoes', '[data-link-row]'],
+  ['/app/cadeiras/m101', '[data-course-detail]'],
+  ['/app/grade', '[data-grade-page]'],
 ];
 
 // Textos de exemplo dos arquivos de docs/designs (aluna "Ana", cadeiras, horas e matrícula de exemplo).
@@ -21,6 +23,10 @@ const EXAMPLES = [
   /Projeto Integrador/i,
   /Extensão comunitária/i,
   /1234567890/,
+  // cadeira_detalhe.html
+  /curvas de Bézier/i,
+  /OpenGL/,
+  /nome da dupla/i,
 ];
 
 describe('port dos designs sem dado de exemplo', () => {
@@ -74,7 +80,9 @@ describe('CloudBackdrop (§13.4 item 9)', () => {
   it('o vidro líquido entra uma vez, com os filtros e a classe svg-glass-ok no Chrome', async () => {
     await viewport(1440, 900);
     await open('/app');
-    await wait('[data-liquid-glass-filters]');
+    await wait('[data-upcoming]');
+    // o <svg> tem 0 × 0 px: conta em vez de esperar visível
+    expect(await count('svg[data-liquid-glass-filters]')).toBe(1);
     expect(await count('filter#meta-glass-dock')).toBe(1);
     expect(await count('filter#meta-glass-btn')).toBe(1);
     expect(await evalJs<boolean>("document.documentElement.classList.contains('svg-glass-ok')")).toBe(true);
@@ -90,16 +98,19 @@ const PAIRS: [screen: string, path: string, ready: string][] = [
   ['anotacoes', '/app/anotacoes', '[data-notes-page]'],
   ['notificacoes', '/app/notificacoes', '[data-notification-list]'],
   ['configuracoes', '/app/configuracoes', '[data-link-row]'],
+  ['cadeira-detalhe', '/app/cadeiras/m101', '[data-course-detail]'],
+  ['grade', '/app/grade', '[data-grade-page]'],
 ];
+const HTML_FILE: Record<string, string> = { 'cadeira-detalhe': 'cadeira-detalhe/cadeira_detalhe.html', grade: 'grade-curricular/grade_curricular.html' };
 
 describe('pares de screenshot .html x app', () => {
   it(
-    'grava par-<tela>-html-<tema>.png e par-<tela>-app-<tema>.png para as sete telas',
+    'grava par-<tela>-html-<tema>.png e par-<tela>-app-<tema>.png para as nove telas',
     async () => {
       await viewport(1440, 900);
       for (const [screen, path, ready] of PAIRS) {
         // O .html precisa de rede (Tailwind, lucide e fontes por CDN).
-        const file = await toBrowserPath(join(REPO_ROOT, 'docs', 'designs', screen, `${screen}.html`));
+        const file = await toBrowserPath(join(REPO_ROOT, 'docs', 'designs', ...(HTML_FILE[screen] ?? `${screen}/${screen}.html`).split('/')));
         await ab(['open', `file://${file}`]);
         await wait(2500);
         for (const t of ['light', 'dark'] as const) {
@@ -117,6 +128,6 @@ describe('pares de screenshot .html x app', () => {
       }
       await theme('light');
     },
-    300000,
+    420000,
   );
 });

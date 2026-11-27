@@ -485,6 +485,17 @@
     - axe;
     - screenshots de cada passo.
 
+- [ ] F4.5 Ajustes vindos do spike F4.1 (emenda de design.md §12): `accepted_types` vazio aceita qualquer tipo; arquivos do rascunho em `options.list`; `maxfiles > 1` adiciona, ou substitui o de mesmo nome; declaração no formulário de edição (`statementOnSave`). Estender o mock com as variantes `no-drafts` (declaração no formulário de edição, sem botão de envio para avaliação) e `multi` (`maxfiles=20`, `accepted_types` vazio).
+  - Covers: `assignment-submission :: Submission Form Discovery`, `:: Confirmed File Submission`
+  - Touch: design.md §12
+  - Verify:
+    - integração: `accepted_types` vazio aceita qualquer extensão;
+    - integração: com `maxfiles > 1`, nome novo não chama o delete, mesmo nome chama o delete só desse arquivo, e rascunho cheio sem mesmo nome dá `too_many_files` antes de qualquer escrita;
+    - integração: com `statementOnSave`, o POST de salvar leva `submissionstatement=1`;
+    - rota: com `statementOnSave` e sem `acceptStatement=true`, 400 e zero requisições de escrita ao mock, contadas;
+    - parser: os arquivos do rascunho vêm de `options.list` (array), e o fixture do smoke usa esse formato;
+    - E2E em `submission.spec.ts`: na variante `no-drafts`, "Enviar" desabilitado até marcar a declaração; os avisos de substituição e de adição da variante `multi`.
+
 ### Gate da Fase 4
 
 - [ ] F4.G1 Gate verde. Relatório escrito.

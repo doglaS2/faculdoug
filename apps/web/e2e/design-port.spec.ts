@@ -7,7 +7,7 @@ const SCREENS: [path: string, ready: string][] = [
   ['/app/cadeiras', '[data-tab-panel="atual"] [data-course-card]'],
   ['/app/calendario', '[data-calendar-day]'],
   ['/app/horas', '[data-hour-group]'],
-  ['/app/anotacoes', '[data-notes-board]'],
+  ['/app/anotacoes', '[data-notes-page]'],
 ];
 
 // Textos de exemplo dos arquivos de docs/designs (aluna "Ana" e cadeiras de exemplo).

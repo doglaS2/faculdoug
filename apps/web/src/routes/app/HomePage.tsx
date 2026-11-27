@@ -19,11 +19,11 @@ import {
   ATTENDANCE_STATUS_LABEL,
   countdownText,
   groupByDay,
-  noteDateLabel,
   percentLabel,
   shortDateTime,
   timeLabel,
 } from '@/lib/format';
+import { noteDateLabel } from '@/lib/notes';
 import { useDashboard, useSyncStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 

@@ -39,7 +39,7 @@ export const router = createBrowserRouter([
           { path: 'cadeiras/:id', element: <PageMain><CourseDetailPage /></PageMain> },
           { path: 'calendario', element: <CalendarPage /> },
           { path: 'horas', element: <HoursPage /> },
-          { path: 'anotacoes', element: <PageMain><NotesPage /></PageMain> },
+          { path: 'anotacoes', element: <NotesPage /> },
           { path: 'notificacoes', element: <PageMain><NotificationsPage /></PageMain> },
           { path: 'configuracoes', element: <PageMain><SettingsPage /></PageMain> },
         ],

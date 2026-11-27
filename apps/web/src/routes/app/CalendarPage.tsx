@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { dateKey, noteDateLabel, timeLabel } from '@/lib/format';
+import { dateKey, timeLabel } from '@/lib/format';
+import { noteDateLabel } from '@/lib/notes';
 import { useCalendar } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 

@@ -1,9 +1,10 @@
 import { DndContext, PointerSensor, useDraggable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import type { Note } from '@faculdoug/core';
-import { Ellipsis, Plus, StickyNote } from 'lucide-react';
+import { Check, MoreHorizontal, Pin, Plus, StickyNote, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
-import { NoteSeals, PAPER_CLASS, paperStyle } from '@/components/app/NotePaper';
+import { toast } from 'sonner';
 import { useCourseNames, useNoteActions } from '@/components/app/useNoteActions';
 import {
   AlertDialog,
@@ -22,28 +23,30 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BOARD, clampPosition, keyboardStep, narrowOrder, noteAriaLabel, noteRotation, raiseZ } from '@/lib/notes';
+import { BOARD, clampPosition, keyboardStep, narrowOrder, noteAriaLabel, noteDateLabel, noteRotation, raiseZ } from '@/lib/notes';
 import { useCourses, useNotes } from '@/lib/queries';
-import { cn } from '@/lib/utils';
-import { NOTE_COLORS, paperColors, type NoteColor } from '@/styles/tokens';
+import type { NoteColor } from '@/styles/tokens';
 
-const COLOR_LABEL: Record<NoteColor, string> = {
-  amarelo: 'Amarelo',
-  rosa: 'Rosa',
-  lilas: 'Lilás',
-  verde: 'Verde',
-  azul: 'Azul',
-  pessego: 'Pêssego',
-};
+// Anotações: visual portado de docs/designs/anotacoes/AnotacoesScreen.tsx, com o arrastar do @dnd-kit e as
+// regras de design.md §11 (design.md §13.4 item 5). A moldura fica no AppShell.
+
+const COLOR_OPTIONS: Array<{ id: NoteColor; label: string; surfaceClass: string; dotVar: string }> = [
+  { id: 'amarelo', label: 'Amarelo', surfaceClass: 'bg-[var(--surface)] ring-1 ring-[var(--warning)]/35', dotVar: 'var(--warning)' },
+  { id: 'rosa', label: 'Rosa', surfaceClass: 'bg-[var(--surface)] ring-1 ring-[var(--danger)]/35', dotVar: 'var(--danger)' },
+  { id: 'lilas', label: 'Lilás', surfaceClass: 'bg-[var(--accent)] ring-1 ring-[var(--primary)]/30', dotVar: 'var(--primary)' },
+  { id: 'verde', label: 'Verde', surfaceClass: 'bg-[var(--surface)] ring-1 ring-[var(--success)]/35', dotVar: 'var(--success)' },
+  { id: 'azul', label: 'Azul', surfaceClass: 'bg-[var(--surface-2)] ring-1 ring-[var(--accent-2)]/35', dotVar: 'var(--accent-2)' },
+  { id: 'pessego', label: 'Pêssego', surfaceClass: 'bg-[var(--surface-2)] ring-1 ring-[var(--warning)]/30', dotVar: 'var(--warning)' },
+];
 
 const WIDE_QUERY = '(min-width: 1024px)';
 const subscribeWide = (cb: () => void) => {
@@ -54,67 +57,98 @@ const subscribeWide = (cb: () => void) => {
 /** ≥ 1024 px: mural com arraste; abaixo disso, coluna sem arrastar (design.md §11). */
 const useWide = () => useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches, () => true);
 
-type Dialogs = { kind: 'course' | 'date' | 'delete'; note: Note } | null;
+type MenuAction = 'date' | 'delete' | 'pin' | { color: NoteColor } | { courseId: number | null };
 
 interface NoteProps {
   note: Note;
   courseName: string | null;
+  courseOptions: { id: number; name: string }[];
   editing: boolean;
   onEdit: () => void;
   onSave: (text: string) => void;
   onMove?: (dx: number, dy: number) => void;
-  onMenu: (action: 'course' | 'date' | 'delete' | 'pin' | { color: NoteColor }) => void;
+  onMenu: (action: MenuAction) => void;
 }
 
-function NoteMenu({ note, onMenu }: Pick<NoteProps, 'note' | 'onMenu'>) {
+function NoteMenu({ note, courseOptions, onMenu }: Pick<NoteProps, 'note' | 'courseOptions' | 'onMenu'>) {
   // Abre o diálogo depois que o menu fecha, para o foco não brigar com o dropdown.
-  const later = (action: 'course' | 'date' | 'delete') => () => setTimeout(() => onMenu(action), 0);
+  const later = (action: 'date' | 'delete') => () => setTimeout(() => onMenu(action), 0);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           data-note-menu={note.id}
-          aria-label="Opções da anotação"
+          aria-label="Opções do post-it"
           onPointerDown={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
-          className="-mt-1 -mr-1 ml-auto flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-black/[.07] focus-visible:outline-2 focus-visible:outline-current dark:hover:bg-white/10"
+          className="h-7 w-7 rounded-[10px] text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
         >
-          <Ellipsis className="size-4" aria-hidden />
-        </button>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-52"
+        className="w-52 rounded-[14px] border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
         // O portal propaga eventos pela árvore React: sem isso, o post-it receberia o arraste e o duplo clique.
         onPointerDown={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
       >
-        <DropdownMenuLabel>Cor</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={note.color} onValueChange={(v) => onMenu({ color: v as NoteColor })}>
-          {NOTE_COLORS.map((c) => (
-            <DropdownMenuRadioItem key={c} value={c} data-note-color-option={c}>
-              <span
-                aria-hidden
-                className="size-3.5 rounded-full border border-black/10"
-                style={{ backgroundColor: paperColors.light[c] }}
-              />
-              {COLOR_LABEL[c]}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+        <DropdownMenuLabel className="text-[12px] text-[var(--text-muted)]">Cor</DropdownMenuLabel>
+        {COLOR_OPTIONS.map((opt) => (
+          <DropdownMenuItem
+            key={opt.id}
+            data-note-color-option={opt.id}
+            onClick={() => onMenu({ color: opt.id })}
+            className="flex items-center justify-between text-[13px]"
+          >
+            <span className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-[999px]" style={{ backgroundColor: opt.dotVar }} />
+              <span>{opt.label}</span>
+            </span>
+            {note.color === opt.id && <Check className="h-3.5 w-3.5 text-[var(--primary)] dark:text-[var(--accent-2)]" />}
+          </DropdownMenuItem>
+        ))}
         <DropdownMenuSeparator />
-        <DropdownMenuItem data-note-action="course" onSelect={later('course')}>
-          Ligar a uma cadeira
-        </DropdownMenuItem>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger data-note-action="course">Ligar a uma cadeira</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent
+            className="rounded-[14px] border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+            onPointerDown={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+          >
+            {courseOptions.map((c) => (
+              <DropdownMenuItem
+                key={c.id}
+                data-note-course-option={c.id}
+                onClick={() => onMenu({ courseId: c.id })}
+                className="flex items-center justify-between gap-3 text-[13px]"
+              >
+                <span>{c.name}</span>
+                {note.courseId === c.id && <Check className="h-3.5 w-3.5 text-[var(--primary)] dark:text-[var(--accent-2)]" />}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem
+              data-note-course-option="none"
+              onClick={() => onMenu({ courseId: null })}
+              className="flex items-center justify-between gap-3 text-[13px]"
+            >
+              <span>Nenhuma</span>
+              {note.courseId === null && <Check className="h-3.5 w-3.5 text-[var(--primary)] dark:text-[var(--accent-2)]" />}
+            </DropdownMenuItem>
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuItem data-note-action="date" onSelect={later('date')}>
           Definir data
         </DropdownMenuItem>
-        <DropdownMenuItem data-note-action="pin" onSelect={() => onMenu('pin')}>
+        <DropdownMenuItem data-note-action="pin" onClick={() => onMenu('pin')}>
           {note.pinned ? 'Desafixar' : 'Fixar'}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem data-note-action="delete" variant="destructive" onSelect={later('delete')}>
+        <DropdownMenuItem data-note-action="delete" onSelect={later('delete')} className="text-[var(--danger)]">
+          <Trash2 className="mr-2 h-3.5 w-3.5" />
           Excluir
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -122,14 +156,40 @@ function NoteMenu({ note, onMenu }: Pick<NoteProps, 'note' | 'onMenu'>) {
   );
 }
 
-/** Conteúdo do post-it: selos, menu e texto (ou o editor). */
-function NoteBody({ note, courseName, editing, onSave, onMenu }: NoteProps) {
+/** Conteúdo do post-it do design: ponto de cor, menu, selos e texto (ou o editor). */
+function NoteBody({ note, courseName, courseOptions, editing, onSave, onMenu }: NoteProps) {
+  const colorMeta = COLOR_OPTIONS.find((c) => c.id === note.color) ?? COLOR_OPTIONS[0]!;
   return (
     <>
-      <div className="flex items-start gap-2">
-        <NoteSeals note={note} courseName={courseName} />
-        <NoteMenu note={note} onMenu={onMenu} />
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-[999px]" style={{ backgroundColor: colorMeta.dotVar }} />
+        <NoteMenu note={note} courseOptions={courseOptions} onMenu={onMenu} />
       </div>
+
+      {(note.pinned || courseName || note.dueDate) && (
+        <div className="mb-2.5 flex flex-wrap items-center gap-1" data-note-seals>
+          {note.pinned && (
+            <span
+              data-note-pinned
+              className="inline-flex h-5 w-5 items-center justify-center rounded-[999px] bg-[var(--surface-2)] text-[var(--primary)] dark:text-[var(--accent-2)]"
+            >
+              <Pin className="h-3 w-3" />
+              <span className="sr-only">Fixada</span>
+            </span>
+          )}
+          {courseName && (
+            <span className="max-w-[140px] truncate rounded-[999px] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-medium text-[var(--text)]">
+              {courseName}
+            </span>
+          )}
+          {note.dueDate && (
+            <span className="rounded-[999px] bg-[var(--surface-2)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--text-muted)]">
+              {noteDateLabel(note.dueDate)}
+            </span>
+          )}
+        </div>
+      )}
+
       {editing ? (
         <textarea
           data-note-editor
@@ -143,11 +203,12 @@ function NoteBody({ note, courseName, editing, onSave, onMenu }: NoteProps) {
             if (e.key === 'Escape') e.currentTarget.blur();
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="mt-2 min-h-0 w-full flex-1 resize-none rounded-md bg-black/[.04] p-1.5 text-sm leading-snug outline-none focus-visible:outline-2 focus-visible:outline-current dark:bg-white/[.06]"
+          placeholder="Escreva sua anotação..."
+          className="h-28 w-full resize-none rounded-[10px] bg-[var(--surface-2)] p-2 text-[14px] text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-[var(--ring)]"
         />
       ) : (
-        <p className="mt-2 min-h-0 flex-1 overflow-hidden text-sm leading-snug break-words whitespace-pre-wrap">
-          {note.text || <span className="italic">Anotação vazia. Clique duas vezes para escrever.</span>}
+        <p className={`text-[14px] leading-relaxed ${note.text ? 'text-[var(--text)]' : 'italic text-[var(--text-muted)]'}`}>
+          {note.text || 'Anotação vazia. Clique duas vezes para escrever.'}
         </p>
       )}
     </>
@@ -170,13 +231,14 @@ function noteKeyDown(props: NoteProps) {
   };
 }
 
-const NOTE_CLASS =
-  'flex flex-col rounded-[6px] p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg';
+const CARD_CLASS =
+  'w-[224px] min-h-[204px] rounded-[14px] p-4 shadow-lg group-focus-visible:outline-none group-focus-visible:ring-2 group-focus-visible:ring-[var(--ring)]';
 
 function BoardNote(props: NoteProps) {
   const { note, editing } = props;
+  const prefersReducedMotion = useReducedMotion();
   const { setNodeRef, listeners, transform, isDragging } = useDraggable({ id: note.id, disabled: editing });
-  const translate = CSS.Translate.toString(transform);
+  const colorMeta = COLOR_OPTIONS.find((c) => c.id === note.color) ?? COLOR_OPTIONS[0]!;
   return (
     <div
       ref={setNodeRef}
@@ -189,31 +251,35 @@ function BoardNote(props: NoteProps) {
       data-dragging={isDragging || undefined}
       onKeyDown={noteKeyDown(props)}
       onDoubleClick={() => !editing && props.onEdit()}
-      className={cn(
-        NOTE_CLASS,
-        PAPER_CLASS,
-        'absolute touch-none select-none',
-        isDragging
-          ? 'cursor-grabbing shadow-[0_22px_48px_rgb(17_20_57/.34)]'
-          : 'cursor-grab shadow-[0_2px_6px_rgb(17_20_57/.14)] transition-shadow',
-      )}
+      className="group absolute touch-none select-none outline-none"
       style={{
-        ...paperStyle(note.color),
         left: note.x,
         top: note.y,
-        width: BOARD.noteWidth,
-        height: BOARD.noteHeight,
         zIndex: isDragging ? 100000 : note.z,
-        transform: `${translate ?? ''} rotate(${noteRotation(note.id)}deg)`.trim(),
+        transform: CSS.Translate.toString(transform) ?? undefined,
       }}
     >
-      <NoteBody {...props} />
+      <motion.div
+        initial={prefersReducedMotion ? false : { opacity: 0, scale: 1.12, y: -12 }}
+        animate={{
+          opacity: 1,
+          scale: isDragging && !prefersReducedMotion ? 1.05 : 1,
+          y: 0,
+          rotate: isDragging && !prefersReducedMotion ? 0 : noteRotation(note.id),
+        }}
+        exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.88, y: -12 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+        className={`${CARD_CLASS} ${editing ? '' : 'cursor-grab active:cursor-grabbing'} ${colorMeta.surfaceClass}`}
+      >
+        <NoteBody {...props} />
+      </motion.div>
     </div>
   );
 }
 
 function ListNote(props: NoteProps) {
   const { note, editing } = props;
+  const colorMeta = COLOR_OPTIONS.find((c) => c.id === note.color) ?? COLOR_OPTIONS[0]!;
   return (
     <div
       role="group"
@@ -223,64 +289,12 @@ function ListNote(props: NoteProps) {
       data-note-color={note.color}
       onKeyDown={noteKeyDown(props)}
       onDoubleClick={() => !editing && props.onEdit()}
-      className={cn(NOTE_CLASS, PAPER_CLASS, 'min-h-32 shadow-[0_1px_3px_rgb(17_20_57/.12)]')}
-      style={paperStyle(note.color)}
+      className="group outline-none"
     >
-      <NoteBody {...props} />
+      <div className={`${CARD_CLASS} w-full ${colorMeta.surfaceClass}`}>
+        <NoteBody {...props} />
+      </div>
     </div>
-  );
-}
-
-function CourseDialog({ note, courseName, onClose, onSave }: {
-  note: Note;
-  courseName: string | null;
-  onClose: () => void;
-  onSave: (courseId: number | null) => void;
-}) {
-  const { data: courses } = useCourses('current');
-  const options = (courses ?? [])
-    .filter((c) => c.moodleCourseId !== null)
-    .map((c) => ({ id: c.moodleCourseId!, name: c.name }));
-  // Nota já ligada a uma cadeira de outro termo: a cadeira dela continua na lista, para o select não ficar vazio.
-  if (note.courseId !== null && !options.some((o) => o.id === note.courseId)) {
-    options.push({ id: note.courseId, name: courseName ?? 'Cadeira de outro semestre' });
-  }
-  const [value, setValue] = useState(note.courseId !== null ? String(note.courseId) : 'none');
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent data-note-course-dialog>
-        <DialogHeader>
-          <DialogTitle>Ligar a uma cadeira</DialogTitle>
-          <DialogDescription>A anotação também aparece no detalhe da cadeira.</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="nota-cadeira">Cadeira</Label>
-          <Select value={value} onValueChange={setValue}>
-            <SelectTrigger id="nota-cadeira" className="w-full" data-note-course-select>
-              <SelectValue placeholder="Escolha a cadeira" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none" data-note-course-option="none">
-                Nenhuma
-              </SelectItem>
-              {options.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)} data-note-course-option={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button data-note-course-save onClick={() => onSave(value === 'none' ? null : Number(value))}>
-            Salvar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -316,17 +330,36 @@ function DateDialog({ note, onClose, onSave }: { note: Note; onClose: () => void
   );
 }
 
-/** Anotações (design.md §11). */
+function NewNoteButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      data-new-note
+      onClick={onClick}
+      className="group relative flex h-24 w-28 flex-col items-center justify-center gap-1 rounded-[14px] bg-[var(--primary)] text-[var(--primary-fg)] shadow-xl transition-transform hover:-translate-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+    >
+      <Plus className="h-5 w-5" />
+      <span className="text-[12px] font-semibold">Nova anotação</span>
+    </button>
+  );
+}
+
+/** Anotações (design.md §11 e §13.4 item 5). */
 export default function NotesPage() {
   const wide = useWide();
   const { data: notes } = useNotes();
+  const { data: currentCourses } = useCourses('current');
   const courseNames = useCourseNames();
   const { update, create, remove } = useNoteActions();
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<Dialogs>(null);
+  const [dialog, setDialog] = useState<{ kind: 'date' | 'delete'; note: Note } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const list = notes ?? [];
+  // "Ligar a uma cadeira": as cadeiras do semestre atual com Moodle (anotação só se liga a cadeira do Moodle).
+  const courseOptions = (currentCourses ?? [])
+    .filter((c) => c.moodleCourseId !== null)
+    .map((c) => ({ id: c.moodleCourseId!, name: c.name }));
 
   /** Grava a posição limitada ao mural e leva o post-it ao topo. Pela seta, sem mudança de posição, não grava. */
   const move = (note: Note, dx: number, dy: number, onDrop = false) => {
@@ -354,6 +387,7 @@ export default function NotesPage() {
   const propsOf = (note: Note): NoteProps => ({
     note,
     courseName: note.courseId !== null ? (courseNames.get(note.courseId) ?? null) : null,
+    courseOptions,
     editing: editingId === note.id,
     onEdit: () => setEditingId(note.id),
     onSave: (text) => {
@@ -363,79 +397,79 @@ export default function NotesPage() {
     onMove: wide ? (dx, dy) => move(note, dx, dy) : undefined,
     onMenu: (action) => {
       if (action === 'pin') void update(note.id, { pinned: !note.pinned });
-      else if (typeof action === 'object') void update(note.id, { color: action.color });
+      else if (typeof action === 'object' && 'color' in action) void update(note.id, { color: action.color });
+      else if (typeof action === 'object') void update(note.id, { courseId: action.courseId });
       else setDialog({ kind: action, note });
     },
   });
 
   return (
-    <div data-notes-page className="mx-auto flex max-w-[1400px] flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <p className="mr-auto text-sm text-text-muted">
-          {wide
-            ? 'Arraste os post-its pelo mural. Com um post-it em foco, as setas movem e Enter edita.'
-            : 'Fixadas primeiro, depois as mais recentes. Toque duas vezes para editar.'}
-        </p>
-        <Button data-new-note onClick={() => void newNote()}>
-          <Plus className="size-4" aria-hidden />
-          Nova anotação
-        </Button>
-      </div>
+    <main data-notes-page className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-3 px-4 py-2 lg:px-8">
+      <p className="px-1 text-[13px] text-[var(--text-muted)]">
+        {wide
+          ? 'Use "Nova anotação" para criar um post-it. Clique duas vezes para escrever — com foco, setas movem e Enter edita.'
+          : 'Fixadas primeiro, depois as mais recentes. Toque duas vezes para editar.'}
+      </p>
 
       {!notes ? (
-        <Skeleton className="h-[480px] rounded-card" />
+        <Skeleton className="h-[600px] rounded-[14px] bg-[var(--surface)]" />
       ) : wide ? (
-        <div
-          ref={scrollRef}
-          data-note-board-scroll
-          role="region"
-          aria-label="Mural de anotações"
-          tabIndex={0}
-          className="h-[calc(100svh-13rem)] min-h-[420px] overflow-auto rounded-card border border-border bg-surface-2/50"
-        >
-          <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-            <div
-              data-note-board
-              className="relative"
-              style={{
-                width: BOARD.width,
-                height: BOARD.height,
-                backgroundImage: 'radial-gradient(circle, var(--border) 1.2px, transparent 1.2px)',
-                backgroundSize: '24px 24px',
-              }}
-            >
-              {list.map((note) => (
-                <BoardNote key={note.id} {...propsOf(note)} />
-              ))}
-              {list.length === 0 ? (
-                <div className="absolute top-0 left-0">
-                  <EmptyHint />
-                </div>
-              ) : null}
-            </div>
-          </DndContext>
+        /* Bounded Tactile Post-it Wall: a área de 2400 × 1600 px de §11 rola dentro da moldura do design. */
+        <div className="relative min-h-[600px] flex-1 overflow-hidden rounded-[14px] bg-[var(--surface)]/65 shadow-inner ring-1 ring-[var(--border)]">
+          <div
+            ref={scrollRef}
+            data-note-board-scroll
+            role="region"
+            aria-label="Mural de post-its"
+            tabIndex={0}
+            className="absolute inset-0 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
+          >
+            <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+              <div
+                data-note-board
+                className="relative"
+                style={{
+                  width: BOARD.width,
+                  height: BOARD.height,
+                  backgroundImage: 'radial-gradient(var(--border) 1.5px, transparent 1.5px)',
+                  backgroundSize: '24px 24px',
+                }}
+              >
+                <AnimatePresence>
+                  {list.map((note) => (
+                    <BoardNote key={note.id} {...propsOf(note)} />
+                  ))}
+                </AnimatePresence>
+                {list.length === 0 ? (
+                  <div className="absolute top-0 left-0">
+                    <EmptyHint />
+                  </div>
+                ) : null}
+              </div>
+            </DndContext>
+          </div>
+
+          <div className="absolute bottom-5 right-5 z-20 flex flex-col items-end gap-2">
+            <NewNoteButton onClick={() => void newNote()} />
+          </div>
         </div>
-      ) : list.length === 0 ? (
-        <EmptyHint />
       ) : (
-        <div data-note-list className="flex flex-col gap-3">
-          {narrowOrder(list).map((note) => (
-            <ListNote key={note.id} {...propsOf(note)} />
-          ))}
-        </div>
+        <>
+          <div className="flex justify-end">
+            <NewNoteButton onClick={() => void newNote()} />
+          </div>
+          {list.length === 0 ? (
+            <EmptyHint />
+          ) : (
+            <div data-note-list className="flex flex-col gap-3">
+              {narrowOrder(list).map((note) => (
+                <ListNote key={note.id} {...propsOf(note)} />
+              ))}
+            </div>
+          )}
+        </>
       )}
 
-      {dialog?.kind === 'course' ? (
-        <CourseDialog
-          note={dialog.note}
-          courseName={dialog.note.courseId !== null ? (courseNames.get(dialog.note.courseId) ?? null) : null}
-          onClose={() => setDialog(null)}
-          onSave={(courseId) => {
-            setDialog(null);
-            void update(dialog.note.id, { courseId });
-          }}
-        />
-      ) : null}
       {dialog?.kind === 'date' ? (
         <DateDialog
           note={dialog.note}
@@ -458,7 +492,10 @@ export default function NotesPage() {
               data-note-delete-confirm
               variant="destructive"
               onClick={() => {
-                if (dialog?.kind === 'delete') void remove(dialog.note.id);
+                if (dialog?.kind === 'delete') {
+                  void remove(dialog.note.id);
+                  toast.success('Anotação removida do mural.');
+                }
               }}
             >
               Excluir
@@ -466,14 +503,14 @@ export default function NotesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </main>
   );
 }
 
 function EmptyHint() {
   return (
-    <p className="pointer-events-none flex items-center gap-2 p-5 text-sm text-text-muted" data-notes-empty>
-      <StickyNote className="size-4" aria-hidden />
+    <p className="pointer-events-none flex items-center gap-2 p-5 text-[14px] text-[var(--text-muted)]" data-notes-empty>
+      <StickyNote className="h-4 w-4" aria-hidden />
       Nenhuma anotação ainda. Use "Nova anotação" para criar a primeira.
     </p>
   );

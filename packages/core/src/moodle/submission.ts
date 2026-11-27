@@ -1,7 +1,7 @@
 // Entrega de trabalho (design.md §12): leitura do formulário, envio do arquivo e envio para avaliação.
 import type { SubmissionFormResponse } from '../api-types';
-import { SessionExpired, SubmissionError } from '../errors';
-import type { HttpResponse } from '../http/types';
+import { SessionExpired, SubmissionError, type SubmissionStep } from '../errors';
+import { HttpTransportError, type HttpResponse } from '../http/types';
 import type { MoodleClient } from './client';
 import { parseAssignView } from './parsers/assign-view';
 import { hasSubmitAction, parseConfirmForm, parseSubmissionForm, type SubmissionFormData } from './parsers/submission-form';
@@ -95,8 +95,33 @@ function jsonError(res: HttpResponse): string | null {
   }
 }
 
+/**
+ * Qualquer falha que não seja já um `SubmissionError` (rede, timeout, sessão, página sem estrutura)
+ * sai como `step_failed` com o passo em que aconteceu (§16). O detalhe é só o tipo do erro.
+ */
+function atStep(err: unknown, step: SubmissionStep): SubmissionError {
+  if (err instanceof SubmissionError) return err;
+  const detail = err instanceof HttpTransportError ? err.kind : err instanceof Error ? err.name : 'error';
+  return new SubmissionError('step_failed', step, detail);
+}
+
 /** `MoodleClient.submitFile`: os passos 1 a 5 de §12. Devolve o status relido. */
 export async function submitFile(moodle: MoodleClient, cmid: number, file: SubmissionFile, opts: SubmitFileOptions): Promise<AssignView> {
+  let step: SubmissionStep = 'validate';
+  try {
+    return await runSubmitFile(moodle, cmid, file, opts, (s) => (step = s));
+  } catch (err) {
+    throw atStep(err, step);
+  }
+}
+
+async function runSubmitFile(
+  moodle: MoodleClient,
+  cmid: number,
+  file: SubmissionFile,
+  opts: SubmitFileOptions,
+  enter: (s: SubmissionStep) => void,
+): Promise<AssignView> {
   // 1. Lê e valida, antes de qualquer escrita.
   const form = await readSubmissionForm(moodle, cmid);
   if (!isSupported(form)) throw new SubmissionError('unsupported', 'validate');
@@ -108,6 +133,7 @@ export async function submitFile(moodle: MoodleClient, cmid: number, file: Submi
   const clientId = form.clientId!;
 
   // 2. Remoção do arquivo anterior, só nos casos de §12.
+  enter('delete');
   const existing = fileToDelete(form, file.name);
   if (existing !== null) {
     const res = await post(
@@ -120,6 +146,7 @@ export async function submitFile(moodle: MoodleClient, cmid: number, file: Submi
   }
 
   // 3. Upload.
+  enter('upload');
   const fd = new FormData();
   fd.append('repo_upload_file', new Blob([file.bytes.slice()], { type: file.mime }), file.name);
   const fields: [string, string][] = [
@@ -141,6 +168,7 @@ export async function submitFile(moodle: MoodleClient, cmid: number, file: Submi
   if (upErr) throw new SubmissionError('upload_failed', 'upload', upErr);
 
   // 4. Salvar.
+  enter('save');
   const save = new URLSearchParams(form.hidden);
   save.set('action', 'savesubmission');
   save.set('files_filemanager', itemid);
@@ -149,6 +177,7 @@ export async function submitFile(moodle: MoodleClient, cmid: number, file: Submi
   await post(moodle, '/mod/assign/view.php', save, LONG_TIMEOUT_MS);
 
   // 5. Verificar na releitura.
+  enter('verify');
   const view = await parseAssignView(await readPage(moodle, statusPath(cmid)));
   if (!view.files.includes(file.name)) throw new SubmissionError('not_persisted', 'verify');
   return view;
@@ -156,6 +185,14 @@ export async function submitFile(moodle: MoodleClient, cmid: number, file: Submi
 
 /** `MoodleClient.submitForGrading`: o passo 6 de §12. Devolve o status relido. */
 export async function submitForGrading(moodle: MoodleClient, cmid: number, opts: { acceptStatement: boolean }): Promise<AssignView> {
+  try {
+    return await runSubmitForGrading(moodle, cmid, opts);
+  } catch (err) {
+    throw atStep(err, 'submit');
+  }
+}
+
+async function runSubmitForGrading(moodle: MoodleClient, cmid: number, opts: { acceptStatement: boolean }): Promise<AssignView> {
   if (!hasSubmitAction(await readPage(moodle, statusPath(cmid)))) throw new SubmissionError('submit_unavailable', 'submit');
   const confirm = parseConfirmForm(await readPage(moodle, `/mod/assign/view.php?id=${cmid}&action=submit`));
   if (confirm.requiresStatement && !opts.acceptStatement) throw new SubmissionError('statement_required', 'submit');

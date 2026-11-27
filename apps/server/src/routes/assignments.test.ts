@@ -25,10 +25,7 @@ let app: ReturnType<typeof createApp>;
 const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
 const scenario = (name: string) =>
   fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name }), headers: { 'content-type': 'application/json' } });
-const writes = () => {
-  const c = mock.state.counters;
-  return c.uploads + c.draftDeletes + c.saves + c.confirmSubmits;
-};
+const writes = () => mock.state.counters.writes;
 
 function multipart(fields: Record<string, string>, file?: { name: string; size: number; type?: string }) {
   const fd = new FormData();
@@ -211,9 +208,15 @@ describe('maxfiles > 1 (F4.5, variante submission-multi)', () => {
 
 describe('POST /api/assignments/:cmid/submit-for-grading', () => {
   it('sem confirm:true: 400 e zero escrita', async () => {
-    for (const body of [{}, { confirm: false, acceptStatement: true }, { confirm: 'true', acceptStatement: true }, null]) {
+    for (const body of [{ confirm: false, acceptStatement: true }, { confirm: 'true', acceptStatement: true }]) {
       const res = await grade(CMID, body);
       expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'confirm_required' });
+    }
+    for (const body of [{}, null, { confirm: true }, { confirm: true, acceptStatement: 'sim' }]) {
+      const res = await grade(CMID, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_body' });
     }
     expect(writes()).toBe(0);
   });

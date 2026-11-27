@@ -46,7 +46,9 @@ export type SubmissionErrorCode =
   | 'upload_failed'
   | 'not_persisted'
   | 'submit_unavailable'
-  | 'not_submitted';
+  | 'not_submitted'
+  /** Rede, timeout, sessão ou página sem estrutura no meio do fluxo; `step` diz onde. */
+  | 'step_failed';
 
 /** Passo do fluxo de §12 em que a entrega falhou (§16: "erro mostrado com o passo"). */
 export type SubmissionStep = 'validate' | 'delete' | 'upload' | 'save' | 'verify' | 'submit';

@@ -147,6 +147,7 @@ export function createMockApp(state: MockState = createState()) {
 
   // ---------- Moodle: escrita da Fase 4, só nos cenários submission* ----------
   app.post('/moodle/mod/assign/view.php', async (c) => {
+    state.counters.writes++;
     const s = requireMoodle(c);
     if (!s) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
     const form = await c.req.parseBody();
@@ -161,12 +162,14 @@ export function createMockApp(state: MockState = createState()) {
   });
 
   app.post('/moodle/repository/repository_ajax.php', async (c) => {
+    state.counters.writes++;
     const s = requireMoodle(c);
     if (!s || c.req.query('action') !== 'upload') return c.json({ error: 'Requisição inválida.' });
     return c.json(handleUpload(state, await c.req.parseBody(), s.sesskey, wwwroot(c)));
   });
 
   app.post('/moodle/repository/draftfiles_ajax.php', async (c) => {
+    state.counters.writes++;
     const s = requireMoodle(c);
     if (!s || c.req.query('action') !== 'delete') return c.json({ error: 'Requisição inválida.' });
     return c.json(handleDraftDelete(state, await c.req.parseBody(), s.sesskey));

@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { SubmissionError } from '../errors';
+import { HttpTransportError } from '../http/types';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { MoodleClient } from './client';
 import { hasSubmitAction, parseConfirmForm, parseSubmissionForm } from './parsers/submission-form';
@@ -130,9 +131,9 @@ async function logged() {
 }
 const writes = () => {
   const c = mock.state.counters;
-  return { uploads: c.uploads, draftDeletes: c.draftDeletes, saves: c.saves, confirmSubmits: c.confirmSubmits };
+  return { writes: c.writes, uploads: c.uploads, draftDeletes: c.draftDeletes, saves: c.saves, confirmSubmits: c.confirmSubmits };
 };
-const NO_WRITES = { uploads: 0, draftDeletes: 0, saves: 0, confirmSubmits: 0 };
+const NO_WRITES = { writes: 0, uploads: 0, draftDeletes: 0, saves: 0, confirmSubmits: 0 };
 
 describe('cenário submission (F4.2)', () => {
   beforeEach(async () => {
@@ -158,7 +159,7 @@ describe('cenário submission (F4.2)', () => {
     const m = await logged();
     const view = await m.submitFile(CMID, pdf('trabalho.pdf'), { author: 'Aluno' });
     expect(view.files).toEqual(['trabalho.pdf']);
-    expect(writes()).toEqual({ uploads: 1, draftDeletes: 0, saves: 1, confirmSubmits: 0 });
+    expect(writes()).toEqual({ writes: 2, uploads: 1, draftDeletes: 0, saves: 1, confirmSubmits: 0 });
   });
 
   it('substituição com maxfiles=1 chama o delete do arquivo existente', async () => {
@@ -167,7 +168,7 @@ describe('cenário submission (F4.2)', () => {
     expect((await m.getSubmissionForm(CMID)).existingFiles).toEqual(['versao1.pdf']);
     const view = await m.submitFile(CMID, pdf('versao2.pdf'), { author: 'Aluno' });
     expect(view.files).toEqual(['versao2.pdf']);
-    expect(writes()).toEqual({ uploads: 2, draftDeletes: 1, saves: 2, confirmSubmits: 0 });
+    expect(writes()).toEqual({ writes: 5, uploads: 2, draftDeletes: 1, saves: 2, confirmSubmits: 0 });
     expect(mock.state.counters.lastDeleted).toBe('versao1.pdf');
   });
 
@@ -241,7 +242,7 @@ describe('variante submission-multi (F4.5)', () => {
     const m = await logged();
     const view = await m.submitFile(CMID, pdf('b.pdf'), { author: 'Aluno' });
     expect(view.files).toEqual(['a.pdf', 'b.pdf']);
-    expect(writes()).toEqual({ uploads: 1, draftDeletes: 0, saves: 1, confirmSubmits: 0 });
+    expect(writes()).toEqual({ writes: 2, uploads: 1, draftDeletes: 0, saves: 1, confirmSubmits: 0 });
   });
 
   it('mesmo nome chama o delete só desse arquivo', async () => {
@@ -291,5 +292,50 @@ describe('variante submission-no-drafts (F4.5)', () => {
     expect(view.files).toEqual(['t.pdf']);
     expect(view.submitted).toBe(true);
     expect((await m.getSubmissionForm(CMID)).requiresSubmitForGrading).toBe(false);
+  });
+});
+
+describe('falha de transporte no meio do fluxo (§16: erro com o passo)', () => {
+  it('timeout no upload vira SubmissionError step_failed no passo upload, sem repetir o POST', async () => {
+    await scenario('submission');
+    const real = createFetchHttpClient({ userAgent: 'test' });
+    let uploadPosts = 0;
+    const http = {
+      send: (req: Parameters<typeof real.send>[0]) => {
+        if (req.url.includes('repository_ajax.php')) {
+          uploadPosts++;
+          return Promise.reject(new HttpTransportError('timeout', 'tempo esgotado'));
+        }
+        return real.send(req);
+      },
+      clearCookies: () => real.clearCookies(),
+    };
+    const m = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http });
+    await m.login('0000000000', 'senha-teste');
+    const err = await m.submitFile(CMID, pdf('t.pdf'), { author: 'Aluno' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SubmissionError);
+    expect((err as SubmissionError).code).toBe('step_failed');
+    expect((err as SubmissionError).step).toBe('upload');
+    expect((err as SubmissionError).detail).toBe('timeout');
+    expect(uploadPosts).toBe(1);
+  });
+
+  it('página de status sem estrutura no passo 6 vira step_failed no passo submit', async () => {
+    await scenario('submission');
+    const real = createFetchHttpClient({ userAgent: 'test' });
+    const http = {
+      send: async (req: Parameters<typeof real.send>[0]) => {
+        const res = await real.send(req);
+        if (req.url.includes('action=submit')) return { ...res, text: () => '<html>outra coisa</html>' };
+        return res;
+      },
+      clearCookies: () => real.clearCookies(),
+    };
+    const m = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http });
+    await m.login('0000000000', 'senha-teste');
+    await m.submitFile(CMID, pdf('t.pdf'), { author: 'Aluno' });
+    const err = await m.submitForGrading(CMID, { acceptStatement: true }).catch((e: unknown) => e);
+    expect((err as SubmissionError).code).toBe('step_failed');
+    expect((err as SubmissionError).step).toBe('submit');
   });
 });

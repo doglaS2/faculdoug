@@ -78,6 +78,8 @@ export interface MockState {
   counters: {
     moodleLoginPosts: number;
     guriLoginPosts: number;
+    /** Toda POST de escrita da Fase 4 (view.php, repository_ajax.php, draftfiles_ajax.php), aceita ou não. */
+    writes: number;
     uploads: number;
     draftDeletes: number;
     saves: number;
@@ -106,6 +108,7 @@ export function createState(): MockState {
     counters: {
       moodleLoginPosts: 0,
       guriLoginPosts: 0,
+      writes: 0,
       uploads: 0,
       draftDeletes: 0,
       saves: 0,

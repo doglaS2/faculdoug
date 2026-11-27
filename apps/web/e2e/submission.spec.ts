@@ -22,8 +22,8 @@ beforeAll(() => {
 });
 
 async function writes(): Promise<number> {
-  const s = (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: Record<string, number> };
-  return s.counters.uploads! + s.counters.draftDeletes! + s.counters.saves! + s.counters.confirmSubmits!;
+  const s = (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { writes: number } };
+  return s.counters.writes;
 }
 
 /** Screenshot do dialog aberto nos dois temas, sem reload (o tema segue `prefers-color-scheme`). */
@@ -157,11 +157,21 @@ describe('entrega (F4.4)', () => {
     expect(await count('[data-submission-input]')).toBe(0);
   });
 
-  it('"Entregar" também no card "Vence primeiro"', async () => {
-    await viewport(1440, 900);
-    await open('/app');
-    await wait('[data-next-deadline]');
-    expect(await count(`[data-next-deadline] [data-submission-open="${CMID}"]`)).toBe(1);
+  it('"Entregar" no card "Vence primeiro": o resultado fica no dialog até fechar, depois o card troca de prazo', async () => {
+    await mockScenario('submission-no-drafts');
+    await openDialog('/app');
+    await choose('trabalho.pdf');
+    await click('[data-submission-next]');
+    await wait('[data-submission-statement]');
+    await click('[data-submission-statement]');
+    await click('[data-submission-send]');
+    await wait('[data-submission-result]');
+    await sleep(1500);
+    expect(await count('[data-submission-result]')).toBe(1);
+    expect(await text('[data-submission-result-status]')).toBe('Enviado para avaliação');
+    await click('[data-submission-close]');
+    await wait(1000);
+    expect(await count(`[data-next-deadline] [data-submission-open="${CMID}"]`)).toBe(0);
   });
 });
 

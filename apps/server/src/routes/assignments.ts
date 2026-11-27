@@ -33,6 +33,7 @@ const ERROR_STATUS: Record<SubmissionError['code'], 400 | 409 | 502> = {
   upload_failed: 502,
   not_persisted: 502,
   not_submitted: 502,
+  step_failed: 502,
 };
 
 /** Sessão do Moodle no cliente do contexto: faz login só quando ainda não há sessão. */
@@ -44,11 +45,14 @@ async function ensureMoodle(ctx: AppContext): Promise<boolean> {
   return true;
 }
 
-function failure(c: Context, err: unknown) {
+/**
+ * Erro do Moodle como resposta. `step` é o passo de §12 da leitura que antecede o fluxo
+ * (`validate`), para o erro sempre sair com o passo (§16); na leitura avulsa do formulário, nenhum.
+ */
+function failure(c: Context, err: unknown, step: 'validate' | 'submit' | null) {
   if (err instanceof SubmissionError) return c.json({ error: err.code, step: err.step }, ERROR_STATUS[err.code]);
-  if (err instanceof AuthError) return c.json({ error: 'moodle_auth' }, 502);
-  if (err instanceof HttpTransportError) return c.json({ error: 'moodle_unreachable' }, 502);
-  throw err;
+  const error = err instanceof AuthError ? 'moodle_auth' : err instanceof HttpTransportError ? 'moodle_unreachable' : 'moodle_unexpected';
+  return c.json(step ? { error, step } : { error }, 502);
 }
 
 export function assignmentsRoutes(ctx: AppContext) {
@@ -62,7 +66,7 @@ export function assignmentsRoutes(ctx: AppContext) {
         if (!(await ensureMoodle(ctx))) return c.json({ error: 'not_authenticated' }, 401);
         return c.json<SubmissionFormResponse>(await ctx.moodle.getSubmissionForm(cmid));
       } catch (err) {
-        return failure(c, err);
+        return failure(c, err, null);
       }
     })
     .post(
@@ -90,21 +94,24 @@ export function assignmentsRoutes(ctx: AppContext) {
           );
           return c.json<SubmissionResult>({ status: await record(cmid, view) });
         } catch (err) {
-          return failure(c, err);
+          return failure(c, err, 'validate');
         }
       },
     )
     .post('/api/assignments/:cmid/submit-for-grading', async (c) => {
       const cmid = parseCmid(c.req.param('cmid'));
       if (cmid === null) return c.json({ error: 'not_found' }, 404);
-      const parsed = GradingBody.safeParse(await c.req.json().catch(() => null));
-      if (!parsed.success) return c.json({ error: 'confirm_required' }, 400);
+      const raw: unknown = await c.req.json().catch(() => null);
+      // Nada vai ao Moodle sem confirm: true (§12); corpo malformado é invalid_body (§7.2).
+      if (raw && typeof raw === 'object' && 'confirm' in raw && raw.confirm !== true) return c.json({ error: 'confirm_required' }, 400);
+      const parsed = GradingBody.safeParse(raw);
+      if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
       try {
         if (!(await ensureMoodle(ctx))) return c.json({ error: 'not_authenticated' }, 401);
         const view = await ctx.moodle.submitForGrading(cmid, { acceptStatement: parsed.data.acceptStatement });
         return c.json<SubmissionResult>({ status: await record(cmid, view) });
       } catch (err) {
-        return failure(c, err);
+        return failure(c, err, 'submit');
       }
     });
 }

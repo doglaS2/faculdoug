@@ -24,8 +24,9 @@ export async function saveAssignmentView(db: Exec, cmid: number, view: AssignVie
     files_json: JSON.stringify(view.files),
     grade: view.grade,
     feedback_text: view.feedbackText,
-    // O hash do feedback fica com a sincronização, que é quem gera a notificação de feedback novo.
-    feedback_hash: previous ? previous.feedback_hash : view.feedbackHash,
+    // O hash do feedback fica com a sincronização, que é quem gera a notificação de feedback novo:
+    // sem linha anterior, fica nulo para a próxima sincronização ainda notificar um feedback existente.
+    feedback_hash: previous ? previous.feedback_hash : null,
     submitted: view.submitted ? 1 : 0,
     checked_at: now,
   };

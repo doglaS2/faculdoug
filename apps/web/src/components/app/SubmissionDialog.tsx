@@ -127,8 +127,17 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
   const ids = useId();
   const form = formQuery.data;
 
+  // As telas só recarregam ao fechar: recarregar antes desmontaria o card "Vence primeiro" (e o
+  // dialog junto) quando a tarefa entregue deixa de ser o próximo prazo.
+  const changed = useRef(false);
   const refreshData = () => {
-    for (const key of [['course'], ['dashboard'], ['courses'], ['calendar']]) void queryClient.invalidateQueries({ queryKey: key });
+    changed.current = true;
+  };
+  const close = () => {
+    if (changed.current) {
+      for (const key of [['course'], ['dashboard'], ['courses'], ['calendar']]) void queryClient.invalidateQueries({ queryKey: key });
+    }
+    onClose();
   };
 
   const choose = (f: File | undefined, current: SubmissionFormResponse) => {
@@ -235,7 +244,7 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
     );
     footer = (
       <>
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" onClick={close}>
           Cancelar
         </Button>
         <Button data-submission-next disabled={!file || choiceErr !== null} onClick={() => setStep('revisar')}>
@@ -288,7 +297,7 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
     footer = busy ? null : (
       <>
         {error ? <MoodleLink url={target.moodleUrl} /> : null}
-        <Button variant={needsGrading ? 'outline' : 'default'} data-submission-close onClick={onClose}>
+        <Button variant={needsGrading ? 'outline' : 'default'} data-submission-close onClick={close}>
           Fechar
         </Button>
         {status && needsGrading ? (
@@ -319,12 +328,12 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
       </div>
     );
     footer = graded ? (
-      <Button data-submission-close onClick={onClose}>
+      <Button data-submission-close onClick={close}>
         Fechar
       </Button>
     ) : (
       <>
-        <Button variant="outline" disabled={busy} onClick={onClose}>
+        <Button variant="outline" disabled={busy} onClick={close}>
           Agora não
         </Button>
         <Button data-submission-grade disabled={!gradingAccepted || busy} onClick={() => void sendForGrading()}>
@@ -335,7 +344,7 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && !busy && close()}>
       <DialogContent data-submission-dialog data-submission-step={step} className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Entregar: {STEP_TITLE[step]}</DialogTitle>

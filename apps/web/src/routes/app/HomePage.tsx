@@ -185,7 +185,7 @@ export default function HomePage() {
       ) : (
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="flex flex-col gap-8">
-            {data.nextDeadline ? <NextDeadlineCard d={data.nextDeadline} /> : null}
+            {data.nextDeadline ? <NextDeadlineCard key={data.nextDeadline.eventId} d={data.nextDeadline} /> : null}
             <section aria-labelledby="proximos" data-upcoming>
               <h2 id="proximos" className="mb-3 text-lg font-semibold text-text">
                 Próximos 14 dias

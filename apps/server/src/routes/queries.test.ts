@@ -618,3 +618,42 @@ describe('notas (F3.1)', () => {
     expect((await req('/api/notes', { method: 'POST', headers: API, body: '{}' })).status).toBe(403);
   });
 });
+
+describe('notas em calendar, dashboard e courses/:id (F3.3)', () => {
+  const create = async (body: Record<string, unknown>) => {
+    const res = await req('/api/notes', { method: 'POST', headers: MUT, body: JSON.stringify({ color: 'verde', x: 10, y: 10, ...body }) });
+    expect(res.status).toBe(200);
+    return Note.parse(await res.json());
+  };
+
+  it('calendar: a nota com data aparece só no seu dia; sem data, em nenhum', async () => {
+    const dated = await create({ text: 'Entregar maquete', dueDate: '2026-12-05' });
+    await create({ text: 'Sem data' });
+    await create({ text: 'Outro mês', dueDate: '2027-01-05' });
+    const cal = await getJson('/api/calendar?month=2026-12', CalendarResponse);
+    expect(cal.days.find((d) => d.date === '2026-12-05')!.notes).toEqual([dated]);
+    expect(cal.days.filter((d) => d.date !== '2026-12-05').flatMap((d) => d.notes)).toEqual([]);
+  });
+
+  it('dashboard: pinnedNotes traz até 3 notas fixadas, as editadas mais recentemente primeiro', async () => {
+    const ids: number[] = [];
+    for (let i = 0; i < 4; i++) ids.push((await create({ text: `Fixada ${i}`, pinned: true })).id);
+    await create({ text: 'Solta' });
+    // Edita a primeira por último: ela passa a ser a mais recente.
+    await ctx.db.run('UPDATE notes SET updated_at = updated_at + 100 WHERE id = ?', [ids[0]]);
+    await ctx.db.run('UPDATE notes SET updated_at = updated_at + 50 WHERE id = ?', [ids[2]]);
+    const d = await getJson('/api/dashboard', DashboardResponse);
+    expect(d.pinnedNotes.map((n) => n.id)).toEqual([ids[0], ids[2], ids[3]]);
+    expect(d.pinnedNotes.every((n) => n.pinned)).toBe(true);
+  });
+
+  it('courses/m<id>: notas ligadas à cadeira, fixadas primeiro; outra cadeira sem notas', async () => {
+    const a = await create({ text: 'Ligada', courseId: 104 });
+    const b = await create({ text: 'Ligada e fixada', courseId: 104, pinned: true });
+    await create({ text: 'Solta' });
+    const detail = await getJson('/api/courses/m104', CourseDetail);
+    expect(detail.notes.map((n) => n.id)).toEqual([b.id, a.id]);
+    const other = (await getJson('/api/courses?scope=current', z.array(CourseCard))).find((c) => c.moodleCourseId !== null && c.moodleCourseId !== 104)!;
+    expect((await getJson(`/api/courses/${other.id}`, CourseDetail)).notes).toEqual([]);
+  });
+});

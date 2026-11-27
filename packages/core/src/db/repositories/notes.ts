@@ -33,6 +33,21 @@ export function listNotes(db: Exec): Promise<NoteRow[]> {
   return db.all<NoteRow>('SELECT * FROM notes ORDER BY z, id');
 }
 
+/** Notas com `due_date` entre as datas (inclusive), em ordem de data. */
+export function listNotesByDueDate(db: Exec, from: string, to: string): Promise<NoteRow[]> {
+  return db.all<NoteRow>('SELECT * FROM notes WHERE due_date >= ? AND due_date <= ? ORDER BY due_date, id', [from, to]);
+}
+
+/** Notas ligadas à cadeira: fixadas primeiro, depois as editadas mais recentemente. */
+export function listNotesByCourse(db: Exec, courseId: number): Promise<NoteRow[]> {
+  return db.all<NoteRow>('SELECT * FROM notes WHERE course_id = ? ORDER BY pinned DESC, updated_at DESC, id DESC', [courseId]);
+}
+
+/** Notas fixadas, as editadas mais recentemente primeiro. */
+export function listPinnedNotes(db: Exec, limit: number): Promise<NoteRow[]> {
+  return db.all<NoteRow>('SELECT * FROM notes WHERE pinned = 1 ORDER BY updated_at DESC, id DESC LIMIT ?', [limit]);
+}
+
 export function getNote(db: Exec, id: number): Promise<NoteRow | undefined> {
   return db.get<NoteRow>('SELECT * FROM notes WHERE id = ?', [id]);
 }

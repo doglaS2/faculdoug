@@ -1,8 +1,10 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays, endOfMonth } from 'date-fns';
-import type { CalendarResponse, Deadline } from '../api-types';
+import type { CalendarResponse, Deadline, Note } from '../api-types';
+import { listNotesByDueDate } from '../db/repositories/notes';
 import { formatTz, TZ } from '../domain/time';
 import { DEADLINE_SELECT, toDeadline, type DeadlineJoinRow, type Reader } from './common';
+import { toNote } from './notes';
 
 /** `GET /api/calendar?month=YYYY-MM`: um item por dia do mês, no fuso de São Paulo. */
 export async function calendarQuery(db: Reader, month: string): Promise<CalendarResponse | null> {
@@ -21,10 +23,15 @@ export async function calendarQuery(db: Reader, month: string): Promise<Calendar
     const date = formatTz(r.due_at * 1000, 'yyyy-MM-dd');
     byDate.set(date, [...(byDate.get(date) ?? []), toDeadline(r)]);
   }
+  // A data da nota é um dia do calendário, sem fuso: compara como texto YYYY-MM-DD.
+  const notesByDate = new Map<string, Note[]>();
+  for (const n of await listNotesByDueDate(db, `${month}-01`, `${month}-31`)) {
+    notesByDate.set(n.due_date!, [...(notesByDate.get(n.due_date!) ?? []), toNote(n)]);
+  }
   const days: CalendarResponse['days'] = [];
   for (let d = first; d.getTime() <= last.getTime(); d = addDays(d, 1)) {
     const date = formatTz(d, 'yyyy-MM-dd');
-    days.push({ date, deadlines: byDate.get(date) ?? [], notes: [] });
+    days.push({ date, deadlines: byDate.get(date) ?? [], notes: notesByDate.get(date) ?? [] });
   }
   return { days };
 }

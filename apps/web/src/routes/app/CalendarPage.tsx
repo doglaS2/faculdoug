@@ -1,8 +1,10 @@
 import type { Deadline } from '@faculdoug/core';
 import { formatTz } from '@faculdoug/core';
-import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ExternalLink, StickyNote } from 'lucide-react';
 import { useState } from 'react';
 import { CourseDot } from '@/components/app/CourseDot';
+import { NotePaper } from '@/components/app/NotePaper';
+import { useCourseNames } from '@/components/app/useNoteActions';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -44,6 +46,9 @@ export default function CalendarPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const { data } = useCalendar(month);
   const selectedDay = data?.days.find((d) => d.date === selected);
+  const courseNames = useCourseNames();
+  const dayDeadlines = selectedDay?.deadlines.length ?? 0;
+  const dayNotes = selectedDay?.notes.length ?? 0;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
@@ -80,6 +85,7 @@ export default function CalendarPage() {
             {data.days.map((day) => {
               const day1 = Number(day.date.slice(8));
               const count = day.deadlines.length;
+              const notes = day.notes.length;
               return (
                 <button
                   key={day.date}
@@ -87,7 +93,8 @@ export default function CalendarPage() {
                   role="gridcell"
                   data-calendar-day={day.date}
                   data-deadline-count={count}
-                  aria-label={`${longDay(day.date)}${count > 0 ? `, ${count} ${count === 1 ? 'prazo' : 'prazos'}` : ''}`}
+                  data-note-count={notes}
+                  aria-label={`${longDay(day.date)}${count > 0 ? `, ${count} ${count === 1 ? 'prazo' : 'prazos'}` : ''}${notes > 0 ? `, ${notes} ${notes === 1 ? 'anotação' : 'anotações'}` : ''}`}
                   onClick={() => setSelected(day.date)}
                   className={cn(
                     'flex min-h-20 flex-col items-start gap-1.5 border-r border-b border-border p-2 text-left transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
@@ -101,11 +108,12 @@ export default function CalendarPage() {
                   >
                     {day1}
                   </span>
-                  {count > 0 ? (
-                    <span className="flex flex-wrap gap-1">
+                  {count > 0 || notes > 0 ? (
+                    <span className="flex flex-wrap items-center gap-1">
                       {day.deadlines.slice(0, 6).map((d) => (
                         <CourseDot key={d.eventId} color={d.courseColor} />
                       ))}
+                      {notes > 0 ? <StickyNote data-calendar-note-icon className="size-3.5 text-text-muted" aria-hidden /> : null}
                     </span>
                   ) : null}
                 </button>
@@ -120,7 +128,13 @@ export default function CalendarPage() {
           <SheetHeader>
             <SheetTitle>{selected ? longDay(selected) : ''}</SheetTitle>
             <SheetDescription>
-              {selectedDay && selectedDay.deadlines.length > 0 ? 'Prazos deste dia' : 'Nenhum prazo neste dia.'}
+              {dayDeadlines > 0 && dayNotes > 0
+                ? 'Prazos e anotações deste dia'
+                : dayDeadlines > 0
+                  ? 'Prazos deste dia'
+                  : dayNotes > 0
+                    ? 'Anotações deste dia'
+                    : 'Nenhum prazo neste dia.'}
             </SheetDescription>
           </SheetHeader>
           <ul className="flex flex-col gap-2 px-4 pb-6">
@@ -145,6 +159,19 @@ export default function CalendarPage() {
               </li>
             ))}
           </ul>
+          {dayNotes > 0 ? (
+            <div className="flex flex-col gap-2 px-4 pb-6">
+              <h3 className="text-sm font-semibold text-text">Anotações</h3>
+              {selectedDay!.notes.map((n) => (
+                <NotePaper
+                  key={n.id}
+                  note={n}
+                  courseName={n.courseId !== null ? courseNames.get(n.courseId) : null}
+                  data-day-note={n.id}
+                />
+              ))}
+            </div>
+          ) : null}
         </SheetContent>
       </Sheet>
     </div>

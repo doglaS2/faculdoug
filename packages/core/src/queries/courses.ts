@@ -3,12 +3,14 @@ import { listCourses, getCourse, type CourseRow } from '../db/repositories/cours
 import { listSections } from '../db/repositories/contents';
 import type { AssignmentStatusRow } from '../db/repositories/assignment-status';
 import { getGuriClass, listAttendance, listCourseLinks, listGuriClasses, type GuriClassRow } from '../db/repositories/guri';
+import { listNotesByCourse } from '../db/repositories/notes';
 import { attendanceStatus, computeFrequencia } from '../domain/attendance';
 import { isSameTerm, toTerm, type TermValue } from '../domain/semester';
 import { displayCourseName, normalizeName } from '../domain/text';
 import { unixToIso } from '../domain/time';
 import { activitiesWithIsNew } from './activities';
 import { courseColor, loadCurrentTerm, toApiTerm, type Reader } from './common';
+import { toNote } from './notes';
 
 /** Prazos da cadeira cuja tarefa não está `submitted = 1` (design.md §7.4). */
 async function pendingCounts(db: Reader): Promise<Map<number, number>> {
@@ -215,6 +217,6 @@ export async function courseDetailQuery(db: Reader, id: string, now: number): Pr
     sections,
     assignments: assignments.map(toAssignment),
     attendance: await attendanceDetail(db, card),
-    notes: [],
+    notes: (await listNotesByCourse(db, row.id)).map(toNote),
   };
 }

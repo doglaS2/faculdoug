@@ -59,7 +59,7 @@ Dentro de `/app`, as animações SHALL usar somente `motion/react` e, a partir d
 
 ### Requirement: Application Shell
 
-As rotas `/app/*` SHALL usar o shell de §8.4: sidebar a partir de 1024 px, barra inferior abaixo disso, topbar com estado de sincronização, botão Sincronizar e sino de notificações.
+As rotas `/app/*` SHALL usar o shell de §8.4: sidebar a partir de 1024 px, barra inferior abaixo disso, topbar com estado de sincronização, botão Sincronizar e sino de notificações. A partir da Fase 5, a sidebar SHALL ser um trilho de ícones fixo, que não rola com a página, com Configurações logo abaixo de Notificações, e SHALL abrir por cima do conteúdo com o resto do app desfocado (`design.md` §13.4 item 12); o `CloudBackdrop` SHALL aparecer em todas as rotas `/app/*` (`design.md` §13.4 item 9).
 
 #### Scenario: Estado de sincronização visível
 
@@ -73,6 +73,21 @@ As rotas `/app/*` SHALL usar o shell de §8.4: sidebar a partir de 1024 px, barr
 - **WHEN** a largura da janela é 390 px
 - **THEN** a sidebar some e a barra inferior mostra Início, Cadeiras, Calendário e Mais
 - **AND** a partir da Fase 3 mostra Início, Cadeiras, Calendário, Anotações e Mais
+
+#### Scenario: Sidebar recolhível
+
+- **GIVEN** a Fase 5 e a largura de 1440 px
+- **WHEN** o usuário rola uma página longa até o fim
+- **THEN** o trilho de ícones continua visível, com Configurações logo abaixo de Notificações
+- **AND** ao clicar em "Abrir menu", a sidebar completa aparece por cima do conteúdo e o resto do app fica desfocado
+- **AND** `Esc`, o clique fora ou a navegação fecham a sidebar
+
+#### Scenario: Fundo animado em todas as telas
+
+- **GIVEN** a Fase 5
+- **WHEN** o usuário abre qualquer rota `/app/*` portada, em qualquer tema
+- **THEN** o `<canvas>` do `CloudBackdrop` está presente, com o tom rosa-lilás no tema claro
+- **AND** com movimento reduzido, ele fica parado, com `data-shader-speed="0"`
 
 ### Requirement: Login Modal And Reauth Screen
 

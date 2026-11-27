@@ -32,7 +32,7 @@ O usuário SHALL criar, editar (até 2000 caracteres), recolorir, fixar e exclui
 
 ### Requirement: Notes Linked To Course And Date
 
-Um post-it SHALL poder ser ligado a uma cadeira e a uma data. Post-its com data SHALL aparecer no Calendário, os ligados a uma cadeira SHALL aparecer no Detalhe da cadeira até a Fase 4 (a partir da Fase 5, só no mural; `design.md` §13.4 item 11) e os fixados SHALL aparecer no Início.
+Um post-it SHALL poder ser ligado a uma cadeira e a uma data. Post-its com data SHALL aparecer no Calendário, os ligados a uma cadeira SHALL aparecer no Detalhe da cadeira até a Fase 4 (a partir da Fase 5, só no mural; `design.md` §13.4 item 11) e os fixados SHALL aparecer no Início até a Fase 4 (a partir da Fase 5, só no mural). A partir da Fase 5, post-its com data SHALL aparecer no "Calendário da Semana" do Início e SHALL poder ser marcados e desmarcados como feitos (`done`, persistido; `design.md` §11 e §13.4 item 12).
 
 #### Scenario: Post-it com data
 
@@ -43,3 +43,11 @@ Um post-it SHALL poder ser ligado a uma cadeira e a uma data. Post-its com data 
 
 - **WHEN** a largura é menor que 1024 px
 - **THEN** os post-its aparecem em coluna, sem arrastar, com os fixados primeiro
+
+#### Scenario: Marcar post-it como feito
+
+- **GIVEN** a Fase 5 e um post-it com data na semana atual
+- **WHEN** o usuário clica nele no "Calendário da Semana" do Início
+- **THEN** o post-it aparece marcado e `PATCH /api/notes/:id` grava `done: true`
+- **AND** a marcação sobrevive a um reload, e um novo clique desmarca
+- **AND** `done` com valor que não é booleano é recusado com 400

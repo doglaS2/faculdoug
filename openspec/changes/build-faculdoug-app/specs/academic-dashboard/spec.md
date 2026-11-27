@@ -2,7 +2,7 @@
 
 ### Requirement: Home Screen
 
-A tela Início SHALL mostrar:
+Até a Fase 4, a tela Início SHALL mostrar:
 - a saudação "Olá, {primeiro nome}" e o termo atual;
 - o card "Vence primeiro", com o prazo pendente mais próximo;
 - a lista dos próximos 14 dias agrupada por dia;
@@ -10,12 +10,14 @@ A tela Início SHALL mostrar:
 - as 10 notificações mais recentes;
 - até 3 anotações fixadas.
 
+A partir da Fase 5, a tela Início SHALL seguir o novo design (`design.md` §13.4 item 12): cabeçalho com saudação, faixa "Vence primeiro", "Cadeiras do semestre" com frequência, "Horas complementares", "Calendário da Semana" com prazos e post-its marcáveis e as 3 notificações mais recentes; a lista dos próximos 14 dias, a grade de frequência e as anotações fixadas saem do Início.
+
 #### Scenario: Vence primeiro
 
 - **GIVEN** os prazos pendentes em 12 h, 48 h e 10 dias
 - **WHEN** o Início carrega
 - **THEN** o card "Vence primeiro" mostra o prazo de 12 h, com contagem textual
-- **AND** a lista "Próximos 14 dias" mostra os três agrupados por dia
+- **AND** até a Fase 4, a lista "Próximos 14 dias" mostra os três agrupados por dia
 
 #### Scenario: Sem prazos
 
@@ -28,6 +30,14 @@ A tela Início SHALL mostrar:
 - **GIVEN** um banco sem cursos
 - **WHEN** o Início carrega
 - **THEN** aparecem skeletons e "Buscando seus dados no Moodle…"
+
+#### Scenario: Calendário da Semana
+
+- **GIVEN** a Fase 5, uma quarta-feira, um prazo enviado e um post-it com data nesse dia
+- **WHEN** o Início carrega
+- **THEN** os blocos vão de segunda a sexta da semana atual, com a quarta selecionada
+- **AND** o prazo aparece marcado, com o selo "Moodle", e o post-it aparece desmarcado, com o selo "Anotação"
+- **AND** clicar no post-it o marca como feito e a marcação sobrevive a um reload
 
 ### Requirement: Courses Split By Term
 

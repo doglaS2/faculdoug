@@ -558,7 +558,7 @@
   - Verify:
     - `tokens.test.ts` lê o `<style>` de cada um dos cinco `.html` e confere, nos dois temas, que as variáveis `--glass-*` e `--*-tint` globais de `tokens.css` são iguais às de `inicio.html` e que, para cada outra tela, o valor efetivo (global mais override `[data-screen]`) é igual ao do `.html` dela, para as variáveis que esse `.html` define;
     - o teste de licença do React Bits da F5.1 continua verde, com `LiquidGlassFilters.tsx` (§13.4 item 4);
-    - E2E: o `<canvas>` do `CloudBackdrop` existe em `/app`, `/app/cadeiras`, `/app/calendario` e `/app/horas` e não existe em `/app/anotacoes`, `/app/notificacoes` e `/app/configuracoes`; com `reducedMotion()`, ele tem `data-shader-speed="0"`;
+    - E2E: o `<canvas>` do `CloudBackdrop` existe em `/app`, `/app/cadeiras`, `/app/calendario` e `/app/horas` e não existe em `/app/anotacoes`, `/app/notificacoes` e `/app/configuracoes` (até a F5.9; a partir dela, existe em todas as rotas `/app/*`); com `reducedMotion()`, ele tem `data-shader-speed="0"`;
     - relatório com, para cada uma das cinco telas, nos dois temas e em 1440 px, o par de screenshots lado a lado: o `.html` aberto pelo agent-browser em `file:///mnt/c/faculdoug/docs/designs/<tela>/<tela>.html` (precisa de rede, pelos CDNs do Tailwind, do lucide e das fontes) e a tela do app com o mock; o relatório lista também os elementos que o `.html` não tem e entraram por §8.4, §11 ou §12 (§13.4 "Duas fontes por tela");
     - os E2E existentes continuam verdes e `pnpm --filter web check:chunks` continua verde.
 
@@ -578,11 +578,25 @@
     - axe com `axe({ skipContrast: true })` e pares de screenshot `.html` x app nos dois temas em 1440 px, no relatório;
     - `pnpm --filter web check:chunks` continua verde.
 
+- [ ] F5.9 Novo Início, sidebar recolhível e fundo em todas as telas (emenda do aprovador, design.md §13.4 itens 9 e 12), copiando `docs/designs/inicio-v2/inicio.html` como as outras telas; migration M5 com `notes.done`; seletor de data estilizado no dialog "Definir data" das Anotações (§13.4 item 5).
+  - Covers: `visual-system :: Design Port Fidelity`, `visual-system :: Application Shell`, `academic-dashboard :: Home Screen`, `student-notes :: Notes Linked To Course And Date`
+  - Touch: design.md §6.10, §7.4, §8.4, §8.5, §11, §13.4; `docs/designs/inicio-v2/`
+  - Verify:
+    - teste de migration: banco na versão M4 com post-its sobe para M5 com `done = 0` em todos; `PATCH /api/notes/:id {done:true}` grava e `GET /api/notes` devolve `done: true`; `done` fora de booleano dá 400; os testes de migration existentes passam a esperar a versão 5;
+    - teste de unidade do mapeamento de §13.4 item 12: escolha da semana (dia útil e fim de semana), itens do dia (prazo enviado e não enviado, post-it com e sem cadeira, ordem), medidor de blocos (incluindo `frequencia` nulo e cadeira sem `attendance`) e arco das horas (com meta, sem meta, denominador 0, limite de 100%);
+    - E2E do Início: os cinco blocos (faixa, cadeiras, horas, calendário e novidades) com o mock; clicar num post-it do "Calendário da Semana" marca, e a marcação sobrevive a um reload; clicar numa linha de "Cadeiras do semestre" abre o Detalhe; sem prazo, a faixa mostra "Nada vencendo nos próximos 14 dias."; os E2E antigos do Início que testavam "Próximos 14 dias", a grade de frequência e as anotações fixadas são reescritos para o novo layout;
+    - E2E da sidebar em 1440 px: depois de rolar até o fim de `/app/cadeiras/:id`, o trilho e o ícone de Configurações continuam visíveis e Configurações vem logo depois de Notificações; "Abrir menu" mostra a sidebar com a camada de desfoque (`backdrop-filter` com `blur`); `Esc`, o clique na camada e a navegação fecham; o foco volta ao botão; com `reducedMotion()`, abre sem transição; em 390 px, nada muda na barra inferior;
+    - E2E: o `<canvas>` do `CloudBackdrop` existe nas nove rotas `/app/*` portadas; com `reducedMotion()`, `data-shader-speed="0"`; teste confere a linha `colLight` nova no shader;
+    - `tokens.test.ts` cobre os overrides `[data-screen="inicio"]` do novo `.html` (toda variável que ele define, com o valor efetivo igual ao do `.html` nos dois temas), e os globais continuam iguais aos de `docs/designs/inicio/inicio.html`;
+    - nenhum texto de exemplo do novo Início aparece com o mock; axe com `axe({ skipContrast: true })`; pares de screenshot `.html` x app do novo Início nos dois temas em 1440 px, e screenshots da sidebar aberta e fechada nos dois temas, no relatório;
+    - seletor de data das Anotações: nenhum `input type="date"` em `apps/web/src`; teste de unidade da grade do mês (6 semanas, começo no domingo, virada de ano) e da data gravada (`YYYY-MM-DD` de "Hoje" no fuso de §6); E2E: abrir "Definir data", navegar para o mês seguinte pelo botão e por `PageDown`, escolher um dia pelo teclado, salvar, e o post-it mostra a data `dd/MM/yyyy` e aparece nesse dia do Calendário; "Limpar" e "Hoje" funcionam; `Esc` com o painel aberto fecha só o painel, sem mudar o valor, e o dialog continua aberto; axe com `skipContrast` com o painel aberto; screenshots do painel nos dois temas no relatório;
+    - `pnpm --filter web check:chunks` continua verde.
+
 ### Gate da Fase 5
 
 - [x] F5.G1 Gate verde. Relatório escrito, com screenshots de cada tela portada nos dois temas e os pares de comparação da F5.6.
 - [ ] F5.G2 Critérios de aceite:
-  - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Detalhe da cadeira, Grade, Calendário, Horas, Anotações, Notificações e Configurações nos dois temas e confirma que estão iguais aos designs dele (para as telas internas, os `.html`), agora com os dados reais.
+  - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Detalhe da cadeira, Grade, Calendário, Horas, Anotações, Notificações e Configurações nos dois temas e confirma que estão iguais aos designs dele (para as telas internas, os `.html`; para o Início, `inicio-v2/inicio.html`), agora com os dados reais. Confirma também a sidebar recolhível (trilho fixo, Configurações abaixo de Notificações, fundo desfocado com ela aberta) e o fundo animado em todas as telas, com o tom rosa-lilás no tema claro.
   - AC5.2 Vídeo da rolagem completa da landing gravado com o helper `record` (agent-browser `record start`/`record stop`, WebM), em passos de 200 px do topo ao rodapé, anexado ao relatório. O teste que grava o vídeo declara `timeout: 300000` no próprio `it`.
   - AC5.3 Nenhuma marca da Unipampa; nenhum dado pessoal real no repositório (o auditor busca em `docs/designs/`, `demo-data.ts` e fixtures); todo código derivado do React Bits em `apps/web/src` traz o aviso de licença de §4 e o texto da licença está versionado; a prévia da landing só mostra recursos que o app tem.
 
@@ -694,12 +708,12 @@
 | Capability | Requirements | Tasks |
 |---|---|---|
 | local-runtime | Loopback, Guarding, Keyring, Scheduled Sync, Polite Traffic, Autostart, Data Dir | F0.1–F0.3, F0.6, F1.5, F1.9 |
-| visual-system | Tokens, Theme, Typography, Motion, Shell, Login, Design Port, A11y | F0.7–F0.10, F1.7, F5.1–F5.8 |
+| visual-system | Tokens, Theme, Typography, Motion, Shell, Login, Design Port, A11y | F0.7–F0.10, F1.7, F5.1–F5.9 |
 | moodle-integration | Login, Semester, Deadlines, Contents, Assign Status, Notifications, First Name | F0.5, F1.1–F1.4 |
 | guri-integration | Login/Session, Current Term, Attendance, History, Hours, Linking | F0.5, F2.1–F2.5 |
-| academic-dashboard | Home, Courses, Detail, Curriculum Grid, Calendar, Hours, Settings | F1.6–F1.8, F2.4–F2.5, F5.3, F5.7, F5.8 |
+| academic-dashboard | Home, Courses, Detail, Curriculum Grid, Calendar, Hours, Settings | F1.6–F1.8, F2.4–F2.5, F5.3, F5.7, F5.8, F5.9 |
 | in-app-notifications | Rules, Surfaces, Auth Notice | F1.4, F1.5, F1.7, F2.3, F5.7 |
-| student-notes | Board, Editing, Linked | F3.1–F3.3, F5.4 |
+| student-notes | Board, Editing, Linked | F3.1–F3.3, F5.4, F5.9 |
 | assignment-submission | Discovery, Confirmed Submission, Submit Gate, No Automated Real | F4.1–F4.4 |
 | landing-page | Route, Sections, Performance | F5.5 |
 | whatsapp-reminders | Connection, Delivery Policy | F6.1–F6.3 |

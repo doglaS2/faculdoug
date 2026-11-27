@@ -56,13 +56,22 @@ A tela Cadeiras SHALL ter as abas "Semestre atual" e "Anteriores". As cadeiras a
 
 ### Requirement: Course Detail
 
-O detalhe da cadeira SHALL mostrar tarefas com status e feedback, conteúdo por seção, frequência com registros (quando vinculada ao GURI) e anotações ligadas.
+O detalhe da cadeira SHALL mostrar tarefas com status e feedback, conteúdo por seção e frequência com registros (quando vinculada ao GURI). Até a Fase 4 ele SHALL mostrar também as anotações ligadas; a partir da Fase 5 (`design.md` §13.4 item 11) as anotações da cadeira ficam só no mural.
 
 #### Scenario: Cadeira sem Moodle
 
 - **GIVEN** uma turma do GURI sem cadeira no Moodle
 - **WHEN** o usuário abre o detalhe dela
 - **THEN** aparecem só o cabeçalho e a frequência, com o selo "Sem Moodle"
+
+### Requirement: Curriculum Grid
+
+A partir da Fase 5, a rota `/app/grade` SHALL mostrar a grade curricular de Engenharia de Software copiada de `docs/designs/grade-curricular/grade_curricular.html`, com dados fixos no cliente: semestres, cadeiras, filtros por área, linhas de pré-requisito e o simulador que mostra o que cada cadeira tranca. Outros cursos MUST NOT ser simulados com essa grade; eles ficam para uma mudança futura.
+
+#### Scenario: Cadeira selecionada
+
+- **WHEN** o usuário clica em "Programação Orientada a Objetos" na Grade
+- **THEN** ela fica marcada como "Selecionada", "Algoritmos e Programação" aparece como "Pré-requisito" e as cadeiras que ela tranca aparecem como "Bloqueada", como no `.html`
 
 ### Requirement: Monthly Calendar
 

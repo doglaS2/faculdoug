@@ -134,7 +134,7 @@ const TONE_COLOR: Record<HourGoalItem['tone'], string> = {
 
 export function ConfiguracoesScreen({
   studentName = 'Ana',
-  studentInitial = 'D',
+  studentInitial = 'A',
   matricula = '1234567890',
   lastUpdatedLabel = 'Atualizado há 8 minutos',
   unreadCount = 3,

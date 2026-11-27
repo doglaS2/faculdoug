@@ -25,7 +25,8 @@ const filemanagerOptions = {
   return_types: 15,
   context: { id: CTX_ID, contextlevel: 70 },
   author: 'ALUNO TESTE',
-  list: { list: [{ filename: DRAFT_FILE, filepath: '/' }], path: [] },
+  // No Moodle real (lib/filelib.php, 4.5), `list` é o array de arquivos do rascunho.
+  list: [{ filename: DRAFT_FILE, filepath: '/' }],
   filepicker: {
     client_id: CLIENT_ID,
     accepted_types: ['.pdf', '.docx'],

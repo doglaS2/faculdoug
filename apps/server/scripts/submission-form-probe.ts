@@ -128,7 +128,8 @@ export function probeSubmissionForm(html: string): SubmissionFormProbe {
   );
   const repoIds = new Set(repos.map((r) => num(r.id) ?? (typeof r.id === 'string' ? r.id : '')));
   const contexts = findKey(opts, 'context');
-  const list = (first.list as { list?: unknown } | undefined)?.list;
+  // `options.list` é o array de arquivos do rascunho (lib/filelib.php, Moodle 4.5).
+  const list = first.list;
 
   return {
     formFound: form !== undefined,

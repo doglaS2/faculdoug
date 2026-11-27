@@ -567,11 +567,22 @@
   - Touch: design.md §8.5, §13.4; `docs/designs/{notificacoes,configuracoes}/`
   - Verify: os E2E existentes de Notificações (filtro, marcar todas, clique abre o destino) e de Configurações (logout com confirmação, vínculo manual, metas, sincronização) continuam verdes, com seletores `data-*` atualizados; E2E confirma que "Marcar como não lida" não aparece e que nenhum texto de exemplo do design aparece com o mock; `tokens.test.ts` cobre os overrides `[data-screen]` das duas telas; axe com `axe({ skipContrast: true })` e pares de screenshot `.html` x app nos dois temas em 1440 px, no relatório.
 
+- [ ] F5.8 Port do Detalhe da cadeira e da Grade curricular (emenda do aprovador, design.md §13.4 item 11), copiando `cadeira_detalhe.html` e `grade_curricular.html` como as outras telas; rota `/app/grade` e item "Grade" na navegação.
+  - Covers: `visual-system :: Design Port Fidelity`, `academic-dashboard :: Course Detail`, `academic-dashboard :: Curriculum Grid`, `visual-system :: Application Shell`
+  - Touch: design.md §8.1, §8.4, §8.5, §12, §13.4; `docs/designs/{cadeira-detalhe,grade-curricular}/`
+  - Verify:
+    - os E2E existentes do Detalhe (tarefas, conteúdo, frequência com e sem registros, cadeira sem Moodle, botão Entregar abrindo o `SubmissionDialog`) continuam verdes, com seletores `data-*` atualizados; a asserção de anotações dentro do Detalhe sai, e um E2E confirma que o Detalhe não tem seção de anotações;
+    - teste de unidade do mapeamento de §13.4 item 11 (estado da tarefa nos quatro casos, tipo do recurso por `modname`, status e data dos registros, status da frequência, margem e `frequencia` nulo);
+    - E2E da Grade: a rota abre pela sidebar e pela sheet "Mais" em 390 px; o cenário "Cadeira selecionada" passa; "Limpar" desfaz a seleção; abrir a Grade não dispara requisição a `/api/courses*`, `/api/dashboard` nem `/api/calendar`;
+    - nenhum texto de exemplo do Detalhe aparece com o mock; `tokens.test.ts` cobre os overrides `[data-screen]` das duas telas, incluindo as variáveis que só esses `.html` definem;
+    - axe com `axe({ skipContrast: true })` e pares de screenshot `.html` x app nos dois temas em 1440 px, no relatório;
+    - `pnpm --filter web check:chunks` continua verde.
+
 ### Gate da Fase 5
 
 - [ ] F5.G1 Gate verde. Relatório escrito, com screenshots de cada tela portada nos dois temas e os pares de comparação da F5.6.
 - [ ] F5.G2 Critérios de aceite:
-  - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Calendário, Horas, Anotações, Notificações e Configurações nos dois temas e confirma que estão iguais aos designs dele (para as telas internas, os `.html`), agora com os dados reais.
+  - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Detalhe da cadeira, Grade, Calendário, Horas, Anotações, Notificações e Configurações nos dois temas e confirma que estão iguais aos designs dele (para as telas internas, os `.html`), agora com os dados reais.
   - AC5.2 Vídeo da rolagem completa da landing gravado com o helper `record` (agent-browser `record start`/`record stop`, WebM), em passos de 200 px do topo ao rodapé, anexado ao relatório. O teste que grava o vídeo declara `timeout: 300000` no próprio `it`.
   - AC5.3 Nenhuma marca da Unipampa; nenhum dado pessoal real no repositório (o auditor busca em `docs/designs/`, `demo-data.ts` e fixtures); todo código derivado do React Bits em `apps/web/src` traz o aviso de licença de §4 e o texto da licença está versionado; a prévia da landing só mostra recursos que o app tem.
 
@@ -683,10 +694,10 @@
 | Capability | Requirements | Tasks |
 |---|---|---|
 | local-runtime | Loopback, Guarding, Keyring, Scheduled Sync, Polite Traffic, Autostart, Data Dir | F0.1–F0.3, F0.6, F1.5, F1.9 |
-| visual-system | Tokens, Theme, Typography, Motion, Shell, Login, Design Port, A11y | F0.7–F0.10, F1.7, F5.1–F5.7 |
+| visual-system | Tokens, Theme, Typography, Motion, Shell, Login, Design Port, A11y | F0.7–F0.10, F1.7, F5.1–F5.8 |
 | moodle-integration | Login, Semester, Deadlines, Contents, Assign Status, Notifications, First Name | F0.5, F1.1–F1.4 |
 | guri-integration | Login/Session, Current Term, Attendance, History, Hours, Linking | F0.5, F2.1–F2.5 |
-| academic-dashboard | Home, Courses, Detail, Calendar, Hours, Settings | F1.6–F1.8, F2.4–F2.5, F5.3, F5.7 |
+| academic-dashboard | Home, Courses, Detail, Curriculum Grid, Calendar, Hours, Settings | F1.6–F1.8, F2.4–F2.5, F5.3, F5.7, F5.8 |
 | in-app-notifications | Rules, Surfaces, Auth Notice | F1.4, F1.5, F1.7, F2.3, F5.7 |
 | student-notes | Board, Editing, Linked | F3.1–F3.3, F5.4 |
 | assignment-submission | Discovery, Confirmed Submission, Submit Gate, No Automated Real | F4.1–F4.4 |

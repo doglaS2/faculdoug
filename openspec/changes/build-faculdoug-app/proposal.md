@@ -39,7 +39,7 @@ Projeto novo (repositório vazio). Sete fases, executadas e auditadas uma por ve
   - semestre atual lido do GURI;
   - vínculo GURI↔Moodle, automático com opção manual;
   - alertas de falta nova e de frequência em risco.
-- **Fase 3 — Anotações:** mural de post-its arrastáveis, com cadeira e data opcionais, que aparecem no Calendário e no Detalhe da cadeira.
+- **Fase 3 — Anotações:** mural de post-its arrastáveis, com cadeira e data opcionais, que aparecem no Calendário e, até a Fase 4, no Detalhe da cadeira (a partir da Fase 5, só no mural).
 - **Fase 4 — Entrega de trabalho:** envio de arquivo para tarefa do Moodle pelo próprio app, com confirmação explícita e verificação do resultado.
 - **Fase 5 — Port dos designs do aprovador:**
   - landing e login (modal) portados do HTML pronto do aprovador, com dados fictícios e só recursos reais na prévia;

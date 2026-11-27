@@ -1,4 +1,5 @@
-// Fonte da verdade do sistema visual (design.md §8.3). `tokens.css` espelha estes valores.
+// Fonte da verdade do sistema visual. Desde a Fase 5, os valores são os de `docs/designs/inicio/tokens.css`
+// (design.md §13.4 item 2). `tokens.css` espelha estes valores.
 
 export const TOKEN_NAMES = [
   'bg',
@@ -22,36 +23,36 @@ export type ThemeName = 'light' | 'dark';
 
 export const tokens: Record<ThemeName, Record<TokenName, string>> = {
   light: {
-    bg: '#F8F8F9',
+    bg: '#F3F4FA',
     surface: '#FFFFFF',
-    'surface-2': '#F1F0F5',
-    text: '#111439',
-    'text-muted': '#5B5E7A',
-    border: '#E4E3EC',
-    primary: '#111439',
+    'surface-2': '#EAEBF5',
+    text: '#0F101C',
+    'text-muted': '#55576E',
+    border: '#E5E7F2',
+    primary: '#7C3AED',
     'primary-fg': '#FFFFFF',
-    accent: '#C2306F',
-    'accent-2': '#44318D',
-    success: '#376E6F',
-    warning: '#9A3B2E',
-    danger: '#C2334D',
-    ring: '#C2306F',
+    accent: '#EDE9FE',
+    'accent-2': '#5B21B6',
+    success: '#047857',
+    warning: '#B45309',
+    danger: '#BE123C',
+    ring: '#7C3AED',
   },
   dark: {
-    bg: '#140F22',
-    surface: '#1E1730',
-    'surface-2': '#2A1B3D',
-    text: '#F3EEF8',
-    'text-muted': '#A99FBF',
-    border: '#3A2D52',
-    primary: '#C2306F',
+    bg: '#080810',
+    surface: '#121220',
+    'surface-2': '#1B1B2E',
+    text: '#F4F5FA',
+    'text-muted': '#9D9FB8',
+    border: '#232338',
+    primary: '#7C3AED',
     'primary-fg': '#FFFFFF',
-    accent: '#DA7B93',
-    'accent-2': '#44318D',
-    success: '#4FA3A0',
-    warning: '#E98074',
-    danger: '#FF6B81',
-    ring: '#DA7B93',
+    accent: '#221B42',
+    'accent-2': '#C4B5FD',
+    success: '#34D399',
+    warning: '#FBBF24',
+    danger: '#FB7185',
+    ring: '#A78BFA',
   },
 };
 
@@ -71,19 +72,24 @@ export const glassPanel: Record<ThemeName, { rgb: readonly [number, number, numb
 /** Cores de cadeira (índice = `color`): ponto, borda esquerda e etiqueta; nunca cor de texto. */
 export const courseColors = ['#6D5BD0', '#D83F87', '#E98074', '#376E6F', '#3B82C4', '#C99A2E', '#8E5BA8', '#4F8A5B'] as const;
 
-/** Pares de contraste obrigatórios (≥ 4.5:1) nos dois temas: [texto, fundo]. */
+/** Pares de contraste obrigatórios (≥ 4.5:1) nos dois temas (design.md §13.4 item 2): [texto, fundo]. */
 export const CONTRAST_PAIRS: readonly (readonly [TokenName, TokenName])[] = [
   ['text', 'bg'],
   ['text', 'surface'],
   ['text', 'surface-2'],
   ['text-muted', 'bg'],
   ['text-muted', 'surface'],
+  ['text-muted', 'surface-2'],
   ['primary-fg', 'primary'],
+  ['accent-2', 'surface'],
+  ['accent-2', 'accent'],
   ['success', 'surface'],
   ['warning', 'surface'],
   ['danger', 'surface'],
-  ['accent', 'surface'],
 ];
+
+/** Pares exigidos só no tema claro: no escuro, texto que o design pinta com `--primary` usa `--accent-2`. */
+export const LIGHT_ONLY_CONTRAST_PAIRS: readonly (readonly [TokenName, TokenName])[] = [['primary', 'surface']];
 
 /** Cores de papel dos post-its (design.md §11), na ordem do enum de `Note['color']`. */
 export const NOTE_COLORS = ['amarelo', 'rosa', 'lilas', 'verde', 'azul', 'pessego'] as const;

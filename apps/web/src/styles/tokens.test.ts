@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CONTRAST_PAIRS, glassPanel, meshColors, NOTE_COLORS, paperColors, paperText, TOKEN_NAMES, tokens, type ThemeName } from './tokens';
+import { CONTRAST_PAIRS, glassPanel, LIGHT_ONLY_CONTRAST_PAIRS, meshColors, NOTE_COLORS, paperColors, paperText, TOKEN_NAMES, tokens, type ThemeName } from './tokens';
 
 function rgb(hex: string): [number, number, number] {
   const n = Number.parseInt(hex.slice(1), 16);
@@ -27,7 +29,7 @@ function over(fg: readonly number[], alpha: number, bg: readonly number[]): numb
 
 const themes: ThemeName[] = ['light', 'dark'];
 
-describe('tokens de §8.3', () => {
+describe('tokens de §13.4 item 2', () => {
   it('contrato de cálculo: accent claro #C2306F sobre branco ≈ 5.3:1', () => {
     expect(contrast(rgb('#C2306F'), rgb('#FFFFFF'))).toBeCloseTo(5.3, 1);
   });
@@ -37,6 +39,14 @@ describe('tokens de §8.3', () => {
       it(`${theme}: ${fg} sobre ${bg} ≥ 4.5:1`, () => {
         expect(contrast(rgb(tokens[theme][fg]), rgb(tokens[theme][bg]))).toBeGreaterThanOrEqual(4.5);
       });
+    }
+
+    if (theme === 'light') {
+      for (const [fg, bg] of LIGHT_ONLY_CONTRAST_PAIRS) {
+        it(`light: ${fg} sobre ${bg} ≥ 4.5:1`, () => {
+          expect(contrast(rgb(tokens.light[fg]), rgb(tokens.light[bg]))).toBeGreaterThanOrEqual(4.5);
+        });
+      }
     }
 
     for (const color of meshColors[theme]) {
@@ -65,6 +75,19 @@ describe('tokens de §8.3', () => {
     }
   }
 
+  it('valores iguais aos de docs/designs/inicio/tokens.css (html.dark vira .dark)', () => {
+    const design = readFileSync(new URL('../../../../docs/designs/inicio/tokens.css', import.meta.url), 'utf8');
+    const block = (selector: string) => {
+      const start = design.indexOf(`${selector} {`);
+      if (start < 0) throw new Error(`bloco ${selector} não encontrado`);
+      const body = design.slice(start, design.indexOf('}', start));
+      return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((x) => [x[1]!, x[2]!.trim().toUpperCase()]));
+    };
+    const upper = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.toUpperCase()]));
+    expect(upper(tokens.light)).toEqual(block(':root'));
+    expect(upper(tokens.dark)).toEqual(block('html.dark'));
+  });
+
   it('tokens.css é espelho idêntico de tokens.ts', () => {
     const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
     const block = (selector: string) => {
@@ -81,5 +104,33 @@ describe('tokens de §8.3', () => {
       expect(Object.keys(vars).sort()).toEqual([...TOKEN_NAMES].sort());
       for (const name of TOKEN_NAMES) expect(vars[name]?.toUpperCase()).toBe(tokens[theme][name].toUpperCase());
     }
+  });
+});
+
+describe('vidro próprio (design.md §13.4 item 4)', () => {
+  const root = fileURLToPath(new URL('../../../../', import.meta.url));
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? walk(path) : [path];
+    });
+  // Montado em partes para este arquivo não casar com a própria busca.
+  const displacement = ['fe', 'Displacement', 'Map'].join('');
+  const gs = ['Glass', 'Surface'].join('');
+  const glassSurfaceImport = new RegExp(
+    `import\\s*\\{[^}]*\\b${gs}\\b[^}]*\\}|import\\s+${gs}\\b|from\\s*['"][^'"]*${gs}[^'"]*['"]`,
+  );
+
+  it(`nenhum arquivo de apps/web/src nem de docs/designs contém ${displacement}`, () => {
+    const files = [...walk(join(root, 'apps/web/src')), ...walk(join(root, 'docs/designs'))];
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((f) => readFileSync(f, 'utf8').includes(displacement))).toEqual([]);
+  });
+
+  it('nenhum arquivo de apps/web/src importa GlassSurface', () => {
+    // o detector reconhece o import que os designs fazem
+    expect(glassSurfaceImport.test(readFileSync(join(root, 'docs/designs/inicio/InicioScreen.tsx'), 'utf8'))).toBe(true);
+    const files = walk(join(root, 'apps/web/src')).filter((f) => /\.(ts|tsx)$/.test(f));
+    expect(files.filter((f) => glassSurfaceImport.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });

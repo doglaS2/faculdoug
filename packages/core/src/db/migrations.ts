@@ -21,6 +21,8 @@ CREATE TABLE guri_attendance (plano_id INTEGER NOT NULL REFERENCES guri_classes(
 CREATE TABLE course_links (moodle_course_id INTEGER PRIMARY KEY REFERENCES courses(id) ON DELETE CASCADE, guri_plano_id INTEGER UNIQUE REFERENCES guri_classes(plano_id) ON DELETE CASCADE, source TEXT NOT NULL CHECK (source IN ('auto','manual','none')));
 CREATE TABLE hour_groups (grupo TEXT NOT NULL, periodo TEXT NOT NULL, ch_solicitada INTEGER NOT NULL, ch_aprovada INTEGER NOT NULL, PRIMARY KEY (grupo, periodo));
 CREATE TABLE hour_requests (codigo TEXT PRIMARY KEY, titulo TEXT NOT NULL, carga_solicitada INTEGER NOT NULL, status TEXT NOT NULL, carga_aprovada INTEGER);`,
+  // M4 (Fase 3)
+  `CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL CHECK (length(text) <= 2000), color TEXT NOT NULL CHECK (color IN ('amarelo','rosa','lilas','verde','azul','pessego')), x REAL NOT NULL, y REAL NOT NULL, z INTEGER NOT NULL, course_id INTEGER REFERENCES courses(id) ON DELETE SET NULL, due_date TEXT, pinned INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);`,
 ];
 
 function splitStatements(sql: string): string[] {

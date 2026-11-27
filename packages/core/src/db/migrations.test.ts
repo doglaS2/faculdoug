@@ -8,14 +8,14 @@ import { getSchemaVersion, MIGRATIONS, runMigrations } from './migrations';
 import { getMeta } from './repositories/meta';
 
 describe('migrations', () => {
-  it('aplica M1, M2 e M3 e grava schema_version = 3', async () => {
+  it('aplica M1 a M4 e grava schema_version = 4', async () => {
     const db = openNodeDb(':memory:');
     expect(await getSchemaVersion(db)).toBe(0);
-    expect(await runMigrations(db)).toBe(3);
-    expect(MIGRATIONS).toHaveLength(3);
-    expect(await getMeta(db, 'schema_version')).toBe('3');
+    expect(await runMigrations(db)).toBe(4);
+    expect(MIGRATIONS).toHaveLength(4);
+    expect(await getMeta(db, 'schema_version')).toBe('4');
     const tables = await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name");
-    expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['meta', 'sync_runs', 'courses', 'sections', 'activities', 'deadlines', 'assignment_status', 'notifications', 'guri_classes', 'guri_attendance', 'course_links', 'hour_groups', 'hour_requests']));
+    expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['meta', 'sync_runs', 'courses', 'sections', 'activities', 'deadlines', 'assignment_status', 'notifications', 'guri_classes', 'guri_attendance', 'course_links', 'hour_groups', 'hour_requests', 'notes']));
     db.close();
   });
 
@@ -23,7 +23,7 @@ describe('migrations', () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db);
     await db.run("INSERT INTO sync_runs (source, started_at) VALUES ('moodle', 1)");
-    expect(await runMigrations(db)).toBe(3);
+    expect(await runMigrations(db)).toBe(4);
     expect(await db.all('SELECT * FROM sync_runs')).toHaveLength(1);
     db.close();
   });
@@ -33,16 +33,16 @@ describe('migrations', () => {
     await runMigrations(db);
     const extra = [...MIGRATIONS, 'CREATE TABLE x (a INTEGER);\nCREATE TABLE x (a INTEGER);'];
     await expect(runMigrations(db, extra)).rejects.toThrow();
-    expect(await getSchemaVersion(db)).toBe(3);
+    expect(await getSchemaVersion(db)).toBe(4);
     expect(await db.get("SELECT name FROM sqlite_master WHERE name = 'x'")).toBeUndefined();
     db.close();
   });
 
-  it('M1 sozinha num banco da Fase 0 é atualizada até M3 sem perder dados', async () => {
+  it('M1 sozinha num banco da Fase 0 é atualizada até M4 sem perder dados', async () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db, MIGRATIONS.slice(0, 1));
     await db.run("INSERT INTO meta (key, value) VALUES ('username', '0000000000')");
-    expect(await runMigrations(db)).toBe(3);
+    expect(await runMigrations(db)).toBe(4);
     expect(await getMeta(db, 'username')).toBe('0000000000');
     db.close();
   });
@@ -51,6 +51,30 @@ describe('migrations', () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db);
     await expect(db.run("INSERT INTO sync_runs (source, started_at) VALUES ('outro', 1)")).rejects.toThrow();
+    db.close();
+  });
+
+  it('M4: CHECK de texto e cor em notes, e excluir a cadeira zera course_id', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db);
+    await db.run("INSERT INTO courses (id, shortname, fullname, view_url, updated_at) VALUES (9001, 'C', 'Cadeira Fictícia', 'u', 1)");
+    const ins = (text: string, color: string, courseId: number | null) =>
+      db.run('INSERT INTO notes (text, color, x, y, z, course_id, created_at, updated_at) VALUES (?, ?, 0, 0, 1, ?, 1, 1)', [text, color, courseId]);
+    await ins('x'.repeat(2000), 'amarelo', 9001);
+    await expect(ins('x'.repeat(2001), 'amarelo', null)).rejects.toThrow();
+    await expect(ins('a', 'vermelho', null)).rejects.toThrow();
+    await db.run('DELETE FROM courses WHERE id = 9001');
+    expect(await db.get('SELECT course_id, pinned FROM notes')).toEqual({ course_id: null, pinned: 0 });
+    db.close();
+  });
+
+  it('banco da Fase 2 (M3) ganha a tabela notes sem perder dados', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db, MIGRATIONS.slice(0, 3));
+    await db.run("INSERT INTO meta (key, value) VALUES ('username', '0000000000')");
+    expect(await runMigrations(db)).toBe(4);
+    expect(await getMeta(db, 'username')).toBe('0000000000');
+    expect(await db.all('SELECT * FROM notes')).toEqual([]);
     db.close();
   });
 });

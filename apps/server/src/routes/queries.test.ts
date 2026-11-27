@@ -531,3 +531,90 @@ describe('links', () => {
     }
   });
 });
+
+describe('notas (F3.1)', () => {
+  const post = (body: unknown) => req('/api/notes', { method: 'POST', headers: MUT, body: JSON.stringify(body) });
+  const patch = (id: number, body: unknown) => req(`/api/notes/${id}`, { method: 'PATCH', headers: MUT, body: JSON.stringify(body) });
+  const del = (id: number) => req(`/api/notes/${id}`, { method: 'DELETE', headers: MUT });
+  const create = async (body: Record<string, unknown> = {}) => {
+    const res = await post({ text: 'Revisar lista de exercícios', color: 'amarelo', x: 100, y: 100, ...body });
+    expect(res.status).toBe(200);
+    return Note.parse(await res.json());
+  };
+
+  it('cria, edita, recolore, fixa, move e exclui', async () => {
+    expect(await getJson('/api/notes', z.array(Note))).toEqual([]);
+    const a = await create();
+    expect(a).toMatchObject({ text: 'Revisar lista de exercícios', color: 'amarelo', x: 100, y: 100, courseId: null, dueDate: null, pinned: false });
+    const b = await create({ text: 'Estudar árvores AVL', color: 'rosa', x: 500, y: 300 });
+    // Nota nova fica acima das existentes.
+    expect(b.z).toBeGreaterThan(a.z);
+
+    const edited = Note.parse(await (await patch(a.id, { text: 'Revisar lista 3' })).json());
+    expect(edited).toMatchObject({ id: a.id, text: 'Revisar lista 3', x: 100, y: 100, z: a.z });
+    expect(Note.parse(await (await patch(a.id, { color: 'lilas' })).json()).color).toBe('lilas');
+    expect(Note.parse(await (await patch(a.id, { pinned: true })).json()).pinned).toBe(true);
+    expect(Note.parse(await (await patch(a.id, { courseId: 104, dueDate: '2026-12-05' })).json())).toMatchObject({ courseId: 104, dueDate: '2026-12-05' });
+    expect(Note.parse(await (await patch(a.id, { courseId: null, dueDate: null })).json())).toMatchObject({ courseId: null, dueDate: null });
+
+    // Mover grava x e y e faz z = max(z) + 1.
+    const moved = Note.parse(await (await patch(a.id, { x: 400, y: 300 })).json());
+    expect(moved).toMatchObject({ x: 400, y: 300, z: b.z + 1 });
+    const list = await getJson('/api/notes', z.array(Note));
+    expect(list.map((n) => n.id).sort()).toEqual([a.id, b.id].sort());
+    expect(list.find((n) => n.id === a.id)).toEqual(moved);
+
+    expect((await del(a.id)).status).toBe(204);
+    expect((await getJson('/api/notes', z.array(Note))).map((n) => n.id)).toEqual([b.id]);
+    expect((await del(a.id)).status).toBe(404);
+    expect((await patch(a.id, { text: 'x' })).status).toBe(404);
+  });
+
+  it('2000 caracteres passa; 2001 retorna 400', async () => {
+    expect((await create({ text: 'x'.repeat(2000) })).text).toHaveLength(2000);
+    expect((await post({ text: 'x'.repeat(2001), color: 'amarelo', x: 0, y: 0 })).status).toBe(400);
+    const n = await create();
+    expect((await patch(n.id, { text: 'x'.repeat(2001) })).status).toBe(400);
+  });
+
+  it('cor inválida retorna 400', async () => {
+    expect((await post({ text: 'a', color: 'vermelho', x: 0, y: 0 })).status).toBe(400);
+    const n = await create();
+    expect((await patch(n.id, { color: 'vermelho' })).status).toBe(400);
+  });
+
+  it('x/y fora de 0–2400 × 0–1600, dueDate fora de YYYY-MM-DD e corpo incompleto retornam 400', async () => {
+    for (const body of [
+      { text: 'a', color: 'amarelo', x: -1, y: 0 },
+      { text: 'a', color: 'amarelo', x: 2401, y: 0 },
+      { text: 'a', color: 'amarelo', x: 0, y: 1601 },
+      { text: 'a', color: 'amarelo', x: 0, y: -0.5 },
+      { text: 'a', color: 'amarelo', x: 0 },
+      { color: 'amarelo', x: 0, y: 0 },
+      { text: 'a', color: 'amarelo', x: '0', y: 0 },
+      { text: 'a', color: 'amarelo', x: 0, y: 0, dueDate: '05/12/2026' },
+      { text: 'a', color: 'amarelo', x: 0, y: 0, dueDate: '2026-02-30' },
+      { text: 'a', color: 'amarelo', x: 0, y: 0, z: 5 },
+      { text: 'a', color: 'amarelo', x: 0, y: 0, courseId: 999 },
+    ]) {
+      expect((await post(body)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await create({ x: 2400, y: 1600 })).x).toBe(2400);
+    const n = await create();
+    for (const body of [{ x: 2401 }, { y: -1 }, { dueDate: '2026-12-5' }, { pinned: 'sim' }, { courseId: 999 }, null]) {
+      expect((await patch(n.id, body)).status, JSON.stringify(body)).toBe(400);
+    }
+    expect((await req('/api/notes/abc', { method: 'PATCH', headers: MUT, body: '{}' })).status).toBe(404);
+  });
+
+  it('excluir a cadeira no banco zera o course_id da nota', async () => {
+    const n = await create({ courseId: 104 });
+    expect(n.courseId).toBe(104);
+    await ctx.db.run('DELETE FROM courses WHERE id = 104');
+    expect((await getJson('/api/notes', z.array(Note))).find((x) => x.id === n.id)!.courseId).toBeNull();
+  });
+
+  it('mutações exigem Origin local', async () => {
+    expect((await req('/api/notes', { method: 'POST', headers: API, body: '{}' })).status).toBe(403);
+  });
+});

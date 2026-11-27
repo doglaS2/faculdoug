@@ -44,7 +44,7 @@ A interface SHALL usar as fontes prescritas, servidas localmente via Fontsource:
 
 ### Requirement: Motion Discipline
 
-Dentro de `/app`, as animações SHALL usar somente `motion/react` e MUST NOT ter animação ligada ao scroll. Até a Fase 4, GSAP, ScrollTrigger, SplitText e Lenis SHALL existir somente nas rotas de login e landing; a partir da Fase 5 (§13.4) eles saem do projeto. Toda animação SHALL respeitar `prefers-reduced-motion`.
+Dentro de `/app`, as animações SHALL usar somente `motion/react` e, a partir da Fase 5, os keyframes CSS portados dos `.html` de `docs/designs/` e o `CloudBackdrop` (`design.md` §13.4 item 9), e MUST NOT ter animação ligada ao scroll. Até a Fase 4, GSAP, ScrollTrigger, SplitText e Lenis SHALL existir somente nas rotas de login e landing; a partir da Fase 5 (§13.4) eles saem do projeto. Toda animação SHALL respeitar `prefers-reduced-motion`.
 
 #### Scenario: Movimento reduzido
 
@@ -98,7 +98,7 @@ O login SHALL ser o modal da landing portado de `docs/designs/landing/landingpag
 
 ### Requirement: Design Port Fidelity
 
-As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): mesma marcação, classes, textos e animações, com só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e o componente `GlassSurface` dos designs MUST NOT entrar no repositório.
+As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): marcação e visual copiados do `.html` de cada tela, com os dados trocados pelos da API e só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e todo código derivado do React Bits SHALL trazer o aviso de licença de `design.md` §4.
 
 #### Scenario: Sem dado de exemplo
 
@@ -106,14 +106,14 @@ As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do
 - **WHEN** o usuário abre cada tela portada
 - **THEN** nenhum texto de exemplo dos designs ("Ana", "Computação Gráfica", "Engenharia de Requisitos") aparece
 
-#### Scenario: Vidro próprio
+#### Scenario: Aviso de licença do React Bits
 
 - **WHEN** o teste varre `apps/web/src`
-- **THEN** nenhum arquivo contém `feDisplacementMap` nem importa `GlassSurface`
+- **THEN** todo arquivo que contém `feDisplacementMap` começa com o aviso de licença do React Bits e `LICENSE-react-bits.md` existe
 
 ### Requirement: Accessibility Baseline
 
-Toda página SHALL passar no axe sem violações `serious` ou `critical`, nos dois temas, e todo controle interativo SHALL ser operável por teclado com foco visível usando `--ring`.
+Toda página SHALL passar no axe sem violações `serious` ou `critical`, nos dois temas, e todo controle interativo SHALL ser operável por teclado com foco visível usando `--ring`. Exceção, por decisão do aprovador (`design.md` §13.4): nas rotas portadas dos designs, a regra `color-contrast` MUST NOT ser verificada, e as cores SHALL ficar iguais às dos designs.
 
 #### Scenario: Auditoria axe
 

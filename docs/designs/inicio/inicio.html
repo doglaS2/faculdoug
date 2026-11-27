@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FACULDOUG — Tela Início (Borderless Apple Glass)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F3F4FA;
+      --surface: #FFFFFF;
+      --surface-2: #EAEBF5;
+      --text: #0F101C;
+      --text-muted: #55576E;
+      --border: #E5E7F2;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #EDE9FE;
+      --accent-2: #5B21B6;
+      --success: #047857;
+      --warning: #B45309;
+      --danger: #BE123C;
+      --ring: #7C3AED;
+      --glass-bg: rgba(255, 255, 255, 0.72);
+      --glass-sidebar: rgba(255, 255, 255, 0.68);
+      --glass-btn: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(244, 245, 252, 0.72) 100%);
+      --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98), inset 0 -1px 0 rgba(15, 16, 28, 0.04);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(167, 139, 250, 0.10) 100%);
+      --glass-nav-active-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.92), inset 0 0 0 1px rgba(124, 58, 237, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.78);
+      --glass-primary-shadow: 0 8px 22px -6px rgba(124, 58, 237, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.38);
+      --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.09), inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+      --hero-tint: linear-gradient(135deg, rgba(237, 233, 254, 0.92) 0%, rgba(255, 255, 255, 0.85) 68%, rgba(224, 231, 255, 0.78) 100%);
+      --card-warn-tint: linear-gradient(160deg, rgba(254, 243, 199, 0.6) 0%, rgba(255, 255, 255, 0.88) 58%);
+      --card-danger-tint: linear-gradient(160deg, rgba(255, 228, 230, 0.62) 0%, rgba(255, 255, 255, 0.88) 58%);
+      --card-ok-tint: linear-gradient(160deg, rgba(209, 250, 229, 0.58) 0%, rgba(255, 255, 255, 0.88) 58%);
+    }
+
+    html.dark {
+      --bg: #080810;
+      --surface: #121220;
+      --surface-2: #1B1B2E;
+      --text: #F4F5FA;
+      --text-muted: #9D9FB8;
+      --border: #232338;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #221B42;
+      --accent-2: #C4B5FD;
+      --success: #34D399;
+      --warning: #FBBF24;
+      --danger: #FB7185;
+      --ring: #A78BFA;
+      --glass-bg: rgba(18, 18, 32, 0.76);
+      --glass-sidebar: rgba(16, 16, 28, 0.78);
+      --glass-btn: linear-gradient(180deg, rgba(32, 32, 54, 0.85) 0%, rgba(22, 22, 38, 0.78) 100%);
+      --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.30) 0%, rgba(99, 102, 241, 0.16) 100%);
+      --glass-nav-active-shadow: 0 8px 20px -6px rgba(124, 58, 237, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.06);
+      --glass-primary-shadow: 0 8px 24px -6px rgba(124, 58, 237, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --hero-tint: linear-gradient(135deg, rgba(46, 30, 96, 0.82) 0%, rgba(18, 18, 32, 0.86) 70%, rgba(30, 27, 75, 0.78) 100%);
+      --card-warn-tint: linear-gradient(160deg, rgba(180, 83, 9, 0.18) 0%, rgba(18, 18, 32, 0.88) 58%);
+      --card-danger-tint: linear-gradient(160deg, rgba(190, 18, 60, 0.2) 0%, rgba(18, 18, 32, 0.88) 58%);
+      --card-ok-tint: linear-gradient(160deg, rgba(4, 120, 87, 0.18) 0%, rgba(18, 18, 32, 0.88) 58%);
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Geist', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Native View Transitions API circular wave */
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) { z-index: 9999; }
+
+    html.theme-switching *,
+    html.theme-switching *::before,
+    html.theme-switching *::after {
+      transition: none !important;
+    }
+
+    .glass-surface {
+      background: var(--glass-bg);
+      box-shadow: var(--glass-card-shadow);
+      backdrop-filter: blur(14px) saturate(150%);
+      -webkit-backdrop-filter: blur(14px) saturate(150%);
+    }
+
+    .glass-sidebar {
+      background: var(--glass-sidebar);
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+      backdrop-filter: blur(16px) saturate(150%);
+      -webkit-backdrop-filter: blur(16px) saturate(150%);
+    }
+
+    html.dark .glass-sidebar {
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-btn {
+      background: var(--glass-btn);
+      box-shadow: var(--glass-btn-shadow);
+      transition: transform 0.16s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .glass-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .glass-btn:active {
+      transform: scale(0.98);
+    }
+
+    .glass-btn-primary {
+      background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
+      color: var(--primary-fg);
+      box-shadow: var(--glass-primary-shadow);
+      transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .glass-btn-primary:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+    }
+
+    .sidebar-nav-item {
+      transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease, color 0.18s ease;
+    }
+
+    .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+      background: var(--glass-nav-hover);
+      box-shadow: var(--glass-btn-shadow);
+      color: var(--text) !important;
+    }
+
+    .sidebar-nav-active {
+      background: var(--glass-nav-active) !important;
+      box-shadow: var(--glass-nav-active-shadow) !important;
+      color: var(--accent-2) !important;
+    }
+
+    .cloud-mask {
+      mask-image: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0) 100%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.32) 55%, rgba(0,0,0,0) 100%);
+    }
+
+    @keyframes fadeUp8 {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .enter-fade {
+      animation: fadeUp8 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .enter-fade { animation: none; }
+    }
+
+    /* Mobile 390px preview frame — true single-column responsive stack */
+    #app-viewport.mobile-frame {
+      width: 390px;
+      max-width: calc(100vw - 24px);
+      margin: 18px auto 28px auto;
+      border-radius: 30px;
+      overflow: hidden;
+      box-shadow: 0 28px 70px -16px rgba(15, 16, 28, 0.28), 0 0 0 1px var(--border);
+      min-height: 780px;
+      position: relative;
+    }
+
+    #app-viewport.mobile-frame .desktop-only { display: none !important; }
+    #app-viewport.mobile-frame .mobile-only { display: grid !important; }
+    #app-viewport.mobile-frame .app-shell-flex { display: block !important; min-height: 780px; }
+    #app-viewport.mobile-frame header {
+      padding: 14px 16px 6px 16px !important;
+      height: auto !important;
+    }
+    #app-viewport.mobile-frame header h1 { font-size: 19px !important; }
+    #app-viewport.mobile-frame main.main-grid-12 {
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 16px !important;
+      padding: 12px 16px 84px 16px !important;
+      max-width: 100% !important;
+    }
+    #app-viewport.mobile-frame .main-span {
+      width: 100% !important;
+      grid-column: auto !important;
+    }
+    #app-viewport.mobile-frame .freq-grid-3 {
+      display: grid !important;
+      grid-template-columns: 1fr !important;
+      gap: 12px !important;
+    }
+    #app-viewport.mobile-frame .mobile-bottom-wrap {
+      display: flex !important;
+      position: sticky !important;
+      bottom: 14px !important;
+      z-index: 30;
+      padding: 0 12px 12px 12px;
+      pointer-events: none;
+    }
+
+    /* True SVG Refractive Liquid Glass (React Bits GlassSurface engine) */
+    .meta-glass-pill {
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow:
+        0 14px 36px -8px rgba(15, 16, 28, 0.18),
+        0 2px 10px -2px rgba(15, 16, 28, 0.08),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.78),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.35),
+        inset 0 0 20px 1px rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(16px) saturate(170%);
+    }
+
+    html.svg-glass-ok .meta-glass-pill {
+      backdrop-filter: url(#meta-glass-dock) saturate(1.35);
+    }
+
+    html.dark .meta-glass-pill {
+      background: rgba(16, 16, 30, 0.22);
+      box-shadow:
+        0 18px 42px -10px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.32),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.14),
+        inset 0 0 18px 1px rgba(167, 139, 250, 0.12);
+    }
+
+    .meta-glass-control {
+      background: rgba(255, 255, 255, 0.22);
+      box-shadow:
+        0 6px 18px -6px rgba(15, 16, 28, 0.14),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.35);
+      backdrop-filter: blur(14px) saturate(170%);
+    }
+
+    html.svg-glass-ok .meta-glass-control {
+      backdrop-filter: url(#meta-glass-btn) saturate(1.3);
+    }
+
+    html.dark .meta-glass-control {
+      background: rgba(22, 22, 40, 0.28);
+      box-shadow:
+        0 8px 22px -6px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.10);
+    }
+
+    .focus-ring:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- Borderless App Shell -->
+  <div id="app-viewport" class="relative min-h-screen overflow-hidden" style="background-color: var(--bg);">
+    <!-- Optimized WebGL Cloud Shader Atmosphere -->
+    <canvas id="cloud-shader-canvas" aria-hidden="true" class="cloud-mask pointer-events-none absolute inset-x-0 top-0 h-[340px] w-full"></canvas>
+
+    <div class="app-shell-flex relative z-10 flex min-h-screen">
+      <!-- Borderless Sidebar (248px, shadcn-admin inset style, NO dry white border line, NO "faculdoug" text) -->
+      <aside aria-label="Navegação principal" class="desktop-only glass-sidebar hidden lg:flex w-[248px] shrink-0 flex-col justify-between px-4 py-6">
+        <div class="space-y-7">
+          <!-- Student Avatar & Name -->
+          <div class="flex items-center gap-3 px-2">
+            <span class="flex h-10 w-10 items-center justify-center rounded-[999px] text-[14px] font-semibold" style="background-color: var(--primary); color: var(--primary-fg);">
+              D
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-[14px] font-semibold" style="color: var(--text);">Ana</p>
+              <p class="truncate text-[12px]" style="color: var(--text-muted);">Atualizado há 2 horas</p>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <p class="px-3 text-[12px] font-medium" style="color: var(--text-muted);">Menu</p>
+            <nav id="sidebar-nav" class="space-y-1"></nav>
+          </div>
+        </div>
+
+        <button id="config-nav-btn" type="button" class="sidebar-nav-item focus-ring flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium" style="color: var(--text-muted);">
+          <i data-lucide="settings" class="h-4 w-4 shrink-0"></i>
+          <span>Configurações</span>
+        </button>
+      </aside>
+
+      <!-- Main Stage -->
+      <div class="flex min-w-0 flex-1 flex-col">
+        <!-- Borderless Topbar (Icon-Only Controls: Theme Pill, Sync Icon, Bell Icon) -->
+        <header class="flex h-16 items-center justify-between gap-3 px-4 pt-2 lg:px-8">
+          <h1 class="text-[22px] sm:text-[24px] font-semibold tracking-tight" style="color: var(--text);">
+            Bom dia, Ana
+          </h1>
+
+          <div class="flex items-center gap-2">
+            <!-- Icon-only Light/Dark Pill Toggle (Skillio style + Expanding Wave!) -->
+            <div role="group" aria-label="Alternar tema" class="meta-glass-control inline-flex items-center gap-0.5 rounded-[999px] p-1">
+              <button id="theme-light-btn" type="button" aria-label="Tema claro" title="Tema claro" class="focus-ring flex h-8 w-8 items-center justify-center rounded-[999px] transition-colors">
+                <i data-lucide="sun" class="h-4 w-4"></i>
+              </button>
+              <button id="theme-dark-btn" type="button" aria-label="Tema escuro" title="Tema escuro" class="focus-ring flex h-8 w-8 items-center justify-center rounded-[999px] transition-colors">
+                <i data-lucide="moon" class="h-4 w-4"></i>
+              </button>
+            </div>
+
+            <!-- Icon-only Sync Button -->
+            <button id="sync-btn" type="button" aria-label="Sincronizar (Atualizado há 2 horas)" title="Sincronizar · Atualizado há 2 horas" class="meta-glass-control focus-ring flex h-10 w-10 items-center justify-center rounded-[999px] transition-transform active:scale-95" style="color: var(--text);">
+              <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+            </button>
+
+            <!-- Icon-only Bell Button -->
+            <button id="notif-btn" type="button" aria-label="Notificações (3 não lidas)" title="Notificações" class="meta-glass-control focus-ring relative flex h-10 w-10 items-center justify-center rounded-[999px]" style="color: var(--text);">
+              <i data-lucide="bell" class="h-4 w-4"></i>
+              <span class="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-[999px] px-1 text-[11px] font-semibold" style="background-color: var(--danger); color: var(--primary-fg);">
+                3
+              </span>
+            </button>
+          </div>
+        </header>
+
+        <!-- 3-Zone Borderless Apple Glass Content (8 + 4 cols) -->
+        <main class="main-grid-12 enter-fade mx-auto grid w-full max-w-[1200px] flex-1 grid-cols-1 gap-6 px-4 py-5 lg:grid-cols-12 lg:px-8">
+
+          <!-- CENTER COLUMN (8 cols) -->
+          <div class="main-span space-y-6 lg:col-span-8">
+            <!-- Soft Tinted Apple Glass Hero Card: Vence primeiro -->
+            <section class="rounded-[14px] p-6 space-y-5" style="background: var(--hero-tint); box-shadow: var(--glass-card-shadow);">
+              <div class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="rounded-[999px] px-3 py-1 text-[12px] font-semibold" style="background-color: var(--surface); color: var(--accent-2);">
+                    Vence primeiro
+                  </span>
+                  <span class="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold" style="background-color: var(--surface); color: var(--warning);">
+                    <i data-lucide="clock" class="h-3.5 w-3.5"></i>
+                    <span>em 22 h e 9 min</span>
+                  </span>
+                </div>
+
+                <h2 class="text-[20px] sm:text-[24px] font-semibold leading-snug tracking-tight" style="color: var(--text);">
+                  Relatório do projeto (com o nome da dupla)
+                </h2>
+
+                <p class="text-[14px]" style="color: var(--text-muted);">
+                  Computação Gráfica
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button id="deliver-btn" type="button" class="glass-btn-primary focus-ring inline-flex h-10 items-center justify-center rounded-[10px] px-5 text-[14px] font-medium">
+                  Entregar
+                </button>
+                <button id="details-btn" type="button" class="glass-btn focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] px-4 text-[14px] font-medium" style="color: var(--text);">
+                  <span>Ver detalhes</span>
+                  <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                </button>
+                <button id="moodle-btn" type="button" class="glass-btn focus-ring inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] px-4 text-[14px] font-medium" style="color: var(--text);">
+                  <span>Abrir no Moodle</span>
+                  <i data-lucide="external-link" class="h-4 w-4"></i>
+                </button>
+              </div>
+            </section>
+
+            <!-- Frequência: 3 Soft Pastel-Tinted Borderless Ring Cards -->
+            <section class="space-y-3">
+              <div>
+                <h2 class="text-[16px] font-semibold" style="color: var(--text);">Frequência</h2>
+                <p class="text-[12px]" style="color: var(--text-muted);">Frequência até agora, pelo diário do GURI.</p>
+              </div>
+              <div id="attendance-grid" class="freq-grid-3 grid grid-cols-1 gap-4 sm:grid-cols-3"></div>
+            </section>
+
+            <!-- Novidades: Borderless Tonal Glass Card -->
+            <section class="glass-surface rounded-[14px] p-5 space-y-3.5">
+              <h2 class="text-[16px] font-semibold" style="color: var(--text);">Novidades</h2>
+              <div id="news-list" class="space-y-2.5"></div>
+            </section>
+          </div>
+
+          <!-- RIGHT RAIL (4 cols): Próximos 14 dias + Anotações fixadas -->
+          <div class="main-span space-y-6 lg:col-span-4">
+            <section class="glass-surface rounded-[14px] p-5 space-y-4">
+              <h2 class="text-[16px] font-semibold" style="color: var(--text);">Próximos 14 dias</h2>
+              <div id="upcoming-filter-pills" class="flex flex-wrap gap-1.5"></div>
+              <div id="upcoming-list" class="space-y-2.5"></div>
+            </section>
+
+            <section class="glass-surface rounded-[14px] p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="text-[16px] font-semibold" style="color: var(--text);">Anotações fixadas</h2>
+                <button id="open-board-btn" type="button" class="focus-ring rounded-[10px] px-2 py-1 text-[12px] font-medium hover:underline" style="color: var(--accent-2);">
+                  Abrir o mural
+                </button>
+              </div>
+
+              <button id="pinned-note-btn" type="button" class="focus-ring block w-full rounded-[14px] p-4 text-left transition-opacity hover:opacity-95" style="background-color: var(--accent);">
+                <div class="mb-2 flex flex-wrap items-center gap-1.5">
+                  <i data-lucide="pin" class="h-3.5 w-3.5 shrink-0" style="color: var(--accent-2);"></i>
+                  <span class="max-w-[140px] truncate rounded-[999px] px-2.5 py-0.5 text-[12px] font-medium" style="background-color: var(--surface); color: var(--text);">
+                    Computação Grá...
+                  </span>
+                  <span class="rounded-[999px] px-2.5 py-0.5 text-[12px] font-medium tabular-nums" style="background-color: var(--surface); color: var(--text-muted);">
+                    27/11/2026
+                  </span>
+                </div>
+                <p class="text-[14px] leading-relaxed" style="color: var(--text);">
+                  revisar a lista de exercícios
+                </p>
+              </button>
+            </section>
+          </div>
+        </main>
+
+        <!-- Hidden SVG Displacement-Map Chromatic Liquid Glass Filters (React Bits GlassSurface) -->
+        <svg aria-hidden="true" width="0" height="0" class="pointer-events-none fixed opacity-0">
+          <defs>
+            <filter id="meta-glass-dock" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+              <feImage id="meta-glass-dock-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+              <feDisplacementMap in="SourceGraphic" in2="map" scale="-180" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+              <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+              <feDisplacementMap in="SourceGraphic" in2="map" scale="-170" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+              <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+              <feDisplacementMap in="SourceGraphic" in2="map" scale="-160" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+              <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+              <feBlend in="red" in2="green" mode="screen" result="rg" />
+              <feBlend in="rg" in2="blue" mode="screen" result="output" />
+              <feGaussianBlur in="output" stdDeviation="0.5" />
+            </filter>
+            <filter id="meta-glass-btn" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+              <feImage id="meta-glass-btn-map" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+              <feDisplacementMap in="SourceGraphic" in2="map" scale="-120" xChannelSelector="R" yChannelSelector="B" result="dispRed" />
+              <feColorMatrix in="dispRed" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="red" />
+              <feDisplacementMap in="SourceGraphic" in2="map" scale="-112" xChannelSelector="R" yChannelSelector="B" result="dispGreen" />
+              <feColorMatrix in="dispGreen" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="green" />
+              <feDisplacementMap in="SourceGraphic" in2="map" scale="-104" xChannelSelector="R" yChannelSelector="B" result="dispBlue" />
+              <feColorMatrix in="dispBlue" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="blue" />
+              <feBlend in="red" in2="green" mode="screen" result="rg" />
+              <feBlend in="rg" in2="blue" mode="screen" result="output" />
+              <feGaussianBlur in="output" stdDeviation="0.4" />
+            </filter>
+          </defs>
+        </svg>
+
+        <!-- Floating Meta Liquid Glass Mobile Bottom Navbar (< 1024px, 5 items) -->
+        <div class="mobile-bottom-wrap flex lg:hidden fixed inset-x-0 bottom-3 z-30 justify-center px-3 pointer-events-none">
+          <nav aria-label="Navegação inferior" class="meta-glass-pill pointer-events-auto grid h-[64px] w-full max-w-[366px] grid-cols-5 items-center rounded-[999px] px-1.5">
+            <button type="button" class="focus-ring mx-0.5 flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-semibold" style="background-color: var(--accent); color: var(--accent-2);">
+              <i data-lucide="home" class="h-4 w-4"></i>
+              <span>Início</span>
+            </button>
+            <button type="button" data-mobile-toast="Cadeiras" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="book-open" class="h-4 w-4"></i>
+              <span>Cadeiras</span>
+            </button>
+            <button type="button" data-mobile-toast="Calendário" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="calendar" class="h-4 w-4"></i>
+              <span>Calendário</span>
+            </button>
+            <button type="button" data-mobile-toast="Anotações" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="file-text" class="h-4 w-4"></i>
+              <span>Anotações</span>
+            </button>
+            <button type="button" data-mobile-toast="Mais (Horas, Notificações, Configurações)" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="more-horizontal" class="h-4 w-4"></i>
+              <span>Mais</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Details Dialog -->
+  <div id="details-dialog" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+    <div class="w-full max-w-md rounded-[14px] p-6 space-y-4 shadow-2xl" style="background-color: var(--surface); color: var(--text);">
+      <div class="space-y-1.5">
+        <h3 id="dialog-title" class="text-[18px] font-semibold"></h3>
+        <p id="dialog-desc" class="text-[14px]" style="color: var(--text-muted);"></p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="dialog-close" type="button" class="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium" style="background-color: var(--surface-2); color: var(--text);">
+          Fechar
+        </button>
+        <button id="dialog-deliver" type="button" class="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium" style="background-color: var(--primary); color: var(--primary-fg);">
+          Entregar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-box" class="pointer-events-none fixed bottom-20 right-4 z-50 flex flex-col gap-2 lg:bottom-5"></div>
+
+  <script>
+    (function () {
+      // ================================================================
+      // 0. POPULATE SVG DISPLACEMENT MAPS FOR META LIQUID GLASS
+      // ================================================================
+      function buildGlassDisplacementUri(w, h, radius, borderW, blurPx, idSuffix) {
+        const edge = Math.min(w, h) * (borderW * 0.5);
+        const svg = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="rg-${idSuffix}" x1="100%" y1="0%" x2="0%" y2="0%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="red"/></linearGradient><linearGradient id="bg-${idSuffix}" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#0000"/><stop offset="100%" stop-color="blue"/></linearGradient></defs><rect x="0" y="0" width="${w}" height="${h}" fill="black"/><rect x="0" y="0" width="${w}" height="${h}" rx="${radius}" fill="url(#rg-${idSuffix})"/><rect x="0" y="0" width="${w}" height="${h}" rx="${radius}" fill="url(#bg-${idSuffix})" style="mix-blend-mode:difference"/><rect x="${edge}" y="${edge}" width="${w - edge * 2}" height="${h - edge * 2}" rx="${radius}" fill="hsl(0 0% 50% / 0.93)" style="filter:blur(${blurPx}px)"/></svg>`;
+        return 'data:image/svg+xml,' + encodeURIComponent(svg);
+      }
+
+      const isWebkit = /Safari/.test(navigator.userAgent) && !/Chrome/.test(navigator.userAgent);
+      const isFirefox = /Firefox/.test(navigator.userAgent);
+      if (!isWebkit && !isFirefox) {
+        document.documentElement.classList.add('svg-glass-ok');
+      }
+      const dockMapEl = document.getElementById('meta-glass-dock-map');
+      const btnMapEl = document.getElementById('meta-glass-btn-map');
+      if (dockMapEl) dockMapEl.setAttribute('href', buildGlassDisplacementUri(360, 64, 32, 0.07, 11, 'dock'));
+      if (btnMapEl) btnMapEl.setAttribute('href', buildGlassDisplacementUri(80, 40, 20, 0.09, 9, 'btn'));
+
+      // ================================================================
+      // 1. OPTIMIZED WEBGL CLOUD SHADER ATMOSPHERE (60fps, 0.4x scale)
+      // ================================================================
+      const cloudCanvas = document.getElementById('cloud-shader-canvas');
+      let targetDark = 0.0;
+      let currentDark = 0.0;
+      let cloudPaused = false;
+      let renderCloudOnce = null;
+
+      function initCloud() {
+        const gl = cloudCanvas.getContext('webgl', { alpha: true });
+        if (!gl) return;
+        const vs = `attribute vec2 a_pos; void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
+        const fs = `
+          precision mediump float;
+          uniform vec2 u_res;
+          uniform float u_time;
+          uniform float u_dark;
+          float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+          float noise(vec2 p){
+            vec2 i = floor(p), f = fract(p), u = f*f*(3.0-2.0*f);
+            return mix(mix(hash(i), hash(i+vec2(1,0)), u.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), u.x), u.y);
+          }
+          float fbm(vec2 p){
+            float v = 0.0, a = 0.54;
+            mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+            for(int i=0;i<3;i++){ v += a*noise(p); p = rot*p*2.02+vec2(1.7,9.2); a*=0.5; }
+            return v;
+          }
+          void main(){
+            vec2 p = (gl_FragCoord.xy - 0.5*u_res.xy)/min(u_res.x, u_res.y);
+            float t = u_time * 0.06;
+            vec2 q = vec2(fbm(p*1.5 + vec2(t, t*0.2)), fbm(p*1.5 + vec2(5.2,1.3) - t*0.4));
+            float cloud = smoothstep(0.28, 0.88, fbm(p*2.0 + 2.2*q + vec2(t*0.35, -t*0.15)));
+            vec3 colLight = mix(vec3(0.95,0.95,0.99), vec3(0.85,0.81,0.99), cloud*0.6);
+            vec3 colDark = mix(vec3(0.03,0.03,0.06), vec3(0.25,0.16,0.48), cloud*0.75);
+            gl_FragColor = vec4(mix(colLight, colDark, u_dark), 1.0);
+          }
+        `;
+        const mk = (type, src) => { const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh); return sh; };
+        const prog = gl.createProgram();
+        gl.attachShader(prog, mk(gl.VERTEX_SHADER, vs));
+        gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]), gl.STATIC_DRAW);
+        const loc = gl.getAttribLocation(prog, 'a_pos');
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        const uRes = gl.getUniformLocation(prog, 'u_res');
+        const uTime = gl.getUniformLocation(prog, 'u_time');
+        const uDark = gl.getUniformLocation(prog, 'u_dark');
+        let lastElapsed = 0;
+
+        function resize() {
+          cloudCanvas.width = Math.max(160, Math.floor(cloudCanvas.clientWidth * 0.4));
+          cloudCanvas.height = Math.max(90, Math.floor(cloudCanvas.clientHeight * 0.4));
+          gl.viewport(0, 0, cloudCanvas.width, cloudCanvas.height);
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        renderCloudOnce = (d) => {
+          targetDark = d; currentDark = d;
+          gl.uniform2f(uRes, cloudCanvas.width, cloudCanvas.height);
+          gl.uniform1f(uTime, lastElapsed);
+          gl.uniform1f(uDark, d);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        };
+
+        const start = performance.now();
+        function loop(now) {
+          if (!cloudPaused && !document.hidden) {
+            lastElapsed = (now - start) * 0.001;
+            currentDark += (targetDark - currentDark) * 0.16;
+            gl.uniform2f(uRes, cloudCanvas.width, cloudCanvas.height);
+            gl.uniform1f(uTime, lastElapsed);
+            gl.uniform1f(uDark, currentDark);
+            gl.drawArrays(gl.TRIANGLES, 0, 6);
+          }
+          requestAnimationFrame(loop);
+        }
+        requestAnimationFrame(loop);
+      }
+      initCloud();
+
+      // ================================================================
+      // 2. DATA (STRICTLY FROM USER'S INÍCIO SCREEN)
+      // ================================================================
+      const state = { activeRoute: 'inicio', theme: 'light', selectedDay: 'all' };
+
+      const navItems = [
+        { id: 'inicio', label: 'Início', icon: 'home' },
+        { id: 'cadeiras', label: 'Cadeiras', icon: 'book-open' },
+        { id: 'calendario', label: 'Calendário', icon: 'calendar' },
+        { id: 'horas', label: 'Horas', icon: 'clock' },
+        { id: 'anotacoes', label: 'Anotações', icon: 'file-text' },
+        { id: 'notificacoes', label: 'Notificações', icon: 'bell', badge: 3 },
+      ];
+
+      const attendance = [
+        { course: 'Computação Gráfica', pct: 91.2, label: '91,2%', absences: 4, logged: 46, status: 'Atenção', tone: 'var(--warning)', bgVar: 'var(--card-warn-tint)' },
+        { course: 'Engenharia de Requisitos', pct: 68.5, label: '68,5%', absences: 14, logged: 44, status: 'Em risco', tone: 'var(--danger)', bgVar: 'var(--card-danger-tint)' },
+        { course: 'Projeto Integrador', pct: 95.0, label: '95,0%', absences: 2, logged: 40, status: 'Em dia', tone: 'var(--success)', bgVar: 'var(--card-ok-tint)' },
+      ];
+
+      const upcomingGroups = [
+        {
+          dayLabel: 'Hoje',
+          items: [{ title: 'Relatório do projeto (com o nome da dupla)', course: 'Computação Gráfica', time: '23:59' }],
+        },
+        {
+          dayLabel: 'dom., 29 nov.',
+          items: [{ title: 'Entrega do código-fonte (PDF ou link do repositório)', course: 'Computação Gráfica', time: '23:59' }],
+        },
+        {
+          dayLabel: 'sex., 4 dez.',
+          items: [{ title: 'Entrega do trabalho final', course: 'Engenharia de Requisitos', time: '23:55' }],
+        },
+      ];
+
+      const newsItems = [
+        { title: 'Vence em até 3 dias: Relatório do projeto (com o nome da dupla)', meta: 'Computação Gráfica · 27/11 às 23:59 · há 4 horas' },
+        { title: 'Nova tarefa em Computação Gráfica: Entrega do código-fonte (PDF ou link do repositório)', meta: 'Abra para ver o prazo. · há 4 horas' },
+        { title: 'Nova tarefa em Computação Gráfica: Relatório do projeto (com o nome da dupla)', meta: 'Abra para ver o prazo. · há 4 horas' },
+      ];
+
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto rounded-[10px] px-4 py-2.5 text-[14px] font-medium shadow-xl';
+        el.style.backgroundColor = 'var(--surface)';
+        el.style.color = 'var(--text)';
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 2400);
+      }
+
+      // ================================================================
+      // 3. EXPANDING CIRCULAR WAVE THEME SWITCH
+      // ================================================================
+      const lightBtn = document.getElementById('theme-light-btn');
+      const darkBtn = document.getElementById('theme-dark-btn');
+      let switching = false;
+
+      function applyThemeClass(mode) {
+        state.theme = mode;
+        const isDark = mode === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        lightBtn.style.backgroundColor = !isDark ? 'var(--accent)' : 'transparent';
+        lightBtn.style.color = !isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        darkBtn.style.backgroundColor = isDark ? 'var(--accent)' : 'transparent';
+        darkBtn.style.color = isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        if (renderCloudOnce) renderCloudOnce(isDark ? 1.0 : 0.0);
+      }
+
+      function waveSwitch(triggerEl, nextMode) {
+        if (switching || state.theme === nextMode) return;
+        const rect = triggerEl.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+        if (typeof document.startViewTransition === 'function') {
+          switching = true;
+          cloudPaused = true;
+          document.documentElement.classList.add('theme-switching');
+          const tr = document.startViewTransition(() => applyThemeClass(nextMode));
+          tr.ready.then(() => {
+            document.documentElement.animate(
+              { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+              { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+            );
+          }).catch(() => {});
+          tr.finished.finally(() => {
+            document.documentElement.classList.remove('theme-switching');
+            cloudPaused = false;
+            switching = false;
+          });
+        } else {
+          applyThemeClass(nextMode);
+        }
+      }
+
+      lightBtn.addEventListener('click', () => waveSwitch(lightBtn, 'light'));
+      darkBtn.addEventListener('click', () => waveSwitch(darkBtn, 'dark'));
+
+      // ================================================================
+      // 4. RENDERERS
+      // ================================================================
+      function renderSidebar() {
+        const nav = document.getElementById('sidebar-nav');
+        nav.innerHTML = '';
+        navItems.forEach((item) => {
+          const active = state.activeRoute === item.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium' + (active ? ' sidebar-nav-active' : '');
+          btn.style.color = active ? 'var(--accent-2)' : 'var(--text-muted)';
+          btn.innerHTML = `
+            <span class="flex items-center gap-3">
+              <i data-lucide="${item.icon}" class="h-4 w-4 shrink-0"></i>
+              <span>${item.label}</span>
+            </span>
+            ${item.badge ? `<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[12px] font-semibold" style="background-color:var(--danger);color:var(--primary-fg);">${item.badge}</span>` : ''}
+          `;
+          btn.addEventListener('click', () => {
+            state.activeRoute = item.id;
+            renderSidebar();
+            if (item.id !== 'inicio') showToast(`Tela selecionada: ${item.label}`);
+          });
+          nav.appendChild(btn);
+        });
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function renderAttendance() {
+        const grid = document.getElementById('attendance-grid');
+        grid.innerHTML = '';
+        const r = 26;
+        const c = 2 * Math.PI * r;
+        attendance.forEach((item) => {
+          const offset = c - (item.pct / 100) * c;
+          const card = document.createElement('article');
+          card.className = 'rounded-[14px] p-5 flex flex-col justify-between gap-4';
+          card.style.background = item.bgVar;
+          card.style.boxShadow = 'var(--glass-card-shadow)';
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+              <div class="relative h-16 w-16 shrink-0">
+                <svg viewBox="0 0 64 64" class="h-full w-full -rotate-90">
+                  <circle cx="32" cy="32" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="5.5" />
+                  <circle cx="32" cy="32" r="${r}" fill="none" stroke="${item.tone}" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${offset}" />
+                </svg>
+                <span class="absolute inset-0 flex items-center justify-center text-[12px] font-semibold tabular-nums" style="color:var(--text);">${item.label}</span>
+              </div>
+              <span class="rounded-[999px] px-2.5 py-1 text-[12px] font-semibold" style="background-color:var(--surface);color:${item.tone};">${item.status}</span>
+            </div>
+            <div class="space-y-1">
+              <p class="line-clamp-2 text-[14px] font-semibold leading-snug" style="color:var(--text);">${item.course}</p>
+              <p class="text-[12px]" style="color:var(--text-muted);">${item.absences} faltas · ${item.logged} aulas lançadas</p>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      function renderUpcoming() {
+        const pills = document.getElementById('upcoming-filter-pills');
+        pills.innerHTML = '';
+        ['all', ...upcomingGroups.map((g) => g.dayLabel)].forEach((val) => {
+          const active = state.selectedDay === val;
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'glass-btn focus-ring rounded-[10px] px-3 py-1.5 text-[12px] font-semibold';
+          b.style.backgroundColor = active ? 'var(--accent)' : 'var(--surface-2)';
+          b.style.color = active ? 'var(--accent-2)' : 'var(--text-muted)';
+          b.textContent = val === 'all' ? 'Todos' : val;
+          b.addEventListener('click', () => { state.selectedDay = val; renderUpcoming(); });
+          pills.appendChild(b);
+        });
+
+        const list = document.getElementById('upcoming-list');
+        list.innerHTML = '';
+        const groups = state.selectedDay === 'all' ? upcomingGroups : upcomingGroups.filter((g) => g.dayLabel === state.selectedDay);
+        groups.forEach((group) => {
+          group.items.forEach((item) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'focus-ring flex w-full items-start gap-3 rounded-[14px] p-3.5 text-left transition-opacity hover:opacity-90';
+            btn.style.backgroundColor = 'var(--surface-2)';
+            btn.innerHTML = `
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" style="background-color:var(--accent);color:var(--accent-2);">
+                <i data-lucide="calendar" class="h-4 w-4"></i>
+              </span>
+              <div class="min-w-0 flex-1 space-y-0.5">
+                <p class="line-clamp-2 text-[14px] font-medium leading-snug" style="color:var(--text);">${item.title}</p>
+                <p class="truncate text-[12px]" style="color:var(--text-muted);">${item.course}</p>
+                <p class="text-[12px] font-semibold" style="color:var(--accent-2);">${group.dayLabel} · ${item.time}</p>
+              </div>
+            `;
+            btn.addEventListener('click', () => openDetails(item.title, `${item.course} · ${group.dayLabel} às ${item.time}`));
+            list.appendChild(btn);
+          });
+        });
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function renderNews() {
+        const list = document.getElementById('news-list');
+        list.innerHTML = '';
+        newsItems.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-start gap-3.5 rounded-[14px] p-3.5';
+          row.style.backgroundColor = 'var(--surface-2)';
+          row.innerHTML = `
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" style="background-color:var(--accent);color:var(--accent-2);">
+              <i data-lucide="sparkles" class="h-4 w-4"></i>
+            </span>
+            <div class="min-w-0 space-y-0.5">
+              <p class="text-[14px] font-medium leading-snug" style="color:var(--text);">${item.title}</p>
+              <p class="text-[12px]" style="color:var(--text-muted);">${item.meta}</p>
+            </div>
+          `;
+          list.appendChild(row);
+        });
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      const dialog = document.getElementById('details-dialog');
+      function openDetails(t, d) {
+        document.getElementById('dialog-title').textContent = t;
+        document.getElementById('dialog-desc').textContent = d;
+        dialog.classList.remove('hidden');
+      }
+      function closeDetails() { dialog.classList.add('hidden'); }
+
+      document.getElementById('dialog-close').addEventListener('click', closeDetails);
+      document.getElementById('dialog-deliver').addEventListener('click', () => { closeDetails(); showToast('Fluxo de entrega aberto.'); });
+      dialog.addEventListener('click', (e) => { if (e.target === dialog) closeDetails(); });
+
+      document.getElementById('sync-btn').addEventListener('click', () => showToast('Sincronizando com GURI e Moodle...'));
+      document.getElementById('deliver-btn').addEventListener('click', () => showToast('Fluxo de entrega aberto para a tarefa.'));
+      document.getElementById('details-btn').addEventListener('click', () =>
+        openDetails('Relatório do projeto (com o nome da dupla)', 'Computação Gráfica · em 22 h e 9 min (23:59)')
+      );
+      document.getElementById('moodle-btn').addEventListener('click', () => showToast('Abrindo tarefa no Moodle...'));
+      document.getElementById('open-board-btn').addEventListener('click', () => showToast('Abrindo mural de anotações...'));
+      document.getElementById('pinned-note-btn').addEventListener('click', () => showToast('Abrindo anotação fixada...'));
+      document.getElementById('notif-btn').addEventListener('click', () => showToast('3 notificações não lidas.'));
+      document.getElementById('config-nav-btn').addEventListener('click', () => showToast('Abrindo Configurações...'));
+      document.querySelectorAll('[data-mobile-toast]').forEach((b) => {
+        b.addEventListener('click', () => showToast(`Navegação: ${b.getAttribute('data-mobile-toast')}`));
+      });
+
+      renderSidebar();
+      renderAttendance();
+      renderUpcoming();
+      renderNews();
+      applyThemeClass('light');
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>

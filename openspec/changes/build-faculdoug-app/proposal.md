@@ -76,7 +76,7 @@ Projeto novo (repositório vazio). Sete fases, executadas e auditadas uma por ve
 | GURI `/pta/painel/meusHorarios/` com ano/semestre atuais selecionados | VERIFIED | Fonte do semestre atual |
 | Códigos GURI (`AL0347`) ≠ códigos Moodle (`447686-`); nomes às vezes divergem (`RP VI 2026.2`) | VERIFIED | Vínculo automático por nome + manual |
 | Licenças de shadcn/ui, Magic UI, Motion Primitives, Origin UI, dnd-kit, Lenis, cobe (MIT), Paper Shaders (Apache-2.0), GSAP (no-charge) | VERIFIED | Lista de bibliotecas permitidas |
-| Aceternity e React Bits proíbem redistribuir fonte | VERIFIED | Proibidas no repositório |
+| Aceternity proíbe redistribuir fonte; React Bits (MIT + Commons Clause) permite distribuir como parte do app e proíbe redistribuir os componentes isolados | VERIFIED (LICENSE.md do React Bits relido em 2026-11-27) | Aceternity proibida; React Bits permitido dentro do app, com o aviso de licença |
 
 ## Impact
 

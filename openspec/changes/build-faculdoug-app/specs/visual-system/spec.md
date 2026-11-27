@@ -44,7 +44,7 @@ A interface SHALL usar as fontes prescritas, servidas localmente via Fontsource:
 
 ### Requirement: Motion Discipline
 
-Dentro de `/app`, as animações SHALL usar somente `motion/react` e MUST NOT ter animação ligada ao scroll. Até a Fase 4, GSAP, ScrollTrigger, SplitText e Lenis SHALL existir somente nas rotas de login e landing; a partir da Fase 5 (§13.4) eles saem do projeto. Toda animação SHALL respeitar `prefers-reduced-motion`.
+Dentro de `/app`, as animações SHALL usar somente `motion/react` e, a partir da Fase 5, os keyframes CSS portados dos `.html` de `docs/designs/` e o `CloudBackdrop` (`design.md` §13.4 item 9), e MUST NOT ter animação ligada ao scroll. Até a Fase 4, GSAP, ScrollTrigger, SplitText e Lenis SHALL existir somente nas rotas de login e landing; a partir da Fase 5 (§13.4) eles saem do projeto. Toda animação SHALL respeitar `prefers-reduced-motion`.
 
 #### Scenario: Movimento reduzido
 
@@ -98,7 +98,7 @@ O login SHALL ser o modal da landing portado de `docs/designs/landing/landingpag
 
 ### Requirement: Design Port Fidelity
 
-As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): mesma marcação, classes, textos e animações, com só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e o componente `GlassSurface` dos designs MUST NOT entrar no repositório.
+As telas Início, Cadeiras, Calendário, Horas e Anotações SHALL ser o port do código de `docs/designs/` (`design.md` §13.4): estrutura e comportamento do `.tsx` de cada tela e visual do `.html` de cada tela, que prevalece onde os dois divergem, com só as adaptações listadas em §13.4. Nenhum dado de exemplo dos designs SHALL aparecer no app, e o componente `GlassSurface` dos designs MUST NOT entrar no repositório.
 
 #### Scenario: Sem dado de exemplo
 

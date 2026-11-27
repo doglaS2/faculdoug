@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FACULDOUG — Mural de Anotações</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F3F4FA;
+      --surface: #FFFFFF;
+      --surface-2: #EAEBF5;
+      --text: #0F101C;
+      --text-muted: #55576E;
+      --border: #E2E4F0;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #EDE9FE;
+      --accent-2: #5B21B6;
+      --success: #047857;
+      --warning: #B45309;
+      --danger: #BE123C;
+      --ring: #7C3AED;
+      --board-bg: #F8F8FD;
+      --board-dot: rgba(99, 102, 241, 0.16);
+      --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.16) 0%, rgba(167, 139, 250, 0.10) 100%);
+      --glass-nav-active-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.92), inset 0 0 0 1px rgba(124, 58, 237, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.78);
+
+      /* Tactile matte post-it colors (Light Mode) */
+      --note-amarelo-bg: linear-gradient(160deg, #FEF08A 0%, #FDE047 100%);
+      --note-amarelo-fg: #422006;
+      --note-rosa-bg: linear-gradient(160deg, #FBCFE8 0%, #F9A8D4 100%);
+      --note-rosa-fg: #500724;
+      --note-lilas-bg: linear-gradient(160deg, #DDD6FE 0%, #C4B5FD 100%);
+      --note-lilas-fg: #2E1065;
+      --note-verde-bg: linear-gradient(160deg, #BBF7D0 0%, #86EFAC 100%);
+      --note-verde-fg: #052E16;
+      --note-azul-bg: linear-gradient(160deg, #BAE6FD 0%, #7DD3FC 100%);
+      --note-azul-fg: #082F49;
+      --note-pessego-bg: linear-gradient(160deg, #FED7AA 0%, #FDBA74 100%);
+      --note-pessego-fg: #431407;
+    }
+
+    html.dark {
+      --bg: #080810;
+      --surface: #121220;
+      --surface-2: #1B1B2E;
+      --text: #F4F5FA;
+      --text-muted: #9D9FB8;
+      --border: #232338;
+      --primary: #7C3AED;
+      --primary-fg: #FFFFFF;
+      --accent: #221B42;
+      --accent-2: #C4B5FD;
+      --success: #34D399;
+      --warning: #FBBF24;
+      --danger: #FB7185;
+      --ring: #A78BFA;
+      --board-bg: #0D0D17;
+      --board-dot: rgba(167, 139, 250, 0.16);
+      --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      --glass-nav-active: linear-gradient(135deg, rgba(124, 58, 237, 0.30) 0%, rgba(99, 102, 241, 0.16) 100%);
+      --glass-nav-active-shadow: 0 8px 20px -6px rgba(124, 58, 237, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      --glass-nav-hover: rgba(255, 255, 255, 0.06);
+
+      /* Post-its keep their vibrant physical paper colors in Dark Mode */
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Geist', system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) { z-index: 9999; will-change: clip-path; }
+
+    html.theme-switching *,
+    html.theme-switching *::before,
+    html.theme-switching *::after {
+      transition: none !important;
+      animation-play-state: paused !important;
+    }
+
+    .glass-sidebar {
+      background: var(--surface);
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+    }
+    html.dark .glass-sidebar {
+      box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+    }
+
+    .sidebar-nav-item { transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease; }
+    .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+      background: var(--glass-nav-hover);
+      box-shadow: var(--glass-btn-shadow);
+      color: var(--text) !important;
+    }
+    .sidebar-nav-active {
+      background: var(--glass-nav-active) !important;
+      box-shadow: var(--glass-nav-active-shadow) !important;
+      color: var(--accent-2) !important;
+    }
+
+    .theme-slider-dot {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background-color: var(--accent);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    .meta-glass-pill {
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 36px -8px rgba(15, 16, 28, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(16px) saturate(170%);
+    }
+    html.dark .meta-glass-pill {
+      background: rgba(16, 16, 30, 0.22);
+      box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+    }
+
+    .meta-glass-control {
+      background: rgba(255, 255, 255, 0.26);
+      box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(14px) saturate(170%);
+    }
+    html.dark .meta-glass-control {
+      background: rgba(22, 22, 40, 0.32);
+      box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+    }
+
+    /* ===================== TACTILE POST-IT WALL ===================== */
+    .mural-wall {
+      background-color: var(--board-bg);
+      background-image: radial-gradient(var(--board-dot) 1.5px, transparent 1.5px);
+      background-size: 26px 26px;
+      box-shadow: inset 0 2px 24px rgba(15, 16, 28, 0.05), 0 0 0 1px var(--border);
+    }
+
+    html.dark .mural-wall {
+      box-shadow: inset 0 2px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border);
+    }
+
+    /* Physical sticky-note paper look with curled bottom shadow + adhesive tape */
+    .sticky-note {
+      position: absolute;
+      width: 230px;
+      min-height: 205px;
+      border-radius: 4px 4px 16px 4px;
+      padding: 20px 16px 16px 16px;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      will-change: transform;
+      box-shadow:
+        0 10px 22px -8px rgba(15, 16, 28, 0.22),
+        0 2px 6px rgba(15, 16, 28, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      transition: box-shadow 0.22s ease, transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Translucent adhesive tape strip at the top center */
+    .sticky-note::before {
+      content: '';
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      width: 58px;
+      height: 18px;
+      transform: translateX(-50%) rotate(-1.5deg);
+      background: rgba(255, 255, 255, 0.36);
+      border-radius: 2px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      pointer-events: none;
+    }
+
+    html.dark .sticky-note::before {
+      background: rgba(255, 255, 255, 0.34);
+    }
+
+    /* Curled paper bottom-right lift shadow */
+    .sticky-note::after {
+      content: '';
+      position: absolute;
+      right: 10px;
+      bottom: 6px;
+      width: 55%;
+      height: 16px;
+      background: rgba(0, 0, 0, 0.18);
+      filter: blur(7px);
+      transform: rotate(3deg);
+      z-index: -1;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .sticky-note.is-dragging {
+      cursor: grabbing;
+      transition: box-shadow 0.16s ease;
+      box-shadow:
+        0 28px 46px -12px rgba(15, 16, 28, 0.36),
+        0 10px 18px -6px rgba(15, 16, 28, 0.16);
+    }
+
+    .sticky-note.is-dragging::after {
+      opacity: 0.4;
+      transform: translateY(8px) rotate(4deg);
+    }
+
+    /* Satisfying "stick onto wall" slap animation */
+    @keyframes stickSlap {
+      0%   { transform: translate3d(var(--nx), var(--ny), 0) rotate(var(--nrot)) scale(1.09); }
+      55%  { transform: translate3d(var(--nx), var(--ny), 0) rotate(var(--nrot)) scale(0.975); }
+      100% { transform: translate3d(var(--nx), var(--ny), 0) rotate(var(--nrot)) scale(1); }
+    }
+
+    .sticky-note.just-stuck {
+      animation: stickSlap 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ===================== INTERACTIVE 3D POST-IT STACK IN CORNER ===================== */
+    .postit-stack-pad {
+      position: relative;
+      width: 118px;
+      height: 106px;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .postit-stack-pad:active { cursor: grabbing; }
+
+    .stack-sheet {
+      position: absolute;
+      inset: 0;
+      border-radius: 4px 4px 14px 4px;
+      box-shadow: 0 6px 14px -4px rgba(15, 16, 28, 0.22);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stack-sheet-3 { transform: translate(6px, 8px) rotate(3deg); opacity: 0.72; }
+    .stack-sheet-2 { transform: translate(3px, 4px) rotate(1.5deg); opacity: 0.86; }
+    .stack-sheet-top {
+      transform: translate(0, 0) rotate(-1.5deg);
+      box-shadow: 0 10px 22px -6px rgba(15, 16, 28, 0.28), inset 0 1px 0 rgba(255,255,255,0.45);
+    }
+
+    .postit-stack-pad:hover .stack-sheet-top {
+      transform: translate(-3px, -5px) rotate(-4deg);
+    }
+
+    .focus-ring:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <div id="app-viewport" class="relative min-h-screen overflow-hidden" style="background-color: var(--bg);">
+
+    <div class="relative z-10 flex min-h-screen">
+      <!-- Borderless Sidebar (248px) -->
+      <aside aria-label="Navegação principal" class="glass-sidebar hidden lg:flex w-[248px] shrink-0 flex-col justify-between px-4 py-6">
+        <div class="space-y-7">
+          <div class="flex items-center gap-3 px-2">
+            <span class="flex h-10 w-10 items-center justify-center rounded-[999px] text-[14px] font-semibold" style="background-color: var(--primary); color: var(--primary-fg);">
+              D
+            </span>
+            <div class="min-w-0">
+              <p class="truncate text-[14px] font-semibold" style="color: var(--text);">Ana</p>
+              <p class="truncate text-[12px]" style="color: var(--text-muted);">Atualizado há 8 minutos</p>
+            </div>
+          </div>
+          <div class="space-y-2">
+            <p class="px-3 text-[12px] font-medium" style="color: var(--text-muted);">Menu</p>
+            <nav id="sidebar-nav" class="space-y-1"></nav>
+          </div>
+        </div>
+        <button id="config-nav-btn" type="button" class="sidebar-nav-item focus-ring flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium" style="color: var(--text-muted);">
+          <i data-lucide="settings" class="h-4 w-4 shrink-0"></i>
+          <span>Configurações</span>
+        </button>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="flex min-w-0 flex-1 flex-col pb-24 lg:pb-0">
+        <!-- Minimal Topbar -->
+        <header class="flex h-16 items-center justify-end gap-3 px-4 pt-2 lg:px-8">
+          <h1 class="sr-only">Anotações</h1>
+          <div class="flex items-center gap-2">
+            <div role="group" aria-label="Alternar tema" class="meta-glass-control relative inline-flex items-center gap-0.5 rounded-[999px] p-1">
+              <span id="theme-slider" class="theme-slider-dot" aria-hidden="true"></span>
+              <button id="theme-light-btn" type="button" aria-label="Tema claro" title="Tema claro" class="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]">
+                <i data-lucide="sun" class="h-4 w-4"></i>
+              </button>
+              <button id="theme-dark-btn" type="button" aria-label="Tema escuro" title="Tema escuro" class="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]">
+                <i data-lucide="moon" class="h-4 w-4"></i>
+              </button>
+            </div>
+            <button id="sync-btn" type="button" aria-label="Sincronizar" title="Sincronizar" class="meta-glass-control focus-ring flex h-10 w-10 items-center justify-center rounded-[999px]" style="color: var(--text);">
+              <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+            </button>
+            <button id="notif-btn" type="button" aria-label="Notificações (5 não lidas)" title="Notificações" class="meta-glass-control focus-ring relative flex h-10 w-10 items-center justify-center rounded-[999px]" style="color: var(--text);">
+              <i data-lucide="bell" class="h-4 w-4"></i>
+              <span class="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-[999px] px-1 text-[11px] font-semibold" style="background-color: var(--danger); color: var(--primary-fg);">5</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Tactile Post-it Mural Board -->
+        <main class="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-3 px-4 py-2 lg:px-8 lg:pb-6">
+          <p class="px-1 text-[13px]" style="color: var(--text-muted);">
+            Arraste um post-it da pilha para o mural. Clique duas vezes para escrever — com foco, setas movem e Enter edita.
+          </p>
+          <div id="mural-board" class="mural-wall relative min-h-[600px] flex-1 overflow-hidden rounded-[20px]">
+            <!-- Notes layer -->
+            <div id="notes-layer" class="absolute inset-0"></div>
+
+            <!-- Interactive 3D Post-it Stack (Drag a note straight off the stack onto the wall!) -->
+            <div class="absolute bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">
+              <!-- Color picker for next sheet in the stack -->
+              <div id="stack-colors" class="flex items-center gap-1.5 rounded-[999px] px-2.5 py-1.5 shadow-lg" style="background-color: var(--surface); box-shadow: var(--glass-btn-shadow);"></div>
+
+              <!-- Draggable 3D Stack Pad -->
+              <div id="postit-stack" class="postit-stack-pad focus-ring" tabindex="0" role="button" aria-label="Arraste ou clique para puxar um novo post-it da pilha" title="Arraste para colar no mural ou clique para criar">
+                <div class="stack-sheet stack-sheet-3"></div>
+                <div class="stack-sheet stack-sheet-2"></div>
+                <div class="stack-sheet stack-sheet-top flex flex-col items-center justify-center gap-1 p-3 text-center">
+                  <i data-lucide="grip-horizontal" class="h-4 w-4 opacity-60"></i>
+                  <span class="text-[12px] font-semibold leading-tight">Arraste um<br />post-it</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <!-- Floating Meta Liquid Glass Mobile Bottom Navbar -->
+        <div class="flex lg:hidden fixed inset-x-0 bottom-3 z-30 justify-center px-3 pointer-events-none">
+          <nav aria-label="Navegação inferior" class="meta-glass-pill pointer-events-auto grid h-[64px] w-full max-w-[366px] grid-cols-5 items-center rounded-[999px] px-1.5">
+            <button type="button" data-mobile-toast="Início" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="home" class="h-4 w-4"></i>
+              <span>Início</span>
+            </button>
+            <button type="button" data-mobile-toast="Cadeiras" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="book-open" class="h-4 w-4"></i>
+              <span>Cadeiras</span>
+            </button>
+            <button type="button" data-mobile-toast="Calendário" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="calendar" class="h-4 w-4"></i>
+              <span>Calendário</span>
+            </button>
+            <button type="button" class="focus-ring mx-0.5 flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-semibold" style="background-color: var(--accent); color: var(--accent-2);">
+              <i data-lucide="file-text" class="h-4 w-4"></i>
+              <span>Anotações</span>
+            </button>
+            <button type="button" data-mobile-toast="Mais (Horas, Notificações, Configurações)" class="focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium" style="color: var(--text);">
+              <i data-lucide="more-horizontal" class="h-4 w-4"></i>
+              <span>Mais</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Context Menu for Post-it Options (Cor, Ligar a uma cadeira, Definir data, Fixar, Excluir) -->
+    <div id="note-menu" class="hidden fixed z-50 w-56 rounded-[14px] p-1.5 shadow-2xl" style="background-color: var(--surface); color: var(--text); box-shadow: 0 20px 50px -12px rgba(0,0,0,0.38), 0 0 0 1px var(--border);"></div>
+  </div>
+
+  <div id="toast-box" class="pointer-events-none fixed bottom-20 right-4 z-50 flex flex-col gap-2 lg:bottom-5"></div>
+
+  <script>
+    (function () {
+      // 2. Post-it Colors & State
+      const COLORS = [
+        { id: 'amarelo', label: 'Amarelo', swatch: '#FDE047' },
+        { id: 'rosa', label: 'Rosa', swatch: '#F9A8D4' },
+        { id: 'lilas', label: 'Lilás', swatch: '#C4B5FD' },
+        { id: 'verde', label: 'Verde', swatch: '#86EFAC' },
+        { id: 'azul', label: 'Azul', swatch: '#7DD3FC' },
+        { id: 'pessego', label: 'Pêssego', swatch: '#FDBA74' },
+      ];
+
+      const COURSES = [
+        'Computação Grá...',
+        'Engenharia de Req...',
+        'Projeto Integrador',
+      ];
+
+      const state = {
+        activeRoute: 'anotacoes',
+        theme: 'light',
+        stackColor: 'amarelo',
+        editingId: null,
+        menuNoteId: null,
+        maxZ: 4,
+        notes: [
+          {
+            id: 'n1',
+            content: '',
+            color: 'lilas',
+            x: 42,
+            y: 44,
+            rot: -1.8,
+            pinned: false,
+            course: '',
+            date: '',
+            z: 2,
+          },
+          {
+            id: 'n2',
+            content: 'revisar a lista de exercícios',
+            color: 'azul',
+            x: 310,
+            y: 52,
+            rot: 1.6,
+            pinned: true,
+            course: 'Computação Grá...',
+            date: '27/11/2026',
+            z: 3,
+          },
+        ],
+      };
+
+      const navItems = [
+        { id: 'inicio', label: 'Início', icon: 'home' },
+        { id: 'cadeiras', label: 'Cadeiras', icon: 'book-open' },
+        { id: 'calendario', label: 'Calendário', icon: 'calendar' },
+        { id: 'horas', label: 'Horas', icon: 'clock' },
+        { id: 'anotacoes', label: 'Anotações', icon: 'file-text' },
+        { id: 'notificacoes', label: 'Notificações', icon: 'bell', badge: 5 },
+      ];
+
+      function showToast(msg) {
+        const box = document.getElementById('toast-box');
+        const el = document.createElement('div');
+        el.className = 'pointer-events-auto rounded-[10px] px-4 py-2.5 text-[14px] font-medium shadow-xl';
+        el.style.backgroundColor = 'var(--surface)';
+        el.style.color = 'var(--text)';
+        el.textContent = msg;
+        box.appendChild(el);
+        setTimeout(() => el.remove(), 2200);
+      }
+
+      // 3. Wave Theme Switch
+      const lightBtn = document.getElementById('theme-light-btn');
+      const darkBtn = document.getElementById('theme-dark-btn');
+      const themeSlider = document.getElementById('theme-slider');
+      let switching = false;
+
+      function applyThemeClass(mode) {
+        state.theme = mode;
+        const isDark = mode === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        lightBtn.style.color = !isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        darkBtn.style.color = isDark ? 'var(--accent-2)' : 'var(--text-muted)';
+        if (themeSlider) themeSlider.style.transform = isDark ? 'translate3d(34px, 0, 0)' : 'translate3d(0, 0, 0)';
+      }
+
+      function waveSwitch(triggerEl, nextMode) {
+        if (switching || state.theme === nextMode) return;
+        const rect = triggerEl.getBoundingClientRect();
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+        const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+        if (typeof document.startViewTransition === 'function') {
+          switching = true;
+          document.documentElement.classList.add('theme-switching');
+          const tr = document.startViewTransition(() => applyThemeClass(nextMode));
+          tr.ready.then(() => {
+            document.documentElement.animate(
+              { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+              { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+            );
+          }).catch(() => {});
+          tr.finished.finally(() => {
+            document.documentElement.classList.remove('theme-switching');
+            switching = false;
+          });
+        } else {
+          applyThemeClass(nextMode);
+        }
+      }
+      lightBtn.addEventListener('click', () => waveSwitch(lightBtn, 'light'));
+      darkBtn.addEventListener('click', () => waveSwitch(darkBtn, 'dark'));
+
+      // 4. Sidebar
+      function renderSidebar() {
+        const nav = document.getElementById('sidebar-nav');
+        nav.innerHTML = '';
+        navItems.forEach((item) => {
+          const active = state.activeRoute === item.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium' + (active ? ' sidebar-nav-active' : '');
+          btn.style.color = active ? 'var(--accent-2)' : 'var(--text-muted)';
+          btn.innerHTML = `
+            <span class="flex items-center gap-3">
+              <i data-lucide="${item.icon}" class="h-4 w-4 shrink-0"></i>
+              <span>${item.label}</span>
+            </span>
+            ${item.badge ? `<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[12px] font-semibold" style="background-color:var(--danger);color:var(--primary-fg);">${item.badge}</span>` : ''}
+          `;
+          btn.addEventListener('click', () => {
+            state.activeRoute = item.id;
+            renderSidebar();
+            if (item.id !== 'anotacoes') showToast(`Tela selecionada: ${item.label}`);
+          });
+          nav.appendChild(btn);
+        });
+      }
+
+      // 5. Post-it Stack Visual + Drag-off-stack Creation!
+      const boardEl = document.getElementById('mural-board');
+      const notesLayer = document.getElementById('notes-layer');
+      const stackEl = document.getElementById('postit-stack');
+      const noteMenu = document.getElementById('note-menu');
+
+      function clampToBoard(x, y) {
+        const bw = boardEl.clientWidth || 800;
+        const bh = boardEl.clientHeight || 600;
+        return {
+          x: Math.max(14, Math.min(bw - 244, x)),
+          y: Math.max(18, Math.min(bh - 220, y)),
+        };
+      }
+
+      function renderStack() {
+        const picker = document.getElementById('stack-colors');
+        picker.innerHTML = '';
+        COLORS.forEach((c) => {
+          const dot = document.createElement('button');
+          dot.type = 'button';
+          dot.setAttribute('aria-label', `Cor da pilha: ${c.label}`);
+          dot.title = c.label;
+          dot.className = 'focus-ring h-4 w-4 rounded-full transition-transform';
+          dot.style.backgroundColor = c.swatch;
+          if (state.stackColor === c.id) {
+            dot.style.transform = 'scale(1.28)';
+            dot.style.boxShadow = '0 0 0 2px var(--surface), 0 0 0 3.5px var(--primary)';
+          }
+          dot.addEventListener('click', () => {
+            state.stackColor = c.id;
+            renderStack();
+          });
+          picker.appendChild(dot);
+        });
+
+        stackEl.querySelectorAll('.stack-sheet').forEach((sheet) => {
+          sheet.style.background = `var(--note-${state.stackColor}-bg)`;
+          sheet.style.color = `var(--note-${state.stackColor}-fg)`;
+        });
+      }
+
+      // Dragging directly off the 3D stack peels a brand new sticky note and lets you place it anywhere!
+      let stackDrag = null;
+      stackEl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        closeNoteMenu();
+        const bRect = boardEl.getBoundingClientRect();
+        const startX = e.clientX;
+        const startY = e.clientY;
+        let spawned = null;
+        let moved = false;
+
+        function onMove(ev) {
+          const dist = Math.hypot(ev.clientX - startX, ev.clientY - startY);
+          if (!moved && dist > 8) {
+            moved = true;
+            state.maxZ += 1;
+            const pos = clampToBoard(ev.clientX - bRect.left - 115, ev.clientY - bRect.top - 95);
+            spawned = {
+              id: 'n' + Date.now(),
+              content: '',
+              color: state.stackColor,
+              x: pos.x,
+              y: pos.y,
+              rot: ((state.notes.length % 5) - 2) * 1.4,
+              pinned: false,
+              course: '',
+              date: '',
+              z: state.maxZ,
+              justStuck: false,
+            };
+            state.notes.push(spawned);
+            renderNotes();
+            const el = document.querySelector(`[data-note-id="${spawned.id}"]`);
+            if (el) el.classList.add('is-dragging');
+          }
+          if (spawned) {
+            const pos = clampToBoard(ev.clientX - bRect.left - 115, ev.clientY - bRect.top - 95);
+            spawned.x = pos.x;
+            spawned.y = pos.y;
+            const el = document.querySelector(`[data-note-id="${spawned.id}"]`);
+            if (el) {
+              const tilt = Math.max(-8, Math.min(8, (ev.movementX || 0) * 0.45));
+              el.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0) rotate(${tilt}deg) scale(1.05)`;
+            }
+          }
+        }
+
+        function onUp() {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          if (!moved) {
+            // Simple click on stack spawns cleanly onto an open spot with stick animation
+            state.maxZ += 1;
+            const offset = (state.notes.length % 5) * 34;
+            const pos = clampToBoard(54 + offset, 54 + offset);
+            const fresh = {
+              id: 'n' + Date.now(),
+              content: '',
+              color: state.stackColor,
+              x: pos.x,
+              y: pos.y,
+              rot: ((state.notes.length % 5) - 2) * 1.4,
+              pinned: false,
+              course: '',
+              date: '',
+              z: state.maxZ,
+              justStuck: true,
+            };
+            state.notes.push(fresh);
+            renderNotes();
+          } else if (spawned) {
+            spawned.justStuck = true;
+            renderNotes();
+          }
+        }
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+
+      // 6. Context Menu (Cor, Ligar a uma cadeira, Definir data, Fixar, Excluir)
+      function closeNoteMenu() {
+        noteMenu.classList.add('hidden');
+        state.menuNoteId = null;
+      }
+
+      function openNoteMenu(note, anchorBtn) {
+        state.menuNoteId = note.id;
+        const rect = anchorBtn.getBoundingClientRect();
+        const left = Math.min(window.innerWidth - 236, Math.max(12, rect.left - 180));
+        const top = Math.min(window.innerHeight - 360, rect.bottom + 6);
+        noteMenu.style.left = `${left}px`;
+        noteMenu.style.top = `${top}px`;
+
+        let html = `<p class="px-2.5 py-1.5 text-[11px] font-semibold" style="color:var(--text-muted);">Cor</p>`;
+        COLORS.forEach((c) => {
+          html += `
+            <button type="button" data-menu-color="${c.id}" class="flex w-full items-center justify-between rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium hover:opacity-80">
+              <span class="flex items-center gap-2.5">
+                <span class="h-3.5 w-3.5 rounded-full" style="background-color:${c.swatch};"></span>
+                <span>${c.label}</span>
+              </span>
+              ${note.color === c.id ? `<i data-lucide="check" class="h-3.5 w-3.5" style="color:var(--primary);"></i>` : ''}
+            </button>
+          `;
+        });
+        html += `<div class="my-1.5 h-px" style="background-color:var(--border);"></div>`;
+        html += `
+          <button type="button" data-menu-action="course" class="flex w-full items-center justify-between rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium hover:opacity-80">
+            <span>Ligar a uma cadeira</span>
+          </button>
+          <button type="button" data-menu-action="date" class="flex w-full items-center justify-between rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium hover:opacity-80">
+            <span>Definir data</span>
+          </button>
+          <button type="button" data-menu-action="pin" class="flex w-full items-center justify-between rounded-[8px] px-2.5 py-1.5 text-[13px] font-medium hover:opacity-80">
+            <span>${note.pinned ? 'Desafixar' : 'Fixar'}</span>
+          </button>
+          <div class="my-1.5 h-px" style="background-color:var(--border);"></div>
+          <button type="button" data-menu-action="delete" class="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-[13px] font-semibold hover:opacity-80" style="color:var(--danger);">
+            <span>Excluir</span>
+          </button>
+        `;
+        noteMenu.innerHTML = html;
+        noteMenu.classList.remove('hidden');
+
+        noteMenu.querySelectorAll('[data-menu-color]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            note.color = btn.getAttribute('data-menu-color');
+            closeNoteMenu();
+            renderNotes();
+          });
+        });
+
+        noteMenu.querySelector('[data-menu-action="course"]').addEventListener('click', () => {
+          const nextIdx = (COURSES.indexOf(note.course) + 1) % COURSES.length;
+          note.course = COURSES[nextIdx];
+          closeNoteMenu();
+          renderNotes();
+          showToast(`Ligado a: ${note.course}`);
+        });
+
+        noteMenu.querySelector('[data-menu-action="date"]').addEventListener('click', () => {
+          note.date = note.date ? '' : '27/11/2026';
+          closeNoteMenu();
+          renderNotes();
+        });
+
+        noteMenu.querySelector('[data-menu-action="pin"]').addEventListener('click', () => {
+          note.pinned = !note.pinned;
+          closeNoteMenu();
+          renderNotes();
+        });
+
+        noteMenu.querySelector('[data-menu-action="delete"]').addEventListener('click', () => {
+          state.notes = state.notes.filter((n) => n.id !== note.id);
+          closeNoteMenu();
+          renderNotes();
+          showToast('Post-it removido do mural.');
+        });
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      document.addEventListener('pointerdown', (e) => {
+        if (!noteMenu.classList.contains('hidden') && !noteMenu.contains(e.target) && !e.target.closest('.note-menu-btn')) {
+          closeNoteMenu();
+        }
+      });
+
+      // 7. Render & Drag Existing Notes on the Wall
+      function renderNotes() {
+        notesLayer.innerHTML = '';
+        state.notes.forEach((note) => {
+          const el = document.createElement('div');
+          el.className = 'sticky-note focus-ring' + (note.justStuck ? ' just-stuck' : '');
+          el.setAttribute('data-note-id', note.id);
+          el.setAttribute('tabindex', '0');
+          el.style.background = `var(--note-${note.color}-bg)`;
+          el.style.color = `var(--note-${note.color}-fg)`;
+          el.style.zIndex = String(note.z);
+          el.style.setProperty('--nx', `${note.x}px`);
+          el.style.setProperty('--ny', `${note.y}px`);
+          el.style.setProperty('--nrot', `${note.rot}deg`);
+          el.style.transform = `translate3d(${note.x}px, ${note.y}px, 0) rotate(${note.rot}deg)`;
+
+          if (note.justStuck) {
+            setTimeout(() => { note.justStuck = false; }, 350);
+          }
+
+          const isEditing = state.editingId === note.id;
+
+          el.innerHTML = `
+            <div class="mb-2 flex items-start justify-between gap-1">
+              <div class="flex flex-wrap items-center gap-1">
+                ${note.pinned ? `<span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/10"><i data-lucide="pin" class="h-3 w-3"></i></span>` : ''}
+                ${note.course ? `<span class="max-w-[130px] truncate rounded-full bg-black/10 px-2 py-0.5 text-[11px] font-semibold">${note.course}</span>` : ''}
+                ${note.date ? `<span class="rounded-full bg-black/10 px-2 py-0.5 text-[11px] font-semibold tabular-nums">${note.date}</span>` : ''}
+              </div>
+              <button type="button" aria-label="Opções do post-it" class="note-menu-btn focus-ring flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] hover:bg-black/10">
+                <i data-lucide="more-horizontal" class="h-4 w-4"></i>
+              </button>
+            </div>
+            ${
+              isEditing
+                ? `<textarea class="note-textarea h-28 w-full resize-none rounded-[8px] bg-black/10 p-2 text-[14px] leading-relaxed focus:outline-none" placeholder="Escreva sua anotação...">${note.content}</textarea>`
+                : `<p class="text-[14px] leading-relaxed ${note.content ? 'font-medium' : 'italic opacity-70'}">${note.content || 'Anotação vazia. Clique duas vezes para escrever.'}</p>`
+            }
+          `;
+
+          // Menu trigger
+          el.querySelector('.note-menu-btn').addEventListener('pointerdown', (e) => e.stopPropagation());
+          el.querySelector('.note-menu-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openNoteMenu(note, e.currentTarget);
+          });
+
+          // Inline editing
+          if (isEditing) {
+            const ta = el.querySelector('.note-textarea');
+            ta.addEventListener('pointerdown', (e) => e.stopPropagation());
+            ta.addEventListener('input', (e) => { note.content = e.target.value; });
+            ta.addEventListener('blur', () => { state.editingId = null; renderNotes(); });
+            setTimeout(() => ta.focus(), 10);
+          } else {
+            el.addEventListener('dblclick', () => {
+              state.editingId = note.id;
+              renderNotes();
+            });
+
+            // Keyboard arrow movement & Enter to edit
+            el.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                state.editingId = note.id;
+                renderNotes();
+                return;
+              }
+              const step = e.shiftKey ? 24 : 12;
+              if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) {
+                e.preventDefault();
+                const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+                const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+                const pos = clampToBoard(note.x + dx, note.y + dy);
+                note.x = pos.x; note.y = pos.y;
+                el.style.transform = `translate3d(${note.x}px, ${note.y}px, 0) rotate(${note.rot}deg)`;
+              }
+            });
+
+            // Smooth physical pointer drag on wall
+            el.addEventListener('pointerdown', (e) => {
+              if (e.target.closest('.note-menu-btn')) return;
+              closeNoteMenu();
+              state.maxZ += 1;
+              note.z = state.maxZ;
+              el.style.zIndex = String(note.z);
+
+              const startX = e.clientX;
+              const startY = e.clientY;
+              const origX = note.x;
+              const origY = note.y;
+              let dragged = false;
+
+              function onMove(ev) {
+                const dx = ev.clientX - startX;
+                const dy = ev.clientY - startY;
+                if (!dragged && Math.hypot(dx, dy) > 4) {
+                  dragged = true;
+                  el.classList.add('is-dragging');
+                }
+                if (dragged) {
+                  const pos = clampToBoard(origX + dx, origY + dy);
+                  note.x = pos.x;
+                  note.y = pos.y;
+                  const tilt = Math.max(-7, Math.min(7, (ev.movementX || 0) * 0.4));
+                  el.style.transform = `translate3d(${note.x}px, ${note.y}px, 0) rotate(${tilt}deg) scale(1.04)`;
+                }
+              }
+
+              function onUp() {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                if (dragged) {
+                  el.classList.remove('is-dragging');
+                  el.style.setProperty('--nx', `${note.x}px`);
+                  el.style.setProperty('--ny', `${note.y}px`);
+                  el.style.setProperty('--nrot', `${note.rot}deg`);
+                  el.classList.add('just-stuck');
+                  setTimeout(() => {
+                    el.classList.remove('just-stuck');
+                    el.style.transform = `translate3d(${note.x}px, ${note.y}px, 0) rotate(${note.rot}deg)`;
+                  }, 330);
+                }
+              }
+
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
+            });
+          }
+
+          notesLayer.appendChild(el);
+        });
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      document.getElementById('sync-btn').addEventListener('click', () => showToast('Mural sincronizado.'));
+      document.getElementById('notif-btn').addEventListener('click', () => showToast('5 notificações não lidas.'));
+      document.getElementById('config-nav-btn').addEventListener('click', () => showToast('Abrindo Configurações...'));
+      document.querySelectorAll('[data-mobile-toast]').forEach((b) => {
+        b.addEventListener('click', () => showToast(`Navegação: ${b.getAttribute('data-mobile-toast')}`));
+      });
+
+      renderSidebar();
+      renderStack();
+      renderNotes();
+      applyThemeClass('light');
+      if (window.lucide) window.lucide.createIcons();
+    })();
+  </script>
+</body>
+</html>

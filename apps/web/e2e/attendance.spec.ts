@@ -35,9 +35,9 @@ describe('Frequência', () => {
     expect(await count('[data-attendance-record="falta"]')).toBe(8);
     const first = await evalJs<string[]>("[...document.querySelectorAll('[data-attendance-table] tbody tr:first-child td')].map(e => e.textContent.trim())");
     expect(first).toEqual(['17/08/2026', 'Aula Teórica', '[Ambos] Apresentação do plano de ensino.', 'Presença']);
-    // Ordem de §8.5: Tarefas, Conteúdo, Frequência.
+    // Ordem de §8.5: Tarefas, Conteúdo, Frequência e, a partir da Fase 3, Anotações.
     const order = await evalJs<string[]>("[...document.querySelectorAll('[data-section]')].map(e => e.getAttribute('data-section'))");
-    expect(order).toEqual(['tarefas', 'conteudo', 'frequencia']);
+    expect(order).toEqual(['tarefas', 'conteudo', 'frequencia', 'anotacoes']);
   });
 
   it('turma só do GURI abre o detalhe com a frequência e sem Tarefas e Conteúdo', async () => {

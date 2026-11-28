@@ -219,6 +219,7 @@ html.theme-switching [data-screen="cadeiras"] .meta-glass-control {
 [data-screen="cadeiras"] .glass-sidebar {
   background: var(--glass-sidebar);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  -webkit-backdrop-filter: none;
   backdrop-filter: blur(16px) saturate(150%);
 }
 
@@ -229,6 +230,7 @@ html.theme-switching [data-screen="cadeiras"] .meta-glass-control {
 [data-screen="cadeiras"] .glass-surface {
   background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: none;
   backdrop-filter: blur(14px) saturate(150%);
 }
 
@@ -395,6 +397,7 @@ html.theme-switching [data-screen="calendario"] .meta-glass-control {
 [data-screen="calendario"] .glass-sidebar {
   background: var(--glass-sidebar);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  -webkit-backdrop-filter: none;
   backdrop-filter: blur(16px) saturate(150%);
 }
 
@@ -405,6 +408,7 @@ html.theme-switching [data-screen="calendario"] .meta-glass-control {
 [data-screen="calendario"] .glass-surface {
   background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: none;
   backdrop-filter: blur(14px) saturate(150%);
 }
 
@@ -583,6 +587,8 @@ html.theme-switching [data-screen="horas"] .meta-glass-control {
 [data-screen="horas"] .glass-sidebar {
   background: var(--surface);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .dark [data-screen="horas"] .glass-sidebar {
@@ -592,6 +598,8 @@ html.theme-switching [data-screen="horas"] .meta-glass-control {
 [data-screen="horas"] .glass-surface {
   background: var(--surface);
   box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 [data-screen="horas"] .sidebar-nav-item {
@@ -741,6 +749,8 @@ html.theme-switching [data-screen="anotacoes"] *::after {
 [data-screen="anotacoes"] .glass-sidebar {
   background: var(--surface);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .dark [data-screen="anotacoes"] .glass-sidebar {
@@ -959,6 +969,8 @@ html.theme-switching [data-screen="notificacoes"] .meta-glass-pill {
 [data-screen="notificacoes"] .glass-sidebar {
   background: var(--surface);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .dark [data-screen="notificacoes"] .glass-sidebar {
@@ -968,6 +980,8 @@ html.theme-switching [data-screen="notificacoes"] .meta-glass-pill {
 [data-screen="notificacoes"] .glass-surface {
   background: var(--surface);
   box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 [data-screen="notificacoes"] .sidebar-nav-item {
@@ -1085,6 +1099,8 @@ html.theme-switching [data-screen="configuracoes"] .meta-glass-pill {
 [data-screen="configuracoes"] .glass-sidebar {
   background: var(--surface);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .dark [data-screen="configuracoes"] .glass-sidebar {
@@ -1094,6 +1110,8 @@ html.theme-switching [data-screen="configuracoes"] .meta-glass-pill {
 [data-screen="configuracoes"] .glass-surface {
   background: var(--surface);
   box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 [data-screen="configuracoes"] .sidebar-nav-item {
@@ -1372,6 +1390,8 @@ html.theme-switching [data-screen="cadeira-detalhe"] .meta-glass-pill {
 [data-screen="cadeira-detalhe"] .glass-sidebar {
   background: var(--surface);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .dark [data-screen="cadeira-detalhe"] .glass-sidebar {
@@ -1381,6 +1401,8 @@ html.theme-switching [data-screen="cadeira-detalhe"] .meta-glass-pill {
 [data-screen="cadeira-detalhe"] .glass-surface {
   background: var(--surface);
   box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 [data-screen="cadeira-detalhe"] .sidebar-nav-item {
@@ -1567,6 +1589,8 @@ html.theme-switching [data-screen="grade"] .grade-board {
 [data-screen="grade"] .glass-sidebar {
   background: var(--surface);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .dark [data-screen="grade"] .glass-sidebar {
@@ -1576,6 +1600,8 @@ html.theme-switching [data-screen="grade"] .grade-board {
 [data-screen="grade"] .glass-surface {
   background: var(--surface);
   box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 [data-screen="grade"] .sidebar-nav-item {

@@ -145,7 +145,8 @@ function RailLink({ item, badge }: { item: SidebarItem; badge?: number }) {
     <NavLink
       to={item.to}
       end={item.end}
-      aria-label={item.label}
+      // Começa pelo rótulo; com não lidas, segue a contagem do badge (o axe dá label-content-name-mismatch sem ela).
+      aria-label={typeof badge === 'number' && badge > 0 ? `${item.label}, ${badge > 99 ? '99+' : badge} não lidas` : item.label}
       title={item.label}
       data-rail-item={item.to}
       className={({ isActive }) =>
@@ -193,6 +194,18 @@ function Sidebar({
   // Navegar fecha (inclusive pelo histórico ou por um link fora da sidebar).
   useEffect(() => setOpen(false), [path]);
   const close = () => setOpen(false);
+  // Abaixo de 1024 px a sidebar não existe: se a janela encolher com ela aberta, fecha (senão a camada e o foco
+  // preso ficariam sobre o app sem a sidebar visível).
+  useEffect(() => {
+    if (!open) return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = () => {
+      if (!mq.matches) setOpen(false);
+    };
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [open]);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>

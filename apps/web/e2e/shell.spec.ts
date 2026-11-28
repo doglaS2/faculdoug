@@ -134,6 +134,17 @@ describe('shell de /app', () => {
     await theme('light');
   });
 
+  it('encolher a janela abaixo de 1024 px com a sidebar aberta a fecha (achado da revisão)', async () => {
+    await viewport(1440, 900);
+    await openApp('/app/cadeiras');
+    await click('[data-sidebar-open]');
+    await wait('[data-shell-drawer]');
+    await viewport(900, 800);
+    await sleep(400);
+    expect(await count('[data-shell-drawer]')).toBe(0);
+    expect(await count('[data-sidebar-backdrop]')).toBe(0);
+  });
+
   it('em 390 px não há trilho nem botão de abrir, e a barra inferior segue igual', async () => {
     await viewport(390, 844);
     await openApp('/app/cadeiras');

@@ -3,7 +3,7 @@ import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { Check, Clock, ExternalLink, Sparkles, Upload } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { SubmissionDialog } from '@/components/app/SubmissionDialog';
@@ -53,7 +53,11 @@ function Empty({ children }: { children: string }) {
 /** Notas do "Calendário da Semana" marcadas e desmarcadas com PATCH otimista (§13.4 item 12). */
 function useToggleNoteDone(months: string[]) {
   const qc = useQueryClient();
+  // Um PATCH por nota de cada vez: o clique durante um PATCH pendente é ignorado, para o rollback não desfazer outro clique.
+  const pending = useRef(new Set<number>());
   return async (noteId: number, done: boolean) => {
+    if (pending.current.has(noteId)) return;
+    pending.current.add(noteId);
     const keys = months.map((m) => queryKeys.calendar(m));
     const previous = keys.map((k) => qc.getQueryData<CalendarResponse>(k));
     for (const k of keys) {
@@ -70,6 +74,8 @@ function useToggleNoteDone(months: string[]) {
     } catch {
       keys.forEach((k, i) => qc.setQueryData(k, previous[i]));
       toast('Não foi possível marcar a anotação.');
+    } finally {
+      pending.current.delete(noteId);
     }
   };
 }

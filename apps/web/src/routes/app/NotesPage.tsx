@@ -15,6 +15,7 @@ import {
   HtmlDialogDescription,
   HtmlDialogTitle,
 } from '@/components/app/HtmlDialog';
+import { DatePicker } from '@/components/app/DatePicker';
 import { useCourseNames, useNoteActions } from '@/components/app/useNoteActions';
 import { BOARD, clampPosition, keyboardStep, narrowOrder, noteAriaLabel, noteDateLabel, noteRotation, raiseZ } from '@/lib/notes';
 import { useCourses, useNotes } from '@/lib/queries';
@@ -288,8 +289,7 @@ const MODAL_PANEL = 'glass-surface relative w-full max-w-[420px] space-y-5 round
 const SECONDARY_BTN = 'focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85';
 
 function DateDialog({ note, onClose, onSave }: { note: Note; onClose: () => void; onSave: (date: string | null) => void }) {
-  const [value, setValue] = useState(note.dueDate ?? '');
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const [value, setValue] = useState<string | null>(note.dueDate);
   return (
     <HtmlDialog
       open
@@ -306,20 +306,13 @@ function DateDialog({ note, onClose, onSave }: { note: Note; onClose: () => void
           A anotação aparece neste dia do Calendário.
         </HtmlDialogDescription>
       </div>
-      <label htmlFor="nota-data" className="block space-y-1.5">
-        <span className="text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+      <div className="space-y-1.5">
+        <label htmlFor="nota-data" className="block text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
           Data
-        </span>
-        <input
-          id="nota-data"
-          type="date"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          data-note-date-input
-          className="focus-ring h-10 w-full rounded-[10px] px-3 text-[14px] font-medium"
-          style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-        />
-      </label>
+        </label>
+        {/* Seletor estilizado no lugar do input de data nativo (emenda F5.9, §13.4 item 5). */}
+        <DatePicker id="nota-data" value={value} onChange={setValue} />
+      </div>
       <div className="flex flex-wrap items-center justify-end gap-2.5">
         {note.dueDate ? (
           <button type="button" onClick={() => onSave(null)} className={`${SECONDARY_BTN} mr-auto`} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
@@ -332,8 +325,8 @@ function DateDialog({ note, onClose, onSave }: { note: Note; onClose: () => void
         <button
           type="button"
           data-note-date-save
-          disabled={!valid}
-          onClick={() => onSave(value)}
+          disabled={value === null}
+          onClick={() => value !== null && onSave(value)}
           className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-45"
           style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
         >

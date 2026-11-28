@@ -4,16 +4,19 @@ import { axe, click, count, evalJs, open, reload, snap, text, theme, viewport, w
 import { mockScenario, syncNow } from './support/fixture';
 
 describe('Frequência', () => {
-  it('Início mostra a seção "Frequência" com o anel em 86,4% para Estruturas de Dados II', async () => {
+  it('Início (F5.9): "Cadeiras do semestre" mostra 86,4% em 9 blocos para Estruturas de Dados II, e a pílula do status', async () => {
     await viewport(1440, 900);
     await theme('light');
+    const res = await fetch('http://127.0.0.1:4317/api/courses?scope=current', { headers: { 'X-Faculdoug': '1' } });
+    const courses = (await res.json()) as { id: string; attendance: { guriPlanoId: number } | null }[];
+    const idOf = (plano: number) => courses.find((c) => c.attendance?.guriPlanoId === plano)!.id;
     await open('/app');
-    await wait('[data-attendance] [data-attendance-card]');
-    expect(await count('[data-attendance-card]')).toBe(4);
-    expect(await text('[data-attendance-card="100101"] [data-attendance-percent]')).toBe('86,4%');
-    expect(await evalJs<string>("document.querySelector('[data-attendance-card=\"100101\"] [data-attendance-ring]').getAttribute('data-attendance-ring')")).toBe('86.4');
-    expect(await text('[data-attendance-card="100101"] [data-attendance-line]')).toBe('8 faltas · 59 aulas lançadas');
-    expect(await evalJs<string>("document.querySelector('[data-attendance-card=\"100103\"]').getAttribute('data-attendance-status')")).toBe('atencao');
+    await wait('[data-home-courses] [data-home-course]');
+    const row = `[data-home-course="${idOf(100101)}"]`;
+    expect(await text(row)).toContain('86,4%');
+    expect(await text(row)).toContain('8 faltas · 59 aulas lançadas');
+    expect(await evalJs<string>(`document.querySelector('${row} [data-meter-blocks]').getAttribute('data-meter-blocks')`)).toBe('9');
+    expect(await evalJs<string>(`document.querySelector('[data-home-course="${idOf(100103)}"] [data-home-course-status]').getAttribute('data-home-course-status')`)).toBe('atencao');
   });
 
   it('cards de Cadeiras trazem o resumo; a turma só do GURI aparece com o selo "Sem Moodle"', async () => {
@@ -58,6 +61,14 @@ describe('Frequência', () => {
     await wait('[data-section="frequencia"]');
     expect(await count('[data-section="tarefas"]')).toBe(0);
     expect(await count('[data-attendance-list] [data-attendance-record]')).toBe(30);
+    // §13.4 item 11: sem as abas "Tarefas" e "Conteúdo", sem a seção de conteúdo, com o chip "Sem Moodle" e só "GURI" nas fontes
+    const tabs = await evalJs<string[]>("[...document.querySelectorAll('[role=\"tab\"]')].map(e => e.textContent.trim())");
+    expect(tabs.some((l) => l.startsWith('Tarefas'))).toBe(false);
+    expect(tabs.some((l) => l.startsWith('Conteúdo'))).toBe(false);
+    expect(tabs.some((l) => l.startsWith('Frequência'))).toBe(true);
+    expect(await count('[data-section="conteudo"]')).toBe(0);
+    expect(await text('[data-sem-moodle]')).toBe('Sem Moodle');
+    expect(await text('[data-course-sources]')).toBe('GURI');
   });
 
   it('cenário captcha mostra o aviso do GURI; "Tentar de novo" limpa a pausa', async () => {
@@ -86,13 +97,13 @@ describe('Frequência', () => {
       await wait('[data-section="frequencia"]');
       await axe({ skipContrast: true });
       await open('/app');
-      await wait('[data-attendance-card]');
+      await wait('[data-home-course]');
       await axe({ skipContrast: true });
       await open('/app/cadeiras/m103');
       await wait('[data-section="frequencia"]');
     }
     await open('/app');
-    await wait('[data-attendance-card]');
+    await wait('[data-home-course]');
     await snap('inicio-frequencia', { settleMs: 1500 });
   });
 });

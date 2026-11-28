@@ -121,8 +121,7 @@ function varBlock(css: string, selector: string): Record<string, string> {
   return Object.fromEntries([...m[1]!.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((x) => [x[1]!, squash(x[2]!)]));
 }
 
-function htmlStyle(screen: string): string {
-  const file = HTML_FILE[screen] ?? `${screen}/${screen}.html`;
+function htmlStyle(screen: string, file = HTML_FILE[screen] ?? `${screen}/${screen}.html`): string {
   const html = readFileSync(join(repoRoot, 'docs/designs', file), 'utf8').replace(/\r\n/g, '\n');
   // cadeira_detalhe.html e grade_curricular.html trocam o tema por atributo (html[data-theme="dark"])
   return html
@@ -130,6 +129,9 @@ function htmlStyle(screen: string): string {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replaceAll('html[data-theme="dark"]', 'html.dark');
 }
+
+/** Fonte do override de cada tela: o Início vem de inicio-v2 desde a emenda F5.9 (§13.4 item 12). */
+const overrideStyle = (screen: string) => (screen === 'inicio' ? htmlStyle('inicio', 'inicio-v2/inicio.html') : htmlStyle(screen));
 
 const isGlassVar = (name: string) => name.startsWith('glass-') || name.endsWith('-tint');
 
@@ -146,9 +148,9 @@ describe('vidro e tintas dos .html (design.md §13.4 item 2, F5.6)', () => {
     expect(glassTokens.dark).toEqual(dark);
   });
 
-  for (const screen of SCREENS.slice(1)) {
-    it(`${screen}: o valor efetivo (global mais override [data-screen]) de cada variável do .html é o dele, nos dois temas`, () => {
-      const style = htmlStyle(screen);
+  for (const screen of SCREENS) {
+    it(`${screen === 'inicio' ? 'inicio (inicio-v2/inicio.html)' : screen}: o valor efetivo (global mais override [data-screen]) de cada variável do .html é o dele, nos dois temas`, () => {
+      const style = overrideStyle(screen);
       const htmlLight = varBlock(style, ':root');
       const htmlDark = { ...htmlLight, ...varBlock(style, 'html.dark') };
       const overLight = varBlock(screensCss, `[data-screen="${screen}"]`);
@@ -197,5 +199,37 @@ describe('licença do React Bits (design.md §4)', () => {
     const app = read('apps/web/src/components/app/LICENSE-react-bits.md');
     expect(app).toBe(read('docs/designs/LICENSE-react-bits.md'));
     expect(app).toContain('Commons Clause');
+  });
+});
+
+describe('fontes da emenda F5.9 (design.md §13.4 itens 5 e 9)', () => {
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? walk(path) : [path];
+    });
+
+  it('nenhum input de data nativo em apps/web/src', () => {
+    // Montado em partes para este arquivo não casar com a própria busca.
+    const needle = ['type="', 'date"'].join('');
+    const hits = walk(join(repoRoot, 'apps/web/src')).filter((f) => readFileSync(f, 'utf8').includes(needle));
+    expect(hits).toEqual([]);
+  });
+
+  it('o CloudBackdrop usa a linha colLight rosa-lilás do aprovador e mantém a do tema escuro', () => {
+    const src = readFileSync(join(repoRoot, 'apps/web/src/components/app/CloudBackdrop.tsx'), 'utf8');
+    expect(src).toContain('vec3 colLight = mix(vec3(0.97,0.94,0.99), vec3(0.91,0.66,0.88), cloud*0.7);');
+    expect(src).toContain('vec3 colDark = mix(vec3(0.03,0.03,0.06), vec3(0.25,0.16,0.48), cloud*0.75);');
+    expect(src).not.toContain('vec3(0.85,0.81,0.99)');
+  });
+});
+
+describe('aviso de licença em design-glass.css (design.md §4, auditoria da F5)', () => {
+  it('a primeira linha traz o aviso do React Bits, porque .meta-glass-* e svg-glass-ok derivam do GlassSurface', () => {
+    const NOTICE =
+      'Derivado de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz, MIT + Commons Clause; ver LICENSE-react-bits.md';
+    const css = readFileSync(new URL('./design-glass.css', import.meta.url), 'utf8');
+    expect(css).toContain('.meta-glass-control');
+    expect(css.replace(/^﻿/, '').split(/\r?\n/)[0]).toContain(NOTICE);
   });
 });

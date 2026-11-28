@@ -4,6 +4,7 @@ import { useTheme } from '@/lib/theme';
 
 // Shader de nuvens em WebGL dos `.html` de Início, Cadeiras, Calendário e Horas (`#cloud-shader-canvas` com a
 // `.cloud-mask`; design.md §13.4 item 9): mesmo shader, escala 0.4 da resolução, máscara e troca de tema do `.html`.
+// Em todas as rotas /app/* desde a emenda F5.9, com a linha colLight rosa-lilás do aprovador no tema claro.
 // Pausa com a aba oculta, durante a onda de troca de tema e com um pop-up aberto (`pauseCloud`); com movimento
 // reduzido desenha um quadro só e expõe `data-shader-speed="0"`.
 
@@ -29,7 +30,7 @@ const FS = `
     float t = u_time * 0.06;
     vec2 q = vec2(fbm(p*1.5 + vec2(t, t*0.2)), fbm(p*1.5 + vec2(5.2,1.3) - t*0.4));
     float cloud = smoothstep(0.28, 0.88, fbm(p*2.0 + 2.2*q + vec2(t*0.35, -t*0.15)));
-    vec3 colLight = mix(vec3(0.95,0.95,0.99), vec3(0.85,0.81,0.99), cloud*0.6);
+    vec3 colLight = mix(vec3(0.97,0.94,0.99), vec3(0.91,0.66,0.88), cloud*0.7);
     vec3 colDark = mix(vec3(0.03,0.03,0.06), vec3(0.25,0.16,0.48), cloud*0.75);
     gl_FragColor = vec4(mix(colLight, colDark, u_dark), 1.0);
   }

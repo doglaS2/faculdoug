@@ -22,16 +22,41 @@ export function useSyncLabel(): { state: SyncState; label: string; errorCode: st
   return { state: 'never', label: 'Ainda não sincronizado', errorCode: null };
 }
 
+const PILL_COLOR: Record<SyncState, string> = {
+  ok: 'var(--success)',
+  running: 'var(--accent-2)',
+  error: 'var(--danger)',
+  never: 'var(--text-muted)',
+};
+
 const ICONS = { running: Loader2, error: AlertTriangle, ok: RefreshCw, never: CircleDashed } as const;
 
 /**
  * Pill de sincronização da topbar (§8.4). Os `.html` não têm a pill: ela usa o vidro `.meta-glass-control` dos
  * botões vizinhos. Abaixo de 640 px, só o ícone fica visível.
  */
-export function SyncPill() {
+export function SyncPill({ variant }: { variant?: 'inicio' }) {
   const { state, label, errorCode } = useSyncLabel();
   const Icon = ICONS[state];
-  const pill = (
+  const pill =
+    variant === 'inicio' ? (
+      // inicio-v2/inicio.html: o botão "Sync ativo" (`.glass-surface`, ponto e texto na cor do estado), aqui com o
+      // texto e os três estados de §8.4; o ponto gira no lugar do ícone enquanto sincroniza.
+      <span
+        data-sync-pill={state}
+        role="status"
+        tabIndex={state === 'error' ? 0 : undefined}
+        className="glass-surface focus-ring hidden sm:inline-flex h-10 items-center gap-2 rounded-[999px] px-4 text-[12px] font-semibold"
+        style={{ color: PILL_COLOR[state] }}
+      >
+        <span
+          aria-hidden
+          className={`h-2 w-2 rounded-[999px] ${state === 'running' ? 'animate-pulse' : ''}`}
+          style={{ backgroundColor: PILL_COLOR[state] }}
+        />
+        <span>{label}</span>
+      </span>
+    ) : (
     <span
       data-sync-pill={state}
       role="status"
@@ -46,7 +71,7 @@ export function SyncPill() {
       />
       <span className="sr-only sm:not-sr-only">{label}</span>
     </span>
-  );
+    );
   if (state !== 'error') return pill;
   return (
     <Tooltip>

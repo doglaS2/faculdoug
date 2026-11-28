@@ -225,6 +225,7 @@ function Hero({ data, dueTodayCount }: { data: CourseDetail; dueTodayCount: numb
           ) : null}
           {sourcesLabel(course) ? (
             <span
+              data-course-sources
               className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-medium"
               style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
             >

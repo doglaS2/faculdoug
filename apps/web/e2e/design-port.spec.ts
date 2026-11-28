@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ab, attr, click, count, evalJs, open, reducedMotion, REPO_ROOT, shot, theme, toBrowserPath, viewport, wait } from './support/ab';
 
 const SCREENS: [path: string, ready: string][] = [
-  ['/app', '[data-upcoming]'],
+  ['/app', '[data-home-course]'],
   ['/app/cadeiras', '[data-tab-panel="atual"] [data-course-card]'],
   ['/app/calendario', '[data-calendar-day]'],
   ['/app/horas', '[data-hour-group]'],
@@ -27,6 +27,12 @@ const EXAMPLES = [
   /curvas de Bézier/i,
   /OpenGL/,
   /nome da dupla/i,
+  // inicio-v2/inicio.html (F5.9)
+  /Estudar para a prova/i,
+  /Roteiro da entrevista/i,
+  /código-fonte/i,
+  /Sync ativo/,
+  /Revisar curvas/i,
 ];
 
 describe('port dos designs sem dado de exemplo', () => {
@@ -52,17 +58,28 @@ describe('port dos designs sem dado de exemplo', () => {
 });
 
 describe('CloudBackdrop (§13.4 item 9)', () => {
-  it('o canvas existe em Início, Cadeiras, Calendário e Horas, e não nas outras telas', async () => {
+  it('a partir da F5.9, o canvas existe nas nove rotas /app/* portadas, na faixa de 340 px do topo, atrás do conteúdo', async () => {
     await viewport(1440, 900);
     for (const [path, ready] of SCREENS) {
       await open(path);
       await wait(ready);
-      const expected = ['/app', '/app/cadeiras', '/app/calendario', '/app/horas'].includes(path) ? 1 : 0;
-      expect(await count('canvas[data-cloud-backdrop]'), path).toBe(expected);
+      expect(await count('canvas[data-cloud-backdrop]'), path).toBe(1);
+      const box = await evalJs<{ top: number; height: number; width: number }>(
+        "(() => { const r = document.querySelector('canvas[data-cloud-backdrop]').getBoundingClientRect(); return { top: r.top + scrollY, height: r.height, width: r.width }; })()",
+      );
+      expect(box, path).toEqual({ top: 0, height: 340, width: 1440 });
     }
-    await open('/app/cadeiras/m101');
-    await wait('[data-course-detail]');
-    expect(await count('canvas[data-cloud-backdrop]')).toBe(0);
+  });
+
+  it('com reducedMotion(), fica parado em todas as rotas', async () => {
+    await viewport(1440, 900);
+    await reducedMotion();
+    for (const [path, ready] of SCREENS) {
+      await open(path);
+      await wait(ready);
+      expect(await attr('canvas[data-cloud-backdrop]', 'data-shader-speed'), path).toBe('0');
+    }
+    await theme('light');
   });
 
   it('anda por padrão e fica parado com reducedMotion()', async () => {
@@ -80,7 +97,7 @@ describe('CloudBackdrop (§13.4 item 9)', () => {
   it('o vidro líquido entra uma vez, com os filtros e a classe svg-glass-ok no Chrome', async () => {
     await viewport(1440, 900);
     await open('/app');
-    await wait('[data-upcoming]');
+    await wait('[data-home-course]');
     // o <svg> tem 0 × 0 px: conta em vez de esperar visível
     expect(await count('svg[data-liquid-glass-filters]')).toBe(1);
     expect(await count('filter#meta-glass-dock')).toBe(1);
@@ -91,7 +108,7 @@ describe('CloudBackdrop (§13.4 item 9)', () => {
 
 /** Pares de screenshot .html x app (F5.6 e F5.7), 1440 px, nos dois temas. */
 const PAIRS: [screen: string, path: string, ready: string][] = [
-  ['inicio', '/app', '[data-upcoming]'],
+  ['inicio', '/app', '[data-home-course]'],
   ['cadeiras', '/app/cadeiras', '[data-tab-panel="atual"] [data-course-card]'],
   ['calendario', '/app/calendario', '[data-calendar-day]'],
   ['horas', '/app/horas', '[data-hour-group]'],
@@ -101,7 +118,12 @@ const PAIRS: [screen: string, path: string, ready: string][] = [
   ['cadeira-detalhe', '/app/cadeiras/m101', '[data-course-detail]'],
   ['grade', '/app/grade', '[data-grade-page]'],
 ];
-const HTML_FILE: Record<string, string> = { 'cadeira-detalhe': 'cadeira-detalhe/cadeira_detalhe.html', grade: 'grade-curricular/grade_curricular.html' };
+// O Início vem de inicio-v2 desde a emenda F5.9 (§13.4 item 12).
+const HTML_FILE: Record<string, string> = {
+  inicio: 'inicio-v2/inicio.html',
+  'cadeira-detalhe': 'cadeira-detalhe/cadeira_detalhe.html',
+  grade: 'grade-curricular/grade_curricular.html',
+};
 
 describe('pares de screenshot .html x app', () => {
   it(

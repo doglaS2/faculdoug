@@ -166,3 +166,25 @@ html.theme-switching *::after {
     outline-offset: 2px;
   }
 }
+
+/* Sidebar aberta (design.md §13.4 item 12, emenda F5.9): entra e sai com translateX em 220 ms ease-out; parada com
+   movimento reduzido. Não existe nos .html. */
+@keyframes shell-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes shell-drawer-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+.shell-drawer[data-state="open"] {
+  animation: shell-drawer-in 220ms ease-out;
+}
+.shell-drawer[data-state="closed"] {
+  animation: shell-drawer-out 220ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-drawer[data-state] {
+    animation: none;
+  }
+}

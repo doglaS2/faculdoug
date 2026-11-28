@@ -47,7 +47,9 @@ describe('Horas', () => {
     await viewport(1440, 900);
     await open('/app');
     await wait('[data-shell-sidebar]');
-    expect(await text('[data-shell-sidebar] nav')).toMatch(/Calendário[\s\S]*Horas[\s\S]*Notificações/);
+    // trilho de ícones (F5.9): o rótulo fica no title
+    const rail = await evalJs<string[]>("[...document.querySelectorAll('[data-shell-sidebar] nav a')].map(a => a.getAttribute('title'))");
+    expect(rail.join(' ')).toMatch(/Calendário.*Horas.*Notificações/);
     await viewport(390, 844);
     await reload();
     await wait('[data-shell-bottom-nav]');

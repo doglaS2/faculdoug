@@ -11,13 +11,16 @@ import {
   Monitor,
   Moon,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   Settings,
   Sun,
   type LucideIcon,
 } from 'lucide-react';
 import { MotionConfig, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -35,7 +38,6 @@ import { NotificationBell } from './NotificationBell';
 import { NotificationToaster } from './NotificationToaster';
 import {
   CLIP_X_SCREENS,
-  CLOUD_SCREENS,
   mainColumnClass,
   screenOf,
   syncButtonText,
@@ -67,6 +69,9 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
 ];
 const NOTIFICATIONS_ITEM: SidebarItem = { to: '/app/notificacoes', label: 'Notificações', Icon: Bell };
+// Configurações logo abaixo de Notificações, no trilho e na sidebar aberta (emenda F5.9, §13.4 item 12).
+const SETTINGS_ITEM: SidebarItem = { to: '/app/configuracoes', label: 'Configurações', Icon: Settings };
+const RAIL_ITEMS: SidebarItem[] = [...SIDEBAR_ITEMS, NOTIFICATIONS_ITEM, SETTINGS_ITEM];
 
 const BOTTOM_ITEMS: SidebarItem[] = [
   { to: '/app', label: 'Início', Icon: Home, end: true },
@@ -76,11 +81,23 @@ const BOTTOM_ITEMS: SidebarItem[] = [
 ];
 const MORE_PATHS = ['/app/grade', '/app/horas', '/app/notificacoes', '/app/configuracoes'];
 
-function SidebarLink({ item, badge, screen }: { item: SidebarItem; badge?: number; screen: ScreenId | null }) {
+function SidebarLink({
+  item,
+  badge,
+  screen,
+  onNavigate,
+}: {
+  item: SidebarItem;
+  badge?: number;
+  screen: ScreenId | null;
+  onNavigate?: () => void;
+}) {
   return (
     <NavLink
       to={item.to}
       end={item.end}
+      data-sidebar-item={item.to}
+      onClick={onNavigate}
       className={({ isActive }) =>
         'sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium' +
         (isActive ? ' sidebar-nav-active' : '')
@@ -109,67 +126,171 @@ function SidebarLink({ item, badge, screen }: { item: SidebarItem; badge?: numbe
   );
 }
 
+/** Avatar com a inicial, como no `.html`. */
+function Avatar({ studentName }: { studentName: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[999px] text-[14px] font-semibold"
+      style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
+    >
+      {studentName.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+/** Item do trilho: só o ícone, com o estado ativo do `.html` e o contador de não lidas no canto. */
+function RailLink({ item, badge }: { item: SidebarItem; badge?: number }) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      aria-label={item.label}
+      title={item.label}
+      data-rail-item={item.to}
+      className={({ isActive }) =>
+        'sidebar-nav-item focus-ring relative flex h-10 w-10 items-center justify-center rounded-[10px]' +
+        (isActive ? ' sidebar-nav-active' : '')
+      }
+      style={({ isActive }) => ({ color: isActive ? 'var(--accent-2)' : 'var(--text-muted)' })}
+    >
+      <item.Icon className="h-4 w-4 shrink-0" />
+      {typeof badge === 'number' && badge > 0 && (
+        <span
+          data-rail-unread
+          aria-hidden="true"
+          className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-[999px] px-1 text-[11px] font-semibold"
+          style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}
+        >
+          {badge > 99 ? '99+' : badge}
+        </span>
+      )}
+    </NavLink>
+  );
+}
+
+/**
+ * Sidebar recolhível (design.md §13.4 item 12), só a partir de 1024 px. Fechada, é um trilho fixo de 72 px que não
+ * rola com a página; aberta, a sidebar de 248 px do `.html` aparece por cima do conteúdo, com o resto do app
+ * desfocado. O Dialog do Radix dá o `Esc`, o clique fora, o foco preso e a volta do foco ao botão. Trilho, botões
+ * de abrir e fechar e camada de desfoque não existem nos `.html`: usam as classes de vidro e de item dos `.html`.
+ */
 function Sidebar({
   studentName,
   lastSyncedLabel,
   unread,
   screen,
+  path,
 }: {
   studentName: string;
   lastSyncedLabel: string;
   unread: number;
   screen: ScreenId | null;
+  path: string;
 }) {
+  const [open, setOpen] = useState(false);
+  const firstItem = useRef<HTMLDivElement>(null);
+  // Navegar fecha (inclusive pelo histórico ou por um link fora da sidebar).
+  useEffect(() => setOpen(false), [path]);
+  const close = () => setOpen(false);
+
   return (
-    <aside
-      data-shell-sidebar
-      aria-label="Navegação principal"
-      className="glass-sidebar hidden lg:flex w-[248px] shrink-0 flex-col justify-between px-4 py-6"
-    >
-      <div className="space-y-7">
-        <div className="flex items-center gap-3 px-2">
-          <span
-            aria-hidden="true"
-            className="flex h-10 w-10 items-center justify-center rounded-[999px] text-[14px] font-semibold"
-            style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
-          >
-            {studentName.charAt(0).toUpperCase()}
-          </span>
-          <div className="min-w-0">
-            <p data-sidebar-name className="truncate text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
-              {studentName}
-            </p>
-            <p className="truncate text-[12px]" style={{ color: 'var(--text-muted)' }}>
-              {lastSyncedLabel}
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <p className="px-3 text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
-            Menu
-          </p>
-          <nav className="space-y-1">
-            {SIDEBAR_ITEMS.map((item) => (
-              <SidebarLink key={item.to} item={item} screen={screen} />
-            ))}
-            <SidebarLink item={NOTIFICATIONS_ITEM} badge={unread} screen={screen} />
-          </nav>
-        </div>
-      </div>
-
-      <NavLink
-        to="/app/configuracoes"
-        className={({ isActive }) =>
-          'sidebar-nav-item focus-ring flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] ' +
-          (isActive ? 'sidebar-nav-active font-semibold' : 'font-medium')
-        }
-        style={({ isActive }) => (isActive ? undefined : { color: 'var(--text-muted)' })}
+    <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+      <aside
+        data-shell-sidebar
+        data-shell-rail
+        aria-label="Navegação principal"
+        className="glass-sidebar hidden lg:flex sticky top-0 h-[100dvh] w-[72px] shrink-0 flex-col items-center gap-6 self-start py-6"
       >
-        <Settings className="h-4 w-4 shrink-0" />
-        <span>Configurações</span>
-      </NavLink>
-    </aside>
+        <DialogPrimitive.Trigger asChild>
+          <button
+            type="button"
+            data-sidebar-open
+            aria-label="Abrir menu"
+            title="Abrir menu"
+            aria-expanded={open}
+            className="sidebar-nav-item focus-ring flex h-10 w-10 items-center justify-center rounded-[10px]"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <PanelLeftOpen className="h-4 w-4" />
+          </button>
+        </DialogPrimitive.Trigger>
+        <span title={studentName}>
+          <Avatar studentName={studentName} />
+        </span>
+        <nav aria-label="Menu" className="flex flex-col items-center gap-1">
+          {RAIL_ITEMS.map((item) => (
+            <RailLink key={item.to} item={item} badge={item.to === NOTIFICATIONS_ITEM.to ? unread : undefined} />
+          ))}
+        </nav>
+      </aside>
+
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          data-sidebar-backdrop
+          className="fixed inset-0 z-50"
+          style={{
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
+            backgroundColor: 'color-mix(in srgb, var(--bg) 35%, transparent)',
+          }}
+        />
+        <DialogPrimitive.Content
+          data-shell-drawer
+          aria-describedby={undefined}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            firstItem.current?.querySelector<HTMLElement>('[data-sidebar-item]')?.focus();
+          }}
+          className="glass-sidebar shell-drawer fixed inset-y-0 left-0 z-50 hidden lg:flex h-[100dvh] w-[248px] flex-col px-4 py-6 outline-none"
+          style={{ color: 'var(--text)' }}
+        >
+          <DialogPrimitive.Title className="sr-only">Menu</DialogPrimitive.Title>
+          <div className="space-y-7">
+            <div className="flex items-center gap-3 px-2">
+              <Avatar studentName={studentName} />
+              <div className="min-w-0 flex-1">
+                <p data-sidebar-name className="truncate text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
+                  {studentName}
+                </p>
+                <p className="truncate text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                  {lastSyncedLabel}
+                </p>
+              </div>
+              <DialogPrimitive.Close asChild>
+                <button
+                  type="button"
+                  data-sidebar-close
+                  aria-label="Fechar menu"
+                  title="Fechar menu"
+                  className="sidebar-nav-item focus-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  <PanelLeftClose className="h-4 w-4" />
+                </button>
+              </DialogPrimitive.Close>
+            </div>
+
+            <div className="space-y-2" ref={firstItem}>
+              <p className="px-3 text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                Menu
+              </p>
+              <nav className="space-y-1">
+                {RAIL_ITEMS.map((item) => (
+                  <SidebarLink
+                    key={item.to}
+                    item={item}
+                    screen={screen}
+                    badge={item.to === NOTIFICATIONS_ITEM.to ? unread : undefined}
+                    onNavigate={close}
+                  />
+                ))}
+              </nav>
+            </div>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }
 
@@ -180,29 +301,19 @@ const THEME_OPTIONS: { id: ThemeChoice; label: string; Icon: LucideIcon }[] = [
   { id: 'system', label: 'Tema do sistema', Icon: Monitor },
 ];
 
-/**
- * Alternador de tema. Em inicio.html o botão ativo ganha fundo `--accent`; nos demais `.html`, um ponto
- * `.theme-slider-dot` desliza 34 px por opção.
- */
+/** Alternador de tema: um ponto `.theme-slider-dot` desliza 34 px por opção, como nos `.html` (inclusive inicio-v2). */
 function ThemeToggle({ screen }: { screen: ScreenId | null }) {
   const { choice, setChoice } = useTheme();
   const reduced = useReducedMotion();
-  const slider = screen !== 'inicio';
   const index = THEME_OPTIONS.findIndex((o) => o.id === choice);
   return (
     <div
       role="group"
       aria-label="Alternar tema"
       data-theme-toggle
-      className={`meta-glass-control ${slider ? 'relative ' : ''}inline-flex items-center gap-0.5 rounded-[999px] p-1`}
+      className="meta-glass-control relative inline-flex items-center gap-0.5 rounded-[999px] p-1"
     >
-      {slider && (
-        <span
-          className="theme-slider-dot"
-          aria-hidden="true"
-          style={{ transform: `translate3d(${index * 34}px, 0, 0)` }}
-        />
-      )}
+      <span className="theme-slider-dot" aria-hidden="true" style={{ transform: `translate3d(${index * 34}px, 0, 0)` }} />
       {THEME_OPTIONS.map((opt) => {
         const active = choice === opt.id;
         return (
@@ -214,19 +325,8 @@ function ThemeToggle({ screen }: { screen: ScreenId | null }) {
             aria-pressed={active}
             data-theme-option={opt.id}
             onClick={(e) => triggerWaveThemeChange(e, () => setChoice(opt.id), reduced, waveDuration(screen))}
-            className={
-              slider
-                ? 'focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]'
-                : 'focus-ring flex h-8 w-8 items-center justify-center rounded-[999px] transition-colors'
-            }
-            style={
-              slider
-                ? { color: active ? 'var(--accent-2)' : 'var(--text-muted)' }
-                : {
-                    backgroundColor: active ? 'var(--accent)' : 'transparent',
-                    color: active ? 'var(--accent-2)' : 'var(--text-muted)',
-                  }
-            }
+            className="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]"
+            style={{ color: active ? 'var(--accent-2)' : 'var(--text-muted)' }}
           >
             <opt.Icon className="h-4 w-4" />
           </button>
@@ -279,6 +379,28 @@ function Topbar({
   greeting: string | null;
   lastSyncedLabel: string;
 }) {
+  if (screen === 'inicio') {
+    // inicio-v2/inicio.html (emenda F5.9): saudação, subtítulo e os controles; "Sync ativo" é a pill de §8.4.
+    return (
+      <header className="mx-auto flex w-full max-w-[1180px] flex-wrap items-center justify-between gap-4 px-4 pt-6 pb-2 lg:px-8">
+        <div>
+          <h1 data-greeting className="text-[22px] font-semibold tracking-[-0.02em] sm:text-[26px]">
+            {greeting}
+          </h1>
+          <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
+            Resumo completo do seu semestre · GURI + Moodle
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <SyncPill variant="inicio" />
+          <ThemeToggle screen={screen} />
+          <SyncButton screen={screen} lastSyncedLabel={lastSyncedLabel} />
+          <NotificationBell />
+        </div>
+      </header>
+    );
+  }
   return (
     <header
       className={`flex h-16 items-center ${greeting || screen === 'cadeira-detalhe' || screen === 'grade' ? 'justify-between' : 'justify-end'} gap-3 px-4 pt-2 lg:px-8`}
@@ -461,14 +583,15 @@ export function AppShell() {
       <TooltipProvider delayDuration={160}>
         <div
           data-screen={screen ?? undefined}
-          className={`relative min-h-screen ${screen && CLIP_X_SCREENS.has(screen) ? 'overflow-x-clip' : 'overflow-hidden'} antialiased`}
+          className={`relative min-h-screen ${screen && CLIP_X_SCREENS.has(screen) ? 'overflow-x-clip' : 'overflow-clip'} antialiased`}
           style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
         >
           <LiquidGlassFilters variant={screen && WIDE_DOCK_SCREENS.has(screen) ? 'configuracoes' : 'default'} />
-          {screen && CLOUD_SCREENS.has(screen) && <CloudBackdrop />}
+          {/* Fundo em todas as rotas /app/* (emenda F5.9, §13.4 item 9). */}
+          <CloudBackdrop />
 
           <div className="relative z-10 flex min-h-screen">
-            <Sidebar studentName={studentName} lastSyncedLabel={lastSyncedLabel} unread={unread} screen={screen} />
+            <Sidebar studentName={studentName} lastSyncedLabel={lastSyncedLabel} unread={unread} screen={screen} path={path} />
 
             <div className={mainColumnClass(screen)}>
               <ShellBanners />

@@ -236,14 +236,14 @@ describe('anotações em outras telas (F3.3)', () => {
     expect(await evalJs<string>('document.body.innerText')).not.toContain('Perguntar sobre a prova');
   });
 
-  it('nota fixada aparece no Início, no máximo 3', async () => {
+  it('a partir da F5.9, a nota fixada fica só no mural, fora do Início (§13.4 item 12)', async () => {
     await viewport(1440, 900);
-    const pinned: ApiNote[] = [];
-    for (let i = 0; i < 4; i++) pinned.push(await createNote({ text: `Fixada ${i + 1}`, x: 100 + i * 10, y: 100, pinned: true }));
-    const loose = await createNote({ text: 'Não fixada', x: 400, y: 100 });
+    const pinned = await createNote({ text: 'Fixada no mural', x: 100, y: 100, pinned: true });
     await open('/app');
-    await wait('[data-pinned-note]');
-    expect(await count('[data-pinned-note]')).toBe(3);
-    expect(await count(`[data-pinned-note="${loose.id}"]`)).toBe(0);
+    await wait('[data-home-course]');
+    expect(await count('[data-pinned-note]')).toBe(0);
+    expect(await evalJs<string>('document.body.innerText')).not.toContain('Fixada no mural');
+    await open('/app/anotacoes');
+    await wait(`[data-note-id="${pinned.id}"]`);
   });
 });

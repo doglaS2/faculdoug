@@ -1,3 +1,4 @@
+/* Derivado de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz, MIT + Commons Clause; ver LICENSE-react-bits.md (em components/app) */
 /* Gerado de docs/designs/<tela>/<tela>.html por um script (design.md §13.4 itens 2 e 4, emenda F5.6): regras de vidro, fundo e animação de inicio.html, globais. Não editar à mão. */
 
 html.theme-switching *,
@@ -9,15 +10,15 @@ html.theme-switching *::after {
 .glass-surface {
   background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
-  backdrop-filter: blur(14px) saturate(150%);
   -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
 }
 
 .glass-sidebar {
   background: var(--glass-sidebar);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
-  backdrop-filter: blur(16px) saturate(150%);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
 }
 
 .dark .glass-sidebar {

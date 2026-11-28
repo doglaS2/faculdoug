@@ -10,8 +10,9 @@ describe('Grade curricular', () => {
     await theme('light');
     await open('/app');
     await wait('[data-shell-sidebar]');
+    // trilho de ícones (F5.9): o rótulo fica no title
     const labels = await evalJs<string[]>(
-      "[...document.querySelectorAll('[data-shell-sidebar] nav a')].map(a => a.textContent.trim())",
+      "[...document.querySelectorAll('[data-shell-sidebar] nav a')].map(a => a.getAttribute('title'))",
     );
     expect(labels.slice(0, 4)).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário']);
     await click('[data-shell-sidebar] a[href="/app/grade"]');

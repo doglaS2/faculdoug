@@ -578,7 +578,7 @@
     - axe com `axe({ skipContrast: true })` e pares de screenshot `.html` x app nos dois temas em 1440 px, no relatório;
     - `pnpm --filter web check:chunks` continua verde.
 
-- [ ] F5.9 Novo Início, sidebar recolhível e fundo em todas as telas (emenda do aprovador, design.md §13.4 itens 9 e 12), copiando `docs/designs/inicio-v2/inicio.html` como as outras telas; migration M5 com `notes.done`; seletor de data estilizado no dialog "Definir data" das Anotações (§13.4 item 5).
+- [x] F5.9 Novo Início, sidebar recolhível e fundo em todas as telas (emenda do aprovador, design.md §13.4 itens 9 e 12), copiando `docs/designs/inicio-v2/inicio.html` como as outras telas; migration M5 com `notes.done`; seletor de data estilizado no dialog "Definir data" das Anotações (§13.4 item 5).
   - Covers: `visual-system :: Design Port Fidelity`, `visual-system :: Application Shell`, `academic-dashboard :: Home Screen`, `student-notes :: Notes Linked To Course And Date`
   - Touch: design.md §6.10, §7.4, §8.4, §8.5, §11, §13.4; `docs/designs/inicio-v2/`
   - Verify:

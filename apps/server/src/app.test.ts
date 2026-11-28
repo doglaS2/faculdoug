@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -13,6 +14,22 @@ import { startServer } from './main';
 import { createLogger } from './security';
 
 const BLANK = join(REPO_ROOT, 'apps/web/e2e/fixtures/blank');
+
+/**
+ * Porta livre pedida ao sistema (listen na porta 0, lê a porta, fecha). Portas fixas falhavam com EADDRINUSE nesta
+ * máquina: com o WSL em networkingMode=mirrored, o Windows reserva a faixa temporária do WSL
+ * (ip_local_port_range = 44620–48715), onde caíam as antigas 47317 e 47318.
+ */
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const { port } = srv.address() as AddressInfo;
+      srv.close(() => resolve(port));
+    });
+  });
+}
 const PORT = 4317;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const API = { 'X-Faculdoug': '1', Host: `127.0.0.1:${PORT}` };
@@ -510,31 +527,33 @@ describe('inicialização', () => {
   it('instância única: a segunda execução imprime "já está rodando" e retorna 0', async () => {
     const lines: string[] = [];
     const opened: string[] = [];
-    const config = testConfig({ port: 47317 });
+    const port = await freePort();
+    const config = testConfig({ port });
     const first = await startServer({ config, logger: captureLogger(), print: (l) => lines.push(l) });
     expect(typeof first).toBe('object');
     try {
       const second = await startServer({
-        config: testConfig({ port: 47317, dataDir: mkdtempSync(join(tmpdir(), 'faculdoug-test-')) }),
+        config: testConfig({ port, dataDir: mkdtempSync(join(tmpdir(), 'faculdoug-test-')) }),
         open: true,
         print: (l) => lines.push(l),
         openBrowser: (u) => opened.push(u),
       });
       expect(second).toBe(0);
-      expect(lines.at(-1)).toBe('faculdoug já está rodando em http://127.0.0.1:47317');
-      expect(opened).toEqual(['http://127.0.0.1:47317']);
+      expect(lines.at(-1)).toBe(`faculdoug já está rodando em http://127.0.0.1:${port}`);
+      expect(opened).toEqual([`http://127.0.0.1:${port}`]);
     } finally {
       if (typeof first === 'object') await first.close();
     }
   });
 
   it('escuta só em 127.0.0.1 e responde health pelo socket real', async () => {
-    const config = testConfig({ port: 47318 });
+    const port = await freePort();
+    const config = testConfig({ port });
     const running = await startServer({ config, logger: captureLogger(), print: () => undefined });
     if (typeof running === 'number') throw new Error('não subiu');
     try {
-      expect(running.address).toEqual({ address: '127.0.0.1', port: 47318 });
-      const res = await fetch('http://127.0.0.1:47318/api/health', { headers: { 'X-Faculdoug': '1' } });
+      expect(running.address).toEqual({ address: '127.0.0.1', port });
+      const res = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { 'X-Faculdoug': '1' } });
       expect(((await res.json()) as { app: string }).app).toBe('faculdoug');
     } finally {
       await running.close();

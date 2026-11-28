@@ -14,6 +14,7 @@ export interface NoteRow {
   course_id: number | null;
   due_date: string | null;
   pinned: number;
+  done: number;
   created_at: number;
   updated_at: number;
 }
@@ -27,6 +28,7 @@ export interface NoteFields {
   course_id: number | null;
   due_date: string | null;
   pinned: number;
+  done: number;
 }
 
 export function listNotes(db: Exec): Promise<NoteRow[]> {
@@ -59,9 +61,9 @@ export async function nextNoteZ(db: Exec): Promise<number> {
 export async function insertNote(db: Exec, f: NoteFields, now: number): Promise<number> {
   const z = await nextNoteZ(db);
   const r = await db.run(
-    `INSERT INTO notes (text, color, x, y, z, course_id, due_date, pinned, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [f.text, f.color, f.x, f.y, z, f.course_id, f.due_date, f.pinned, now, now],
+    `INSERT INTO notes (text, color, x, y, z, course_id, due_date, pinned, done, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [f.text, f.color, f.x, f.y, z, f.course_id, f.due_date, f.pinned, f.done, now, now],
   );
   return r.lastInsertRowid;
 }
@@ -70,9 +72,9 @@ export async function insertNote(db: Exec, f: NoteFields, now: number): Promise<
 export async function updateNote(db: Exec, id: number, f: NoteFields, raise: boolean, now: number): Promise<void> {
   const z = raise ? await nextNoteZ(db) : null;
   await db.run(
-    `UPDATE notes SET text = ?, color = ?, x = ?, y = ?, z = COALESCE(?, z), course_id = ?, due_date = ?, pinned = ?, updated_at = ?
+    `UPDATE notes SET text = ?, color = ?, x = ?, y = ?, z = COALESCE(?, z), course_id = ?, due_date = ?, pinned = ?, done = ?, updated_at = ?
      WHERE id = ?`,
-    [f.text, f.color, f.x, f.y, z, f.course_id, f.due_date, f.pinned, now, id],
+    [f.text, f.color, f.x, f.y, z, f.course_id, f.due_date, f.pinned, f.done, now, id],
   );
 }
 

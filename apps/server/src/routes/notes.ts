@@ -25,9 +25,10 @@ const fields = {
     .refine(isRealDate)
     .nullable(),
   pinned: z.boolean(),
+  done: z.boolean(),
 };
 const CreateBody = z
-  .object({ ...fields, courseId: fields.courseId.optional(), dueDate: fields.dueDate.optional(), pinned: fields.pinned.optional() })
+  .object({ ...fields, courseId: fields.courseId.optional(), dueDate: fields.dueDate.optional(), pinned: fields.pinned.optional(), done: fields.done.optional() })
   .strict();
 const PatchBody = z.object(fields).partial().strict();
 

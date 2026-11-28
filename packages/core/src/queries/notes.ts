@@ -16,6 +16,7 @@ export function toNote(r: NoteRow): Note {
     courseId: r.course_id,
     dueDate: r.due_date,
     pinned: r.pinned === 1,
+    done: r.done === 1,
     createdAt: unixToIso(r.created_at),
     updatedAt: unixToIso(r.updated_at),
   };
@@ -48,6 +49,7 @@ export async function createNote(db: DbAdapter, input: NewNoteInput, now: number
         course_id: input.courseId ?? null,
         due_date: input.dueDate ?? null,
         pinned: input.pinned ? 1 : 0,
+        done: input.done ? 1 : 0,
       },
       now,
     );
@@ -70,6 +72,7 @@ export async function patchNote(db: DbAdapter, id: number, input: NoteInput, now
       course_id: input.courseId !== undefined ? input.courseId : row.course_id,
       due_date: input.dueDate !== undefined ? input.dueDate : row.due_date,
       pinned: input.pinned !== undefined ? (input.pinned ? 1 : 0) : row.pinned,
+      done: input.done !== undefined ? (input.done ? 1 : 0) : row.done,
     };
     await updateNote(tx, id, fields, input.x !== undefined || input.y !== undefined, now);
     return toNote((await getNote(tx, id))!);

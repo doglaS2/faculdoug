@@ -12,6 +12,7 @@ const note = (over: Partial<Note>): Note => ({
   courseId: null,
   dueDate: null,
   pinned: false,
+  done: false,
   createdAt: '2026-11-01T00:00:00.000Z',
   updatedAt: '2026-11-01T00:00:00.000Z',
   ...over,

@@ -14,6 +14,8 @@ Cada aluno clona este repositório e roda na própria máquina. Não existe serv
 ## Instalação
 
 ```bash
+git clone https://github.com/doglaS2/faculdoug.git
+cd faculdoug
 pnpm install
 pnpm build
 pnpm start
@@ -45,7 +47,7 @@ GURI. Fica um card só, com conteúdo e frequência, e a escolha vale nas próxi
 
 | Comando | O que faz |
 |---|---|
-| `pnpm service:install` | Windows: grava um launcher oculto em `<dados>launcher.vbs` e o valor `faculdoug` na chave `HKCUSoftwareMicrosoftWindowsCurrentVersionRun` (não pede administrador). Linux: cria e habilita `~/.config/systemd/user/faculdoug.service` |
+| `pnpm service:install` | Windows: grava um launcher oculto em `<dados>\launcher.vbs` e o valor `faculdoug` na chave `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (não pede administrador). Linux: cria e habilita `~/.config/systemd/user/faculdoug.service` |
 | `pnpm service:status` | Informa se está instalado e se o servidor está rodando |
 | `pnpm service:uninstall` | Desfaz tudo o que o `install` criou |
 

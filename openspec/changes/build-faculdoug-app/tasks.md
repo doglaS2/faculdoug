@@ -174,7 +174,7 @@
 ### Gate da Fase 0
 
 - [x] F0.G1 Gate de toda fase verde. Relatório `docs/phase-reports/fase-0.md` escrito.
-- [ ] F0.G2 Critérios de aceite (o auditor confere):
+- [x] F0.G2 Critérios de aceite (o auditor confere):
   - AC0.1 `pnpm start` abre o navegador em `http://127.0.0.1:4317`, com a tela de login nos dois temas fiel a §8.5 (screenshots).
   - AC0.2 Login real feito pelo aprovador grava a credencial no chaveiro do SO. `pnpm smoke:live` imprime `moodle.login=ok` e `guri.login=ok`.
   - AC0.3 `netstat -ano | findstr 4317` (Windows) mostra só `127.0.0.1:4317`.
@@ -302,7 +302,7 @@
 ### Gate da Fase 1
 
 - [x] F1.G1 Gate verde. Relatório escrito.
-- [ ] F1.G2 Critérios de aceite:
+- [x] F1.G2 Critérios de aceite:
   - AC1.1 `smoke:live` real com:
     - `moodle.courses.current ≥ 1`;
     - `moodle.courses.all ≥ moodle.courses.current`;
@@ -506,7 +506,7 @@
 ### Gate da Fase 4
 
 - [x] F4.G1 Gate verde. Relatório escrito.
-- [ ] F4.G2 Critérios de aceite:
+- [x] F4.G2 Critérios de aceite:
   - AC4.1 O spike F4.1 foi registrado no relatório, sem divergência ou com PARKED resolvido por nova aprovação.
   - AC4.2 **Envio real** com o aprovador presente, numa tarefa escolhida e autorizada por ele, no momento:
     - o app mostra o arquivo no status relido;
@@ -677,8 +677,8 @@
 
 ## Teste final de aceitação (branch `aceitacao-final`, depois do merge da Fase 5, com a Fase 6 adiada)
 
-- [ ] FINAL.1 Suite E2E completa (`pnpm e2e`), com todos os specs de todas as fases verdes numa só execução, mais axe em todas as rotas, nos dois temas.
-- [ ] FINAL.2 Jornada E2E ponta a ponta `journey.spec.ts` (nova, contra o mock):
+- [x] FINAL.1 Suite E2E completa (`pnpm e2e`), com todos os specs de todas as fases verdes numa só execução, mais axe em todas as rotas, nos dois temas.
+- [x] FINAL.2 Jornada E2E ponta a ponta `journey.spec.ts` (nova, contra o mock):
   1. Visitante abre `/`, rola a landing e clica Entrar.
   2. Faz login.
   3. Vê "Vence primeiro".
@@ -689,19 +689,19 @@
   8. Marca as notificações como lidas.
   9. Troca o tema.
   10. Sai e apaga os dados, e volta a `/login`.
-- [ ] FINAL.3 `pnpm smoke:live` completo (todas as chaves das Fases 0, 1 e 2) verde com a conta real.
-- [ ] FINAL.4 Instalação limpa: clone novo num diretório vazio seguindo só o README (`pnpm install && pnpm build && pnpm start`), login real e primeira sincronização concluída. Executar no Windows e, se o aprovador tiver acesso, numa máquina ou VM Linux, onde `service:install` também é verificado.
-- [ ] FINAL.5 Varredura de segredos e de dados pessoais:
+- [x] FINAL.3 `pnpm smoke:live` completo (todas as chaves das Fases 0, 1 e 2) verde com a conta real.
+- [x] FINAL.4 Instalação limpa: clone novo num diretório vazio seguindo só o README (`pnpm install && pnpm build && pnpm start`), login real e primeira sincronização concluída. Executar no Windows e, se o aprovador tiver acesso, numa máquina ou VM Linux, onde `service:install` também é verificado.
+- [x] FINAL.5 Varredura de segredos e de dados pessoais:
   - `pnpm check:secrets` verde;
   - `git log -p` sem a senha, sem matrícula real e sem nomes reais (o auditor busca em memória);
   - fixtures só com "ALUNO TESTE".
-- [ ] FINAL.6 Revisão independente do repositório inteiro (`readonly-checker`) contra os delta specs: cada requirement com cenário coberto por teste ou AC registrado. Com a Fase 6 adiada, os requirements de `whatsapp-reminders` e `android-app` ficam fora desta conferência.
-- [ ] FINAL.7 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde e todas as tasks marcadas, exceto as da Fase 6 adiada.
+- [x] FINAL.6 Revisão independente do repositório inteiro (`readonly-checker`) contra os delta specs: cada requirement com cenário coberto por teste ou AC registrado. Com a Fase 6 adiada, os requirements de `whatsapp-reminders` e `android-app` ficam fora desta conferência.
+- [x] FINAL.7 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde e todas as tasks marcadas, exceto as da Fase 6 adiada.
 
 ## Validação da spec
 
-- [ ] V.1 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde.
-- [ ] V.2 Checker independente (`readonly-checker`, modo CHECKER de `$reflita`) sem findings BLOCKING antes da aprovação.
+- [x] V.1 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde.
+- [x] V.2 Checker independente (`readonly-checker`, modo CHECKER de `$reflita`) sem findings BLOCKING antes da aprovação.
 
 ## Cobertura (requirement → tasks)
 

@@ -53,6 +53,8 @@ export class GuriClient {
       return;
     }
     if (body.toLowerCase().includes('captcha')) throw new AuthError('captcha_required');
+    // GURI fora do ar (5xx ou resposta vazia) não é senha errada: não pausa a fonte, vira erro de rede.
+    if (res.status >= 400 || body === '') throw new AuthError('login_unexpected');
     throw new AuthError('invalid_credentials');
   }
 

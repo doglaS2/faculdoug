@@ -595,7 +595,7 @@
 ### Gate da Fase 5
 
 - [x] F5.G1 Gate verde. Relatório escrito, com screenshots de cada tela portada nos dois temas e os pares de comparação da F5.6.
-- [ ] F5.G2 Critérios de aceite:
+- [x] F5.G2 Critérios de aceite:
   - AC5.1 O aprovador abre a landing, o login e as telas Início, Cadeiras, Detalhe da cadeira, Grade, Calendário, Horas, Anotações, Notificações e Configurações nos dois temas e confirma que estão iguais aos designs dele (para as telas internas, os `.html`; para o Início, `inicio-v2/inicio.html`), agora com os dados reais. Confirma também a sidebar recolhível (trilho fixo, Configurações abaixo de Notificações, fundo desfocado com ela aberta) e o fundo animado em todas as telas, com o tom rosa-lilás no tema claro.
   - AC5.2 Vídeo da rolagem completa da landing gravado com o helper `record` (agent-browser `record start`/`record stop`, WebM), em passos de 200 px do topo ao rodapé, anexado ao relatório. O teste que grava o vídeo declara `timeout: 300000` no próprio `it`.
   - AC5.3 Nenhuma marca da Unipampa; nenhum dado pessoal real no repositório (o auditor busca em `docs/designs/`, `demo-data.ts` e fixtures); todo código derivado do React Bits em `apps/web/src` traz o aviso de licença de §4 e o texto da licença está versionado; a prévia da landing só mostra recursos que o app tem.

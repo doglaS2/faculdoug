@@ -1,4 +1,4 @@
-import type { CalendarResponse, Deadline } from '@faculdoug/core';
+import type { Deadline } from '@faculdoug/core';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
@@ -12,6 +12,7 @@ import { getCalendar, patchNote } from '@/lib/api';
 import { ATTENDANCE_STATUS_LABEL, countdownText, shortDateTime } from '@/lib/format';
 import { dayItems, homeCourseRow, homeHours, homeWeek, STATUS_COLORS, weekMonths, type DayItem } from '@/lib/home';
 import { queryKeys, useCourses, useDashboard, useHours, useNotifications, useSyncStatus } from '@/lib/queries';
+import { toggleNoteDone } from '@/lib/note-done';
 import { safeHttpUrl } from '@/lib/url';
 
 // Início copiado de docs/designs/inicio-v2/inicio.html (design.md §13.4 item 12, emenda F5.9), com os dados da API.
@@ -53,31 +54,21 @@ function Empty({ children }: { children: string }) {
 /** Notas do "Calendário da Semana" marcadas e desmarcadas com PATCH otimista (§13.4 item 12). */
 function useToggleNoteDone(months: string[]) {
   const qc = useQueryClient();
-  // Um PATCH por nota de cada vez: o clique durante um PATCH pendente é ignorado, para o rollback não desfazer outro clique.
+  // Um PATCH por nota de cada vez: o clique durante um PATCH pendente é ignorado.
   const pending = useRef(new Set<number>());
-  return async (noteId: number, done: boolean) => {
-    if (pending.current.has(noteId)) return;
-    pending.current.add(noteId);
-    const keys = months.map((m) => queryKeys.calendar(m));
-    const previous = keys.map((k) => qc.getQueryData<CalendarResponse>(k));
-    for (const k of keys) {
-      void qc.cancelQueries({ queryKey: k }, { revert: false });
-      qc.setQueryData<CalendarResponse>(k, (cal) =>
-        cal
-          ? { days: cal.days.map((d) => ({ ...d, notes: d.notes.map((n) => (n.id === noteId ? { ...n, done } : n)) })) }
-          : cal,
-      );
-    }
-    try {
-      await patchNote(noteId, { done });
-      void qc.invalidateQueries({ queryKey: queryKeys.notes });
-    } catch {
-      keys.forEach((k, i) => qc.setQueryData(k, previous[i]));
-      toast('Não foi possível marcar a anotação.');
-    } finally {
-      pending.current.delete(noteId);
-    }
-  };
+  return (noteId: number, done: boolean) =>
+    toggleNoteDone(
+      {
+        qc,
+        keys: months.map((m) => queryKeys.calendar(m)),
+        pending: pending.current,
+        patch: (id, value) => patchNote(id, { done: value }),
+        onSaved: () => void qc.invalidateQueries({ queryKey: queryKeys.notes }),
+        onError: () => toast('Não foi possível marcar a anotação.'),
+      },
+      noteId,
+      done,
+    );
 }
 
 function AgendaRow({ item, onToggle }: { item: DayItem; onToggle: (item: DayItem) => void }) {

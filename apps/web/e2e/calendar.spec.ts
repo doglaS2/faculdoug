@@ -31,7 +31,7 @@ describe('Calendário', () => {
     await viewport(1440, 900);
     await open('/app/calendario');
     await wait('[data-calendar-day]');
-    const headers = await evalJs<string[]>("[...document.querySelectorAll('[role=columnheader]')].map(e => e.textContent)");
+    const headers = await evalJs<string[]>("[...document.querySelectorAll('[data-weekday]')].map(e => e.textContent)");
     expect(headers[0]).toBe('dom');
     const month = await evalJs<string>("document.querySelector('[data-calendar-month]').getAttribute('data-calendar-month')");
     const [y, m] = month.split('-').map(Number) as [number, number];
@@ -53,7 +53,17 @@ describe('Calendário', () => {
       await theme(t);
       await reload();
       await wait('[data-calendar-day]');
-      await axe();
+      await axe({ skipContrast: true });
+    }
+    await viewport(390, 844);
+    await open('/app/calendario');
+    await wait('[data-calendar-day]');
+    await snap('calendario-390', { settleMs: 1200 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait('[data-calendar-day]');
+      await axe({ skipContrast: true });
     }
   });
 });

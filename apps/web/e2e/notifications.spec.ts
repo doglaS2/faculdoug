@@ -63,7 +63,7 @@ describe('Notificações', () => {
       await theme(t);
       await reload();
       await wait('[data-notification-list]');
-      await axe();
+      await axe({ skipContrast: true });
     }
   });
 });

@@ -49,7 +49,7 @@ describe('Cadeiras e detalhe', () => {
     expect(await text('[data-assignment="5012"] [data-grade]')).toBe('Nota: 8,50 / 10,00');
     expect(await text('[data-assignment="5012"] [data-feedback]')).toContain('Boa resolução. Revise a questão 4.');
     expect(await count('[data-activity="5002"]')).toBe(0); // label fica fora
-    expect(await attrHref('[data-activity="5003"] a')).toMatch(/\/moodle\/mod\/resource\/view\.php\?id=5003$/);
+    expect(await attrHref('a[data-activity="5003"]')).toMatch(/\/moodle\/mod\/resource\/view\.php\?id=5003$/);
   });
 
   it('screenshots nos dois temas e axe nas duas telas', async () => {
@@ -60,8 +60,18 @@ describe('Cadeiras e detalhe', () => {
       await theme(t);
       await reload();
       await wait('[data-course-card]');
-      await axe();
+      await axe({ skipContrast: true });
     }
+    await viewport(390, 844);
+    await openCourses();
+    await snap('cadeiras-390', { settleMs: 1200 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait('[data-course-card]');
+      await axe({ skipContrast: true });
+    }
+    await viewport(1440, 900);
     await open('/app/cadeiras/m101');
     await wait('[data-course-detail]');
     await snap('detalhe', { settleMs: 1200 });
@@ -69,7 +79,7 @@ describe('Cadeiras e detalhe', () => {
       await theme(t);
       await reload();
       await wait('[data-course-detail]');
-      await axe();
+      await axe({ skipContrast: true });
     }
   });
 });

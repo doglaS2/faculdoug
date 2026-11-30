@@ -1,20 +1,19 @@
-import type { Deadline } from '@faculdoug/core';
 import { formatTz } from '@faculdoug/core';
-import { ChevronLeft, ChevronRight, ExternalLink, StickyNote } from 'lucide-react';
+import { ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, Clock, FileUp, Pin, StickyNote, X } from 'lucide-react';
 import { useState } from 'react';
-import { CourseDot } from '@/components/app/CourseDot';
-import { NotePaper } from '@/components/app/NotePaper';
+import { usePauseCloud } from '@/components/app/CloudBackdrop';
+import { HtmlDialog, HtmlDialogClose, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { useCourseNames } from '@/components/app/useNoteActions';
-import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Skeleton } from '@/components/ui/skeleton';
 import { dateKey, timeLabel } from '@/lib/format';
+import { noteDateLabel } from '@/lib/notes';
 import { useCalendar } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
-import { cn } from '@/lib/utils';
 
+// Calendário copiado de docs/designs/calendario/calendario.html (design.md §13.4, emenda F5.6), com os dados de
+// GET /api/calendar. A moldura fica no AppShell. O mês é "YYYY-MM" no fuso de São Paulo.
+
+const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 /** Aritmética de calendário sobre "YYYY-MM" (sem fuso: só ano, mês e dia). */
 function shiftMonth(month: string, delta: number): string {
@@ -29,151 +28,325 @@ function weekdayOf(date: string): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-function monthTitle(month: string): string {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  return `${MONTHS[m - 1]} de ${y}`;
-}
-
-function longDay(date: string): string {
+function fullDateLabel(date: string): string {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  return `${d} de ${MONTHS[m - 1]} de ${y}`;
+  return `${d} de ${MONTHS[m - 1]!.toLowerCase()} de ${y}`;
 }
 
-/** Calendário mensal, semana começando no domingo (design.md §8.5). */
+/** Calendário mensal, semana começando no domingo (design.md §8.5 e §13.4). */
 export default function CalendarPage() {
-  const today = dateKey(new Date());
-  const [month, setMonth] = useState(() => formatTz(new Date(), 'yyyy-MM'));
+  const todayKey = dateKey(new Date());
+  const currentMonth = formatTz(new Date(), 'yyyy-MM');
+  const [month, setMonth] = useState(currentMonth);
   const [selected, setSelected] = useState<string | null>(null);
   const { data } = useCalendar(month);
-  const selectedDay = data?.days.find((d) => d.date === selected);
   const courseNames = useCourseNames();
-  const dayDeadlines = selectedDay?.deadlines.length ?? 0;
-  const dayNotes = selectedDay?.notes.length ?? 0;
+  const [year, monthNum] = month.split('-').map(Number) as [number, number];
+  const selectedDay = data?.days.find((d) => d.date === selected) ?? null;
+  usePauseCloud(selectedDay !== null);
+
+  const firstDay = data?.days[0] ? weekdayOf(data.days[0].date) : 0;
+  const markedCount = (data?.days ?? []).filter((d) => d.deadlines.length > 0 || d.notes.length > 0).length;
+
+  let stagger = 0;
 
   return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="mr-auto font-serif text-3xl text-text first-letter:uppercase" data-calendar-month={month}>
-          {monthTitle(month)}
-        </h2>
-        <Button variant="outline" size="icon" aria-label="Mês anterior" data-calendar-prev onClick={() => setMonth((m) => shiftMonth(m, -1))}>
-          <ChevronLeft className="size-4" aria-hidden />
-        </Button>
-        <Button variant="outline" data-calendar-today onClick={() => setMonth(formatTz(new Date(), 'yyyy-MM'))}>
-          Hoje
-        </Button>
-        <Button variant="outline" size="icon" aria-label="Próximo mês" data-calendar-next onClick={() => setMonth((m) => shiftMonth(m, 1))}>
-          <ChevronRight className="size-4" aria-hidden />
-        </Button>
+    <main className="mx-auto w-full max-w-[1120px] flex-1 space-y-5 px-4 py-3 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2
+            id="month-heading"
+            data-calendar-month={month}
+            className="text-[26px] sm:text-[32px] font-semibold tracking-tight"
+            style={{ color: 'var(--text)' }}
+          >
+            {MONTHS[monthNum - 1]} de {year}
+          </h2>
+          {markedCount > 0 ? (
+            <span
+              id="marked-badge"
+              className="rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+            >
+              {markedCount} {markedCount === 1 ? 'dia marcado' : 'dias marcados'}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="glass-surface inline-flex items-center gap-1 rounded-[999px] p-1">
+          <button
+            type="button"
+            aria-label="Mês anterior"
+            data-calendar-prev
+            onClick={() => setMonth((m) => shiftMonth(m, -1))}
+            className="focus-ring flex h-9 w-9 items-center justify-center rounded-[999px] transition-colors"
+            style={{ color: 'var(--text)' }}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            data-calendar-today
+            onClick={() => setMonth(currentMonth)}
+            className="focus-ring h-9 rounded-[999px] px-4 text-[14px] font-semibold transition-colors"
+            style={{ color: 'var(--text)' }}
+          >
+            Hoje
+          </button>
+          <button
+            type="button"
+            aria-label="Próximo mês"
+            data-calendar-next
+            onClick={() => setMonth((m) => shiftMonth(m, 1))}
+            className="focus-ring flex h-9 w-9 items-center justify-center rounded-[999px] transition-colors"
+            style={{ color: 'var(--text)' }}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-7 gap-2 sm:gap-3 px-1">
+        {WEEKDAYS.map((wd) => (
+          <div key={wd} data-weekday className="text-center text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+            {wd}
+          </div>
+        ))}
       </div>
 
       {!data ? (
-        <Skeleton className="h-[420px] rounded-card" />
+        <div aria-busy="true" className="glass-surface h-[420px] animate-pulse rounded-[14px]" />
       ) : (
-        <div className="overflow-hidden rounded-card border border-border bg-surface" role="grid" aria-label={monthTitle(month)}>
-          <div className="grid grid-cols-7 border-b border-border" role="row">
-            {WEEKDAYS.map((w) => (
-              <div key={w} role="columnheader" className="px-2 py-2 text-center text-xs font-medium text-text-muted">
-                {w}
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-7" role="row">
-            {Array.from({ length: data.days[0] ? weekdayOf(data.days[0].date) : 0 }, (_, i) => (
-              <div key={`vazio-${i}`} className="min-h-20 border-r border-b border-border bg-surface-2/40" aria-hidden />
-            ))}
-            {data.days.map((day) => {
-              const day1 = Number(day.date.slice(8));
-              const count = day.deadlines.length;
-              const notes = day.notes.length;
-              return (
-                <button
-                  key={day.date}
-                  type="button"
-                  role="gridcell"
-                  data-calendar-day={day.date}
-                  data-deadline-count={count}
-                  data-note-count={notes}
-                  aria-label={`${longDay(day.date)}${count > 0 ? `, ${count} ${count === 1 ? 'prazo' : 'prazos'}` : ''}${notes > 0 ? `, ${notes} ${notes === 1 ? 'anotação' : 'anotações'}` : ''}`}
-                  onClick={() => setSelected(day.date)}
-                  className={cn(
-                    'flex min-h-20 flex-col items-start gap-1.5 border-r border-b border-border p-2 text-left transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-                  )}
-                >
+        <div key={month} id="calendar-grid" className="month-enter grid grid-cols-7 gap-2 sm:gap-3">
+          {Array.from({ length: firstDay }, (_, i) => (
+            <div key={`empty-${i}`} className="cal-day-tile min-h-[60px] sm:min-h-[106px] rounded-[14px]" />
+          ))}
+          {data.days.map((day) => {
+            const d = Number(day.date.slice(8));
+            const hasDeadlines = day.deadlines.length > 0;
+            const hasNotes = day.notes.length > 0;
+            const hasAny = hasDeadlines || hasNotes;
+            const isToday = day.date === todayKey;
+            return (
+              <button
+                key={day.date}
+                type="button"
+                data-calendar-day={day.date}
+                data-deadline-count={day.deadlines.length}
+                data-note-count={day.notes.length}
+                disabled={!hasAny}
+                onClick={() => {
+                  if (hasAny) setSelected(day.date);
+                }}
+                className={
+                  'cal-day-tile focus-ring flex min-h-[60px] sm:min-h-[106px] flex-col justify-between rounded-[14px] p-2 sm:p-3 text-left ' +
+                  (hasAny ? 'day-tile-marked cursor-pointer' : 'cursor-default')
+                }
+                style={hasAny ? undefined : { backgroundColor: 'var(--glass-bg)' }}
+              >
+                <div className="flex w-full items-center justify-between gap-1">
                   <span
-                    className={cn(
-                      'flex size-6 items-center justify-center rounded-full text-xs tabular-nums',
-                      day.date === today ? 'bg-primary font-semibold text-primary-fg' : 'text-text',
-                    )}
+                    className="flex h-7 w-7 items-center justify-center rounded-[999px] text-[13px] font-semibold tabular-nums"
+                    style={isToday ? { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' } : { color: 'var(--text)' }}
                   >
-                    {day1}
+                    {d}
                   </span>
-                  {count > 0 || notes > 0 ? (
-                    <span className="flex flex-wrap items-center gap-1">
-                      {day.deadlines.slice(0, 6).map((d) => (
-                        <CourseDot key={d.eventId} color={d.courseColor} />
+                  {hasNotes ? <Pin data-calendar-note-icon className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-2)' }} /> : null}
+                </div>
+                {hasAny ? (
+                  <>
+                    <div className="cal-desktop-preview hidden sm:block w-full space-y-1">
+                      {day.deadlines.slice(0, 1).map((dl) => (
+                        <p
+                          key={dl.eventId}
+                          className="truncate rounded-[8px] px-2 py-0.5 text-[11px] font-medium"
+                          style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                        >
+                          {dl.name}
+                        </p>
                       ))}
-                      {notes > 0 ? <StickyNote data-calendar-note-icon className="size-3.5 text-text-muted" aria-hidden /> : null}
-                    </span>
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
+                    </div>
+                    <div className="cal-mobile-dots flex items-center gap-1 sm:hidden">
+                      {hasDeadlines ? <span className="h-1.5 w-1.5 rounded-[999px]" style={{ backgroundColor: 'var(--primary)' }} /> : null}
+                      {hasNotes ? <span className="h-1.5 w-1.5 rounded-[999px]" style={{ backgroundColor: 'var(--warning)' }} /> : null}
+                    </div>
+                    {/* nome acessível: o texto visível seguido da data (axe label-content-name-mismatch) */}
+                    <span className="sr-only">, {fullDateLabel(day.date)}, abrir prazos e anotações</span>
+                  </>
+                ) : null}
+              </button>
+            );
+          })}
         </div>
       )}
 
-      <Sheet open={selected !== null} onOpenChange={(o) => !o && setSelected(null)}>
-        <SheetContent side="right" data-day-panel={selected ?? ''}>
-          <SheetHeader>
-            <SheetTitle>{selected ? longDay(selected) : ''}</SheetTitle>
-            <SheetDescription>
-              {dayDeadlines > 0 && dayNotes > 0
-                ? 'Prazos e anotações deste dia'
-                : dayDeadlines > 0
-                  ? 'Prazos deste dia'
-                  : dayNotes > 0
-                    ? 'Anotações deste dia'
-                    : 'Nenhum prazo neste dia.'}
-            </SheetDescription>
-          </SheetHeader>
-          <ul className="flex flex-col gap-2 px-4 pb-6">
-            {(selectedDay?.deadlines ?? []).map((d: Deadline) => (
-              <li key={d.eventId} data-day-deadline={d.eventId} className="rounded-lg border border-border p-3">
-                <p className="font-medium text-text">{d.name}</p>
-                <p className="mt-1 flex items-center gap-2 text-sm text-text-muted">
-                  <CourseDot color={d.courseColor} />
-                  {d.courseName} · {timeLabel(new Date(d.dueAt))}
-                </p>
-                {safeHttpUrl(d.url) ? (
-                  <a
-                    href={safeHttpUrl(d.url)!}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-text underline-offset-4 hover:underline"
+      <HtmlDialog
+        open={selectedDay !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+        backdropClassName="popup-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+        panelClassName="popup-card relative w-full max-w-[460px] overflow-hidden rounded-[22px] p-6 space-y-5"
+        panelStyle={{ color: 'var(--text)' }}
+        contentProps={{ 'data-day-panel': selected ?? '' }}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 opacity-40"
+          style={{ background: 'radial-gradient(70% 100% at 30% 0%, var(--primary) 0%, transparent 100%)' }}
+        />
+        <HtmlDialogClose
+          aria-label="Fechar detalhes do dia"
+          className="focus-ring cursor-pointer absolute right-5 top-5 z-30 flex h-9 w-9 items-center justify-center rounded-[999px] transition-transform hover:scale-105 active:scale-95"
+          style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+        >
+          <X className="h-4 w-4" />
+        </HtmlDialogClose>
+
+        <div className="relative z-10 flex items-center gap-4 pr-10">
+          <div
+            className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-[14px] text-white shadow-lg"
+            style={{
+              background: 'linear-gradient(145deg, #8B5CF6 0%, #6D28D9 100%)',
+              boxShadow: '0 10px 24px -8px rgba(124, 58, 237, 0.55), inset 0 1px 1px rgba(255,255,255,0.4)',
+            }}
+          >
+            <span className="text-[10px] font-bold uppercase tracking-widest opacity-85">
+              {selectedDay ? MONTHS[Number(selectedDay.date.slice(5, 7)) - 1]!.slice(0, 3).toUpperCase() : ''}
+            </span>
+            <span className="text-[22px] font-bold leading-none tabular-nums">{selectedDay ? Number(selectedDay.date.slice(8)) : ''}</span>
+          </div>
+          <div className="min-w-0">
+            <HtmlDialogTitle className="text-[18px] sm:text-[20px] font-semibold tracking-tight leading-snug">
+              {selectedDay ? fullDateLabel(selectedDay.date) : ''}
+            </HtmlDialogTitle>
+            <HtmlDialogDescription className="mt-0.5 text-[13px]" style={{ color: 'var(--text-muted)' }}>
+              Prazos e anotações deste dia
+            </HtmlDialogDescription>
+          </div>
+        </div>
+
+        <div className="relative z-10 space-y-4">
+          {selectedDay && selectedDay.deadlines.length > 0 ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent-2)' }}>
+                  <CalendarCheck2 className="h-3.5 w-3.5" />
+                  Prazos
+                </span>
+                <span
+                  className="rounded-[999px] px-2.5 py-0.5 text-[11px] font-semibold"
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+                >
+                  {selectedDay.deadlines.length} {selectedDay.deadlines.length === 1 ? 'entrega' : 'entregas'}
+                </span>
+              </div>
+              {selectedDay.deadlines.map((dl) => {
+                const href = safeHttpUrl(dl.url);
+                const delay = `${stagger++ * 70 + 60}ms`;
+                return (
+                  <div
+                    key={dl.eventId}
+                    data-day-deadline={dl.eventId}
+                    className="popup-stagger relative overflow-hidden rounded-[16px] p-4 space-y-3.5"
+                    style={{ background: 'var(--modal-item-bg)', boxShadow: 'var(--modal-item-shadow)', animationDelay: delay }}
                   >
-                    Abrir no Moodle
-                    <ExternalLink className="size-3.5" aria-hidden />
-                  </a>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          {dayNotes > 0 ? (
-            <div className="flex flex-col gap-2 px-4 pb-6">
-              <h3 className="text-sm font-semibold text-text">Anotações</h3>
-              {selectedDay!.notes.map((n) => (
-                <NotePaper
-                  key={n.id}
-                  note={n}
-                  courseName={n.courseId !== null ? courseNames.get(n.courseId) : null}
-                  data-day-note={n.id}
-                />
-              ))}
+                    <span aria-hidden="true" className="absolute inset-y-3 left-0 w-1 rounded-r-full" style={{ backgroundColor: 'var(--primary)' }} />
+                    <div className="flex items-start gap-3 pl-2">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px]"
+                        style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+                      >
+                        {/* o .html usa h-4.5 w-4.5, que não existe no Tailwind v3: o ícone fica com os 24 px padrão */}
+                        <FileUp />
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="text-[15px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>
+                          {dl.name}
+                        </p>
+                        <p className="text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                          {dl.courseName}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pl-2 pt-1">
+                      <span
+                        className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold tabular-nums"
+                        style={{ backgroundColor: 'var(--surface-2)', color: 'var(--warning)' }}
+                      >
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>Até {timeLabel(new Date(dl.dueAt))}</span>
+                      </span>
+                      {href ? (
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="moodle-open-btn moodle-cta-btn focus-ring inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold"
+                        >
+                          <span>Abrir no Moodle</span>
+                          <ArrowUpRight className="moodle-arrow h-4 w-4" />
+                        </a>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : null}
-        </SheetContent>
-      </Sheet>
-    </div>
+
+          {selectedDay && selectedDay.notes.length > 0 ? (
+            <div className="space-y-2.5 pt-1">
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--warning)' }}>
+                <StickyNote className="h-3.5 w-3.5" />
+                Anotações
+              </span>
+              {selectedDay.notes.map((note) => {
+                const courseLabel = note.courseId !== null ? courseNames.get(note.courseId) : undefined;
+                const delay = `${stagger++ * 70 + 80}ms`;
+                return (
+                  <div
+                    key={note.id}
+                    data-day-note={note.id}
+                    className="popup-stagger rounded-[16px] p-4 space-y-2.5"
+                    style={{ background: 'var(--modal-note-bg)', boxShadow: 'var(--modal-note-shadow)', animationDelay: delay }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="flex h-6 w-6 items-center justify-center rounded-[8px]"
+                          style={{ backgroundColor: 'var(--surface)', color: 'var(--warning)' }}
+                        >
+                          <Pin className="h-3.5 w-3.5" />
+                        </span>
+                        {courseLabel ? (
+                          <span
+                            className="max-w-[175px] truncate rounded-[999px] px-2.5 py-0.5 text-[12px] font-semibold"
+                            style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                          >
+                            {courseLabel}
+                          </span>
+                        ) : null}
+                      </div>
+                      {note.dueDate ? (
+                        <span
+                          className="rounded-[999px] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums"
+                          style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+                        >
+                          {noteDateLabel(note.dueDate)}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-[14px] font-medium leading-relaxed pl-0.5" style={{ color: 'var(--text)' }}>
+                      {note.text}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      </HtmlDialog>
+    </main>
   );
 }

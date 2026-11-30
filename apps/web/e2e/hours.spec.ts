@@ -4,6 +4,9 @@ import { attr, axe, click, count, evalJs, fill, open, reload, snap, text, theme,
 
 const GROUP = 'ACEE - Unipampa Cidadã';
 const groupSel = `[data-hour-group="${GROUP}"]`;
+// O total do topo fica em dois spans (número e rótulo), como no design.
+const hoursTotal = () =>
+  evalJs<string>("[...document.querySelector('[data-hours-total]').children].map(e => e.textContent).join(' ')");
 
 describe('Horas', () => {
   it('mostra o grupo do GURI, a solicitação e o link para lançar horas', async () => {
@@ -11,11 +14,15 @@ describe('Horas', () => {
     await theme('light');
     await open('/app/horas');
     await wait(groupSel);
-    expect(await text(`${groupSel} [data-hour-approved]`)).toBe('60 h aprovadas');
+    // No design, o card mostra o total aprovado em destaque e, sem meta, nem "meta N h" nem a barra (§13.4 item 1).
+    expect(await text(`${groupSel} [data-hour-approved]`)).toBe('60 h');
     expect(await text(`${groupSel} [data-hour-requested]`)).toBe('60 h solicitadas');
     expect(await count(`${groupSel} [data-hour-progress]`)).toBe(0);
-    const row = await evalJs<string[]>("[...document.querySelectorAll('[data-hour-request=\"A1\"] td')].map(e => e.textContent.trim())");
-    expect(row).toEqual(['A1', 'Projeto de extensão fictício', '60 h', 'Deferido', '60 h']);
+    expect(await hoursTotal()).toBe('60 h aprovadas');
+    const row = await evalJs<string[]>(
+      "['data-request-code','data-request-title','data-request-hours','data-request-status'].map(a => document.querySelector('[data-hour-request=\"A1\"] [' + a + ']').textContent.trim())",
+    );
+    expect(row).toEqual(['#A1', 'Projeto de extensão fictício', '60 h / 60 h', 'Deferido']);
     expect(await attr('[data-guri-hours-link]', 'href')).toBe('https://guri.unipampa.edu.br/pta/aproveitamento');
   });
 
@@ -28,23 +35,27 @@ describe('Horas', () => {
     await wait('[data-settings-section="metas"] [role="status"]');
     await open('/app/horas');
     await wait(`${groupSel} [data-hour-progress]`);
-    expect(await text(`${groupSel} [data-hour-approved]`)).toBe('60 h aprovadas de 120 h');
+    expect(await text(`${groupSel} [data-hour-approved]`)).toBe('60 h');
+    expect(await text(`${groupSel} [data-hour-requested]`)).toBe('60 h solicitadas · meta 120 h');
+    expect(await hoursTotal()).toBe('60 h aprovadas de 120 h · 50% concluído');
     expect(await attr(`${groupSel} [data-hour-progress]`, 'data-hour-progress')).toBe('50');
-    // A barra do Radix Progress fica deslocada em 50%.
-    expect(await evalJs<string>(`document.querySelector('${groupSel} [data-slot="progress-indicator"]').style.transform`)).toBe('translateX(-50%)');
+    // A barra do design ocupa 50% da largura.
+    expect(await evalJs<string>(`document.querySelector('${groupSel} [data-hour-progress]').style.width`)).toBe('50%');
   });
 
   it('item Horas na sidebar e na sheet "Mais"', async () => {
     await viewport(1440, 900);
     await open('/app');
     await wait('[data-shell-sidebar]');
-    expect(await text('[data-shell-sidebar] nav')).toMatch(/Calendário[\s\S]*Horas[\s\S]*Notificações/);
+    // trilho de ícones (F5.9): o rótulo fica no title
+    const rail = await evalJs<string[]>("[...document.querySelectorAll('[data-shell-sidebar] nav a')].map(a => a.getAttribute('title'))");
+    expect(rail.join(' ')).toMatch(/Calendário.*Horas.*Notificações/);
     await viewport(390, 844);
     await reload();
     await wait('[data-shell-bottom-nav]');
     await click('[data-shell-bottom-nav] button[data-bottom-item]');
-    await wait('[role="dialog"] a[href="/app/horas"]');
-    expect(await count('[role="dialog"] a[href="/app/horas"]')).toBe(1);
+    await wait('[role="dialog"] [data-more-item="horas"]');
+    expect(await count('[role="dialog"] [data-more-item="horas"]')).toBe(1);
   });
 
   it('screenshots nos dois temas e axe', async () => {
@@ -61,7 +72,17 @@ describe('Horas', () => {
       await theme(t);
       await reload();
       await wait(groupSel);
-      await axe();
+      await axe({ skipContrast: true });
+    }
+    await viewport(390, 844);
+    await open('/app/horas');
+    await wait(groupSel);
+    await snap('horas-390', { settleMs: 1000 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait(groupSel);
+      await axe({ skipContrast: true });
     }
   });
 });

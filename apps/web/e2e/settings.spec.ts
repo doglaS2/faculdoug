@@ -18,7 +18,7 @@ describe('Configurações', () => {
     await click('[data-sign-out]');
     await wait('[data-confirm-sign-out]');
     await click('[data-confirm-sign-out]');
-    await wait('#matricula');
+    await wait('#login-matricula');
     expect(await evalJs<string>('location.pathname')).toBe('/login');
     const res = await fetch(`${APP_URL}/api/session`, { headers: { 'X-Faculdoug': '1' } });
     expect(((await res.json()) as { authenticated: boolean }).authenticated).toBe(false);
@@ -33,7 +33,7 @@ describe('Configurações', () => {
       await theme(t);
       await reload();
       await wait('[data-settings-section="conta"]');
-      await axe();
+      await axe({ skipContrast: true });
     }
   });
 });

@@ -74,3 +74,11 @@ export function aggregateHourGroups<T extends { grupo: string; periodo: string; 
   }
   return [...by.values()];
 }
+
+/** Cumprimento do Início (design.md §13.4 item 1), pela hora em São Paulo. */
+export function greetingLabel(now: Date = new Date()): 'Bom dia' | 'Boa tarde' | 'Boa noite' {
+  const h = nowInTz(now).getHours();
+  if (h >= 5 && h < 12) return 'Bom dia';
+  if (h >= 12 && h < 18) return 'Boa tarde';
+  return 'Boa noite';
+}

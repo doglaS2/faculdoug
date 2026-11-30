@@ -2,6 +2,8 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import './tokens.css';
+@import './design-glass.css';
+@import './design-screens.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -54,7 +56,7 @@
 
   /* tipografia: Geist Variable na interface, Instrument Serif nos títulos de destaque */
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-heading: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
   /* escala de tipo de §8.3: 12 14 16 18 24 32 44 64 88 px */
   --text-*: initial;
@@ -124,6 +126,27 @@
   --elevation: 0 0 0 1px var(--border);
 }
 
+/* Troca de tema por View Transitions (tokens.css dos designs do aprovador): onda circular limpa. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -141,5 +164,27 @@
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+/* Sidebar aberta (design.md §13.4 item 12, emenda F5.9): entra e sai com translateX em 220 ms ease-out; parada com
+   movimento reduzido. Não existe nos .html. */
+@keyframes shell-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+@keyframes shell-drawer-out {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+.shell-drawer[data-state="open"] {
+  animation: shell-drawer-in 220ms ease-out;
+}
+.shell-drawer[data-state="closed"] {
+  animation: shell-drawer-out 220ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell-drawer[data-state] {
+    animation: none;
   }
 }

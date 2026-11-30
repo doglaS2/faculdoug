@@ -1,7 +1,7 @@
-// Editado (design.md §4): lê o tema do módulo próprio em vez de next-themes.
+// Editado (design.md §4): lê o tema do módulo próprio em vez de next-themes. Desde a F5.6, o toast é o dos
+// `.html` de docs/designs (`showToast`): superfície, raio de 10 px, sem ícone, embaixo à direita.
 import { useTheme } from "@/lib/theme"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
-import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { choice: theme } = useTheme()
@@ -10,34 +10,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
-      icons={{
-        success: (
-          <CircleCheckIcon className="size-4" />
-        ),
-        info: (
-          <InfoIcon className="size-4" />
-        ),
-        warning: (
-          <TriangleAlertIcon className="size-4" />
-        ),
-        error: (
-          <OctagonXIcon className="size-4" />
-        ),
-        loading: (
-          <Loader2Icon className="size-4 animate-spin" />
-        ),
-      }}
-      style={
-        {
-          "--normal-bg": "var(--surface)",
-          "--normal-text": "var(--text)",
-          "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)",
-        } as React.CSSProperties
-      }
+      position="bottom-right"
+      offset={{ bottom: 20, right: 16 }}
+      mobileOffset={{ bottom: 80, right: 16 }}
+      gap={8}
+      icons={{ success: null, info: null, warning: null, error: null, loading: null }}
       toastOptions={{
+        unstyled: true,
         classNames: {
-          toast: "cn-toast",
+          toast: "pointer-events-auto rounded-[10px] px-4 py-2.5 text-[14px] font-medium shadow-xl bg-[var(--surface)] text-[var(--text)]",
         },
       }}
       {...props}

@@ -1,0 +1,81 @@
+// F5.8: Grade curricular de Engenharia de Software (design.md §13.4 item 11), com dados fixos no cliente.
+import { describe, expect, it } from 'vitest';
+import { attr, axe, click, count, evalJs, open, reload, snap, theme, viewport, wait } from './support/ab';
+
+const nodeState = (id: string) => attr(`[data-course-id="${id}"]`, 'data-node-state');
+
+describe('Grade curricular', () => {
+  it('abre pela sidebar em 1440 px, com o item entre Cadeiras e Calendário', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    await open('/app');
+    await wait('[data-shell-sidebar]');
+    // trilho de ícones (F5.9): o rótulo fica no title
+    const labels = await evalJs<string[]>(
+      "[...document.querySelectorAll('[data-shell-sidebar] nav a')].map(a => a.getAttribute('title'))",
+    );
+    expect(labels.slice(0, 4)).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário']);
+    await click('[data-shell-sidebar] a[href="/app/grade"]');
+    await wait('[data-grade-page]');
+    expect(await evalJs<string>('location.pathname')).toBe('/app/grade');
+    expect(await count('[data-course-id]')).toBe(37);
+  });
+
+  it('abre pela sheet "Mais" em 390 px, e "Mais" fica ativo', async () => {
+    await viewport(390, 844);
+    await open('/app');
+    await wait('[data-shell-bottom-nav]');
+    await click('[data-shell-bottom-nav] button[data-bottom-item]');
+    await wait('[data-more-item="grade"]');
+    await click('[data-more-item="grade"]');
+    await wait('[data-grade-page]');
+    expect(await evalJs<string>('location.pathname')).toBe('/app/grade');
+    expect(
+      await evalJs<string>(
+        "getComputedStyle(document.querySelector('[data-shell-bottom-nav] button[data-bottom-item]')).fontWeight",
+      ),
+    ).toBe('600');
+    await viewport(1440, 900);
+  });
+
+  it('cadeira selecionada: POO "Selecionada", Algoritmos "Pré-requisito" e o que ela tranca "Bloqueada"; "Limpar" desfaz', async () => {
+    await viewport(1440, 900);
+    await open('/app/grade');
+    await wait('[data-course-id="poo"]');
+    await click('[data-course-id="poo"]');
+    await wait('[data-inspector] [data-insp-title]');
+    expect(await nodeState('poo')).toBe('Selecionada');
+    expect(await nodeState('ap')).toBe('Pré-requisito');
+    for (const id of ['ed', 'aps', 'apa', 'rp4', 'rp5', 'rp6'])
+      expect(await nodeState(id), id).toBe('Bloqueada');
+    expect(await nodeState('lm')).toBeNull();
+    expect(await count('svg#dep-svg [data-dep-edge]')).toBeGreaterThan(0);
+    await click('[data-clear-selection]');
+    await wait(300);
+    expect(await count('[data-node-tag]')).toBe(0);
+    expect(await count('[data-insp-title]')).toBe(0);
+  });
+
+  it('abrir a Grade não chama /api/courses, /api/dashboard nem /api/calendar', async () => {
+    await viewport(1440, 900);
+    await open('/app/grade');
+    await wait('[data-grade-page]');
+    await wait(800);
+    const urls = await evalJs<string[]>("performance.getEntriesByType('resource').map(e => e.name)");
+    expect(urls.filter((u) => /\/api\/(courses|dashboard|calendar)/.test(u))).toEqual([]);
+  });
+
+  it('screenshots nos dois temas e axe', async () => {
+    await viewport(1440, 900);
+    await open('/app/grade');
+    await wait('[data-grade-page]');
+    await snap('grade', { settleMs: 800 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait('[data-grade-page]');
+      await axe({ skipContrast: true });
+    }
+    await theme('light');
+  });
+});

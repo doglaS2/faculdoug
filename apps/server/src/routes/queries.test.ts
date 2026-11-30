@@ -64,6 +64,7 @@ const Note = z
     courseId: z.number().int().nullable(),
     dueDate: z.string().nullable(),
     pinned: z.boolean(),
+    done: z.boolean(),
     createdAt: ISO,
     updatedAt: ISO,
   })
@@ -605,6 +606,19 @@ describe('notas (F3.1)', () => {
       expect((await patch(n.id, body)).status, JSON.stringify(body)).toBe(400);
     }
     expect((await req('/api/notes/abc', { method: 'PATCH', headers: MUT, body: '{}' })).status).toBe(404);
+  });
+
+  it('done (M5, F5.9): nota nova vem com done false; PATCH {done:true} grava e GET devolve; não booleano dá 400', async () => {
+    const n = await create({ dueDate: '2026-12-02' });
+    expect(n.done).toBe(false);
+    const marked = Note.parse(await (await patch(n.id, { done: true })).json());
+    expect(marked).toMatchObject({ id: n.id, done: true, z: n.z, dueDate: '2026-12-02' });
+    expect((await getJson('/api/notes', z.array(Note))).find((x) => x.id === n.id)!.done).toBe(true);
+    expect(Note.parse(await (await patch(n.id, { done: false })).json()).done).toBe(false);
+    for (const done of ['true', 1, null]) {
+      expect((await patch(n.id, { done })).status, JSON.stringify(done)).toBe(400);
+    }
+    expect((await post({ text: 'a', color: 'amarelo', x: 0, y: 0, done: 'sim' })).status).toBe(400);
   });
 
   it('excluir a cadeira no banco zera o course_id da nota', async () => {

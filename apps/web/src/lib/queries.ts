@@ -59,7 +59,8 @@ export function useRefreshAfterSync() {
   }, [data, queryClient]);
 }
 
-export const useDashboard = () => useQuery({ queryKey: queryKeys.dashboard, queryFn: getDashboard });
+export const useDashboard = (opts: { enabled?: boolean } = {}) =>
+  useQuery({ queryKey: queryKeys.dashboard, queryFn: getDashboard, enabled: opts.enabled ?? true });
 
 export const useCourses = (scope: 'current' | 'past') =>
   useQuery({ queryKey: queryKeys.courses(scope), queryFn: () => getCourses(scope) });

@@ -43,12 +43,12 @@ describe('alternador de tema do shell', () => {
     await theme('light');
     await open('/app');
     await wait('[data-theme-toggle]');
-    await click('[data-theme-toggle] [data-theme-option="dark"]');
+    await click('header [data-theme-toggle] [data-theme-option="dark"]');
     expect(await evalJs<string | null>("localStorage.getItem('faculdoug-theme')")).toBe('dark');
     await reload();
     await wait('[data-theme-toggle]');
     expect(await firstPaint()).toContain('dark');
-    expect(await attr('[data-theme-option="dark"]', 'aria-checked')).toBe('true');
-    await click('[data-theme-toggle] [data-theme-option="system"]');
+    expect(await attr('header [data-theme-option="dark"]', 'aria-pressed')).toBe('true');
+    await click('header [data-theme-toggle] [data-theme-option="system"]');
   });
 });

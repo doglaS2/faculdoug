@@ -83,6 +83,8 @@ export interface Note {
   courseId: number | null;
   dueDate: string | null;
   pinned: boolean;
+  /** Marcado como feito no "Calendário da Semana" do Início (M5, design.md §11 e §13.4 item 12). */
+  done: boolean;
   createdAt: ISO;
   updatedAt: ISO;
 }
@@ -95,6 +97,7 @@ export interface NoteInput {
   courseId?: number | null;
   dueDate?: string | null;
   pinned?: boolean;
+  done?: boolean;
 }
 export interface GuriClassRef {
   planoId: number;

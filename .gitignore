@@ -7,3 +7,4 @@ whatsapp-auth/
 *.db
 *.db-*
 .env*
+client_secret*.json

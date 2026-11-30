@@ -1,23 +1,42 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router';
 import { AppShell } from '@/components/app/AppShell';
-import { RequireSession, RootRedirect } from '@/components/app/RequireSession';
+import { RequireSession, RootGate, RootRedirect } from '@/components/app/RequireSession';
 import CalendarPage from '@/routes/app/CalendarPage';
 import CourseDetailPage from '@/routes/app/CourseDetailPage';
 import CoursesPage from '@/routes/app/CoursesPage';
 import HomePage from '@/routes/app/HomePage';
 import HoursPage from '@/routes/app/HoursPage';
 import NotesPage from '@/routes/app/NotesPage';
+import GradePage from '@/routes/app/grade/GradePage';
 import NotificationsPage from '@/routes/app/NotificationsPage';
 import SettingsPage from '@/routes/app/SettingsPage';
 
-// Login (e, na Fase 5, a landing) em chunk próprio: GSAP e Paper Shaders só entram por elas.
+// Landing e login em chunks próprios, carregados por React.lazy (design.md §13.4 item 7).
+const LandingPage = lazy(() => import('@/routes/landing/LandingPage'));
 const LoginPage = lazy(() => import('@/routes/login/LoginPage'));
 
 const fallback = <div className="min-h-svh bg-bg" aria-busy="true" />;
 
 export const router = createBrowserRouter([
-  { path: '/', element: <RootRedirect /> },
+  {
+    path: '/',
+    element: (
+      <RootGate>
+        <Suspense fallback={fallback}>
+          <LandingPage />
+        </Suspense>
+      </RootGate>
+    ),
+  },
+  {
+    path: '/sobre',
+    element: (
+      <Suspense fallback={fallback}>
+        <LandingPage />
+      </Suspense>
+    ),
+  },
   {
     path: '/login',
     element: (
@@ -36,6 +55,7 @@ export const router = createBrowserRouter([
           { index: true, element: <HomePage /> },
           { path: 'cadeiras', element: <CoursesPage /> },
           { path: 'cadeiras/:id', element: <CourseDetailPage /> },
+          { path: 'grade', element: <GradePage /> },
           { path: 'calendario', element: <CalendarPage /> },
           { path: 'horas', element: <HoursPage /> },
           { path: 'anotacoes', element: <NotesPage /> },

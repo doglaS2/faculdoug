@@ -1,128 +1,292 @@
 import type { CourseCard } from '@faculdoug/core';
-import { motion } from 'motion/react';
-import { Link } from 'react-router';
-import { STATUS_COLOR } from '@/components/app/AttendanceRing';
-import { courseColorOf } from '@/components/app/CourseDot';
-import { StaggerItem } from '@/components/app/Stagger';
-import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ArrowUpRight, Layers, Search, Sparkles } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router';
+import { attendanceTintVar, attendanceToneVar, DesignRing } from '@/components/app/DesignRing';
 import { absencesLine, percentLabel } from '@/lib/format';
 import { useCourses } from '@/lib/queries';
+
+// Cadeiras copiado de docs/designs/cadeiras/cadeiras.html (design.md §13.4, emenda F5.6), com os dados da API.
+// A moldura fica no AppShell. O clique no card abre o detalhe da cadeira (§8.5), no lugar do pop-up do .html.
 
 export const pendingLabel = (n: number): string =>
   n === 0 ? 'Nenhuma pendência' : n === 1 ? '1 pendência' : `${n} pendências`;
 
-function Card({ c }: { c: CourseCard }) {
-  return (
-    <motion.div whileHover={{ y: -2 }} transition={{ duration: 0.15 }}>
-      <Link
-        to={`/app/cadeiras/${c.id}`}
-        data-course-card={c.id}
-        className="flex h-full flex-col gap-2 rounded-card border border-l-4 border-border bg-surface p-4 shadow-card transition-colors hover:bg-surface-2/50"
-        style={{ borderLeftColor: courseColorOf(c.color) }}
-      >
-        <span className="font-semibold text-text" data-course-name>
-          {c.name}
-        </span>
-        <span className="text-sm text-text-muted" data-pending>
-          {pendingLabel(c.pendingCount)}
-        </span>
-        {c.attendance ? (
-          <span className="flex items-center gap-2 text-sm text-text-muted" data-attendance-mini={c.attendance.status}>
-            <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-full" style={{ backgroundColor: STATUS_COLOR[c.attendance.status] }} />
-            {c.attendance.frequencia === null
-              ? 'Sem aulas lançadas'
-              : `Frequência ${percentLabel(c.attendance.frequencia)} · ${absencesLine(c.attendance.faltas, c.attendance.aulasLancadas)}`}
-          </span>
-        ) : null}
-        {c.badges.includes('sem-moodle') ? (
-          <Badge variant="secondary" className="w-fit">
-            Sem Moodle
-          </Badge>
-        ) : null}
-      </Link>
-    </motion.div>
-  );
-}
-
-function Grid({ cards }: { cards: CourseCard[] }) {
-  return (
-    <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {cards.map((c, i) => (
-        <StaggerItem key={c.id} index={i}>
-          <Card c={c} />
-        </StaggerItem>
-      ))}
-    </ul>
-  );
-}
-
-function Loading() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-24 rounded-card" />
-      ))}
-    </div>
-  );
-}
-
-function Current() {
-  const { data } = useCourses('current');
-  if (!data) return <Loading />;
-  if (data.length === 0) return <p className="text-sm text-text-muted">Nenhuma cadeira neste semestre.</p>;
-  return <Grid cards={data} />;
-}
-
 /** Agrupa na ordem que a API devolve (termo decrescente, sem semestre por último). */
 function groupByTerm(cards: CourseCard[]) {
-  const groups: { label: string; cards: CourseCard[] }[] = [];
+  const groups: { semesterLabel: string; courses: CourseCard[] }[] = [];
   for (const c of cards) {
     const label = c.term?.label ?? 'Sem semestre';
     const last = groups.at(-1);
-    if (last?.label === label) last.cards.push(c);
-    else groups.push({ label, cards: [c] });
+    if (last?.semesterLabel === label) last.courses.push(c);
+    else groups.push({ semesterLabel: label, courses: [c] });
   }
   return groups;
 }
 
-function Past() {
-  const { data } = useCourses('past');
-  if (!data) return <Loading />;
-  if (data.length === 0) return <p className="text-sm text-text-muted">Nenhuma cadeira de semestres anteriores.</p>;
+/** `.reveal-card` do .html: entra com atraso de 45 ms por card (até 320 ms) quando ganha a classe `shown`. */
+function useReveal(deps: unknown[]) {
+  const [shown, setShown] = useState(false);
+  useLayoutEffect(() => {
+    setShown(false);
+    const id = requestAnimationFrame(() => setShown(true));
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return (idx: number) => ({
+    className: `reveal-card${shown ? ' shown' : ''}`,
+    style: { animationDelay: `${Math.min(idx * 45, 320)}ms` } as CSSProperties,
+  });
+}
+
+/** Selo `sem-moodle` (§13.4 item 6), no estilo da pílula de pendências. */
+function SemMoodleBadge() {
   return (
-    <div className="flex flex-col gap-8">
-      {groupByTerm(data).map((g) => (
-        <section key={g.label} data-term-group={g.label} aria-label={g.label}>
-          <h2 className="mb-3 text-lg font-semibold text-text">{g.label}</h2>
-          <Grid cards={g.cards} />
-        </section>
-      ))}
-    </div>
+    <span
+      data-sem-moodle
+      className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+      style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
+    >
+      Sem Moodle
+    </span>
   );
 }
 
-/** Cadeiras: abas Semestre atual e Anteriores (design.md §8.5). */
+const TABS = [
+  { id: 'atual', label: 'Semestre atual' },
+  { id: 'anteriores', label: 'Anteriores' },
+] as const;
+
+/** Cadeiras: abas Semestre atual e Anteriores (design.md §8.5 e §13.4). */
 export default function CoursesPage() {
+  const navigate = useNavigate();
+  const { data: currentCourses } = useCourses('current');
+  const { data: pastCourses } = useCourses('past');
+  const [tab, setTab] = useState<'atual' | 'anteriores'>('atual');
+  const [search, setSearch] = useState('');
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [slider, setSlider] = useState<{ width: number; left: number }>({ width: 0, left: 0 });
+
+  useLayoutEffect(() => {
+    const update = () => {
+      const el = tabRefs.current[tab];
+      if (el) setSlider({ width: el.offsetWidth, left: el.offsetLeft });
+    };
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [tab]);
+
+  const q = search.trim().toLowerCase();
+  const pastSemesters = useMemo(() => groupByTerm(pastCourses ?? []), [pastCourses]);
+  const filteredPast = useMemo(
+    () =>
+      pastSemesters
+        .map((g) => ({ ...g, courses: q ? g.courses.filter((c) => c.name.toLowerCase().includes(q)) : g.courses }))
+        .filter((g) => g.courses.length > 0),
+    [pastSemesters, q],
+  );
+  const reveal = useReveal([tab, q, currentCourses, pastCourses]);
+  const openCourse = (id: string) => void navigate(`/app/cadeiras/${id}`);
+
   return (
-    <div className="mx-auto max-w-5xl">
-      <Tabs defaultValue="atual">
-        <TabsList>
-          <TabsTrigger value="atual" data-tab="atual">
-            Semestre atual
-          </TabsTrigger>
-          <TabsTrigger value="anteriores" data-tab="anteriores">
-            Anteriores
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="atual" className="mt-6" data-tab-panel="atual">
-          <Current />
-        </TabsContent>
-        <TabsContent value="anteriores" className="mt-6" data-tab-panel="anteriores">
-          <Past />
-        </TabsContent>
-      </Tabs>
-    </div>
+    <main className="mx-auto w-full max-w-[1200px] flex-1 space-y-6 px-4 py-5 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="tablist" aria-label="Período das cadeiras" className="glass-surface relative inline-flex items-center gap-1 rounded-[999px] p-1.5">
+          <span
+            className="tab-slider-pill"
+            aria-hidden="true"
+            style={{ width: `${slider.width}px`, transform: `translate3d(${slider.left}px, 0, 0)` }}
+          />
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
+              type="button"
+              role="tab"
+              data-tab={t.id}
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className="focus-ring relative z-10 rounded-[999px] px-4 py-2 text-[14px] font-semibold transition-colors"
+              style={{ color: tab === t.id ? 'var(--primary-fg)' : 'var(--text-muted)' }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className={`${tab === 'anteriores' ? '' : 'hidden '}relative w-full sm:w-64`}>
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+            style={{ color: 'var(--text-muted)' }}
+          />
+          <input
+            id="course-search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar cadeira..."
+            aria-label="Buscar cadeira anterior"
+            className="glass-surface focus-ring h-10 w-full rounded-[10px] pl-9 pr-3 text-[14px]"
+            style={{ color: 'var(--text)' }}
+          />
+        </div>
+      </div>
+
+      <div id="courses-stage">
+        {tab === 'atual' ? (
+          <div data-tab-panel="atual" aria-label="Semestre atual" className="cards-grid-3 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {!currentCourses ? (
+              [0, 1, 2].map((i) => <div key={i} aria-busy="true" className="glass-surface h-44 animate-pulse rounded-[14px]" />)
+            ) : currentCourses.length === 0 ? (
+              <p className="py-10 text-center text-[14px] md:col-span-3" style={{ color: 'var(--text-muted)' }}>
+                Nenhuma cadeira neste semestre.
+              </p>
+            ) : (
+              currentCourses.map((course, idx) => {
+                const a = course.attendance;
+                const tone = a ? attendanceToneVar(a.status) : 'var(--accent-2)';
+                const r = reveal(idx);
+                return (
+                  <button
+                    key={course.id}
+                    type="button"
+                    data-course-card={course.id}
+                    onClick={() => openCourse(course.id)}
+                    className={`course-card ${r.className} focus-ring flex h-full flex-col justify-between gap-5 rounded-[14px] p-6 text-left${a ? '' : ' glass-surface'}`}
+                    style={{
+                      ...r.style,
+                      ...(a ? { background: attendanceTintVar(a.status), boxShadow: 'var(--glass-card-shadow)' } : {}),
+                    }}
+                  >
+                    <div className="space-y-4 w-full">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="course-icon-box flex h-11 w-11 items-center justify-center rounded-[12px]"
+                          style={{ backgroundColor: 'var(--surface)', color: 'var(--accent-2)', boxShadow: 'var(--glass-btn-shadow)' }}
+                        >
+                          <Layers className="h-5 w-5" />
+                        </span>
+                        <span className="flex flex-wrap items-center justify-end gap-1.5">
+                          {course.badges.includes('sem-moodle') ? <SemMoodleBadge /> : null}
+                          <span
+                            data-pending
+                            className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+                            style={{ backgroundColor: 'var(--surface)', color: course.pendingCount > 0 ? tone : 'var(--text-muted)' }}
+                          >
+                            {course.pendingCount > 0 ? (
+                              <span className="h-1.5 w-1.5 rounded-full animate-pulse" style={{ backgroundColor: tone }} />
+                            ) : null}
+                            {pendingLabel(course.pendingCount)}
+                          </span>
+                        </span>
+                      </div>
+                      <h2 data-course-name className="text-[18px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>
+                        {course.name}
+                      </h2>
+                    </div>
+
+                    {a ? (
+                      <div className="flex w-full items-center gap-3.5 rounded-[14px] p-3.5" style={{ backgroundColor: 'var(--surface)' }}>
+                        <DesignRing
+                          size="course"
+                          percentage={a.frequencia ?? 0}
+                          label={a.frequencia === null ? '' : percentLabel(a.frequencia)}
+                          toneVar={tone}
+                          ringValue={a.frequencia === null ? 'none' : String(a.frequencia)}
+                        />
+                        <div className="min-w-0 flex-1 space-y-0.5" data-attendance-mini={a.status}>
+                          {a.frequencia === null ? (
+                            <p className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>
+                              Sem aulas lançadas
+                            </p>
+                          ) : (
+                            <>
+                              <p className="text-[12px] font-semibold" style={{ color: 'var(--text)' }}>
+                                Frequência {percentLabel(a.frequencia)}
+                              </p>
+                              <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                                {absencesLine(a.faltas, a.aulasLancadas)}
+                              </p>
+                            </>
+                          )}
+                        </div>
+                        <ArrowUpRight className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                      </div>
+                    ) : null}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          <div data-tab-panel="anteriores" aria-label="Cadeiras anteriores" className="space-y-8">
+            {!pastCourses ? (
+              <div aria-busy="true" className="glass-surface h-44 animate-pulse rounded-[14px]" />
+            ) : pastCourses.length === 0 ? (
+              <p className="py-10 text-center text-[14px]" style={{ color: 'var(--text-muted)' }}>
+                Nenhuma cadeira de semestres anteriores.
+              </p>
+            ) : filteredPast.length === 0 ? (
+              <p data-search-empty className="py-10 text-center text-[14px]" style={{ color: 'var(--text-muted)' }}>
+                Nenhuma cadeira encontrada para "{search}".
+              </p>
+            ) : (
+              (() => {
+                let idx = 0;
+                return filteredPast.map((sem) => (
+                  <section key={sem.semesterLabel} className="space-y-3.5" data-term-group={sem.semesterLabel}>
+                    <div className="flex items-center gap-2.5">
+                      <span
+                        className="flex h-7 w-7 items-center justify-center rounded-[999px]"
+                        style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </span>
+                      <h2 className="text-[18px] font-semibold" style={{ color: 'var(--text)' }}>
+                        {sem.semesterLabel}
+                      </h2>
+                    </div>
+                    <div className="cards-grid-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {sem.courses.map((course) => {
+                        const r = reveal(idx++);
+                        return (
+                          <button
+                            key={course.id}
+                            type="button"
+                            data-course-card={course.id}
+                            onClick={() => openCourse(course.id)}
+                            className={`course-card ${r.className} glass-surface focus-ring flex items-start gap-3.5 rounded-[14px] p-4 text-left`}
+                            style={r.style}
+                          >
+                            <span
+                              className="course-icon-box flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]"
+                              style={{ backgroundColor: 'var(--surface-2)', color: 'var(--accent-2)' }}
+                            >
+                              <Layers className="h-4 w-4" />
+                            </span>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p data-course-name className="text-[14px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>
+                                {course.name}
+                              </p>
+                              <p data-pending className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                                {pendingLabel(course.pendingCount)}
+                              </p>
+                              {course.badges.includes('sem-moodle') ? <SemMoodleBadge /> : null}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ));
+              })()
+            )}
+          </div>
+        )}
+      </div>
+    </main>
   );
 }

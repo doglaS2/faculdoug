@@ -224,11 +224,12 @@ describe('fontes da emenda F5.9 (design.md §13.4 itens 5 e 9)', () => {
   });
 });
 
-describe('aviso de licença em design-glass.css (design.md §4, auditoria da F5)', () => {
-  it('a primeira linha traz o aviso do React Bits, porque .meta-glass-* e svg-glass-ok derivam do GlassSurface', () => {
-    const NOTICE =
-      'Derivado de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz, MIT + Commons Clause; ver LICENSE-react-bits.md';
-    const css = readFileSync(new URL('./design-glass.css', import.meta.url), 'utf8');
+describe('aviso de licença em design-glass.css e design-screens.css (design.md §4, auditoria da F5)', () => {
+  const NOTICE =
+    'Derivado de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz, MIT + Commons Clause; ver LICENSE-react-bits.md';
+  // Os dois arquivos gerados têm regras .meta-glass-* e svg-glass-ok derivadas do GlassSurface.
+  it.each(['design-glass.css', 'design-screens.css'])('a primeira linha de %s traz o aviso do React Bits', (file) => {
+    const css = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     expect(css).toContain('.meta-glass-control');
     expect(css.replace(/^﻿/, '').split(/\r?\n/)[0]).toContain(NOTICE);
   });

@@ -689,14 +689,14 @@
   8. Marca as notificações como lidas.
   9. Troca o tema.
   10. Sai e apaga os dados, e volta a `/login`.
-- [ ] FINAL.3 `pnpm smoke:live` completo (todas as chaves das Fases 0, 1 e 2) verde com a conta real.
-- [ ] FINAL.4 Instalação limpa: clone novo num diretório vazio seguindo só o README (`pnpm install && pnpm build && pnpm start`), login real e primeira sincronização concluída. Executar no Windows e, se o aprovador tiver acesso, numa máquina ou VM Linux, onde `service:install` também é verificado.
+- [x] FINAL.3 `pnpm smoke:live` completo (todas as chaves das Fases 0, 1 e 2) verde com a conta real.
+- [x] FINAL.4 Instalação limpa: clone novo num diretório vazio seguindo só o README (`pnpm install && pnpm build && pnpm start`), login real e primeira sincronização concluída. Executar no Windows e, se o aprovador tiver acesso, numa máquina ou VM Linux, onde `service:install` também é verificado.
 - [x] FINAL.5 Varredura de segredos e de dados pessoais:
   - `pnpm check:secrets` verde;
   - `git log -p` sem a senha, sem matrícula real e sem nomes reais (o auditor busca em memória);
   - fixtures só com "ALUNO TESTE".
 - [x] FINAL.6 Revisão independente do repositório inteiro (`readonly-checker`) contra os delta specs: cada requirement com cenário coberto por teste ou AC registrado. Com a Fase 6 adiada, os requirements de `whatsapp-reminders` e `android-app` ficam fora desta conferência.
-- [ ] FINAL.7 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde e todas as tasks marcadas, exceto as da Fase 6 adiada.
+- [x] FINAL.7 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde e todas as tasks marcadas, exceto as da Fase 6 adiada.
 
 ## Validação da spec
 

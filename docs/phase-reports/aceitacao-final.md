@@ -14,11 +14,11 @@
 |---|---|
 | FINAL.1 | Verde: `pnpm e2e` completo numa só execução, 118 testes em 19 specs, mais axe em todas as rotas nos dois temas |
 | FINAL.2 | Verde: `apps/web/e2e/journey.spec.ts` com os 10 passos, contra o mock |
-| FINAL.3 | Preparado, não executado: precisa da conta real e do aprovador |
-| FINAL.4 | Preparado, não executado: precisa da conta real e do aprovador |
+| FINAL.3 | Verde (auditor, com o aprovador): `pnpm smoke:live` com `exit=0`, Moodle e GURI |
+| FINAL.4 | Verde (auditor, com o aprovador): clone novo, install, build, start e primeira sincronização sem erro |
 | FINAL.5 | Verde: `pnpm check:secrets` ok, histórico sem segredo nem dado pessoal encontrado, fixtures só com "ALUNO TESTE" |
-| FINAL.6 | Do auditor: não rodei |
-| FINAL.7 | Validação strict verde; o critério "todas as tasks marcadas" ainda não fecha |
+| FINAL.6 | Verde (auditor): `readonly-checker` PASS, 106 cenários cobertos depois de dois testes novos |
+| FINAL.7 | Verde (auditor): validação strict ok e todas as tasks marcadas, exceto as da Fase 6 adiada |
 
 ## FINAL.2 — Jornada ponta a ponta
 
@@ -196,3 +196,59 @@ A FINAL.4 manda seguir "só o README". Encontrei dois pontos, que não corrigi p
 - O commit deste relatório marca FINAL.1, FINAL.2 e FINAL.5 no `tasks.md`.
 
 Sem push e sem merge.
+
+## Fechamento do auditor
+
+Esta seção é do auditor e registra o que foi feito depois do relatório do executor.
+
+### Gates das fases e da spec
+- Marquei F0.G2, F1.G2 e F4.G2, que eu já tinha auditado antes dos merges das Fases 0, 1 e 4, e V.1 e V.2 (validação strict verde e checker independente aprovado antes da aprovação da spec).
+- O README ganhou o `git clone` na seção "Instalação", e os caminhos do Windows voltaram a ter as barras invertidas (`8b4379f`).
+
+### FINAL.2
+Rodei `pnpm e2e journey` de novo: 2 testes passaram.
+
+### FINAL.5 com os valores reais
+O aprovador forneceu a matrícula e a senha reais só para esta conferência, fora de qualquer arquivo. Busquei os dois valores no histórico inteiro (`git log -p --all`) e nos arquivos do repositório no disco: nenhuma ocorrência. Os valores não aparecem neste relatório.
+
+### FINAL.6
+O `readonly-checker` revisou o repositório inteiro contra os delta specs e deu PASS: 104 de 106 cenários com teste. Para os outros dois, escrevi os testes que faltavam (`49e615d`):
+- `home.spec.ts`: a pílula mostra "Sincronizando…" durante a primeira sincronização;
+- `fonts.test.ts`: nenhuma fonte vem de servidor remoto, e as fontes vêm dos pacotes Fontsource.
+
+Rodei `pnpm e2e home` (11 testes) e o teste de unidade novo (2 testes): todos passaram.
+
+### FINAL.3
+Na primeira tentativa, o GURI estava fora do ar: a página inicial respondia HTTP 500 para qualquer acesso, sem login. Isso revelou um defeito. O `GuriClient.login` tratava 5xx com corpo vazio como `invalid_credentials`, e isso pausaria a fonte e pediria a senha de novo. Corrigi (`ddfb73f`): agora essa resposta vira `login_unexpected`, que a engine trata como erro de rede, sem pausar. O teste com resposta 500 falhou antes da correção e passou depois. Lint, typecheck e 515 testes de unidade ficaram verdes.
+
+Com o GURI de volta, `pnpm smoke:live` terminou com `exit=0`:
+
+```text
+moodle.login=ok
+moodle.courses.all=28
+moodle.courses.current=3
+moodle.deadlines=2
+moodle.notifications=6
+moodle.contents.current_with_sections=3
+moodle.assign.read=7
+moodle.assign.with_submission_status=7
+moodle.firstName.found=true
+guri.login=ok
+guri.term.found=true
+guri.classes.all=29
+guri.classes.current=3
+guri.diary.parsed=3
+guri.diary.count_mismatch=0
+guri.hours.groups=2
+links.auto=2
+links.pending=1
+```
+
+### FINAL.4
+- **Instalação:** fiz um clone novo da branch `aceitacao-final` num diretório vazio em `%TEMP%`, com Node 24.19.0 e pnpm 10.28.0, e rodei `pnpm install`, `pnpm build` e `pnpm start`, com `FACULDOUG_DATA_DIR` num diretório novo.
+- **Login:** o app encontrou a credencial real no chaveiro do Windows, que é compartilhado com a instância de uso do aprovador, e fez o login com ela. Por isso a tela de login não apareceu.
+- **Primeira sincronização:** terminou sem erro, com Moodle em 12 s e GURI em 30 s. O servidor escutava só em `127.0.0.1:4317`.
+- **Conferência:** o aprovador conferiu Início, Cadeiras e Calendário com os dados dele.
+- **Encerramento:** parei o servidor pelo PID e apaguei o diretório, sem usar "Sair e apagar dados".
+- **Linux:** não foi verificado, porque não havia máquina Linux disponível.
+

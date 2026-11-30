@@ -79,6 +79,31 @@ Não corrigi: a pill do Início some abaixo de 640 px, porque o "Sync ativo" do 
 - **c. Aviso de licença em `design-glass.css`.** A primeira linha é o aviso do React Bits (§4), porque `.meta-glass-*` e `svg-glass-ok` derivam do `GlassSurface`; o gerador escreve o aviso e um teste em `tokens.test.ts` confere a primeira linha.
 - **d. F5.G1.** Desmarquei no início do complemento e marquei de novo só depois do gate completo sobre o HEAD final (abaixo).
 
+## Complemento 5
+
+Correções da auditoria F5.G2 sobre `757d093`. O fingerprint e a spec não mudam, e a F5.G2 segue desmarcada.
+
+- **1. Rollback do PATCH de "feito" (`95b1a86`).** Antes, o catch de `useToggleNoteDone` regravava o snapshot do calendário tirado antes do clique. Se a nota B era clicada com o PATCH de A ainda pendente e o de B falhava, o rollback de B desmarcava A na tela, embora o servidor tivesse gravado A.
+  - Agora o catch reverte só a nota que falhou (`done: !done` em `n.id === noteId`, em todas as chaves de mês), `previous` saiu e o toast continua.
+  - A lógica foi para `apps/web/src/lib/note-done.ts` (`toggleNoteDone`, com o `QueryClient`, as chaves, o conjunto de pendentes e o PATCH injetados), e o hook em `HomePage.tsx` ficou como um wrapper fino.
+  - `note-done.test.ts` usa um `QueryClient` real e tem 4 testes: B clicada antes de A, com A resolvendo e B rejeitando; a ordem inversa; desmarcar que falha; o clique repetido em voo.
+  - Com o rollback por snapshot de volta, o primeiro teste falha. Com a correção, os 4 passam.
+- **2. Aviso de licença em `design-screens.css` (`3581821`).** O gerador escreve na primeira linha de `design-screens.css` o mesmo aviso do React Bits de `design-glass.css`, porque o arquivo também tem regras `.meta-glass-*` e `svg-glass-ok`. Regenerei o arquivo, sem editar à mão. Em `tokens.test.ts`, a asserção da primeira linha virou um `it.each` sobre os dois arquivos.
+- **3. `.gitignore` (`90deb81`).** Entrou a linha `client_secret*.json`, para que credenciais OAuth do Google nunca entrem no repo. Não criei nenhum arquivo desse tipo, e `git check-ignore` confirma que um nome no formato do Google é ignorado.
+- **Revisão:** um `readonly-checker` novo deu PASS nos 4 pilares, sem finding material. Ele registrou como risco residual o PATCH gravado no servidor cuja resposta se perde: a tela volta ao estado anterior com o toast até o próximo fetch.
+
+**Gate do complemento 5**, rodado desacoplado sobre `90deb81`:
+
+| Etapa | Resultado |
+|---|---|
+| `pnpm lint` | ok |
+| `pnpm typecheck` | ok |
+| `pnpm test` | 512 passaram (34 arquivos), nenhuma falha |
+| `pnpm build` | ok |
+| `pnpm --filter web check:chunks` | "check:chunks: ok (nenhum chunk de /app/* alcança a landing, gsap, lenis ou @paper-design)" |
+| `pnpm e2e home notes design-port` | 27 passaram (3 arquivos, 605 s), nenhuma falha |
+| `pnpm check:secrets` | ok |
+
 ## Gate
 
 Gate completo rodado desacoplado (`Start-Process cmd /c`, log em arquivo) sobre o HEAD final do código, `c53b1fd`:

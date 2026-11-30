@@ -49,6 +49,21 @@ describe('GuriClient (contra o mock)', () => {
     await expect(client().login('0000000000', 'senha-teste')).rejects.toMatchObject({ code: 'captcha_required' });
   });
 
+  it('GURI fora do ar (HTTP 500, corpo vazio) lança login_unexpected, não invalid_credentials', async () => {
+    const down = {
+      clearCookies: async () => {},
+      send: async (req: { url: string }) => ({
+        status: 500,
+        url: req.url,
+        headers: {},
+        bytes: new Uint8Array(),
+        text: () => '',
+      }),
+    };
+    const g = new GuriClient({ baseUrl: `${mock.url}/guri`, http: down });
+    await expect(g.login('0000000000', 'senha-teste')).rejects.toMatchObject({ code: 'login_unexpected' });
+  });
+
   it('cenário invalid-credentials lança invalid_credentials', async () => {
     await scenario('invalid-credentials');
     await expect(client().login('0000000000', 'senha-teste')).rejects.toMatchObject({ code: 'invalid_credentials' });

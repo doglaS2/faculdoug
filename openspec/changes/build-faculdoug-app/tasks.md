@@ -677,8 +677,8 @@
 
 ## Teste final de aceitação (branch `aceitacao-final`, depois do merge da Fase 5, com a Fase 6 adiada)
 
-- [ ] FINAL.1 Suite E2E completa (`pnpm e2e`), com todos os specs de todas as fases verdes numa só execução, mais axe em todas as rotas, nos dois temas.
-- [ ] FINAL.2 Jornada E2E ponta a ponta `journey.spec.ts` (nova, contra o mock):
+- [x] FINAL.1 Suite E2E completa (`pnpm e2e`), com todos os specs de todas as fases verdes numa só execução, mais axe em todas as rotas, nos dois temas.
+- [x] FINAL.2 Jornada E2E ponta a ponta `journey.spec.ts` (nova, contra o mock):
   1. Visitante abre `/`, rola a landing e clica Entrar.
   2. Faz login.
   3. Vê "Vence primeiro".
@@ -691,7 +691,7 @@
   10. Sai e apaga os dados, e volta a `/login`.
 - [ ] FINAL.3 `pnpm smoke:live` completo (todas as chaves das Fases 0, 1 e 2) verde com a conta real.
 - [ ] FINAL.4 Instalação limpa: clone novo num diretório vazio seguindo só o README (`pnpm install && pnpm build && pnpm start`), login real e primeira sincronização concluída. Executar no Windows e, se o aprovador tiver acesso, numa máquina ou VM Linux, onde `service:install` também é verificado.
-- [ ] FINAL.5 Varredura de segredos e de dados pessoais:
+- [x] FINAL.5 Varredura de segredos e de dados pessoais:
   - `pnpm check:secrets` verde;
   - `git log -p` sem a senha, sem matrícula real e sem nomes reais (o auditor busca em memória);
   - fixtures só com "ALUNO TESTE".

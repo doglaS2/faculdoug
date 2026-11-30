@@ -174,7 +174,7 @@
 ### Gate da Fase 0
 
 - [x] F0.G1 Gate de toda fase verde. Relatório `docs/phase-reports/fase-0.md` escrito.
-- [ ] F0.G2 Critérios de aceite (o auditor confere):
+- [x] F0.G2 Critérios de aceite (o auditor confere):
   - AC0.1 `pnpm start` abre o navegador em `http://127.0.0.1:4317`, com a tela de login nos dois temas fiel a §8.5 (screenshots).
   - AC0.2 Login real feito pelo aprovador grava a credencial no chaveiro do SO. `pnpm smoke:live` imprime `moodle.login=ok` e `guri.login=ok`.
   - AC0.3 `netstat -ano | findstr 4317` (Windows) mostra só `127.0.0.1:4317`.
@@ -302,7 +302,7 @@
 ### Gate da Fase 1
 
 - [x] F1.G1 Gate verde. Relatório escrito.
-- [ ] F1.G2 Critérios de aceite:
+- [x] F1.G2 Critérios de aceite:
   - AC1.1 `smoke:live` real com:
     - `moodle.courses.current ≥ 1`;
     - `moodle.courses.all ≥ moodle.courses.current`;
@@ -506,7 +506,7 @@
 ### Gate da Fase 4
 
 - [x] F4.G1 Gate verde. Relatório escrito.
-- [ ] F4.G2 Critérios de aceite:
+- [x] F4.G2 Critérios de aceite:
   - AC4.1 O spike F4.1 foi registrado no relatório, sem divergência ou com PARKED resolvido por nova aprovação.
   - AC4.2 **Envio real** com o aprovador presente, numa tarefa escolhida e autorizada por ele, no momento:
     - o app mostra o arquivo no status relido;
@@ -700,8 +700,8 @@
 
 ## Validação da spec
 
-- [ ] V.1 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde.
-- [ ] V.2 Checker independente (`readonly-checker`, modo CHECKER de `$reflita`) sem findings BLOCKING antes da aprovação.
+- [x] V.1 `npx openspec validate build-faculdoug-app --strict --no-interactive` verde.
+- [x] V.2 Checker independente (`readonly-checker`, modo CHECKER de `$reflita`) sem findings BLOCKING antes da aprovação.
 
 ## Cobertura (requirement → tasks)
 

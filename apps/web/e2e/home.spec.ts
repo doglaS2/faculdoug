@@ -31,6 +31,7 @@ describe('Início', () => {
     await open('/app');
     await wait('[data-home-loading]');
     expect(await text('[data-home-loading] [role="status"]')).toBe('Buscando seus dados no Moodle…');
+    expect(await text('[data-sync-pill="running"]')).toBe('Sincronizando…'); // visual-system, "Estado de sincronização visível"
     expect(await count('[data-home-courses]')).toBe(0);
     await fetch('http://127.0.0.1:4400/__reset', { method: 'POST' });
     await waitSyncIdle(60000);

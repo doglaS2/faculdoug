@@ -60,16 +60,14 @@ export async function startLoopback(opts: LoopbackOptions): Promise<Loopback> {
     if ((params.state === null && params.error === null) || consumed) return send(400, callbackPage('Requisição inválida.'));
     consumed = true;
     cancelTimeout();
+    // Fecha quando a resposta termina, ou quando a aba fecha antes disso (inclusive durante a troca do código).
+    res.on('close', () => void close());
     void opts.onCallback(params).then(
       (html) => {
-        // 'close' também cobre a aba fechada antes do fim da resposta
-        res.on('close', () => void close());
-        send(200, html);
+        if (!res.destroyed) send(200, html);
       },
       () => {
-        // 'close' também cobre a aba fechada antes do fim da resposta
-        res.on('close', () => void close());
-        send(500, callbackPage('Não deu para conectar. Feche esta aba e tente de novo em Configurações.'));
+        if (!res.destroyed) send(500, callbackPage('Não deu para conectar. Feche esta aba e tente de novo em Configurações.'));
       },
     );
   });

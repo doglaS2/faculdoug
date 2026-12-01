@@ -355,6 +355,23 @@ describe('concorrência (auditoria da fatia)', () => {
     expect(await getMeta(ctx.db, 'google_email')).toBeNull();
   }, 20000);
 
+  it('aba fechada durante a troca do código: o listener fecha e connecting volta a false', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    await scenario('slow');
+    const location = (await fetch(authUrl, { redirect: 'manual' })).headers.get('location')!;
+    const tab = new AbortController();
+    const pending = fetch(location, { signal: tab.signal }).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 300));
+    tab.abort();
+    await pending;
+    await new Promise((r) => setTimeout(r, 300));
+    expect((await status()).connecting).toBe(false);
+    await expect(fetch(`${loopbackOf(authUrl).redirect}/?state=x`)).rejects.toThrow();
+    await new Promise((r) => setTimeout(r, 2500)); // a troca termina e a conta conecta mesmo assim
+    expect((await status()).connected).toBe(true);
+  }, 20000);
+
   it('dois connect simultâneos deixam um único listener vivo', async () => {
     await putClient(CLIENT_JSON);
     const [a, b] = await Promise.all([connect(), connect()]);

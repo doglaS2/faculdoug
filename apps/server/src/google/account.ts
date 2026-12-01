@@ -174,9 +174,11 @@ export class GoogleAccount {
   }
 
   /** Fecha o listener em andamento, se houver, e invalida o callback em voo. Não toca em token, cliente nem dados. */
-  async cancelConnect(): Promise<void> {
-    this.generation++;
-    await this.closeListener();
+  cancelConnect(): Promise<void> {
+    return this.lock(async () => {
+      this.generation++;
+      await this.closeListener();
+    });
   }
 
   private async closeListener(): Promise<void> {
@@ -190,7 +192,8 @@ export class GoogleAccount {
     flow: { secret: GoogleClientSecret; state: string; verifier: string; redirectUri: string; generation: number },
   ): Promise<string> {
     const fail = (code: string, text: string = CALLBACK_TEXT.failed) => {
-      this.connectError = code;
+      // Callback de uma geração já cancelada não mexe no estado atual.
+      if (flow.generation === this.generation) this.connectError = code;
       this.host.logger.warn({ event: 'google_connect_failed', code }, 'conexão Google falhou');
       return callbackPage(text);
     };
@@ -213,7 +216,10 @@ export class GoogleAccount {
       await this.adopt(exchanged);
       return true;
     }).catch(() => null);
-    if (adopted === null) return fail('adopt_failed');
+    if (adopted === null) {
+      await this.revoke(exchanged.refreshToken);
+      return fail('adopt_failed');
+    }
     if (!adopted) {
       await this.revoke(exchanged.refreshToken);
       return callbackPage(CALLBACK_TEXT.failed);

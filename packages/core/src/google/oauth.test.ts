@@ -1,0 +1,210 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
+import { createFetchHttpClient } from '../http/fetch-client';
+import { GoogleAuthError, GoogleOAuthError } from './errors';
+import {
+  BASE_SCOPES,
+  base64UrlDecode,
+  base64UrlEncode,
+  buildAuthUrl,
+  challengeFor,
+  createPkce,
+  decodeIdToken,
+  exchangeCode,
+  GOOGLE_FEATURES,
+  googleEndpoints,
+  grantedFeatures,
+  IMPLEMENTED_FEATURES,
+  missingFeatures,
+  randomState,
+  refreshAccessToken,
+  requestedScopes,
+  revokeToken,
+} from './oauth';
+
+let mock: RunningMock;
+const http = createFetchHttpClient({ userAgent: 'test' });
+const CLIENT = { clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'mock-secret' };
+const REDIRECT = 'http://127.0.0.1:51999';
+
+beforeAll(async () => {
+  mock = await startMock({ port: 0 });
+});
+afterAll(async () => {
+  await mock.close();
+});
+beforeEach(async () => {
+  await http.send({ method: 'POST', url: `${mock.url}/__reset` });
+});
+
+const scenario = (name: string) =>
+  http.send({ method: 'POST', url: `${mock.url}/__scenario`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+
+const endpoints = () => googleEndpoints(`${mock.url}/google`);
+
+/** Faz o papel do navegador: abre a URL de autorização e lê o `code` do redirect para o loopback. */
+async function authorizeCode(scopes: string[] = requestedScopes()) {
+  const pkce = await createPkce();
+  const state = randomState();
+  const url = buildAuthUrl(endpoints(), { clientId: CLIENT.clientId, redirectUri: REDIRECT, scopes, challenge: pkce.challenge, state });
+  const res = await fetch(url, { redirect: 'manual' });
+  const location = new URL(res.headers.get('location')!);
+  return { code: location.searchParams.get('code')!, verifier: pkce.verifier, state, location };
+}
+
+describe('base64url e PKCE', () => {
+  it('base64url sem padding, ida e volta com bytes arbitrários', () => {
+    const bytes = new Uint8Array([0xfb, 0xff, 0xfe, 0x00, 0x3e, 0x3f]);
+    const enc = base64UrlEncode(bytes);
+    expect(enc).toBe('-__-AD4_');
+    expect(enc).not.toMatch(/[=+/]/);
+    expect([...base64UrlDecode(enc)]).toEqual([...bytes]);
+    expect(new TextDecoder().decode(base64UrlDecode(base64UrlEncode(new TextEncoder().encode('ção'))))).toBe('ção');
+  });
+
+  it('challenge S256 de um verifier fixo (vetor do RFC 7636, apêndice B)', async () => {
+    expect(await challengeFor('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+  });
+
+  it('verifier de 32 bytes (43 caracteres), state de 16 bytes, sempre diferentes', async () => {
+    const a = await createPkce();
+    const b = await createPkce();
+    expect(a.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(a.verifier).not.toBe(b.verifier);
+    expect(a.challenge).toBe(await challengeFor(a.verifier));
+    expect(randomState()).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(randomState()).not.toBe(randomState());
+  });
+});
+
+describe('escopos e funcionalidades', () => {
+  it('G1: só a agenda implementada; o mapa tem as três funcionalidades', () => {
+    expect(IMPLEMENTED_FEATURES).toEqual(['agenda']);
+    expect(Object.keys(GOOGLE_FEATURES)).toEqual(['agenda', 'email', 'chat']);
+    expect(BASE_SCOPES).toEqual(['openid', 'email']);
+    expect(requestedScopes()).toEqual(['openid', 'email', 'https://www.googleapis.com/auth/calendar.readonly']);
+    expect(requestedScopes(['agenda', 'email'])).toEqual([
+      'openid',
+      'email',
+      'https://www.googleapis.com/auth/calendar.readonly',
+      'https://www.googleapis.com/auth/gmail.modify',
+    ]);
+  });
+
+  it('grantedFeatures exige todos os escopos; missingFeatures usa as implementadas injetadas', () => {
+    const narrow = ['openid', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/calendar.readonly'];
+    expect(grantedFeatures(narrow)).toEqual(['agenda']);
+    expect(missingFeatures(narrow, ['agenda', 'email'])).toEqual(['email']);
+    expect(missingFeatures(narrow)).toEqual([]);
+    const someChat = [...narrow, 'https://www.googleapis.com/auth/chat.spaces.readonly', 'https://www.googleapis.com/auth/chat.messages.readonly'];
+    expect(grantedFeatures(someChat)).toEqual(['agenda']);
+    expect(grantedFeatures([...someChat, 'https://www.googleapis.com/auth/chat.messages.create', 'https://www.googleapis.com/auth/gmail.modify'])).toEqual([
+      'agenda',
+      'email',
+      'chat',
+    ]);
+    expect(grantedFeatures([])).toEqual([]);
+    expect(missingFeatures([], ['agenda', 'email'])).toEqual(['agenda', 'email']);
+  });
+});
+
+describe('endpoints e URL de autorização', () => {
+  it('reais sem base e com prefixo do mock quando GOOGLE_BASE_URL existe', () => {
+    expect(googleEndpoints()).toEqual({
+      auth: 'https://accounts.google.com/o/oauth2/v2/auth',
+      token: 'https://oauth2.googleapis.com/token',
+      revoke: 'https://oauth2.googleapis.com/revoke',
+      calendar: 'https://www.googleapis.com/calendar/v3',
+      gmail: 'https://gmail.googleapis.com/gmail/v1',
+      chat: 'https://chat.googleapis.com/v1',
+    });
+    expect(googleEndpoints('http://127.0.0.1:4400/google/')).toEqual({
+      auth: 'http://127.0.0.1:4400/google/oauth/auth',
+      token: 'http://127.0.0.1:4400/google/oauth/token',
+      revoke: 'http://127.0.0.1:4400/google/oauth/revoke',
+      calendar: 'http://127.0.0.1:4400/google/calendar/v3',
+      gmail: 'http://127.0.0.1:4400/google/gmail/v1',
+      chat: 'http://127.0.0.1:4400/google/chat/v1',
+    });
+  });
+
+  it('URL com todos os parâmetros de design §5.2', () => {
+    const url = new URL(
+      buildAuthUrl(googleEndpoints(), { clientId: 'x.apps.googleusercontent.com', redirectUri: 'http://127.0.0.1:5555', scopes: requestedScopes(), challenge: 'CH', state: 'ST' }),
+    );
+    expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      client_id: 'x.apps.googleusercontent.com',
+      redirect_uri: 'http://127.0.0.1:5555',
+      response_type: 'code',
+      scope: 'openid email https://www.googleapis.com/auth/calendar.readonly',
+      code_challenge: 'CH',
+      code_challenge_method: 'S256',
+      state: 'ST',
+      prompt: 'select_account consent',
+      access_type: 'offline',
+    });
+  });
+});
+
+describe('troca, refresh e revogação contra o mock', () => {
+  it('troca o código: tokens, escopos devolvidos, email e sub do id_token', async () => {
+    const { code, verifier } = await authorizeCode();
+    const t = await exchangeCode(http, endpoints(), { ...CLIENT, code, verifier, redirectUri: REDIRECT });
+    expect(t.accessToken).toMatch(/^mock-access-/);
+    expect(t.refreshToken).toMatch(/^mock-refresh-/);
+    expect(t.expiresIn).toBe(3600);
+    expect(t.scopes).toEqual(['openid', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/calendar.readonly']);
+    expect(t.email).toBe('aluno.teste@unipampa.edu.br');
+    expect(t.sub).toBe('100000000000000000001');
+    expect(grantedFeatures(t.scopes)).toEqual(['agenda']);
+  });
+
+  it('google-narrow-scope: com e-mail implementado (injetado), falta o e-mail', async () => {
+    await scenario('google-narrow-scope');
+    const { code, verifier } = await authorizeCode(requestedScopes(['agenda', 'email']));
+    const t = await exchangeCode(http, endpoints(), { ...CLIENT, code, verifier, redirectUri: REDIRECT });
+    expect(grantedFeatures(t.scopes)).toEqual(['agenda']);
+    expect(missingFeatures(t.scopes, ['agenda', 'email'])).toEqual(['email']);
+  });
+
+  it('verifier errado vira GoogleOAuthError com o código do Google', async () => {
+    const { code } = await authorizeCode();
+    const err = await exchangeCode(http, endpoints(), { ...CLIENT, code, verifier: 'outro', redirectUri: REDIRECT }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GoogleOAuthError);
+    expect((err as GoogleOAuthError).code).toBe('invalid_grant');
+  });
+
+  it('refresh devolve access token novo; google-revoked vira GoogleAuthError reconnect_required', async () => {
+    const { code, verifier } = await authorizeCode();
+    const t = await exchangeCode(http, endpoints(), { ...CLIENT, code, verifier, redirectUri: REDIRECT });
+    const r = await refreshAccessToken(http, endpoints(), { ...CLIENT, refreshToken: t.refreshToken });
+    expect(r.accessToken).toMatch(/^mock-access-/);
+    expect(r.accessToken).not.toBe(t.accessToken);
+    expect(r.expiresIn).toBe(3600);
+    await scenario('google-revoked');
+    const err = await refreshAccessToken(http, endpoints(), { ...CLIENT, refreshToken: t.refreshToken }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GoogleAuthError);
+    expect((err as GoogleAuthError).code).toBe('reconnect_required');
+  });
+
+  it('revokeToken conta no mock e devolve true; falha de rede devolve false sem lançar', async () => {
+    expect(await revokeToken(http, endpoints(), 'mock-refresh-x')).toBe(true);
+    expect(mock.state.counters.googleRevokes).toBe(1);
+    expect(await revokeToken(http, googleEndpoints('http://127.0.0.1:1/google'), 'mock-refresh-x')).toBe(false);
+  });
+});
+
+describe('id_token', () => {
+  const tok = (payload: unknown) => `${base64UrlEncode(new TextEncoder().encode('{"alg":"none"}'))}.${base64UrlEncode(new TextEncoder().encode(JSON.stringify(payload)))}.`;
+
+  it('lê email e sub do payload, inclusive com acento no JSON', () => {
+    expect(decodeIdToken(tok({ email: 'aluno.teste@unipampa.edu.br', sub: '1', name: 'Aluno Fictício' }))).toEqual({ email: 'aluno.teste@unipampa.edu.br', sub: '1' });
+  });
+
+  it('formato inválido, sem email ou sem sub lança GoogleOAuthError invalid_id_token', () => {
+    for (const bad of ['abc', tok({ email: 'a@b' }), tok({ sub: '1' }), 'a.!!!.b', tok({ email: 1, sub: '1' })]) {
+      expect(() => decodeIdToken(bad)).toThrow(GoogleOAuthError);
+    }
+  });
+});

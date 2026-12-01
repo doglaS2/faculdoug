@@ -34,9 +34,9 @@ describe('Google Agenda no Calendário', () => {
     expect(await count(`[data-calendar-day="${tomorrow}"] [data-calendar-event-dot]`)).toBe(1);
     // convite pendente em +2 dias: o ponto ganha anel
     const tcc = dayKey(2);
-    if (tcc.slice(0, 7) === tomorrow.slice(0, 7)) {
-      expect(await attr(`[data-calendar-day="${tcc}"] [data-calendar-event-dot]`, 'data-event-invite')).toBe('pending');
-    }
+    await openCalendarAt(tcc);
+    expect(await attr(`[data-calendar-day="${tcc}"] [data-calendar-event-dot]`, 'data-event-invite')).toBe('pending');
+    await openCalendarAt(tomorrow);
 
     await click(`[data-calendar-day="${tomorrow}"]`);
     await wait(PET);

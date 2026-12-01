@@ -5,7 +5,7 @@ import { usePauseCloud } from '@/components/app/CloudBackdrop';
 import { HtmlDialog, HtmlDialogClose, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { useCourseNames } from '@/components/app/useNoteActions';
 import { dateKey, timeLabel } from '@/lib/format';
-import { eventTimeLabel, sortEvents } from '@/lib/home';
+import { eventTimeLabel, firstEvent, sortEvents } from '@/lib/home';
 import { noteDateLabel } from '@/lib/notes';
 import { useCalendar } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
@@ -163,7 +163,7 @@ export default function CalendarPage() {
                         data-event-invite={pendingInvite ? 'pending' : undefined}
                         className="h-2 w-2 shrink-0 rounded-[999px]"
                         style={{
-                          backgroundColor: sortEvents(day.events)[0]!.calendarColor ?? 'var(--accent-2)',
+                          backgroundColor: firstEvent(day.events).calendarColor ?? 'var(--accent-2)',
                           boxShadow: pendingInvite ? '0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent-2)' : undefined,
                         }}
                       />

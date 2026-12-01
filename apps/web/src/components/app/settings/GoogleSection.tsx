@@ -17,6 +17,7 @@ import {
 } from '@/lib/api';
 import { apiDisabledText, connectErrorText, FEATURE_LABEL, missingFeaturesText, README_GOOGLE_URL } from '@/lib/google';
 import { queryKeys, useGoogleStatus } from '@/lib/queries';
+import { safeHttpUrl } from '@/lib/url';
 
 // Seção "Conta Google" de Configurações (design §12.2 da change add-google-workspace-integration), com o padrão
 // visual das outras seções (glass-surface, títulos e botões iguais).
@@ -55,12 +56,15 @@ export function GoogleSection() {
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.googleStatus });
-  const run = async (fn: () => Promise<unknown>, failure: string) => {
+  /** Roda a ação com o botão travado; devolve `false` (e mostra o toast) se ela falhou. */
+  const run = async (fn: () => Promise<unknown>, failure: string): Promise<boolean> => {
     setBusy(true);
     try {
       await fn();
+      return true;
     } catch {
       toast(failure);
+      return false;
     } finally {
       setBusy(false);
       await refresh();
@@ -89,9 +93,10 @@ export function GoogleSection() {
 
   const connect = () =>
     run(async () => {
-      const { authUrl: url } = await connectGoogle();
+      const { authUrl } = await connectGoogle();
+      const url = safeHttpUrl(authUrl);
       setAuthUrl(url);
-      window.open(url, '_blank', 'noopener');
+      if (url) window.open(url, '_blank', 'noopener');
     }, 'Não deu para começar a conexão. Tente de novo.');
 
   const chooseFile = () => fileInput.current?.click();
@@ -316,7 +321,8 @@ export function GoogleSection() {
             disabled={busy}
             onClick={(e) => {
               e.preventDefault();
-              void run(disconnectGoogle, 'Não consegui desconectar. Tente de novo.').then(() => {
+              void run(disconnectGoogle, 'Não consegui desconectar. Tente de novo.').then((ok) => {
+                if (!ok) return; // falhou: o diálogo fica aberto com o toast, para tentar de novo
                 setConfirmOpen(false);
                 void queryClient.invalidateQueries({ queryKey: ['calendar'] });
               });

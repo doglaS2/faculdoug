@@ -54,9 +54,14 @@ export function eventTimeLabel(e: Pick<GoogleEvent, 'allDay' | 'startAt' | 'endA
   return e.endAt ? `${start}–${timeLabel(new Date(e.endAt))}` : start;
 }
 
+const compareEvents = (a: GoogleEvent, b: GoogleEvent): number =>
+  Number(b.allDay) - Number(a.allDay) || (a.startAt ?? '').localeCompare(b.startAt ?? '') || a.title.localeCompare(b.title);
+
 /** Ordem do dia no Calendário: dia inteiro primeiro, depois por início. */
-export const sortEvents = (events: GoogleEvent[]): GoogleEvent[] =>
-  [...events].sort((a, b) => Number(b.allDay) - Number(a.allDay) || (a.startAt ?? '').localeCompare(b.startAt ?? '') || a.title.localeCompare(b.title));
+export const sortEvents = (events: GoogleEvent[]): GoogleEvent[] => [...events].sort(compareEvents);
+
+/** O primeiro evento na ordem do dia, sem ordenar a lista inteira (`events` não vazio). */
+export const firstEvent = (events: GoogleEvent[]): GoogleEvent => events.reduce((min, e) => (compareEvents(e, min) < 0 ? e : min));
 
 /**
  * Itens do dia (design §12.3): os eventos do Google por início, depois os prazos por `dueAt` crescente, depois

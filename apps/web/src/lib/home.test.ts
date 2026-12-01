@@ -1,6 +1,6 @@
 import type { CalendarResponse, CourseCard, Deadline, GoogleEvent, Note } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { dayItems, eventTimeLabel, homeCourseRow, homeHours, homeWeek, meterBlocks, weekMonths } from './home';
+import { dayItems, eventTimeLabel, firstEvent, homeCourseRow, homeHours, homeWeek, meterBlocks, weekMonths } from './home';
 
 // Horários em America/Sao_Paulo (UTC-3, sem horário de verão).
 const at = (iso: string) => new Date(iso);
@@ -250,5 +250,17 @@ describe('homeHours (arco das horas)', () => {
       'var(--accent-2)',
       'var(--primary)',
     ]);
+  });
+});
+
+describe('firstEvent', () => {
+  it('é o primeiro da ordem do dia (dia inteiro, depois início), igual a sortEvents()[0]', () => {
+    const evs = [
+      gEvent({ id: 'b', startAt: '2026-11-25T17:00:00.000Z' }),
+      gEvent({ id: 'a', startAt: '2026-11-25T11:00:00.000Z' }),
+      gEvent({ id: 'dia', allDay: true, startAt: null, endAt: null }),
+    ];
+    expect(firstEvent(evs).id).toBe('dia');
+    expect(firstEvent(evs.slice(0, 2)).id).toBe('a');
   });
 });

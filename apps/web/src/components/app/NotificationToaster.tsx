@@ -9,7 +9,9 @@ export function NotificationToaster() {
   const seen = useRef<Set<number> | null>(null);
   const open = useOpenNotification();
   const openRef = useRef(open);
-  openRef.current = open;
+  useEffect(() => {
+    openRef.current = open;
+  }, [open]);
   useEffect(() => {
     if (!data) return;
     if (seen.current === null) {

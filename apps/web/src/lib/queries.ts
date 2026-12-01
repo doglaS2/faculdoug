@@ -89,12 +89,23 @@ export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: get
 
 export const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: getSettings });
 
-/** Status da conta Google: a cada 2 s enquanto conecta (design §12.2 estado 3), senão a cada 60 s. */
+/** Teto do polling rápido enquanto conecta (design §12.2 estado 3). */
+const CONNECT_POLL_MAX_MS = 5 * 60_000;
+let connectingSince: number | null = null;
+
+/** Status da conta Google: a cada 2 s enquanto conecta, por no máximo 5 min; senão a cada 60 s. */
 export const useGoogleStatus = () =>
   useQuery({
     queryKey: queryKeys.googleStatus,
     queryFn: getGoogleStatus,
-    refetchInterval: (q) => (q.state.data?.connecting ? 2000 : 60_000),
+    refetchInterval: (q) => {
+      if (!q.state.data?.connecting) {
+        connectingSince = null;
+        return 60_000;
+      }
+      connectingSince ??= Date.now();
+      return Date.now() - connectingSince < CONNECT_POLL_MAX_MS ? 2000 : 60_000;
+    },
   });
 
 export const useNotes = () => useQuery({ queryKey: queryKeys.notes, queryFn: getNotes });

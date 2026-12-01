@@ -2,6 +2,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { formatTz } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
 import { ab, APP_URL, attr, axe, click, count, evalJs, MOCK_URL, open, snap, text, theme, upload, viewport, wait } from './support/ab';
 import { connectGoogle, getGoogleStatus, googleSyncNow, MOCK_CLIENT_JSON, mockScenario } from './support/fixture';
@@ -29,9 +30,10 @@ async function stubWindowOpen(): Promise<void> {
 async function googleEventsCount(): Promise<number> {
   const months = await Promise.all(
     [0, 1].map(async (i) => {
-      const d = new Date();
-      d.setMonth(d.getMonth() + i, 1);
-      const month = d.toISOString().slice(0, 7);
+      // mês atual e o seguinte em São Paulo, por aritmética de calendário (sem fuso)
+      const [y, m] = formatTz(new Date(), 'yyyy-MM').split('-').map(Number) as [number, number];
+      const idx = y * 12 + (m - 1) + i;
+      const month = `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, '0')}`;
       const res = await fetch(`${APP_URL}/api/calendar?month=${month}`, { headers: { 'X-Faculdoug': '1' } });
       return ((await res.json()) as { days: { events: unknown[] }[] }).days.reduce((n, day) => n + day.events.length, 0);
     }),

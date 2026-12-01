@@ -57,6 +57,22 @@ describe('Scheduler (fake timers, executor simulado)', () => {
     expect(scheduler.nextRunAt).toBeNull();
   });
 
+  it('travas contadas: quem trava solta só a própria trava', async () => {
+    const { scheduler } = make({ runMs: 10 });
+    await scheduler.lockAndWait();
+    await scheduler.lockAndWait();
+    scheduler.unlock();
+    expect(scheduler.trigger('auto')).toBe(false);
+    scheduler.unlock();
+    expect(scheduler.trigger('auto')).toBe(true);
+    scheduler.unlock(); // unlock sobrando não deixa o contador negativo
+    await vi.advanceTimersByTimeAsync(10);
+    await scheduler.lockAndWait();
+    expect(scheduler.trigger('auto')).toBe(false);
+    scheduler.unlock();
+    await scheduler.stop();
+  });
+
   it('sem credencial não há execução em 5 s', async () => {
     const { scheduler, runs } = make({ hasCredential: false });
     scheduler.start();

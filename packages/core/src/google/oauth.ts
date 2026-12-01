@@ -2,7 +2,7 @@
 // PKCE S256, URL de autorização, troca do código, refresh, revogação e leitura do `id_token`.
 // Sem Buffer nem node:*: base64url com btoa/atob e SHA-256 com crypto.subtle.
 import type { HttpClient, HttpResponse } from '../http/types';
-import { GoogleAuthError, GoogleOAuthError } from './errors';
+import { GoogleApiError, GoogleAuthError, GoogleOAuthError } from './errors';
 
 export const GOOGLE_FEATURES = {
   agenda: ['https://www.googleapis.com/auth/calendar.readonly'], // G1
@@ -194,7 +194,7 @@ export async function exchangeCode(
 
 /**
  * `POST token` com `grant_type=refresh_token`. `invalid_grant` vira `GoogleAuthError('reconnect_required')`;
- * outra recusa vira `GoogleOAuthError` com o código do Google. Erro de rede propaga como `HttpTransportError`.
+ * 5xx vira `GoogleApiError('server_error')`; outra recusa vira `GoogleOAuthError` com o código do Google. Erro de rede propaga como `HttpTransportError`.
  */
 export async function refreshAccessToken(
   http: HttpClient,
@@ -209,6 +209,8 @@ export async function refreshAccessToken(
   });
   const body = jsonOf(res);
   if (body?.error === 'invalid_grant') throw new GoogleAuthError('reconnect_required');
+  // 5xx do token endpoint é falha transitória, igual à rede (design §16)
+  if (res.status >= 500) throw new GoogleApiError('server_error', res.status);
   if (res.status !== 200 || !body || typeof body.access_token !== 'string' || typeof body.expires_in !== 'number') {
     throw new GoogleOAuthError(typeof body?.error === 'string' ? body.error : 'refresh_failed');
   }

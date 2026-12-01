@@ -62,11 +62,13 @@ export async function startLoopback(opts: LoopbackOptions): Promise<Loopback> {
     cancelTimeout();
     void opts.onCallback(params).then(
       (html) => {
-        res.on('finish', () => void close());
+        // 'close' também cobre a aba fechada antes do fim da resposta
+        res.on('close', () => void close());
         send(200, html);
       },
       () => {
-        res.on('finish', () => void close());
+        // 'close' também cobre a aba fechada antes do fim da resposta
+        res.on('close', () => void close());
         send(500, callbackPage('Não deu para conectar. Feche esta aba e tente de novo em Configurações.'));
       },
     );

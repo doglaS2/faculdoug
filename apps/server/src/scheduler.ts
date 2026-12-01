@@ -26,7 +26,8 @@ export type ManualResult = 'started' | 'already_running' | 'too_soon';
 export class Scheduler {
   private current: Promise<void> | null = null;
   private controller: AbortController | null = null;
-  private locked = false;
+  /** Travas abertas por `lockAndWait` (contador: quem trava solta só a própria trava). */
+  private locks = 0;
   private timeout: ReturnType<typeof setTimeout> | null = null;
   private interval: ReturnType<typeof setInterval> | null = null;
   private lastManualAt: number | null = null;
@@ -85,7 +86,7 @@ export class Scheduler {
 
   /** `POST /api/sync`: 409 durante execução, 429 abaixo do intervalo mínimo entre execuções manuais. */
   manual(): ManualResult {
-    if (this.running || this.locked) return 'already_running';
+    if (this.running || this.isLocked) return 'already_running';
     const t = this.now();
     if (this.lastManualAt !== null && t - this.lastManualAt < this.opts.manualMinIntervalMs) return 'too_soon';
     // Sem credencial não há o que sincronizar: nada inicia e o intervalo manual não é consumido.
@@ -96,7 +97,7 @@ export class Scheduler {
 
   /** Dispara uma execução (se nenhuma estiver rodando). Devolve `false` quando não iniciou. */
   trigger(_reason: RunReason, sources?: UnipampaSource[]): boolean {
-    if (this.running || this.locked || !this.opts.hasCredential()) return false;
+    if (this.running || this.isLocked || !this.opts.hasCredential()) return false;
     const controller = new AbortController();
     this.controller = controller;
     this.current = this.opts
@@ -107,7 +108,7 @@ export class Scheduler {
         if (this.controller === controller) this.controller = null;
         const pending = this.pending;
         this.pending = null;
-        if (pending && !this.locked && !controller.signal.aborted) this.trigger('resume', [...pending]);
+        if (pending && !this.isLocked && !controller.signal.aborted) this.trigger('resume', [...pending]);
       });
     return true;
   }
@@ -117,21 +118,25 @@ export class Scheduler {
    * logo que ela termina (`POST /api/sync/resume`, §7.4).
    */
   triggerOrQueue(reason: RunReason, sources: UnipampaSource[]): void {
-    if (this.trigger(reason, sources) || this.locked || !this.running) return;
+    if (this.trigger(reason, sources) || this.isLocked || !this.running) return;
     this.pending ??= new Set();
     for (const source of sources) this.pending.add(source);
   }
 
   // ---- SyncGate ----
   async lockAndWait(): Promise<void> {
-    this.locked = true;
+    this.locks++;
     this.pending = null;
     this.controller?.abort();
     await this.idle();
   }
 
   unlock(): void {
-    this.locked = false;
+    this.locks = Math.max(0, this.locks - 1);
+  }
+
+  private get isLocked(): boolean {
+    return this.locks > 0;
   }
 
   private stopTimers(): void {

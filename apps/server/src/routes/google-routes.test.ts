@@ -321,6 +321,55 @@ describe('POST /api/google/connect e o listener', () => {
   });
 });
 
+describe('concorrência (auditoria da fatia)', () => {
+  /** Abre o authUrl no mock, segue até o loopback e devolve a página sem esperar (a troca fica em voo). */
+  async function startCallback(authUrl: string) {
+    const res = await fetch(authUrl, { redirect: 'manual' });
+    return fetch(res.headers.get('location')!).then((r) => r.text());
+  }
+
+  it('desconectar durante a troca do código: o callback em voo não grava token e o token novo é revogado', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    await scenario('slow'); // cada resposta do mock atrasa 1,5 s: a troca fica em voo
+    const page = startCallback(authUrl);
+    await new Promise((r) => setTimeout(r, 2000)); // o callback já chegou ao loopback e espera a troca
+    await req('/api/google/connection', { method: 'DELETE', headers: MUT });
+    expect(await page.catch(() => 'socket fechado')).not.toContain('Conta Google conectada');
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(await status()).toMatchObject({ connected: false });
+    expect(ctx.google.store.token.load()).toBeNull();
+    expect(await getMeta(ctx.db, 'google_sub')).toBeNull();
+  }, 20000);
+
+  it('Sair e apagar dados durante a troca do código: nada é regravado depois da limpeza', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    await scenario('slow');
+    const page = startCallback(authUrl);
+    await new Promise((r) => setTimeout(r, 2000));
+    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    await page.catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 2500));
+    expect(await status()).toMatchObject({ connected: false, client: 'missing' });
+    expect(await getMeta(ctx.db, 'google_email')).toBeNull();
+  }, 20000);
+
+  it('dois connect simultâneos deixam um único listener vivo', async () => {
+    await putClient(CLIENT_JSON);
+    const [a, b] = await Promise.all([connect(), connect()]);
+    const live = await Promise.all(
+      [a, b].map((x) =>
+        fetch(`${loopbackOf(x.authUrl).redirect}/`).then(
+          () => true,
+          () => false,
+        ),
+      ),
+    );
+    expect(live.filter(Boolean)).toHaveLength(1);
+  });
+});
+
 describe('POST /api/google/sync', () => {
   it('409 not_connected sem conta; 202 conectado; 409 already_running durante a execução', async () => {
     const res = await req('/api/google/sync', { method: 'POST', headers: MUT });

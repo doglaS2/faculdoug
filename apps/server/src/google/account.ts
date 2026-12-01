@@ -2,6 +2,7 @@
 // conexão pelo listener efêmero, sincronização, desconexão e status.
 import {
   createGoogleHttp,
+  createLock,
   createPkce,
   deleteGoogleData,
   exchangeCode,
@@ -70,6 +71,10 @@ export class GoogleAccount {
   connectError: string | null = null;
   private connecting: Loopback | null = null;
   private client: { key: string; client: GoogleClient } | null = null;
+  /** Serializa conectar, adotar o token, desconectar e apagar (design §5.2 e §5.5). */
+  private readonly lock = createLock();
+  /** Muda a cada cancelamento, desconexão ou limpeza: callback de uma geração antiga não grava. */
+  private generation = 0;
   private readonly host: GoogleHost;
 
   constructor(private readonly opts: GoogleAccountOptions) {
@@ -133,31 +138,48 @@ export class GoogleAccount {
     return this.connecting !== null;
   }
 
-  /** Abre um listener novo (fechando o anterior) e devolve a URL de autorização. `null` sem cliente. */
-  async connect(): Promise<string | null> {
-    const secret = this.store.client.load();
-    if (!secret) return null;
-    await this.cancelConnect();
-    this.connectError = null;
-    const pkce = await createPkce();
-    const state = randomState();
-    let listener: Loopback | null = null;
-    listener = await startLoopback({
-      ...this.opts.loopback,
-      onCallback: (params) => this.handleCallback(params, { secret, state, verifier: pkce.verifier, redirectUri: listener!.redirectUri }),
-      onTimeout: () => {
-        if (this.connecting === listener) this.connecting = null;
-      },
+  /**
+   * Serializa as mudanças da conta (conectar, adotar o token, desconectar, apagar) e invalida os callbacks
+   * em voo: um callback que termina a troca do código depois disso não grava nada.
+   */
+  exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    return this.lock(async () => {
+      this.generation++;
+      await this.closeListener();
+      return fn();
     });
-    this.connecting = listener;
-    void listener.closed.then(() => {
-      if (this.connecting === listener) this.connecting = null;
-    });
-    return buildAuthUrl(this.endpoints, { clientId: secret.clientId, redirectUri: listener.redirectUri, scopes: requestedScopes(), challenge: pkce.challenge, state });
   }
 
-  /** Fecha o listener em andamento, se houver. Não toca em token, cliente nem dados. */
+  /** Abre um listener novo (fechando o anterior) e devolve a URL de autorização. `null` sem cliente. */
+  connect(): Promise<string | null> {
+    return this.exclusive(async () => {
+      const secret = this.store.client.load();
+      if (!secret) return null;
+      this.connectError = null;
+      const generation = this.generation;
+      const pkce = await createPkce();
+      const state = randomState();
+      let listener: Loopback | null = null;
+      listener = await startLoopback({
+        ...this.opts.loopback,
+        onCallback: (params) => this.handleCallback(params, { secret, state, verifier: pkce.verifier, redirectUri: listener!.redirectUri, generation }),
+        onTimeout: () => undefined,
+      });
+      this.connecting = listener;
+      void listener.closed.then(() => {
+        if (this.connecting === listener) this.connecting = null;
+      });
+      return buildAuthUrl(this.endpoints, { clientId: secret.clientId, redirectUri: listener.redirectUri, scopes: requestedScopes(), challenge: pkce.challenge, state });
+    });
+  }
+
+  /** Fecha o listener em andamento, se houver, e invalida o callback em voo. Não toca em token, cliente nem dados. */
   async cancelConnect(): Promise<void> {
+    this.generation++;
+    await this.closeListener();
+  }
+
+  private async closeListener(): Promise<void> {
     const current = this.connecting;
     this.connecting = null;
     await current?.close();
@@ -165,7 +187,7 @@ export class GoogleAccount {
 
   private async handleCallback(
     params: CallbackParams,
-    flow: { secret: GoogleClientSecret; state: string; verifier: string; redirectUri: string },
+    flow: { secret: GoogleClientSecret; state: string; verifier: string; redirectUri: string; generation: number },
   ): Promise<string> {
     const fail = (code: string, text: string = CALLBACK_TEXT.failed) => {
       this.connectError = code;
@@ -185,29 +207,42 @@ export class GoogleAccount {
     } catch (err) {
       return fail(err instanceof GoogleOAuthError ? err.code : 'token_exchange_failed');
     }
-    await this.adopt(exchanged);
+    // Cancelado, desconectado ou apagado enquanto a troca rodava: o token novo é revogado e nada é gravado.
+    const adopted = await this.lock(async () => {
+      if (flow.generation !== this.generation) return false;
+      await this.adopt(exchanged);
+      return true;
+    }).catch(() => null);
+    if (adopted === null) return fail('adopt_failed');
+    if (!adopted) {
+      await this.revoke(exchanged.refreshToken);
+      return callbackPage(CALLBACK_TEXT.failed);
+    }
     this.host.logger.info({ event: 'google_connected' }, 'conta Google conectada');
+    this.scheduler.trigger('session');
     return callbackPage(CALLBACK_TEXT.ok);
   }
 
-  /** Passo 5 do callback: revoga o token antigo, troca de conta apaga os dados, grava e sincroniza. */
+  /** Passo 5 do callback (dentro de `lock`): revoga o token antigo, troca de conta apaga os dados e grava. */
   private async adopt(t: { refreshToken: string; scopes: string[]; email: string; sub: string }): Promise<void> {
     await this.scheduler.lockAndWait();
     try {
       const previous = this.store.token.load();
       if (previous) await this.revoke(previous.refreshToken);
       const previousSub = await getMeta(this.host.db, 'google_sub');
-      if (previousSub !== null && previousSub !== t.sub) await this.host.db.transaction((tx) => deleteGoogleData(tx));
+      // meta antes do chaveiro: se o banco falhar, o token novo não fica gravado pela metade
+      await this.host.db.transaction(async (tx) => {
+        if (previousSub !== null && previousSub !== t.sub) await deleteGoogleData(tx);
+        await setMeta(tx, 'google_email', t.email);
+        await setMeta(tx, 'google_sub', t.sub);
+        await tx.run('DELETE FROM meta WHERE key = ?', [GOOGLE_AUTH_PROBLEM_KEY]);
+      });
       this.store.token.save({ refreshToken: t.refreshToken, scopes: t.scopes, email: t.email, sub: t.sub });
-      await setMeta(this.host.db, 'google_email', t.email);
-      await setMeta(this.host.db, 'google_sub', t.sub);
-      await this.host.db.run('DELETE FROM meta WHERE key = ?', [GOOGLE_AUTH_PROBLEM_KEY]);
       this.problem = null;
       this.client = null;
     } finally {
       this.scheduler.unlock();
     }
-    this.scheduler.trigger('session');
   }
 
   private async revoke(refreshToken: string): Promise<void> {
@@ -219,8 +254,11 @@ export class GoogleAccount {
   // ---- desconectar (design §5.5) ----
 
   /** `DELETE /api/google/connection`: trava, revoga, apaga o token e os dados Google, destrava. */
-  async disconnect(): Promise<void> {
-    await this.cancelConnect();
+  disconnect(): Promise<void> {
+    return this.exclusive(() => this.disconnectLocked());
+  }
+
+  private async disconnectLocked(): Promise<void> {
     await this.scheduler.lockAndWait();
     try {
       const token = this.store.token.load();
@@ -235,18 +273,19 @@ export class GoogleAccount {
   }
 
   /** `DELETE /api/google/client`: a rotina de desconectar e depois a entrada `google-client`. */
-  async removeClient(): Promise<void> {
-    await this.disconnect();
-    this.store.client.clear();
+  removeClient(): Promise<void> {
+    return this.exclusive(async () => {
+      await this.disconnectLocked();
+      this.store.client.clear();
+    });
   }
 
   /**
-   * Parte Google de `wipeData` (o banco é apagado inteiro pelo chamador, com o agendador já travado):
-   * revoga como melhor esforço e apaga `google-token` e `google-client`. Relança a falha real do chaveiro
-   * depois de apagar o que der.
+   * Parte Google de `wipeData`, chamada dentro de `exclusive` com o agendador Google já travado (o banco é
+   * apagado inteiro pelo chamador): revoga como melhor esforço e apaga `google-token` e `google-client`.
+   * Relança a falha real do chaveiro depois de apagar o que der.
    */
-  async wipeCredentials(): Promise<void> {
-    await this.cancelConnect();
+  async forgetCredentials(): Promise<void> {
     const token = this.store.token.load();
     if (token) await this.revoke(token.refreshToken);
     this.problem = null;

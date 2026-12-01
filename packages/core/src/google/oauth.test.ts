@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { createFetchHttpClient } from '../http/fetch-client';
-import { GoogleAuthError, GoogleOAuthError } from './errors';
+import { GoogleApiError, GoogleAuthError, GoogleOAuthError } from './errors';
 import {
   BASE_SCOPES,
   base64UrlDecode,
@@ -206,5 +206,20 @@ describe('id_token', () => {
     for (const bad of ['abc', tok({ email: 'a@b' }), tok({ sub: '1' }), 'a.!!!.b', tok({ email: 1, sub: '1' })]) {
       expect(() => decodeIdToken(bad)).toThrow(GoogleOAuthError);
     }
+  });
+});
+
+describe('refresh com 5xx', () => {
+  it('5xx do token endpoint vira GoogleApiError server_error (transitório, não pausa)', async () => {
+    const fake = {
+      send: () => Promise.resolve({ status: 503, url: 'x', headers: {}, bytes: new Uint8Array(), text: () => '' }),
+      clearCookies: () => Promise.resolve(),
+    };
+    const err = await refreshAccessToken(fake, googleEndpoints(), { ...CLIENT, refreshToken: 'r' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GoogleApiError);
+    expect((err as GoogleApiError).code).toBe('server_error');
+    const bad = { ...fake, send: () => Promise.resolve({ status: 401, url: 'x', headers: {}, bytes: new Uint8Array(), text: () => '{"error":"invalid_client"}' }) };
+    const err2 = await refreshAccessToken(bad, googleEndpoints(), { ...CLIENT, refreshToken: 'r' }).catch((e: unknown) => e);
+    expect((err2 as GoogleOAuthError).code).toBe('invalid_client');
   });
 });

@@ -22,7 +22,7 @@
   - Covers: `google-account :: Independent Google Scheduler :: Linha em sync_runs`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/sync-runs.ts` (`SyncSource` ganha `'google'`), `db/repositories/google-events.ts` (design §6.1, §6.4)
   - Verify: `migrations.test.ts` aplica M1–M6 sobre um banco com linhas em `sync_runs` e confere que as linhas e ids continuam iguais e que `source='google'` é aceito
-- [ ] G1.2 Mock Google: OAuth e Agenda.
+- [x] G1.2 Mock Google: OAuth e Agenda.
   - Covers: base de todos os scenarios da G1
   - Touch: `packages/mock-unipampa/src/server.ts`, `src/google-data.ts`, `src/scenarios.ts` (design §9: oauth, calendar, cenários `google-denied`, `google-revoked`, `google-narrow-scope`, `google-other-account`, `google-new-invite`, `google-recurring-invite`, `google-bad-link`, `google-rate-limit`)
   - Verify: `google-mock.test.ts` (PKCE conferido, Bearer obrigatório, cenários aplicados e zerados por `__reset`)

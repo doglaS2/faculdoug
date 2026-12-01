@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { resumeSync } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { queryKeys, useSession, useSyncStatus } from '@/lib/queries';
+import { queryKeys, useGoogleStatus, useSession, useSyncStatus } from '@/lib/queries';
 
 const SOURCE_LABEL = { moodle: 'Moodle', guri: 'GURI' } as const;
 
@@ -38,6 +38,7 @@ export function ShellBanners() {
   };
   const { data: session } = useSession();
   const { data: sync } = useSyncStatus();
+  const { data: google } = useGoogleStatus();
   // O status da sincronização é o mais recente (refaz a cada 60 s, ou 1 s durante uma execução);
   // a sessão só vale enquanto ele ainda não chegou. Assim o aviso some quando a pausa termina.
   const problem = sync?.authProblem ?? session?.authProblem ?? { moodle: null, guri: null };
@@ -71,6 +72,19 @@ export function ShellBanners() {
         >
           <ShieldAlert className="size-4 shrink-0 text-warning" aria-hidden />O GURI pediu captcha. Entre uma
           vez em guri.unipampa.edu.br pelo navegador e depois clique em Tentar de novo.
+        </Banner>
+      ) : null}
+      {google?.problem === 'reconnect_required' ? (
+        <Banner
+          kind="google-reconnect"
+          action={
+            <Button size="sm" onClick={() => void navigate('/app/configuracoes')}>
+              Abrir Configurações
+            </Button>
+          }
+        >
+          <ShieldAlert className="size-4 shrink-0 text-danger" aria-hidden />
+          Sua conta Google desconectou. Conecte de novo em Configurações.
         </Banner>
       ) : null}
       {session?.keyring === 'unavailable' ? (

@@ -70,7 +70,7 @@ export const MOCK_CLIENT_JSON = JSON.stringify({
 interface GoogleStatusBody {
   connected: boolean;
   connecting: boolean;
-  lastRun: { finishedAt: string | null } | null;
+  lastRun: { startedAt: string; finishedAt: string | null } | null;
 }
 
 export async function getGoogleStatus(): Promise<GoogleStatusBody> {
@@ -87,10 +87,18 @@ async function pollUntil(what: string, check: () => Promise<boolean>, timeoutMs 
   throw new Error(`${what} não aconteceu em ${timeoutMs / 1000} s`);
 }
 
-/** `POST /api/google/sync` (repete enquanto outra execução roda) e espera um `lastRun` novo. */
+/**
+ * `POST /api/google/sync` (repete enquanto outra execução roda) e espera terminar a execução que ele iniciou. O
+ * `lastRun` tem resolução de segundo: antes do POST, a fixture espera virar o segundo em que a execução anterior
+ * começou, e então a execução dela é a primeira com `startedAt` no segundo do POST ou depois (uma por vez).
+ */
 export async function googleSyncNow(): Promise<void> {
-  const before = (await getGoogleStatus()).lastRun?.finishedAt ?? null;
+  let postedAt = 0;
   await pollUntil('POST /api/google/sync aceito', async () => {
+    const previous = (await getGoogleStatus()).lastRun;
+    const second = Math.floor(Date.now() / 1000) * 1000;
+    if (previous && Date.parse(previous.startedAt) >= second) await new Promise((r) => setTimeout(r, second + 1000 - Date.now() + 20));
+    postedAt = Math.floor(Date.now() / 1000) * 1000;
     const res = await fetch(`${APP_URL}/api/google/sync`, { method: 'POST', headers: HEADERS });
     if (res.status === 202) return true;
     const body = (await res.json()) as { error?: string };
@@ -99,7 +107,7 @@ export async function googleSyncNow(): Promise<void> {
   });
   await pollUntil('sincronização Google terminar', async () => {
     const run = (await getGoogleStatus()).lastRun;
-    return run !== null && run.finishedAt !== null && run.finishedAt !== before;
+    return run !== null && run.finishedAt !== null && Date.parse(run.startedAt) >= postedAt;
   });
 }
 
@@ -121,7 +129,8 @@ export async function connectGoogle(): Promise<string> {
   await ab(['open', authUrl]);
   await pollUntil('conta Google conectar', async () => {
     const s = await getGoogleStatus();
-    return s.connected && !s.connecting;
+    // conectada e com a sincronização disparada pelo callback já terminada
+    return s.connected && !s.connecting && s.lastRun !== null;
   });
   await googleSyncNow();
   return authUrl;

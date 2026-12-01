@@ -5,6 +5,7 @@ import type {
   CourseCard,
   CourseDetail,
   DashboardResponse,
+  GoogleStatus,
   HoursResponse,
   LinksResponse,
   Note,
@@ -91,6 +92,23 @@ export const createNote = (input: NoteInput & Required<Pick<NoteInput, 'text' | 
 export const patchNote = (id: number, input: NoteInput) => request<Note>('PATCH', `/api/notes/${id}`, input);
 
 export const deleteNote = (id: number) => request<void>('DELETE', `/api/notes/${id}`);
+
+// ---------- Conta Google (design §5 e §10 da change add-google-workspace-integration) ----------
+
+export const getGoogleStatus = () => request<GoogleStatus>('GET', '/api/google/status');
+
+/** Envia o conteúdo do JSON do cliente OAuth lido no navegador (`file.text()`); o arquivo não sai da máquina. */
+export const putGoogleClient = (json: string) => request<void>('PUT', '/api/google/client', { json });
+
+export const deleteGoogleClient = () => request<void>('DELETE', '/api/google/client');
+
+export const connectGoogle = () => request<{ authUrl: string }>('POST', '/api/google/connect');
+
+export const cancelGoogleConnect = () => request<void>('POST', '/api/google/connect/cancel');
+
+export const disconnectGoogle = () => request<void>('DELETE', '/api/google/connection');
+
+export const startGoogleSync = () => request<{ started: true }>('POST', '/api/google/sync');
 
 // ---------- Entrega de trabalho (design.md §12) ----------
 

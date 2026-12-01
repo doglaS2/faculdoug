@@ -1,0 +1,200 @@
+// G1.7: seção Conta Google, banner de reconexão e desconexão (design §12.2 da change add-google-workspace-integration).
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ab, APP_URL, attr, axe, click, count, evalJs, MOCK_URL, open, snap, text, theme, upload, viewport, wait } from './support/ab';
+import { connectGoogle, getGoogleStatus, googleSyncNow, MOCK_CLIENT_JSON, mockScenario } from './support/fixture';
+
+const SECTION = '[data-settings-section="google"]';
+const HEADERS = { Origin: APP_URL, 'X-Faculdoug': '1' };
+
+function clientFile(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'faculdoug-e2e-google-'));
+  const path = join(dir, 'cliente-ficticio.json');
+  writeFileSync(path, MOCK_CLIENT_JSON);
+  return path;
+}
+
+async function openSettings(): Promise<void> {
+  await open('/app/configuracoes');
+  await wait(`${SECTION} [data-google-state]`);
+}
+
+/** O agent-browser não abre aba nova: o teste segue o `authUrl` na mesma aba quando quer. */
+async function stubWindowOpen(): Promise<void> {
+  await evalJs('(window.open = () => null, true)');
+}
+
+async function googleEventsCount(): Promise<number> {
+  const months = await Promise.all(
+    [0, 1].map(async (i) => {
+      const d = new Date();
+      d.setMonth(d.getMonth() + i, 1);
+      const month = d.toISOString().slice(0, 7);
+      const res = await fetch(`${APP_URL}/api/calendar?month=${month}`, { headers: { 'X-Faculdoug': '1' } });
+      return ((await res.json()) as { days: { events: unknown[] }[] }).days.reduce((n, day) => n + day.events.length, 0);
+    }),
+  );
+  return months[0]! + months[1]!;
+}
+
+describe('Conta Google em Configurações', () => {
+  it('o E2E usa o mock do Google em 127.0.0.1 (nunca o Google real)', async () => {
+    const put = await fetch(`${APP_URL}/api/google/client`, { method: 'PUT', headers: { ...HEADERS, 'content-type': 'application/json' }, body: JSON.stringify({ json: MOCK_CLIENT_JSON }) });
+    expect(put.status).toBe(204);
+    const res = await fetch(`${APP_URL}/api/google/connect`, { method: 'POST', headers: HEADERS });
+    const { authUrl } = (await res.json()) as { authUrl: string };
+    expect(authUrl.startsWith(`${MOCK_URL}/google/oauth/auth?`)).toBe(true);
+    expect(new URL(authUrl).hostname).toBe('127.0.0.1');
+    await fetch(`${APP_URL}/api/google/connect/cancel`, { method: 'POST', headers: HEADERS });
+  });
+
+  it('sem cliente: texto, passo a passo do README e upload do JSON fictício; depois conecta', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    await openSettings();
+    expect(await attr(`${SECTION} [data-google-state]`, 'data-google-state')).toBe('no-client');
+    expect(await text(SECTION)).toContain(
+      'Conecte o e-mail, a agenda e o chat da Unipampa. Primeiro crie seu próprio projeto no Google Cloud seguindo o passo a passo do README (uns 10 minutos).',
+    );
+    expect(await attr('[data-google-guide]', 'href')).toBe('https://github.com/doglaS2/faculdoug#conta-google');
+    expect(await text('[data-google-load-client]')).toBe('Carregar arquivo do cliente (.json)');
+    await snap('google-configuracoes-sem-cliente', { settleMs: 600 });
+    await upload('[data-google-client-file]', clientFile());
+    await wait('[data-google-state="ready"]');
+    expect(await text('[data-google-connect]')).toBe('Conectar conta Google');
+    expect(await text('[data-google-change-client]')).toBe('Trocar arquivo do cliente');
+
+    await connectGoogle();
+    await openSettings();
+    await wait('[data-google-state="connected"]');
+    expect(await text('[data-google-email]')).toBe('Conectado como aluno.teste@unipampa.edu.br');
+    expect(await text('[data-google-features]')).toContain('Agenda');
+    expect(await text('[data-google-last-sync]')).toMatch(/^Última sincronização há /);
+    expect(await count('[data-google-missing]')).toBe(0);
+  });
+
+  it('arquivo que não é cliente de App para computador mostra o erro e não grava nada', async () => {
+    await viewport(1440, 900);
+    await openSettings();
+    const dir = mkdtempSync(join(tmpdir(), 'faculdoug-e2e-google-'));
+    const bad = join(dir, 'web.json');
+    writeFileSync(bad, JSON.stringify({ web: { client_id: 'x.apps.googleusercontent.com', client_secret: 'y' } }));
+    await upload('[data-google-client-file]', bad);
+    await wait('[data-google-notice="file-error"]');
+    expect((await getGoogleStatus()) as unknown).toMatchObject({ connected: false });
+    expect(await attr(`${SECTION} [data-google-state]`, 'data-google-state')).toBe('no-client');
+  });
+
+  it('Conectando: spinner, "Abrir a página do Google" com o authUrl, e a conexão termina por esse link', async () => {
+    await viewport(1440, 900);
+    await fetch(`${APP_URL}/api/google/client`, { method: 'PUT', headers: { ...HEADERS, 'content-type': 'application/json' }, body: JSON.stringify({ json: MOCK_CLIENT_JSON }) });
+    await openSettings();
+    await stubWindowOpen();
+    await click('[data-google-connect]');
+    await wait('[data-google-state="connecting"]');
+    expect(await text('[data-google-state="connecting"]')).toContain('Termine a conexão na aba do Google que abriu…');
+    const href = (await attr('[data-google-open-auth]', 'href')) ?? '';
+    expect(href.startsWith(`${MOCK_URL}/google/oauth/auth?`)).toBe(true);
+    expect(await attr('[data-google-open-auth]', 'target')).toBe('_blank');
+    await ab(['open', href]);
+    expect(await evalJs<string>('document.body.innerText')).toContain('Conta Google conectada. Pode fechar esta aba e voltar ao FaculDoug.');
+    await openSettings();
+    await wait('[data-google-state="connected"]');
+  });
+
+  it('"Cancelar" durante uma reconexão volta a "Conectado como" com os eventos intactos', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    const before = await googleEventsCount();
+    expect(before).toBeGreaterThan(0);
+    // reconexão em andamento (o listener fica aberto até cancelar)
+    await fetch(`${APP_URL}/api/google/connect`, { method: 'POST', headers: HEADERS });
+    await openSettings();
+    await wait('[data-google-state="connecting"]');
+    await click('[data-google-cancel]');
+    await wait('[data-google-state="connected"]');
+    expect(await text('[data-google-email]')).toBe('Conectado como aluno.teste@unipampa.edu.br');
+    expect(await googleEventsCount()).toBe(before);
+  });
+
+  it('google-denied mostra "Você cancelou a conexão."', async () => {
+    await viewport(1440, 900);
+    await mockScenario('google-denied');
+    await fetch(`${APP_URL}/api/google/client`, { method: 'PUT', headers: { ...HEADERS, 'content-type': 'application/json' }, body: JSON.stringify({ json: MOCK_CLIENT_JSON }) });
+    await openSettings();
+    await stubWindowOpen();
+    await click('[data-google-connect]');
+    await wait('[data-google-open-auth]');
+    await ab(['open', (await attr('[data-google-open-auth]', 'href')) ?? '']);
+    expect(await evalJs<string>('document.body.innerText')).toContain('Você cancelou a conexão. Pode fechar esta aba.');
+    await openSettings();
+    await wait('[data-google-notice="connect-error"]');
+    expect(await text('[data-google-notice="connect-error"]')).toBe('Você cancelou a conexão.');
+    expect(await attr(`${SECTION} [data-google-state]`, 'data-google-state')).toBe('ready');
+  });
+
+  it('google-revoked: banner no shell, notificação uma vez e "Abrir Configurações"', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await mockScenario('google-revoked');
+    await googleSyncNow();
+    await open('/app');
+    await wait('[data-shell-banner="google-reconnect"]');
+    expect(await text('[data-shell-banner="google-reconnect"]')).toContain('Sua conta Google desconectou. Conecte de novo em Configurações.');
+    const res = await fetch(`${APP_URL}/api/notifications?unread=0`, { headers: { 'X-Faculdoug': '1' } });
+    const list = (await res.json()) as { title: string; url: string | null }[];
+    expect(list.filter((n) => n.title === 'Sua conta Google desconectou')).toHaveLength(1);
+    await axe({ include: '[data-shell-banner="google-reconnect"]' });
+    await click('[data-shell-banner="google-reconnect"] button');
+    await wait(SECTION);
+    expect(await evalJs<string>('location.pathname')).toBe('/app/configuracoes');
+    // os eventos guardados continuam visíveis
+    expect(await googleEventsCount()).toBeGreaterThan(0);
+  });
+
+  it('Desconectar pede confirmação, revoga no mock e tira os eventos do Calendário', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openSettings();
+    await wait('[data-google-state="connected"]');
+    await click('[data-google-disconnect]');
+    await wait('[data-google-confirm-disconnect]');
+    expect(await evalJs<string>("document.querySelector('[role=alertdialog]').innerText")).toMatch(
+      /Desconectar a conta Google\?\s+Os eventos, e-mails e conversas guardados neste computador serão apagados\./,
+    );
+    const revokes = ((await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { googleRevokes: number } }).counters.googleRevokes;
+    await click('[data-google-confirm-disconnect]');
+    await wait('[data-google-state="ready"]');
+    const after = ((await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { googleRevokes: number } }).counters.googleRevokes;
+    expect(after).toBe(revokes + 1);
+    expect((await getGoogleStatus()).connected).toBe(false);
+    expect(await googleEventsCount()).toBe(0);
+  });
+
+  it('axe com contraste na seção, axe da tela e screenshots nos dois temas', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openSettings();
+    await wait('[data-google-state="connected"]');
+    const shots = await snap('google-configuracoes', { settleMs: 800 });
+    expect(shots).toHaveLength(2);
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await openSettings();
+      await wait('[data-google-state="connected"]');
+      await axe({ skipContrast: true });
+      await axe({ include: SECTION });
+    }
+    await viewport(390, 844);
+    await openSettings();
+    await snap('google-configuracoes-390', { settleMs: 800 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await openSettings();
+      await wait('[data-google-state="connected"]');
+      await axe({ include: SECTION });
+    }
+  });
+});

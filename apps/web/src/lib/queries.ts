@@ -5,6 +5,7 @@ import {
   getCourse,
   getCourses,
   getDashboard,
+  getGoogleStatus,
   getHours,
   getLinks,
   getNotes,
@@ -26,6 +27,7 @@ export const queryKeys = {
   links: ['links'] as const,
   settings: ['settings'] as const,
   notes: ['notes'] as const,
+  googleStatus: ['google-status'] as const,
 };
 
 /** Chaves dos dados que mudam depois de uma sincronização. */
@@ -86,5 +88,13 @@ export const useHours = () => useQuery({ queryKey: queryKeys.hours, queryFn: get
 export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: getLinks });
 
 export const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: getSettings });
+
+/** Status da conta Google: a cada 2 s enquanto conecta (design §12.2 estado 3), senão a cada 60 s. */
+export const useGoogleStatus = () =>
+  useQuery({
+    queryKey: queryKeys.googleStatus,
+    queryFn: getGoogleStatus,
+    refetchInterval: (q) => (q.state.data?.connecting ? 2000 : 60_000),
+  });
 
 export const useNotes = () => useQuery({ queryKey: queryKeys.notes, queryFn: getNotes });

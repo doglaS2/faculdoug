@@ -17,7 +17,7 @@ em `e4563db`, com o PR #18 já mergeado). Fingerprint conferido no início e ant
 - [x] G1.8 E2E com mock obrigatório, README e smoke (`bd0553d`)
 - [x] G1.G Gate, este relatório e parada
 
-As correções da revisão final estão em `COMMIT_FIX`. A G2 não foi começada.
+As correções da revisão final estão em ``360bd0f``. A G2 não foi começada.
 
 ## Comandos e resultado
 
@@ -29,14 +29,14 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm --filter @faculdo
 
 | Comando | Resultado |
 |---|---|
-| `pnpm lint` | RESULT_LINT |
-| `pnpm typecheck` | RESULT_TC |
-| `pnpm test` | RESULT_TEST |
-| Cobertura de `packages/core` | RESULT_COV (mínimo: 85% de linhas e 80% de branches) |
-| `pnpm build` | RESULT_BUILD |
-| `pnpm --filter @faculdoug/web check:chunks` | RESULT_CHUNKS |
-| `pnpm e2e` | RESULT_E2E |
-| `pnpm check:secrets` | RESULT_SECRETS |
+| `pnpm lint` | ok |
+| `pnpm typecheck` | ok |
+| `pnpm test` | 44 arquivos, 629 testes, todos verdes |
+| Cobertura de `packages/core` | 97,61% linhas, 90,71% branches (mínimo: 85% de linhas e 80% de branches) |
+| `pnpm build` | ok |
+| `pnpm --filter @faculdoug/web check:chunks` | ok |
+| `pnpm e2e` | 21 specs, 133 testes, todos verdes (2706 s) |
+| `pnpm check:secrets` | ok (secretlint sem achados) |
 
 Nenhum teste acessou o Google real:
 
@@ -120,6 +120,86 @@ Não houve verificação contra o Google real nesta etapa, por regra. Para o G1.
 
 ## `git diff --stat main...HEAD`
 
+Gerado no commit que marca o G1.G, antes deste relatório ser preenchido.
+
 ```
-DIFFSTAT
+ README.md                                          |  53 ++-
+ apps/server/src/app.ts                             |   2 +
+ apps/server/src/config.ts                          |  11 +
+ apps/server/src/context.ts                         |  84 ++--
+ apps/server/src/google/account.ts                  | 331 ++++++++++++++
+ apps/server/src/google/credentials.ts              | 140 ++++++
+ apps/server/src/google/loopback.ts                 |  96 +++++
+ apps/server/src/google/scheduler.test.ts           | 177 ++++++++
+ apps/server/src/main.ts                            |   7 +-
+ apps/server/src/routes/google-routes.test.ts       | 479 +++++++++++++++++++++
+ apps/server/src/routes/google.ts                   |  44 ++
+ apps/server/src/routes/queries.test.ts             |  20 +-
+ apps/server/src/routes/sync.ts                     |  15 +-
+ apps/server/src/scheduler.ts                       |  41 +-
+ apps/server/src/security.ts                        |  16 +-
+ apps/server/src/sync.test.ts                       |  22 +-
+ apps/web/e2e/google-account.spec.ts                | 202 +++++++++
+ apps/web/e2e/google-calendar.spec.ts               | 136 ++++++
+ apps/web/e2e/smoke.spec.ts                         |   5 +-
+ apps/web/e2e/support/ab.ts                         |   8 +-
+ apps/web/e2e/support/fixture.ts                    |  76 +++-
+ apps/web/e2e/support/global-setup.ts               |  12 +
+ .../web/src/components/app/NotificationToaster.tsx |  12 +-
+ apps/web/src/components/app/ShellBanners.tsx       |  16 +-
+ .../src/components/app/settings/GoogleSection.tsx  | 339 +++++++++++++++
+ apps/web/src/lib/api.ts                            |  18 +
+ apps/web/src/lib/google.test.ts                    |  24 ++
+ apps/web/src/lib/google.ts                         |  25 ++
+ apps/web/src/lib/home.test.ts                      |  69 ++-
+ apps/web/src/lib/home.ts                           |  37 +-
+ apps/web/src/lib/note-done.test.ts                 |   6 +-
+ apps/web/src/lib/queries.ts                        |  29 ++
+ apps/web/src/routes/app/CalendarPage.tsx           |  99 ++++-
+ apps/web/src/routes/app/HomePage.tsx               |  12 +-
+ apps/web/src/routes/app/NotificationsPage.tsx      |  12 +-
+ apps/web/src/routes/app/SettingsPage.tsx           |   7 +-
+ .../fase-g1/google-calendario-dark.png             | Bin 0 -> 167717 bytes
+ .../fase-g1/google-calendario-dia-dark.png         | Bin 0 -> 248992 bytes
+ .../fase-g1/google-calendario-dia-light.png        | Bin 0 -> 237864 bytes
+ .../fase-g1/google-calendario-light.png            | Bin 0 -> 135680 bytes
+ .../fase-g1/google-configuracoes-390-dark.png      | Bin 0 -> 61677 bytes
+ .../fase-g1/google-configuracoes-390-light.png     | Bin 0 -> 56867 bytes
+ .../fase-g1/google-configuracoes-dark.png          | Bin 0 -> 144888 bytes
+ .../fase-g1/google-configuracoes-light.png         | Bin 0 -> 124500 bytes
+ .../google-configuracoes-sem-cliente-dark.png      | Bin 0 -> 144694 bytes
+ .../google-configuracoes-sem-cliente-light.png     | Bin 0 -> 123907 bytes
+ docs/phase-reports/fase-g1/google-inicio-dark.png  | Bin 0 -> 197916 bytes
+ docs/phase-reports/fase-g1/google-inicio-light.png | Bin 0 -> 185282 bytes
+ docs/phase-reports/google-g1.md                    | 125 ++++++
+ .../add-google-workspace-integration/tasks.md      |  18 +-
+ package.json                                       |   1 +
+ packages/core/src/api-types.ts                     |  38 +-
+ packages/core/src/db/migrations.test.ts            |  57 ++-
+ packages/core/src/db/migrations.ts                 |   8 +
+ packages/core/src/db/repositories/google-events.ts | 107 +++++
+ packages/core/src/db/repositories/sync-runs.ts     |   4 +-
+ packages/core/src/domain/notification-rules.ts     |  34 ++
+ packages/core/src/google/calendar.test.ts          | 207 +++++++++
+ packages/core/src/google/calendar.ts               | 177 ++++++++
+ packages/core/src/google/client.test.ts            | 209 +++++++++
+ packages/core/src/google/client.ts                 | 146 +++++++
+ packages/core/src/google/errors.ts                 |  43 ++
+ packages/core/src/google/google-sync.test.ts       | 140 ++++++
+ packages/core/src/google/oauth.test.ts             | 225 ++++++++++
+ packages/core/src/google/oauth.ts                  | 228 ++++++++++
+ packages/core/src/google/sync.ts                   |  95 ++++
+ packages/core/src/index.ts                         |   6 +
+ packages/core/src/queries/calendar.ts              |  83 +++-
+ packages/core/src/queries/common.ts                |  13 +-
+ packages/core/src/sync/engine.ts                   |  10 +-
+ packages/mock-unipampa/src/google-data.ts          | 268 ++++++++++++
+ packages/mock-unipampa/src/google-mock.test.ts     | 234 ++++++++++
+ packages/mock-unipampa/src/scenarios.ts            |  86 ++++
+ packages/mock-unipampa/src/server.ts               | 112 ++++-
+ scripts/smoke-google.test.ts                       |  89 ++++
+ scripts/smoke-google.ts                            |  94 ++++
+ tsconfig.json                                      |   2 +-
+ vitest.config.ts                                   |   2 +-
+ 78 files changed, 5395 insertions(+), 148 deletions(-)
 ```

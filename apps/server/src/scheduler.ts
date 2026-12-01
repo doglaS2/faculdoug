@@ -15,6 +15,8 @@ export interface SchedulerOptions {
   /** Há credencial? Sem ela, o ciclo não faz nada. */
   hasCredential: () => boolean;
   manualMinIntervalMs: number;
+  /** Intervalo entre execuções automáticas. Padrão: `SYNC_INTERVAL_MS` (o agendador Google usa o seu). */
+  intervalMs?: number;
   now?: () => number;
   onError?: (err: unknown) => void;
 }
@@ -32,9 +34,11 @@ export class Scheduler {
   /** Fontes pedidas durante uma execução; rodam quando ela termina (§7.4). */
   private pending: Set<UnipampaSource> | null = null;
   private readonly now: () => number;
+  private readonly intervalMs: number;
 
   constructor(private readonly opts: SchedulerOptions) {
     this.now = opts.now ?? (() => Date.now());
+    this.intervalMs = opts.intervalMs ?? SYNC_INTERVAL_MS;
   }
 
   get running(): boolean {
@@ -53,16 +57,16 @@ export class Scheduler {
       this.nextAt = started + FIRST_RUN_DELAY_MS;
       this.timeout = setTimeout(() => {
         this.timeout = null;
-        this.nextAt = started + SYNC_INTERVAL_MS;
+        this.nextAt = started + this.intervalMs;
         this.trigger('auto');
       }, FIRST_RUN_DELAY_MS);
     } else {
-      this.nextAt = started + SYNC_INTERVAL_MS;
+      this.nextAt = started + this.intervalMs;
     }
     this.interval = setInterval(() => {
-      this.nextAt = this.now() + SYNC_INTERVAL_MS;
+      this.nextAt = this.now() + this.intervalMs;
       this.trigger('auto');
-    }, SYNC_INTERVAL_MS);
+    }, this.intervalMs);
   }
 
   /** Para os timers, aborta a execução em curso e espera ela terminar. */

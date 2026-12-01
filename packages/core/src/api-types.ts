@@ -1,5 +1,6 @@
 // DTOs da API local, compartilhados com o front (design.md §7.4).
 import type { AuthCode } from './errors';
+import type { GoogleFeature } from './google/oauth';
 
 export type ISO = string;
 
@@ -185,7 +186,7 @@ export interface SyncRun {
 
 export interface SyncStatus {
   running: boolean;
-  lastRun: { moodle?: SyncRun; guri?: SyncRun };
+  lastRun: { moodle?: SyncRun; guri?: SyncRun; google?: SyncRun };
   nextRunAt: ISO | null;
   authProblem: AuthProblemState;
 }
@@ -217,7 +218,40 @@ export interface CourseDetail {
 }
 
 export interface CalendarResponse {
-  days: { date: string; deadlines: Deadline[]; notes: Note[] }[];
+  days: { date: string; deadlines: Deadline[]; notes: Note[]; events: GoogleEvent[] }[];
+}
+
+/** `GET /api/google/status` (design §10 da change add-google-workspace-integration). */
+export interface GoogleStatus {
+  client: 'missing' | 'present';
+  connected: boolean;
+  email: string | null;
+  connecting: boolean;
+  connectError: string | null;
+  problem: 'reconnect_required' | null;
+  implementedFeatures: GoogleFeature[];
+  grantedFeatures: GoogleFeature[];
+  missingFeatures: GoogleFeature[];
+  keyring: 'available' | 'unavailable';
+  lastRun: SyncRun | null;
+}
+
+/** Evento do Google Agenda no Calendário (design §10). */
+export interface GoogleEvent {
+  id: string;
+  calendarName: string;
+  calendarColor: string | null;
+  title: string;
+  allDay: boolean;
+  startAt: ISO | null;
+  endAt: ISO | null;
+  startDate: string | null;
+  endDate: string | null;
+  location: string | null;
+  htmlLink: string | null;
+  meetUrl: string | null;
+  invite: 'pending' | 'tentative' | 'accepted' | null;
+  organizerName: string | null;
 }
 
 /** `GET /api/assignments/:cmid/submission-form` (design.md §12). */

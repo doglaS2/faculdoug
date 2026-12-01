@@ -16,6 +16,8 @@ import type { Logger } from 'pino';
 import { userAgent, type Config } from './config';
 import { CredentialStore, type EntryFactory } from './credentials';
 import { openNodeDb, type NodeDb } from './db-node';
+import { GoogleAccount, type GoogleAccountOptions } from './google/account';
+import type { GoogleEntryFactory } from './google/credentials';
 import { Scheduler, type SyncRunner } from './scheduler';
 
 export type AuthProblem = { moodle: AuthCode | null; guri: AuthCode | null };
@@ -37,6 +39,8 @@ export interface AppContext {
   /** O `Scheduler` implementa o `SyncGate`; os testes podem trocar só o gate. */
   syncGate: SyncGate;
   scheduler: Scheduler;
+  /** Conta Google (change add-google-workspace-integration), com agendador próprio. */
+  google: GoogleAccount;
   createMoodleClient(): MoodleClient;
 }
 
@@ -76,6 +80,10 @@ export interface ContextOptions {
   createMoodleClient?: () => MoodleClient;
   /** Só para testes: troca o cliente GURI (ex.: sem throttle). */
   createGuriClient?: () => GuriClient;
+  /** Chaveiro das entradas Google (`google-client`, `google-token`). */
+  googleEntryFactory?: GoogleEntryFactory;
+  /** Só para testes: HttpClients, listener e executor da conta Google. */
+  google?: Pick<GoogleAccountOptions, 'http' | 'loopback' | 'syncRunner'>;
 }
 
 /**
@@ -128,18 +136,21 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
       logger.error({ err: { name: (err as Error).name, message: (err as Error).message } }, 'erro na sincronização'),
   });
   ctx.syncGate = ctx.scheduler;
+  ctx.google = new GoogleAccount({ config, host: ctx, entryFactory: opts.googleEntryFactory, ...opts.google });
+  await ctx.google.loadProblem();
   return ctx;
 }
 
 /**
- * Rotina de `DELETE /api/session`, na ordem de design.md §7.4: trava o agendador, fecha o banco,
- * apaga os arquivos, apaga a credencial e os cookies, zera `authProblem`, reabre e destrava.
+ * Rotina de `DELETE /api/session`, na ordem de design.md §7.4: trava os agendadores (Unipampa e Google),
+ * fecha o banco, apaga os arquivos, apaga a credencial da Unipampa e as entradas Google (com revogação de
+ * melhor esforço), apaga os cookies, zera `authProblem`, reabre e destrava.
  */
 const wipeLock = createLock();
 
 export function wipeData(ctx: AppContext): Promise<void> {
   return wipeLock(async () => {
-    await ctx.syncGate.lockAndWait();
+    await Promise.all([ctx.syncGate.lockAndWait(), ctx.google.scheduler.lockAndWait()]);
     let closed = false;
     let credentialError: Error | null = null;
     try {
@@ -151,6 +162,11 @@ export function wipeData(ctx: AppContext): Promise<void> {
       } catch (err) {
         // Falha real do chaveiro: termina o resto da limpeza e só então relança (a rota não dá 204).
         credentialError = err instanceof Error ? err : new Error(String(err));
+      }
+      try {
+        await ctx.google.wipeCredentials();
+      } catch (err) {
+        credentialError ??= err instanceof Error ? err : new Error(String(err));
       }
       ctx.moodle.forget();
       ctx.guri.forget();
@@ -165,6 +181,7 @@ export function wipeData(ctx: AppContext): Promise<void> {
         if (closed) ctx.db = await openDatabase(ctx.config.dataDir);
       } finally {
         ctx.syncGate.unlock();
+        ctx.google.scheduler.unlock();
       }
     }
     if (credentialError) throw credentialError;

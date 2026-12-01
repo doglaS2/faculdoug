@@ -1,3 +1,4 @@
+import type { MockCalendarEvent } from './google-data';
 import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO } from './guri-data';
 
 /** Tarefa da Fase 4 (igual a `SUBMISSION_CMID` de submission-data.ts). */
@@ -20,6 +21,15 @@ export const SCENARIOS = [
   'submission-no-drafts',
   'submission-no-drafts-no-text',
   'submission-multi',
+  // Google (design §9 da change add-google-workspace-integration), etapa G1.
+  'google-denied',
+  'google-revoked',
+  'google-narrow-scope',
+  'google-other-account',
+  'google-new-invite',
+  'google-recurring-invite',
+  'google-bad-link',
+  'google-rate-limit',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -75,6 +85,8 @@ export interface MockState {
     status: Map<number, 'draft' | 'submitted'>;
     drafts: Map<number, { cmid: number; clientId: string; files: string[] }>;
   };
+  /** Google: OAuth emitido pelo mock, ligações dos cenários google-* e ganchos dos testes. */
+  google: MockGoogleState;
   /** Contadores para os testes conferirem logins e cada requisição de escrita da Fase 4. */
   counters: {
     moodleLoginPosts: number;
@@ -87,6 +99,50 @@ export interface MockState {
     confirmSubmits: number;
     lastDeleted: string | null;
     lastSaveStatement: string | null;
+    /** Toda chamada a /google/oauth/token (troca e refresh). */
+    googleTokenCalls: number;
+    googleRevokes: number;
+  };
+}
+
+export interface MockGoogleState {
+  /** Códigos emitidos por /google/oauth/auth, ainda não trocados. */
+  codes: Map<string, { clientId: string; redirectUri: string; challenge: string; scopes: string[] }>;
+  /** Refresh tokens válidos, com os escopos concedidos e a conta. */
+  refreshTokens: Map<string, { clientId: string; scopes: string[]; sub: string }>;
+  /** Access tokens válidos. */
+  accessTokens: Set<string>;
+  codeSeq: number;
+  denied: boolean;
+  narrowScope: boolean;
+  /** `google-other-account`: só a próxima troca de código devolve a outra conta. */
+  otherAccountNext: boolean;
+  newInvite: boolean;
+  recurringInvite: boolean;
+  badLink: boolean;
+  /** `google-rate-limit`: quantas das próximas chamadas de API respondem 429. */
+  rateLimitLeft: number;
+  /** Gancho dos testes de integração: eventos extras por agenda. */
+  extraEvents: MockCalendarEvent[];
+  /** Caminho e query de cada chamada de API (/google/calendar, gmail, chat), na ordem. */
+  requests: string[];
+}
+
+function createGoogleState(): MockGoogleState {
+  return {
+    codes: new Map(),
+    refreshTokens: new Map(),
+    accessTokens: new Set(),
+    codeSeq: 0,
+    denied: false,
+    narrowScope: false,
+    otherAccountNext: false,
+    newInvite: false,
+    recurringInvite: false,
+    badLink: false,
+    rateLimitLeft: 0,
+    extraEvents: [],
+    requests: [],
   };
 }
 
@@ -106,6 +162,7 @@ export function createState(): MockState {
     moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set() },
     guri: { extraFaltas: new Map(), currentTermOverride: null },
     submission: { files: new Map(), status: new Map(), drafts: new Map() },
+    google: createGoogleState(),
     counters: {
       moodleLoginPosts: 0,
       guriLoginPosts: 0,
@@ -116,6 +173,8 @@ export function createState(): MockState {
       confirmSubmits: 0,
       lastDeleted: null,
       lastSaveStatement: null,
+      googleTokenCalls: 0,
+      googleRevokes: 0,
     },
   };
 }
@@ -158,6 +217,33 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'submission-multi':
       state.submission.files.set(SUBMISSION_CMID, ['a.pdf']);
+      break;
+    case 'google-denied':
+      state.google.denied = true;
+      break;
+    case 'google-revoked':
+      // Revoga tudo que já foi emitido: refresh responde invalid_grant e a API responde 401.
+      // Uma conexão feita depois do cenário recebe tokens novos, que valem.
+      state.google.refreshTokens.clear();
+      state.google.accessTokens.clear();
+      break;
+    case 'google-narrow-scope':
+      state.google.narrowScope = true;
+      break;
+    case 'google-other-account':
+      state.google.otherAccountNext = true;
+      break;
+    case 'google-new-invite':
+      state.google.newInvite = true;
+      break;
+    case 'google-recurring-invite':
+      state.google.recurringInvite = true;
+      break;
+    case 'google-bad-link':
+      state.google.badLink = true;
+      break;
+    case 'google-rate-limit':
+      state.google.rateLimitLeft = 2;
       break;
     default:
       break;

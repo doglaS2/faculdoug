@@ -1,5 +1,5 @@
 // Servidor que imita o Moodle e o GURI da Unipampa com dados 100% fictícios (design.md §9).
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
@@ -24,6 +24,16 @@ import {
   submissionConfig,
   SUBMISSION_CMID,
 } from './submission-data';
+import {
+  calendarEvents,
+  CALENDARS,
+  listEvents,
+  MOCK_ACCOUNT,
+  NARROW_SCOPES,
+  normalizeScope,
+  OTHER_ACCOUNT,
+  unsignedIdToken,
+} from './google-data';
 import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
@@ -276,6 +286,104 @@ export function createMockApp(state: MockState = createState()) {
   });
   app.get('/guri/pta/aproveitamento', (c) => latin1(c, hoursHtml()));
 
+  // ---------- Google (design §9 da change add-google-workspace-integration) ----------
+  app.get('/google/oauth/auth', (c) => {
+    const q = c.req.query();
+    const redirect = q.redirect_uri ?? '';
+    const loopback = /^http:\/\/127\.0\.0\.1:\d+$/.test(redirect);
+    if (!q.client_id || !loopback || !q.code_challenge || q.code_challenge_method !== 'S256' || !q.state) {
+      return c.text('invalid_request', 400);
+    }
+    const stateParam = encodeURIComponent(q.state);
+    if (state.google.denied) return c.redirect(`${redirect}/?error=access_denied&state=${stateParam}`, 302);
+    const code = `mock-code-${++state.google.codeSeq}`;
+    state.google.codes.set(code, { clientId: q.client_id, redirectUri: redirect, challenge: q.code_challenge, scopes: (q.scope ?? '').split(' ').filter(Boolean) });
+    return c.redirect(`${redirect}/?code=${code}&state=${stateParam}`, 302);
+  });
+
+  app.post('/google/oauth/token', async (c) => {
+    state.counters.googleTokenCalls++;
+    const form = await c.req.parseBody();
+    const str = (k: string) => {
+      const v = form[k];
+      return typeof v === 'string' ? v : '';
+    };
+    const invalidGrant = () => c.json({ error: 'invalid_grant', error_description: 'Bad Request' }, 400);
+    if (str('grant_type') === 'authorization_code') {
+      const entry = state.google.codes.get(str('code'));
+      if (!entry) return invalidGrant();
+      state.google.codes.delete(str('code'));
+      const challenge = createHash('sha256').update(str('code_verifier')).digest('base64url');
+      if (challenge !== entry.challenge || str('client_id') !== entry.clientId || str('redirect_uri') !== entry.redirectUri) return invalidGrant();
+      const account = state.google.otherAccountNext ? OTHER_ACCOUNT : MOCK_ACCOUNT;
+      state.google.otherAccountNext = false;
+      const scopes = state.google.narrowScope ? [...NARROW_SCOPES] : entry.scopes.map(normalizeScope);
+      const refresh = `mock-refresh-${token()}`;
+      const access = `mock-access-${token()}`;
+      state.google.refreshTokens.set(refresh, { clientId: entry.clientId, scopes, sub: account.sub });
+      state.google.accessTokens.add(access);
+      const iat = Math.floor(Date.now() / 1000);
+      return c.json({
+        access_token: access,
+        expires_in: 3600,
+        refresh_token: refresh,
+        scope: scopes.join(' '),
+        token_type: 'Bearer',
+        id_token: unsignedIdToken({ iss: 'https://accounts.google.com', aud: entry.clientId, iat, exp: iat + 3600, email_verified: true, ...account }),
+      });
+    }
+    if (str('grant_type') === 'refresh_token') {
+      const entry = state.google.refreshTokens.get(str('refresh_token'));
+      if (!entry || entry.clientId !== str('client_id')) return invalidGrant();
+      const access = `mock-access-${token()}`;
+      state.google.accessTokens.add(access);
+      return c.json({ access_token: access, expires_in: 3600, scope: entry.scopes.join(' '), token_type: 'Bearer' });
+    }
+    return c.json({ error: 'unsupported_grant_type' }, 400);
+  });
+
+  app.post('/google/oauth/revoke', async (c) => {
+    state.counters.googleRevokes++;
+    const form = await c.req.parseBody();
+    if (typeof form.token === 'string') state.google.refreshTokens.delete(form.token);
+    return c.body(null, 200);
+  });
+
+  // Toda rota de API: Bearer emitido pelo mock, registro da chamada e o cenário google-rate-limit.
+  for (const service of ['calendar', 'gmail', 'chat']) {
+    app.use(`/google/${service}/*`, async (c, next) => {
+      const url = new URL(c.req.url);
+      state.google.requests.push(url.pathname + url.search);
+      const auth = c.req.header('authorization') ?? '';
+      if (!auth.startsWith('Bearer ') || !state.google.accessTokens.has(auth.slice(7))) {
+        return c.json({ error: { code: 401, status: 'UNAUTHENTICATED', message: 'Request had invalid authentication credentials.' } }, 401);
+      }
+      if (state.google.rateLimitLeft > 0) {
+        state.google.rateLimitLeft--;
+        return c.json({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', errors: [{ reason: 'rateLimitExceeded' }] } }, 429);
+      }
+      await next();
+    });
+  }
+
+  app.get('/google/calendar/v3/users/me/calendarList', (c) =>
+    c.json({ kind: 'calendar#calendarList', items: CALENDARS.map((cal) => ({ kind: 'calendar#calendarListEntry', ...cal })) }),
+  );
+
+  app.get('/google/calendar/v3/calendars/:id/events', (c) => {
+    const events = calendarEvents(state, c.req.param('id'));
+    if (events === null) return c.json({ error: { code: 404, message: 'Not Found' } }, 404);
+    return c.json(
+      listEvents(events, {
+        timeMin: c.req.query('timeMin'),
+        timeMax: c.req.query('timeMax'),
+        eventTypes: c.req.queries('eventTypes'),
+        maxResults: c.req.query('maxResults') ? Number(c.req.query('maxResults')) : undefined,
+        pageToken: c.req.query('pageToken'),
+      }),
+    );
+  });
+
   return app;
 }
 
@@ -305,5 +413,5 @@ export async function startMock({ port = 4400 }: { port?: number } = {}): Promis
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const mock = await startMock();
-  console.log(`mock-unipampa em ${mock.url} (Moodle em /moodle, GURI em /guri)`);
+  console.log(`mock-unipampa em ${mock.url} (Moodle em /moodle, GURI em /guri, Google em /google)`);
 }

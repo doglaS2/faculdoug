@@ -50,7 +50,7 @@
   - Covers: `google-account :: Google Setup Guide :: *`
   - Touch: `apps/web/e2e/support/global-setup.ts` (`GOOGLE_BASE_URL`), `apps/web/e2e/support/fixture.ts` (`connectGoogle()`), `README.md` (design §13), `scripts/smoke-google.ts` e o script `smoke:google` no `package.json` (design §14)
   - Verify: teste que falha se o servidor E2E subir sem `GOOGLE_BASE_URL` apontando para `127.0.0.1`; `smoke-google.test.ts` contra o mock imprime só chaves de contagem e booleanos (nenhum e-mail, título ou token na saída)
-- [ ] G1.G Gate da etapa, relatório `docs/phase-reports/google-g1.md` e parada.
+- [x] G1.G Gate da etapa, relatório `docs/phase-reports/google-g1.md` e parada.
   - Verify: gate verde; o auditor roda `pnpm smoke:google` com a conta real do aprovador e confere `events > 0` e `grantedFeatures` contendo `agenda`
 
 ## G2. Caixa de entrada: leitura (branch `google-g2-email`)

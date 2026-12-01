@@ -145,7 +145,7 @@ export const BASE_SCOPES = ['openid', 'email'];
 - Escopos pedidos no connect: `BASE_SCOPES` mais a união dos escopos de `IMPLEMENTED_FEATURES`.
 - `grantedFeatures` traz as funcionalidades com **todos** os seus escopos dentro de `scopes` concedidos. O Google devolve `email` e `openid` normalizados como `https://www.googleapis.com/auth/userinfo.email` e `openid`; a comparação usa a lista devolvida em `scope` da troca.
 - `missingFeatures` = `IMPLEMENTED_FEATURES − grantedFeatures`.
-- Funcionalidade sem escopo não sincroniza, e a tela correspondente mostra "Reconecte sua conta Google em Configurações para liberar {nome}." com o botão "Reconectar". Nomes: agenda "a Agenda", email "o E-mail", chat "o Chat".
+- Funcionalidade sem escopo não sincroniza, e a tela correspondente mostra "Reconecte sua conta Google em Configurações para liberar {nome}." com o botão "Reconectar", que abre `/app/configuracoes` (onde a seção Conta Google mostra o "Reconectar" do §12.2, item 5). Nomes: agenda "a Agenda", email "o E-mail", chat "o Chat". O aviso só aparece com a conta conectada e a funcionalidade implementada e não concedida.
 
 ### 5.4 Token de acesso
 
@@ -498,7 +498,7 @@ References: <References original> <Message-ID original>   (só em resposta)
 2. **Cliente presente e desconectado:** botão "Conectar conta Google" e o link "Trocar arquivo do cliente".
 3. **Conectando:** "Termine a conexão na aba do Google que abriu…" com spinner, o link "Abrir a página do Google" (o mesmo `authUrl`, para quando o navegador bloquear a aba nova) e o botão "Cancelar", que chama `POST /api/google/connect/cancel` e nunca apaga nada. O front consulta `GET /api/google/status` a cada 2 s enquanto `connecting = true`, e para no máximo em 5 min. `connecting = true` tem precedência sobre os estados 4 e 5: durante uma reconexão, a seção mostra este estado e, ao cancelar, volta ao estado 4 com a conta e os dados intactos.
 4. **Conectado:** "Conectado como {email}", a lista de funcionalidades concedidas (Agenda, E-mail, Chat), "Última sincronização há {x}" e os botões "Sincronizar agora", "Desconectar" (confirmação: "Desconectar a conta Google? Os eventos, e-mails e conversas guardados neste computador serão apagados.") e "Remover arquivo do cliente".
-5. `missingFeatures` não vazio: aviso "Há funcionalidades novas. Reconecte para liberar: {lista}." com o botão "Reconectar", que roda o mesmo fluxo de conectar.
+5. `missingFeatures` não vazio: aviso "Há funcionalidades novas. Reconecte para liberar: {lista}." com o botão "Reconectar", que roda o mesmo fluxo de conectar. Com `problem = 'reconnect_required'`, a seção mostra "Sua conta Google desconectou. Reconecte para voltar a sincronizar." com o mesmo botão "Reconectar", no lugar de "Sincronizar agora"; os dados guardados continuam até a nova conexão, e a conexão bem-sucedida limpa a pausa e o banner (emenda da auditoria G1).
 6. Último `lastRun.google.errorCode` começando com `api_disabled:` mostra "A API {Google Calendar|Gmail|Google Chat} não está ativada no seu projeto. Veja o passo 3 do README.".
 7. `connectError` define a mensagem: `access_denied` "Você cancelou a conexão."; `admin_policy_enforced`/`org_internal` "A Unipampa bloqueou este app para a sua conta."; outro "Não deu para conectar. Tente de novo.".
 

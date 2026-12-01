@@ -50,7 +50,11 @@
   - Covers: `google-account :: Google Setup Guide :: *`
   - Touch: `apps/web/e2e/support/global-setup.ts` (`GOOGLE_BASE_URL`), `apps/web/e2e/support/fixture.ts` (`connectGoogle()`), `README.md` (design §13), `scripts/smoke-google.ts` e o script `smoke:google` no `package.json` (design §14)
   - Verify: teste que falha se o servidor E2E subir sem `GOOGLE_BASE_URL` apontando para `127.0.0.1`; `smoke-google.test.ts` contra o mock imprime só chaves de contagem e booleanos (nenhum e-mail, título ou token na saída)
-- [x] G1.G Gate da etapa, relatório `docs/phase-reports/google-g1.md` e parada.
+- [ ] G1.9 Correções da auditoria G1 (emenda).
+  - Covers: `google-calendar :: Events In App Calendar :: Dia inteiro de vários dias`, `google-calendar :: Events In App Calendar :: Sem conta Google`, `google-account :: Token Lifecycle And Reconnect Pause :: Token revogado`, `google-account :: Staged Feature Scopes :: *`
+  - Touch: `packages/core/src/queries/calendar.test.ts` (novo), `packages/core/src/google/client.ts` (backoff), `apps/web/src/components/app/settings/GoogleSection.tsx`, `routes/app/CalendarPage.tsx`, `lib/queries.ts` (design §5.3, §12.2 item 5)
+  - Verify: `calendar.test.ts` com os três casos do Verify da G1.6 contra `calendarQuery` com linhas reais em `google_events`; teste de unidade em que o backoff de 429 do `GoogleClient` termina logo ao abortar o `signal`, sem esperar o `sleep`; `lib/queries.ts` invalida também o status Google quando `lastRun.google` muda (teste de unidade); E2E `google-account.spec.ts`: depois de `google-revoked`, a seção mostra o texto de reconexão e "Reconectar", reconectar via `connectGoogle()` faz o banner sumir e os eventos continuam no Calendário; teste de unidade do helper do front que decide o aviso da Agenda (mostra "Reconecte sua conta Google em Configurações para liberar a Agenda." só com a conta conectada e `agenda` em `missingFeatures`; não mostra sem conta nem com a Agenda concedida), já que nenhum cenário do mock nega `calendar.readonly`; o botão "Reconectar" do aviso é um link para `/app/configuracoes`
+- [ ] G1.G Gate da etapa, relatório `docs/phase-reports/google-g1.md` e parada.
   - Verify: gate verde; o auditor roda `pnpm smoke:google` com a conta real do aprovador e confere `events > 0` e `grantedFeatures` contendo `agenda`
 
 ## G2. Caixa de entrada: leitura (branch `google-g2-email`)
@@ -66,7 +70,7 @@
 - [ ] G2.3 Rotas de e-mail.
   - Covers: `mail-inbox :: Inbox Filters And Search :: *`, `mail-inbox :: Mark As Read On Open :: *`, `mail-inbox :: Safe Message Reading :: Anexo listado`
   - Touch: `apps/server/src/routes/mail.ts`, `packages/core/src/queries/mail.ts`, `api-types.ts` (design §7.2.1, §10)
-  - Verify: `mail-routes.test.ts` (filtros AND, `q` sem acento, `counts`, detalhe com anexos, read chama modify só se não lida, 404, 409 `feature_unavailable`, rules 400)
+  - Verify: `mail-routes.test.ts` (filtros AND, `q` sem acento, `counts`, detalhe com anexos, read chama modify só se não lida, 404, 409 `feature_unavailable`, rules 400); `google-routes.test.ts`: reconectar com o cenário `google-other-account` mantém `mail_rules` (refaz o item da G1.5, que na G1 usou `notes` porque a tabela ainda não existia)
 - [ ] G2.4 Tela Caixa de entrada, aba E-mail.
   - Covers: `mail-inbox :: Inbox Filters And Search :: *`, `mail-inbox :: Safe Message Reading :: *`, `mail-inbox :: Mark As Read On Open :: *`, `mail-inbox :: Rule-Based Classification :: Classificar remetente`, `mail-inbox :: New Mail Notification :: E-mail de professor`, `google-account :: Staged Feature Scopes :: Etapa nova exige reconexão`, `google-account :: Loopback OAuth Connection With PKCE :: API não ativada`
   - Touch: `apps/web/src/router.tsx`, `components/app/AppShell.tsx`, `components/app/nav.ts`, `routes/app/InboxPage.tsx`, `MailTab.tsx`, `MailReader.tsx`, `RulesSheet.tsx`, `lib/mail-html.ts`, `components/app/settings/GoogleSection.tsx`, `lib/api.ts`, `lib/queries.ts` (design §12.1, §12.2, §12.4)

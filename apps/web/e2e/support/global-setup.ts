@@ -36,7 +36,18 @@ function killTree(child: ChildProcess | undefined) {
   else child.kill('SIGTERM');
 }
 
+/** Base do Google no servidor do E2E: sempre o mock local (design §15: nenhum teste acessa o Google real). */
+export const E2E_GOOGLE_BASE_URL = `${MOCK_URL}/google`;
+
+/** Falha se a base do Google do E2E não for o mock em 127.0.0.1. */
+export function assertMockGoogle(base: string | undefined): void {
+  if (!base || new URL(base).hostname !== '127.0.0.1') {
+    throw new Error(`GOOGLE_BASE_URL do E2E precisa apontar para o mock em 127.0.0.1 (veio: ${base ?? 'vazio'})`);
+  }
+}
+
 export default async function setup() {
+  assertMockGoogle(E2E_GOOGLE_BASE_URL);
   if (await responds(`${MOCK_URL}/__state`)) throw new Error('Porta 4400 já ocupada: encerre o mock antes do E2E.');
   if (await responds(`${APP_URL}/api/health`, API_HEADERS)) {
     throw new Error('Porta 4317 já ocupada: encerre o faculdoug antes do E2E.');
@@ -73,6 +84,7 @@ export default async function setup() {
           FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS: '0',
           MOODLE_BASE_URL: `${MOCK_URL}/moodle`,
           GURI_BASE_URL: `${MOCK_URL}/guri/`,
+          GOOGLE_BASE_URL: E2E_GOOGLE_BASE_URL,
           NODE_ENV: 'production',
         },
       }),

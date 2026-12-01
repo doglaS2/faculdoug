@@ -47,6 +47,7 @@ export function useRefreshAfterSync() {
   const { data } = useSyncStatus();
   const wasRunning = useRef(false);
   const lastFinished = useRef<string | null | undefined>(undefined);
+  const lastGoogle = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (!data) return;
     const finished = data.lastRun.moodle?.finishedAt ?? null;
@@ -54,8 +55,15 @@ export function useRefreshAfterSync() {
     if ((wasRunning.current && !data.running) || changed) {
       for (const key of DATA_KEYS) void queryClient.invalidateQueries({ queryKey: key });
     }
+    // Sincronização Google (agendador próprio): recarrega o calendário quando uma execução termina (design §12.3).
+    const google = data.lastRun.google?.finishedAt ?? null;
+    if (lastGoogle.current !== undefined && google !== lastGoogle.current) {
+      void queryClient.invalidateQueries({ queryKey: ['calendar'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    }
     wasRunning.current = data.running;
     lastFinished.current = finished;
+    lastGoogle.current = google;
   }, [data, queryClient]);
 }
 

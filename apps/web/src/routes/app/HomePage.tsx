@@ -71,9 +71,15 @@ function useToggleNoteDone(months: string[]) {
     );
 }
 
+/** Selo de cada item do dia: fundo e texto. "Agenda" (Google) usa o par de destaque, igual aos selos do Calendário. */
+const TAG_COLORS: Record<DayItem['tag'], [string, string]> = {
+  Agenda: ['var(--accent)', 'var(--accent-2)'],
+  Moodle: ['var(--warning-soft)', 'var(--warning)'],
+  Anotação: ['var(--success-soft)', 'var(--success)'],
+};
+
 function AgendaRow({ item, onToggle }: { item: DayItem; onToggle: (item: DayItem) => void }) {
-  const tagBg = item.tag === 'Moodle' ? 'var(--warning-soft)' : 'var(--success-soft)';
-  const tagColor = item.tag === 'Moodle' ? 'var(--warning)' : 'var(--success)';
+  const [tagBg, tagColor] = TAG_COLORS[item.tag];
   const inner = (
     <>
       <span className="flex min-w-0 items-center gap-3">
@@ -106,7 +112,7 @@ function AgendaRow({ item, onToggle }: { item: DayItem; onToggle: (item: DayItem
     'focus-ring flex w-full items-center justify-between gap-3 rounded-[12px] p-3 text-left transition-opacity hover:opacity-90';
   const href = item.url ? safeHttpUrl(item.url) : null;
   if (item.noteId === undefined) {
-    // Prazo: abre o Moodle em nova aba, sem mudar a marcação.
+    // Prazo ou evento do Google: abre o link em nova aba, sem estado de feito.
     return href ? (
       <a
         href={href}

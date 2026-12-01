@@ -235,3 +235,34 @@ export function unsignedIdToken(payload: Record<string, unknown>): string {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
   return `${b64({ alg: 'none', typ: 'JWT' })}.${b64(payload)}.`;
 }
+
+/**
+ * Conecta uma conta fictícia direto no mock (auth + troca com PKCE), para testes de integração que
+ * precisam de um refresh token válido sem passar pelo listener do servidor.
+ */
+export async function connectMockGoogle(
+  mockUrl: string,
+  opts: { clientId?: string; scopes?: string[]; redirectUri?: string } = {},
+): Promise<{ refreshToken: string; accessToken: string; scopes: string[]; idToken: string }> {
+  const { createHash, randomBytes } = await import('node:crypto');
+  const clientId = opts.clientId ?? 'mock-client.apps.googleusercontent.com';
+  const redirectUri = opts.redirectUri ?? 'http://127.0.0.1:51990';
+  const verifier = randomBytes(32).toString('base64url');
+  const q = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    scope: (opts.scopes ?? ['openid', 'email', 'https://www.googleapis.com/auth/calendar.readonly']).join(' '),
+    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+    code_challenge_method: 'S256',
+    state: 'test',
+  });
+  const auth = await fetch(`${mockUrl}/google/oauth/auth?${q.toString()}`, { redirect: 'manual' });
+  const code = new URL(auth.headers.get('location') ?? '').searchParams.get('code') ?? '';
+  const res = await fetch(`${mockUrl}/google/oauth/token`, {
+    method: 'POST',
+    body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: clientId, code_verifier: verifier, redirect_uri: redirectUri }),
+  });
+  const t = (await res.json()) as { refresh_token: string; access_token: string; scope: string; id_token: string };
+  return { refreshToken: t.refresh_token, accessToken: t.access_token, scopes: t.scope.split(' '), idToken: t.id_token };
+}

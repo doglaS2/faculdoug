@@ -153,3 +153,37 @@ export function attendanceRiskNotification(
     created_at: now,
   };
 }
+
+/** `sync_error` do Google (design §8 da change add-google-workspace-integration). */
+export function googleSyncErrorNotification(now: number): NewNotification {
+  return {
+    kind: 'sync_error',
+    title: 'Sua conta Google desconectou',
+    body: 'Conecte de novo em Configurações.',
+    url: '/app/configuracoes',
+    course_id: null,
+    dedupe_key: `err:google:${formatTz(now * 1000, 'yyyy-MM-dd')}`,
+    created_at: now,
+  };
+}
+
+/** `calendar_invite` (design §8): `url` é o `html_link` já filtrado por `https:`, senão o Calendário. */
+export function calendarInviteNotification(
+  e: { id: string; title: string; all_day: number; start_at: number | null; start_date: string | null; organizer_name: string | null; html_link: string | null },
+  now: number,
+): NewNotification {
+  const from = `de ${e.organizer_name ?? 'alguém'}`;
+  const when =
+    e.all_day === 1 && e.start_date
+      ? `${e.start_date.slice(8, 10)}/${e.start_date.slice(5, 7)} · dia inteiro`
+      : formatTz((e.start_at ?? now) * 1000, 'dd/MM HH:mm');
+  return {
+    kind: 'calendar_invite',
+    title: `Convite: ${e.title}`,
+    body: `${when} · ${from}`,
+    url: e.html_link ?? '/app/calendario',
+    course_id: null,
+    dedupe_key: `inv:${e.id}`,
+    created_at: now,
+  };
+}

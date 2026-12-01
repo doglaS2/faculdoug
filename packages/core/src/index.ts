@@ -38,6 +38,8 @@ export * from './db/repositories/google-events';
 export * from './google/errors';
 export * from './google/oauth';
 export * from './google/client';
+export * from './google/calendar';
+export * from './google/sync';
 export * from './domain/notification-rules';
 export * from './db/repositories/guri';
 export * from './db/repositories/notes';

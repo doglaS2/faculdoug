@@ -128,9 +128,27 @@ const CourseDetail = z
     notes: z.array(Note),
   })
   .strict();
+const GoogleEvent = z
+  .object({
+    id: z.string(),
+    calendarName: z.string(),
+    calendarColor: z.string().nullable(),
+    title: z.string(),
+    allDay: z.boolean(),
+    startAt: z.string().datetime().nullable(),
+    endAt: z.string().datetime().nullable(),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+    location: z.string().nullable(),
+    htmlLink: z.string().nullable(),
+    meetUrl: z.string().nullable(),
+    invite: z.enum(['pending', 'tentative', 'accepted']).nullable(),
+    organizerName: z.string().nullable(),
+  })
+  .strict();
 const CalendarResponse = z
   .object({
-    days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), deadlines: z.array(Deadline), notes: z.array(Note) }).strict()),
+    days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), deadlines: z.array(Deadline), notes: z.array(Note), events: z.array(GoogleEvent) }).strict()),
   })
   .strict();
 const Settings = z.object({ hourTargets: z.record(z.string(), z.number()) }).strict();

@@ -80,6 +80,7 @@ describe('dayItems', () => {
         note({ id: 7, text: 'Segunda nota', courseId: 999 }),
         note({ id: 3, text: `Linha um ${'x'.repeat(100)}\nlinha dois`, courseId: 101, done: true }),
       ],
+      events: [],
     },
   ];
 
@@ -96,7 +97,7 @@ describe('dayItems', () => {
   });
 
   it('post-it sem cadeira mostra só "anotação"; dia sem itens ou fora da resposta dá lista vazia', () => {
-    const solo: CalendarResponse['days'] = [{ date: '2026-11-26', deadlines: [], notes: [note({ id: 9, courseId: null })] }];
+    const solo: CalendarResponse['days'] = [{ date: '2026-11-26', deadlines: [], notes: [note({ id: 9, courseId: null })], events: [] }];
     expect(dayItems('2026-11-26', solo, names)[0]!.sub).toBe('anotação');
     expect(dayItems('2026-11-27', solo, names)).toEqual([]);
   });

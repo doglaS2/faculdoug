@@ -1,6 +1,6 @@
 // Agendador de sincronização (design.md §7.5): 5 s após iniciar, depois a cada 30 min, uma execução
 // por vez. Também é o `SyncGate` de `DELETE /api/session`: trava, aborta e espera a execução em curso.
-import type { SyncSource } from '@faculdoug/core';
+import type { UnipampaSource } from '@faculdoug/core';
 
 export const FIRST_RUN_DELAY_MS = 5000;
 export const SYNC_INTERVAL_MS = 1_800_000;
@@ -8,7 +8,7 @@ export const SYNC_INTERVAL_MS = 1_800_000;
 export type RunReason = 'auto' | 'manual' | 'session' | 'resume';
 
 /** Executa uma sincronização; deve conferir o `signal` entre requisições e nunca lançar. */
-export type SyncRunner = (opts: { sources?: SyncSource[]; signal: AbortSignal }) => Promise<void>;
+export type SyncRunner = (opts: { sources?: UnipampaSource[]; signal: AbortSignal }) => Promise<void>;
 
 export interface SchedulerOptions {
   runner: SyncRunner;
@@ -30,7 +30,7 @@ export class Scheduler {
   private lastManualAt: number | null = null;
   private nextAt: number | null = null;
   /** Fontes pedidas durante uma execução; rodam quando ela termina (§7.4). */
-  private pending: Set<SyncSource> | null = null;
+  private pending: Set<UnipampaSource> | null = null;
   private readonly now: () => number;
 
   constructor(private readonly opts: SchedulerOptions) {
@@ -91,7 +91,7 @@ export class Scheduler {
   }
 
   /** Dispara uma execução (se nenhuma estiver rodando). Devolve `false` quando não iniciou. */
-  trigger(_reason: RunReason, sources?: SyncSource[]): boolean {
+  trigger(_reason: RunReason, sources?: UnipampaSource[]): boolean {
     if (this.running || this.locked || !this.opts.hasCredential()) return false;
     const controller = new AbortController();
     this.controller = controller;
@@ -112,7 +112,7 @@ export class Scheduler {
    * Dispara as fontes pedidas; se uma execução estiver em curso, elas ficam pendentes e rodam
    * logo que ela termina (`POST /api/sync/resume`, §7.4).
    */
-  triggerOrQueue(reason: RunReason, sources: SyncSource[]): void {
+  triggerOrQueue(reason: RunReason, sources: UnipampaSource[]): void {
     if (this.trigger(reason, sources) || this.locked || !this.running) return;
     this.pending ??= new Set();
     for (const source of sources) this.pending.add(source);

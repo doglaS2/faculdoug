@@ -2,7 +2,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, getMeta, MoodleClient, setMeta, type SyncSource, type SyncStatus } from '@faculdoug/core';
+import { createFetchHttpClient, GuriClient, getMeta, MoodleClient, setMeta, type UnipampaSource, type SyncStatus } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { createApp } from './app';
@@ -108,7 +108,7 @@ describe('Scheduler (fake timers, executor simulado)', () => {
   });
 
   it('retomada do GURI durante uma execução fica pendente e roda só o GURI quando ela termina (§7.4)', async () => {
-    const calls: (SyncSource[] | undefined)[] = [];
+    const calls: (UnipampaSource[] | undefined)[] = [];
     const scheduler = new Scheduler({
       runner: async ({ sources }) => {
         calls.push(sources);
@@ -130,7 +130,7 @@ describe('Scheduler (fake timers, executor simulado)', () => {
   });
 
   it('a pendência é descartada por lockAndWait e por stop', async () => {
-    const calls: (SyncSource[] | undefined)[] = [];
+    const calls: (UnipampaSource[] | undefined)[] = [];
     const scheduler = new Scheduler({
       runner: async ({ sources, signal }) => {
         calls.push(sources);

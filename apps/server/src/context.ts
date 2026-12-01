@@ -10,7 +10,7 @@ import {
   runSync,
   setMeta,
   type AuthCode,
-  type SyncSource,
+  type UnipampaSource,
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
 import { userAgent, type Config } from './config';
@@ -82,7 +82,7 @@ export interface ContextOptions {
  * Uma execução de sincronização com o estado atual do contexto. Fonte pausada é pulada pelo core;
  * um novo código de pausa é aplicado só à fonte que o devolveu.
  */
-export async function performSync(ctx: AppContext, opts: { sources?: SyncSource[]; signal: AbortSignal }): Promise<void> {
+export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSource[]; signal: AbortSignal }): Promise<void> {
   const credentials = ctx.credentials.load();
   if (!credentials) return;
   const result = await runSync({

@@ -1,7 +1,9 @@
 import type { DbTx } from '../adapter';
 
 type Exec = Pick<DbTx, 'get' | 'run'>;
-export type SyncSource = 'moodle' | 'guri';
+export type SyncSource = 'moodle' | 'guri' | 'google';
+/** Fontes da Unipampa, sincronizadas pelo agendador de 30 min (o Google tem agendador próprio). */
+export type UnipampaSource = Exclude<SyncSource, 'google'>;
 
 export interface SyncRunRow {
   id: number;

@@ -34,6 +34,7 @@ export * from './db/repositories/deadlines';
 export * from './db/repositories/assignment-status';
 export * from './db/repositories/notifications';
 export * from './db/repositories/sync-runs';
+export * from './db/repositories/google-events';
 export * from './domain/notification-rules';
 export * from './db/repositories/guri';
 export * from './db/repositories/notes';

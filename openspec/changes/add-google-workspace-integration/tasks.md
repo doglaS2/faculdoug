@@ -18,7 +18,7 @@
 
 ## G1. Conta Google e Agenda (branch `google-g1-agenda`)
 
-- [ ] G1.1 Migration M6 e repositórios.
+- [x] G1.1 Migration M6 e repositórios.
   - Covers: `google-account :: Independent Google Scheduler :: Linha em sync_runs`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/sync-runs.ts` (`SyncSource` ganha `'google'`), `db/repositories/google-events.ts` (design §6.1, §6.4)
   - Verify: `migrations.test.ts` aplica M1–M6 sobre um banco com linhas em `sync_runs` e confere que as linhas e ids continuam iguais e que `source='google'` é aceito

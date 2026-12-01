@@ -17,6 +17,7 @@
     "start": "pnpm --filter @faculdoug/server start",
     "mock": "pnpm --filter @faculdoug/mock-unipampa start",
     "smoke:live": "pnpm --filter @faculdoug/server smoke:live",
+    "smoke:google": "tsx scripts/smoke-google.ts",
     "service:install": "pnpm --filter @faculdoug/server service:install",
     "service:uninstall": "pnpm --filter @faculdoug/server service:uninstall",
     "service:status": "pnpm --filter @faculdoug/server service:status"

@@ -51,9 +51,43 @@ GURI. Fica um card só, com conteúdo e frequência, e a escolha vale nas próxi
 | `pnpm service:status` | Informa se está instalado e se o servidor está rodando |
 | `pnpm service:uninstall` | Desfaz tudo o que o `install` criou |
 
+## Conta Google
+
+O faculdoug mostra no Calendário e no Início os eventos e convites do Google Agenda da sua conta
+`@unipampa.edu.br`. Para isso, cada aluno cria o **próprio** projeto no Google Cloud (uns 10 minutos)
+e carrega no app o arquivo do cliente OAuth desse projeto. O repositório não tem nenhum cliente,
+segredo ou token do Google.
+
+1. Entre em [console.cloud.google.com](https://console.cloud.google.com) com a conta `@unipampa.edu.br`
+   e confira, no seletor de organização, que está em `unipampa.edu.br`.
+2. Crie um projeto (qualquer nome, por exemplo `faculdoug`).
+3. Em "APIs e serviços" → "Biblioteca", ative a **Gmail API**, a **Google Calendar API** e a
+   **Google Chat API**.
+4. Em "Google Auth Platform" → "Branding", use o nome do app "faculdoug" e o seu próprio e-mail como
+   e-mail de suporte. Em "Público", escolha **Interno**.
+5. Em "Clientes" → "Criar cliente", escolha o tipo **App para computador** e baixe o JSON.
+6. No FaculDoug: Configurações → Conta Google → "Carregar arquivo do cliente (.json)" →
+   "Conectar conta Google". Aprove na aba do Google que abrir.
+
+Avisos:
+
+- O arquivo JSON contém um segredo do seu projeto: não envie para ninguém e não coloque no
+  repositório (o `.gitignore` já ignora `client_secret*.json`). O app guarda só o ID e o segredo do
+  cliente no chaveiro do sistema; o arquivo não sai do seu computador.
+- Se a Unipampa bloquear o app para a sua conta, a conexão mostra o aviso, e só a TI da universidade
+  pode liberar.
+- O que o app guarda: os eventos das agendas que estão visíveis no seu Google Agenda, de 31 dias
+  atrás até 6 meses à frente, no banco em `<dados>` (veja abaixo). A sincronização com o Google roda
+  a cada 5 minutos e também pelo botão "Sincronizar".
+- "Desconectar" apaga esses dados e revoga o acesso do app à sua conta. "Sair e apagar dados" também.
+- Quando uma versão nova do faculdoug trouxer funcionalidades novas do Google (e-mail, chat), o app
+  avisa em Configurações e pede para reconectar.
+- Se o Google pedir para conectar de novo (por exemplo, depois de 6 meses sem uso ou se você revogar o
+  acesso), o app mostra um aviso no topo e para de sincronizar com o Google até você reconectar.
+
 ## Onde ficam os seus dados
 
-Todos os dados sincronizados (cadeiras, prazos, notificações, frequência) ficam num banco SQLite,
+Todos os dados sincronizados (cadeiras, prazos, notificações, frequência e eventos do Google Agenda) ficam num banco SQLite,
 `faculdoug.db`, no diretório de dados do sistema operacional, **fora do repositório**:
 
 | Sistema | Diretório padrão |
@@ -63,7 +97,8 @@ Todos os dados sincronizados (cadeiras, prazos, notificações, frequência) fic
 
 Para usar outro diretório, defina a variável de ambiente `FACULDOUG_DATA_DIR` antes de `pnpm start`.
 
-O botão "Sair e apagar dados", em Configurações, apaga o banco e a credencial.
+O botão "Sair e apagar dados", em Configurações, apaga o banco, a credencial da Unipampa e as
+entradas Google do chaveiro (`google-client` e `google-token`).
 
 ## Onde fica a sua senha
 
@@ -71,8 +106,14 @@ A matrícula e a senha ficam **só no chaveiro do sistema operacional** (Gerenci
 no Windows; Secret Service, como o GNOME Keyring, no Linux), com o serviço `faculdoug` e a conta
 `unipampa`. A senha nunca é gravada em arquivo, no banco, em log ou em variável de ambiente.
 
+A conta Google usa mais duas entradas no mesmo serviço `faculdoug`: `google-client` (ID e segredo do
+seu cliente OAuth) e `google-token` (o token de atualização da sua conta). O token de acesso fica só
+na memória. O chaveiro é do usuário do sistema, não da cópia do repositório: duas cópias do faculdoug
+na mesma máquina compartilham essas entradas.
+
 Se o chaveiro não estiver disponível (por exemplo, Linux sem Secret Service), a senha fica só na
-memória do processo, e o app pede a senha de novo sempre que o faculdoug iniciar.
+memória do processo, e o app pede a senha de novo sempre que o faculdoug iniciar. A conta Google,
+nesse caso, é desconectada quando o faculdoug fecha.
 
 **Risco residual:** a API local exige os headers `X-Faculdoug` e `Origin`, o que barra páginas
 abertas no navegador, mas não outro programa rodando no mesmo computador. Use o faculdoug num
@@ -88,9 +129,11 @@ computador de uso pessoal; numa máquina compartilhada, outro usuário local pod
 | `pnpm build` | build do front em `apps/web/dist` |
 | `pnpm e2e` | testes E2E com agent-browser (veja abaixo) |
 | `pnpm check:secrets` | secretlint nos arquivos do repositório |
-| `pnpm mock` | sobe o servidor mock da Unipampa em `127.0.0.1:4400`, com dados fictícios |
+| `pnpm mock` | sobe o servidor mock da Unipampa e do Google em `127.0.0.1:4400`, com dados fictícios |
+| `pnpm smoke:google` | só auditoria, manual: lê a conta Google do chaveiro e imprime apenas contagens e booleanos da Agenda, sem nenhum dado |
 
-Nenhum teste automático acessa o Moodle ou o GURI reais.
+Nenhum teste automático acessa o Moodle, o GURI ou o Google reais: os testes e o E2E usam o mock
+(`GOOGLE_BASE_URL=http://127.0.0.1:4400/google`).
 
 ### E2E com agent-browser
 

@@ -26,7 +26,7 @@
   - Covers: base de todos os scenarios da G1
   - Touch: `packages/mock-unipampa/src/server.ts`, `src/google-data.ts`, `src/scenarios.ts` (design §9: oauth, calendar, cenários `google-denied`, `google-revoked`, `google-narrow-scope`, `google-other-account`, `google-new-invite`, `google-recurring-invite`, `google-bad-link`, `google-rate-limit`)
   - Verify: `google-mock.test.ts` (PKCE conferido, Bearer obrigatório, cenários aplicados e zerados por `__reset`)
-- [ ] G1.3 OAuth e GoogleClient no core.
+- [x] G1.3 OAuth e GoogleClient no core.
   - Covers: `google-account :: Loopback OAuth Connection With PKCE :: *`, `google-account :: Token Lifecycle And Reconnect Pause :: Renovações concorrentes`, `google-account :: Staged Feature Scopes :: *`
   - Touch: `packages/core/src/google/oauth.ts`, `client.ts` (design §5.2–§5.4, §5.7, §5.8)
   - Verify: `oauth.test.ts` (challenge S256 de um verifier fixo, URL com todos os parâmetros, troca e refresh contra o mock da G1.2, decodificação do `id_token`, `grantedFeatures`/`missingFeatures` com `IMPLEMENTED_FEATURES` injetado como `['agenda','email']` e o cenário `google-narrow-scope`); `client.test.ts` (3 chamadas concorrentes = 1 refresh; `invalid_grant` vira `reconnect_required`; 403 de escopo vira `scope_missing`; 403 `accessNotConfigured` vira `api_disabled`; 429 duas vezes e depois 200 = sucesso)

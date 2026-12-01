@@ -46,7 +46,7 @@
   - Covers: `google-account :: Own OAuth Client Per Student :: *`, `google-account :: Loopback OAuth Connection With PKCE :: Cancelar uma reconexão`, `google-account :: Disconnect And Wipe :: Desconectar`, `google-account :: Token Lifecycle And Reconnect Pause :: Token revogado`, `google-account :: Google Setup Guide :: Link de Configurações`
   - Touch: `apps/web/src/components/app/settings/GoogleSection.tsx`, `routes/app/SettingsPage.tsx`, `components/app/ShellBanners.tsx`, `routes/app/NotificationsPage.tsx` (fonte Google, `url` relativo), `lib/api.ts` (design §8, §12.2)
   - Verify: E2E `google-account.spec.ts` (carregar JSON fictício por upload, conectar via `connectGoogle()` com o agent-browser abrindo o `authUrl`, "Conectado como aluno.teste@unipampa.edu.br", link "Abrir a página do Google" no estado Conectando, "Cancelar" durante uma reconexão volta a "Conectado como" com os eventos intactos, `google-denied` mostra "Você cancelou a conexão.", `google-revoked` mostra o banner, Desconectar com confirmação, axe, snap)
-- [ ] G1.8 E2E com mock obrigatório, README e smoke.
+- [x] G1.8 E2E com mock obrigatório, README e smoke.
   - Covers: `google-account :: Google Setup Guide :: *`
   - Touch: `apps/web/e2e/support/global-setup.ts` (`GOOGLE_BASE_URL`), `apps/web/e2e/support/fixture.ts` (`connectGoogle()`), `README.md` (design §13), `scripts/smoke-google.ts` e o script `smoke:google` no `package.json` (design §14)
   - Verify: teste que falha se o servidor E2E subir sem `GOOGLE_BASE_URL` apontando para `127.0.0.1`; `smoke-google.test.ts` contra o mock imprime só chaves de contagem e booleanos (nenhum e-mail, título ou token na saída)

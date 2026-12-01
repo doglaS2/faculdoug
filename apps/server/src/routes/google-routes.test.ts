@@ -1,0 +1,413 @@
+// G1.5: rotas da conta Google, listener efêmero e limpeza (design §5 e §10 da change add-google-workspace-integration).
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Writable } from 'node:stream';
+import { getMeta, type GoogleStatus } from '@faculdoug/core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
+import { createApp } from '../app';
+import { loadConfig, REPO_ROOT, type Config } from '../config';
+import { createContext, type AppContext } from '../context';
+import type { KeyringEntry } from '../credentials';
+import type { GoogleEntryName } from '../google/credentials';
+import { createLogger } from '../security';
+
+const PORT = 4317;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+const API = { 'X-Faculdoug': '1', Host: `127.0.0.1:${PORT}` };
+const MUT = { ...API, Origin: ORIGIN, 'content-type': 'application/json' };
+const SECRET = 'mock-secret-que-nao-pode-vazar';
+const CLIENT_JSON = JSON.stringify({ installed: { client_id: 'mock-client.apps.googleusercontent.com', client_secret: SECRET, redirect_uris: ['http://localhost'] } });
+
+let mock: RunningMock;
+let dataDir: string;
+let ctx: AppContext;
+let app: ReturnType<typeof createApp>;
+let logs: string[];
+/** Relógio do listener: o teste dispara o timeout na mão. */
+let timeouts: (() => void)[];
+
+function config(over: Partial<Config> = {}): Config {
+  return {
+    ...loadConfig({}),
+    port: PORT,
+    dataDir,
+    moodleBaseUrl: `${mock.url}/moodle`,
+    guriBaseUrl: `${mock.url}/guri/`,
+    googleBaseUrl: `${mock.url}/google`,
+    credentials: 'memory',
+    webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank'),
+    ...over,
+  };
+}
+
+async function build(over: Partial<Config> = {}, googleEntryFactory?: (name: GoogleEntryName) => KeyringEntry) {
+  logs = [];
+  timeouts = [];
+  const logger = createLogger(
+    new Writable({
+      write(chunk: Buffer, _enc, cb) {
+        logs.push(chunk.toString('utf8'));
+        cb();
+      },
+    }),
+  );
+  ctx = await createContext({
+    config: config(over),
+    logger,
+    syncRunner: () => Promise.resolve(),
+    googleEntryFactory,
+    google: {
+      loopback: {
+        schedule: (fn) => {
+          timeouts.push(fn);
+          return () => undefined;
+        },
+      },
+    },
+  });
+  app = createApp(ctx);
+}
+
+const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
+const status = async () => (await (await req('/api/google/status', { headers: API })).json()) as GoogleStatus;
+const putClient = (json: string) => req('/api/google/client', { method: 'PUT', headers: MUT, body: JSON.stringify({ json }) });
+const connect = async () => {
+  const res = await req('/api/google/connect', { method: 'POST', headers: MUT });
+  return { res, authUrl: res.status === 200 ? ((await res.json()) as { authUrl: string }).authUrl : '' };
+};
+const scenario = (name: string) => fetch(`${mock.url}/__scenario`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+const count = async (table: string) => (await ctx.db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))!.n;
+
+/** O papel do navegador: abre a URL do Google (mock), segue o redirect até o loopback e lê a página. */
+async function browse(authUrl: string): Promise<{ html: string; status: number }> {
+  const res = await fetch(authUrl, { redirect: 'manual' });
+  const loopback = await fetch(res.headers.get('location')!);
+  return { status: loopback.status, html: await loopback.text() };
+}
+
+/** Conecta pela rota e espera a sincronização disparada pelo callback. */
+async function connectFully() {
+  await putClient(CLIENT_JSON);
+  const { authUrl } = await connect();
+  const page = await browse(authUrl);
+  await ctx.google.scheduler.idle();
+  return page;
+}
+
+function loopbackOf(authUrl: string) {
+  const u = new URL(authUrl);
+  return { redirect: u.searchParams.get('redirect_uri')!, state: u.searchParams.get('state')! };
+}
+
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? filesUnder(p) : [p];
+  });
+}
+
+beforeAll(async () => {
+  mock = await startMock({ port: 0 });
+});
+afterAll(async () => {
+  await mock.close();
+});
+beforeEach(async () => {
+  await fetch(`${mock.url}/__reset`, { method: 'POST' });
+  dataDir = mkdtempSync(join(tmpdir(), 'faculdoug-google-routes-'));
+  await build();
+});
+afterEach(async () => {
+  await ctx.google.cancelConnect();
+  await ctx.google.scheduler.stop();
+  await ctx.scheduler.stop();
+  ctx.db.close();
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+describe('PUT /api/google/client', () => {
+  it('JSON válido: 204, client present, e nenhum arquivo do data dir contém o segredo', async () => {
+    expect((await status()).client).toBe('missing');
+    expect((await putClient(CLIENT_JSON)).status).toBe(204);
+    expect(await status()).toMatchObject({ client: 'present', connected: false });
+    for (const f of filesUnder(dataDir)) expect(readFileSync(f).includes(SECRET)).toBe(false);
+    expect(logs.join('')).not.toContain(SECRET);
+  });
+
+  it('inválidos: web, sem client_id, sufixo errado, segredo vazio ou não JSON dão 400 invalid_client_json', async () => {
+    const bad = [
+      JSON.stringify({ web: { client_id: 'x.apps.googleusercontent.com', client_secret: 's' } }),
+      JSON.stringify({ installed: { client_secret: 's' } }),
+      JSON.stringify({ installed: { client_id: 'x.exemplo.org', client_secret: 's' } }),
+      JSON.stringify({ installed: { client_id: '.apps.googleusercontent.com', client_secret: 's' } }),
+      JSON.stringify({ installed: { client_id: 'x.apps.googleusercontent.com', client_secret: '' } }),
+      'não é json',
+      'null',
+    ];
+    for (const json of bad) {
+      const res = await putClient(json);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_client_json' });
+    }
+    expect((await status()).client).toBe('missing');
+  });
+
+  it('corpo fora do contrato dá 400 invalid_body', async () => {
+    for (const body of [{}, { json: '' }, { json: 'x'.repeat(20001) }, { json: CLIENT_JSON, extra: 1 }]) {
+      const res = await req('/api/google/client', { method: 'PUT', headers: MUT, body: JSON.stringify(body) });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_body' });
+    }
+  });
+
+  it('segue o MVP §7.2: sem Origin é 403', async () => {
+    expect((await req('/api/google/client', { method: 'PUT', headers: { ...API, 'content-type': 'application/json' }, body: JSON.stringify({ json: CLIENT_JSON }) })).status).toBe(403);
+  });
+});
+
+describe('POST /api/google/connect e o listener', () => {
+  it('sem cliente: 409 client_missing', async () => {
+    const { res } = await connect();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'client_missing' });
+  });
+
+  it('fluxo completo contra o mock: authUrl com loopback e PKCE, callback, "Conectado" e sincronização', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const u = new URL(authUrl);
+    expect(u.origin + u.pathname).toBe(`${mock.url}/google/oauth/auth`);
+    expect(u.searchParams.get('redirect_uri')).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+    expect(u.searchParams.get('scope')).toBe('openid email https://www.googleapis.com/auth/calendar.readonly');
+    expect(u.searchParams.get('code_challenge_method')).toBe('S256');
+    expect(u.searchParams.get('prompt')).toBe('select_account consent');
+    expect(u.searchParams.get('access_type')).toBe('offline');
+    expect((await status()).connecting).toBe(true);
+    const page = await browse(authUrl);
+    expect(page.status).toBe(200);
+    expect(page.html).toContain('Conta Google conectada. Pode fechar esta aba e voltar ao FaculDoug.');
+    expect(page.html).not.toContain('aluno.teste');
+    await ctx.google.scheduler.idle();
+    const s = await status();
+    expect(s).toMatchObject({ connected: true, email: 'aluno.teste@unipampa.edu.br', connecting: false, connectError: null, problem: null, grantedFeatures: ['agenda'], missingFeatures: [], implementedFeatures: ['agenda'] });
+    expect(s.lastRun).toMatchObject({ ok: true });
+    expect(await getMeta(ctx.db, 'google_email')).toBe('aluno.teste@unipampa.edu.br');
+    expect(await getMeta(ctx.db, 'google_sub')).toBe('100000000000000000001');
+    expect(await count('google_events')).toBe(4);
+    // o listener fechou: a porta não responde mais
+    await expect(fetch(`${loopbackOf(authUrl).redirect}/?state=x`)).rejects.toThrow();
+    // nenhum token, código ou segredo no log
+    const all = logs.join('');
+    for (const leak of [SECRET, 'mock-refresh-', 'mock-access-', 'mock-code-']) expect(all).not.toContain(leak);
+    for (const f of filesUnder(dataDir)) {
+      const bytes = readFileSync(f);
+      expect(bytes.includes(SECRET) || bytes.includes('mock-refresh-')).toBe(false);
+    }
+  });
+
+  it('GET / sem state responde 400 e não fecha; outro path é 404; o fluxo segue funcionando', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const { redirect } = loopbackOf(authUrl);
+    expect((await fetch(`${redirect}/`)).status).toBe(400);
+    expect((await fetch(`${redirect}/favicon.ico`)).status).toBe(404);
+    expect((await status()).connecting).toBe(true);
+    expect((await browse(authUrl)).html).toContain('Conta Google conectada.');
+  });
+
+  it('state errado: não troca o código, mostra a falha e continua desconectado', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const before = mock.state.counters.googleTokenCalls;
+    const res = await fetch(`${loopbackOf(authUrl).redirect}/?code=x&state=outro`);
+    expect(await res.text()).toContain('Não deu para conectar. Feche esta aba e tente de novo em Configurações.');
+    expect(mock.state.counters.googleTokenCalls).toBe(before);
+    expect(await status()).toMatchObject({ connected: false, connecting: false, connectError: 'state_mismatch' });
+  });
+
+  it('google-denied: "Você cancelou a conexão" e connectError access_denied', async () => {
+    await scenario('google-denied');
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    expect((await browse(authUrl)).html).toContain('Você cancelou a conexão. Pode fechar esta aba.');
+    expect(await status()).toMatchObject({ connected: false, connectError: 'access_denied' });
+  });
+
+  it('admin_policy_enforced e org_internal mostram o bloqueio da Unipampa; outro erro, a falha genérica', async () => {
+    await putClient(CLIENT_JSON);
+    for (const [error, text] of [
+      ['admin_policy_enforced', 'A Unipampa bloqueou este app para a sua conta. Veja a seção Conta Google do README.'],
+      ['org_internal', 'A Unipampa bloqueou este app para a sua conta.'],
+      ['server_error', 'Não deu para conectar. Feche esta aba e tente de novo em Configurações.'],
+    ] as const) {
+      const { authUrl } = await connect();
+      const { redirect, state } = loopbackOf(authUrl);
+      expect(await (await fetch(`${redirect}/?error=${error}&state=${encodeURIComponent(state)}`)).text()).toContain(text);
+      expect((await status()).connectError).toBe(error);
+    }
+  });
+
+  it('timeout de 5 min (relógio injetado): o listener fecha e connecting volta a false', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    expect(timeouts).toHaveLength(1);
+    timeouts[0]!();
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await status()).connecting).toBe(false);
+    await expect(fetch(`${loopbackOf(authUrl).redirect}/?state=x`)).rejects.toThrow();
+  });
+
+  it('connect de novo fecha o listener anterior e abre outro', async () => {
+    await putClient(CLIENT_JSON);
+    const first = loopbackOf((await connect()).authUrl);
+    const second = loopbackOf((await connect()).authUrl);
+    expect(second.redirect).not.toBe(first.redirect);
+    await expect(fetch(`${first.redirect}/?state=${first.state}`)).rejects.toThrow();
+    expect((await status()).connecting).toBe(true);
+  });
+
+  it('connect/cancel durante uma reconexão mantém token e dados', async () => {
+    await connectFully();
+    const { authUrl } = await connect();
+    expect((await status()).connecting).toBe(true);
+    expect((await req('/api/google/connect/cancel', { method: 'POST', headers: MUT })).status).toBe(204);
+    expect(await status()).toMatchObject({ connecting: false, connected: true, email: 'aluno.teste@unipampa.edu.br' });
+    expect(await count('google_events')).toBe(4);
+    await expect(fetch(`${loopbackOf(authUrl).redirect}/?state=x`)).rejects.toThrow();
+    // sem listener, cancelar responde 204 do mesmo jeito
+    expect((await req('/api/google/connect/cancel', { method: 'POST', headers: MUT })).status).toBe(204);
+  });
+
+  it('reconectar com google-other-account revoga o token antigo, apaga os dados da conta anterior e mantém o resto', async () => {
+    await connectFully();
+    await ctx.db.run("INSERT INTO notes (text, color, x, y, z, created_at, updated_at) VALUES ('fica', 'amarelo', 0, 0, 1, 1, 1)");
+    await ctx.db.run("INSERT INTO google_events (id, calendar_id, calendar_name, title, all_day, organizer_self, series_key, first_seen_at) VALUES ('velha|x', 'velha', 'Antiga', 'Só da conta antiga', 0, 1, 'x', 1)");
+    const revokes = mock.state.counters.googleRevokes;
+    await scenario('google-other-account');
+    const { authUrl } = await connect();
+    await browse(authUrl);
+    await ctx.google.scheduler.idle();
+    expect(mock.state.counters.googleRevokes).toBe(revokes + 1);
+    expect(await status()).toMatchObject({ connected: true, email: 'outra.conta@unipampa.edu.br' });
+    expect(await getMeta(ctx.db, 'google_sub')).toBe('100000000000000000002');
+    expect(await ctx.db.get("SELECT id FROM google_events WHERE id = 'velha|x'")).toBeUndefined();
+    expect(await count('notes')).toBe(1);
+  });
+
+  it('reconectar com a mesma conta revoga o token antigo e mantém os dados', async () => {
+    await connectFully();
+    const first = ctx.google.store.token.load()!.refreshToken;
+    const { authUrl } = await connect();
+    await browse(authUrl);
+    await ctx.google.scheduler.idle();
+    expect(mock.state.counters.googleRevokes).toBe(1);
+    expect(ctx.google.store.token.load()!.refreshToken).not.toBe(first);
+    expect(await count('google_events')).toBe(4);
+  });
+
+  it('reconectar limpa a pausa reconnect_required', async () => {
+    await connectFully();
+    await scenario('google-revoked');
+    expect((await req('/api/google/sync', { method: 'POST', headers: MUT })).status).toBe(202);
+    await ctx.google.scheduler.idle();
+    expect((await status()).problem).toBe('reconnect_required');
+    expect((await req('/api/google/sync', { method: 'POST', headers: MUT })).status).toBe(409);
+    await browse((await connect()).authUrl);
+    await ctx.google.scheduler.idle();
+    expect(await status()).toMatchObject({ problem: null, connected: true });
+    expect(await getMeta(ctx.db, 'google_auth_problem')).toBeNull();
+  });
+});
+
+describe('POST /api/google/sync', () => {
+  it('409 not_connected sem conta; 202 conectado; 409 already_running durante a execução', async () => {
+    const res = await req('/api/google/sync', { method: 'POST', headers: MUT });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'not_connected' });
+    await connectFully();
+    expect((await req('/api/google/sync', { method: 'POST', headers: MUT })).status).toBe(202);
+    const again = await req('/api/google/sync', { method: 'POST', headers: MUT });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: 'already_running' });
+    await ctx.google.scheduler.idle();
+  });
+});
+
+describe('desconectar e apagar', () => {
+  it('DELETE /api/google/connection revoga, apaga token, eventos e meta google_*, e mantém o cliente', async () => {
+    await connectFully();
+    await ctx.db.run("INSERT INTO notes (text, color, x, y, z, created_at, updated_at) VALUES ('fica', 'amarelo', 0, 0, 1, 1, 1)");
+    expect((await req('/api/google/connection', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    expect(mock.state.counters.googleRevokes).toBe(1);
+    expect(await status()).toMatchObject({ connected: false, client: 'present', email: null });
+    expect(await count('google_events')).toBe(0);
+    expect(await ctx.db.all("SELECT key FROM meta WHERE key LIKE 'google%' OR key = 'last_google_sync_at'")).toEqual([]);
+    expect(await count('notes')).toBe(1);
+    const cal = (await (await req('/api/calendar?month=2026-12', { headers: API })).json()) as { days: { events: unknown[] }[] };
+    expect(cal.days.every((d) => d.events.length === 0)).toBe(true);
+  });
+
+  it('revogação que falha só gera log google_revoke_failed, sem token, e desconecta mesmo assim', async () => {
+    await connectFully();
+    const token = ctx.google.store.token.load()!.refreshToken;
+    await mock.close();
+    try {
+      expect((await req('/api/google/connection', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    } finally {
+      mock = await startMock({ port: Number(new URL(mock.url).port) });
+    }
+    expect((await status()).connected).toBe(false);
+    const all = logs.join('');
+    expect(all).toContain('google_revoke_failed');
+    expect(all).not.toContain(token);
+  });
+
+  it('DELETE /api/google/client desconecta e apaga o cliente', async () => {
+    await connectFully();
+    expect((await req('/api/google/client', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    expect(await status()).toMatchObject({ connected: false, client: 'missing' });
+    expect(mock.state.counters.googleRevokes).toBe(1);
+  });
+
+  it('DELETE /api/session apaga as duas entradas Google do chaveiro, com revogação', async () => {
+    const store = new Map<string, string>();
+    const deleted: string[] = [];
+    const factory = (name: GoogleEntryName): KeyringEntry => ({
+      getPassword: () => store.get(name) ?? null,
+      setPassword: (v) => void store.set(name, v),
+      deletePassword: () => {
+        deleted.push(name);
+        return store.delete(name);
+      },
+    });
+    ctx.db.close();
+    await build({ credentials: 'keyring' }, factory);
+    expect((await status()).keyring).toBe('available');
+    await connectFully();
+    expect([...store.keys()].sort()).toEqual(['google-client', 'google-token']);
+    expect(JSON.parse(store.get('google-client')!)).toEqual({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: SECRET });
+    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    expect(store.size).toBe(0);
+    expect(deleted.sort()).toEqual(['google-client', 'google-token']);
+    expect(mock.state.counters.googleRevokes).toBe(1);
+    expect(await status()).toMatchObject({ connected: false, client: 'missing', problem: null });
+  });
+
+  it('modo memory: DELETE /api/session também esquece as entradas Google', async () => {
+    await connectFully();
+    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    expect(await status()).toMatchObject({ connected: false, client: 'missing' });
+  });
+
+  it('sem chaveiro: keyring unavailable e as entradas ficam só em memória', async () => {
+    ctx.db.close();
+    await build({ credentials: 'keyring' }, () => {
+      throw new Error('sem Secret Service');
+    });
+    expect((await status()).keyring).toBe('unavailable');
+    expect((await putClient(CLIENT_JSON)).status).toBe(204);
+    expect((await status()).client).toBe('present');
+  });
+});

@@ -49,7 +49,7 @@ function slowRunner(runs: number[], ms = 1000) {
 }
 
 async function build(google?: Parameters<typeof createContext>[0]['google'], over: Partial<Config> = {}) {
-  ctx = await createContext({ config: config(over), logger: createLogger({ write: () => true } as never), syncRunner: () => Promise.resolve(), google });
+  ctx = await createContext({ config: config(over), logger: createLogger({ write: () => true }), syncRunner: () => Promise.resolve(), google });
 }
 
 async function connectToken() {

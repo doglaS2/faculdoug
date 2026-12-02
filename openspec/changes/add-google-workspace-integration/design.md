@@ -685,6 +685,7 @@ Avisos:
 - Uma etapa por vez, na branch `google-g<n>-<slug>` a partir de `main`.
 - Relatório em `docs/phase-reports/google-g<n>.md` no formato do MVP §14, com screenshots em `docs/phase-reports/fase-g<n>/`; `FACULDOUG_PHASE=g<n>` nos E2E.
 - O executor para ao fim de cada etapa. O auditor re-roda os gates e o `pnpm smoke:google`, faz os efeitos reais da etapa com o aprovador e emite PASS/FAIL. Merge só com PASS e ordem do aprovador.
+- **Emenda de 01/12/2026 (pedido do aprovador):** depois do merge da G1, as etapas G2, G3 e G4 rodam juntas numa única branch `google-g2-g4-inbox`, na ordem G2, G3, G4 e com um commit por task. O gate completo roda uma vez, no fim, com `FACULDOUG_PHASE=g4`. O relatório único é `docs/phase-reports/google-g2-g4.md`, com uma seção por etapa, e os screenshots ficam em `docs/phase-reports/fase-g4/`. O spike da G4.1 e as verificações reais das G2.G, G3.G e G4.G passam para o auditor, com o aprovador presente, depois do gate e numa única reconexão com os três grupos de escopos. Se o spike ou uma verificação real divergir, o auditor abre uma task de correção por emenda.
 - O executor NÃO PODE adicionar dependência, mudar contrato, tabela, texto, escopo ou ordem de etapas, nem chamar o Google real. Bloqueio: `PARKED` com a saída literal.
 
 ## 19. Open Questions

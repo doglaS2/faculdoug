@@ -4,6 +4,7 @@
 @import './tokens.css';
 @import './design-glass.css';
 @import './design-screens.css';
+@import './screen-fallback.css';
 
 @custom-variant dark (&:is(.dark *));
 

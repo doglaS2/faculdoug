@@ -45,6 +45,22 @@ describe('Caixa de entrada: aba E-mail', () => {
     await axe();
   });
 
+  it('desempenho como no Início: lista, barra e sidebar sem backdrop-filter sobre o fundo animado; corpo iso-8859-1 do Gmail sem mojibake', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox();
+    await waitItems(9);
+    const filters = await evalJs<string[]>("['[data-mail-list]', '[data-mail-toolbar]', '.glass-sidebar'].map((s) => { const e = document.querySelector(s); return e ? getComputedStyle(e).backdropFilter : 'missing'; })");
+    expect(filters).toEqual(['none', 'none', 'none']);
+    expect(await attr('div[data-screen-fallback]', 'data-screen-fallback')).toBe('');
+    // mensagem 5: header iso-8859-1 com o corpo já em UTF-8, como a API do Gmail entrega
+    await click(`[data-mail-item="${M(5)}"]`);
+    await wait('[data-mail-reader]');
+    const body = await evalJs<string>("document.querySelector('[data-mail-reader]').innerText");
+    expect(body).toContain('Reunião amanhã às 10h no laboratório.');
+    expect(body).not.toMatch(/Ã[-ÿ]/);
+  });
+
   it('9 itens com contagens; filtros por categoria; subfiltro de cadeira; "Só não lidas"; busca "matricula"', async () => {
     await viewport(1440, 900);
     await connectGoogle();

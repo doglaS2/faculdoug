@@ -592,8 +592,12 @@ export function AppShell() {
   useEffect(() => {
     if (screen) document.body.dataset.screen = screen;
     else delete document.body.dataset.screen;
+    // Rota sem design: as regras de desempenho de inicio.html (screen-fallback.css) valem também nos pop-ups.
+    if (screen) delete document.body.dataset.screenFallback;
+    else document.body.dataset.screenFallback = '';
     return () => {
       delete document.body.dataset.screen;
+      delete document.body.dataset.screenFallback;
     };
   }, [screen]);
 
@@ -602,6 +606,7 @@ export function AppShell() {
       <TooltipProvider delayDuration={160}>
         <div
           data-screen={screen ?? undefined}
+          data-screen-fallback={screen ? undefined : ''}
           className={`relative min-h-screen ${screen && CLIP_X_SCREENS.has(screen) ? 'overflow-x-clip' : 'overflow-clip'} antialiased`}
           style={{ backgroundColor: 'var(--bg)', color: 'var(--text)' }}
         >

@@ -43,7 +43,7 @@
   - Covers: `Academic Record Sync :: Retrato gravado`, `:: Integralização quebrada`, `:: Redirect para fora do GURI`
   - Touch: `packages/core/src/sync/guri-sync.ts` (design §10)
   - Verify: `guri-sync.test.ts` (retrato gravado; `guri-report-broken` dá `parse_integralizacao`, com o retrato anterior mantido e o Histórico regravado; `guri-report-bad-redirect` sem GET para fora; nenhum log com `visualizaRelatorio`)
-- [ ] R1.7 Rota `GET /api/academic`.
+- [x] R1.7 Rota `GET /api/academic`.
   - Covers: `Derived Component Status` (pela API)
   - Touch: `packages/core/src/queries/academic.ts`, `src/api-types.ts`, `apps/server/src/routes/academic.ts`, registro no app (design §7)
   - Verify: `academic-routes.test.ts` (vazio antes do sync; depois do sync, `status` de `lm`/`md`/`lf`/`ap` e `courseSemester` de AL9001 = 6)

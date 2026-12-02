@@ -66,6 +66,7 @@ export * from './queries/dashboard';
 export * from './queries/courses';
 export * from './queries/calendar';
 export * from './queries/hours';
+export * from './queries/academic';
 export * from './queries/links';
 export * from './queries/notes';
 export * from './queries/assignments';

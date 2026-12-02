@@ -129,6 +129,8 @@ describe('POST /api/mail/send', () => {
     const res = await send(body);
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: 'google_unreachable' });
+    // O mock registra a requisição antes de derrubar a conexão: exatamente uma tentativa prova que não houve reenvio.
+    expect(mock.state.google.requests.filter((r) => r.endsWith('/messages/send'))).toHaveLength(1);
     expect(mock.state.counters.gmailSendCalls).toBe(0);
     expect(mock.state.google.sent).toEqual([]);
     mock.state.google.gmailDown = false;

@@ -13,7 +13,7 @@ interface SentMail {
   subject: string;
   body: string;
 }
-const mockState = async () => (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { gmailSendCalls: number }; gmailSent: SentMail[] };
+const mockState = async () => (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { gmailSendCalls: number }; gmailSent: SentMail[]; googleRequests: string[] };
 
 async function until(what: string, check: () => Promise<boolean>, timeoutMs = 8000): Promise<void> {
   const start = Date.now();
@@ -147,7 +147,10 @@ describe('Caixa de entrada: envio de e-mail', () => {
     expect(await evalJs<string>("document.querySelector('[data-mail-composer-body]').value")).toBe('Meu texto importante.');
     expect(await evalJs<string>("document.querySelector('[data-mail-composer-subject]').value")).toBe('Vai falhar');
     await sleep(3000);
-    expect((await mockState()).gmailSent).toEqual([]);
+    const state = await mockState();
+    expect(state.gmailSent).toEqual([]);
+    // O mock registra a requisição antes de derrubar a conexão: exatamente uma tentativa prova que não houve reenvio.
+    expect(state.googleRequests.filter((r) => r.endsWith('/messages/send'))).toHaveLength(1);
     await axe();
   });
 

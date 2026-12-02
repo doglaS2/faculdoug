@@ -1,12 +1,15 @@
 import { formatTz } from '@faculdoug/core';
-import { ArrowUpRight, CalendarCheck2, ChevronLeft, ChevronRight, Clock, FileUp, Pin, StickyNote, X } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, Clock, FileUp, Pin, StickyNote, Video, X } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { usePauseCloud } from '@/components/app/CloudBackdrop';
 import { HtmlDialog, HtmlDialogClose, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { useCourseNames } from '@/components/app/useNoteActions';
 import { dateKey, timeLabel } from '@/lib/format';
+import { featureScopeWarning } from '@/lib/google';
+import { eventTimeLabel, firstEvent, sortEvents } from '@/lib/home';
 import { noteDateLabel } from '@/lib/notes';
-import { useCalendar } from '@/lib/queries';
+import { useCalendar, useGoogleStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
 // Calendário copiado de docs/designs/calendario/calendario.html (design.md §13.4, emenda F5.6), com os dados de
@@ -40,13 +43,15 @@ export default function CalendarPage() {
   const [month, setMonth] = useState(currentMonth);
   const [selected, setSelected] = useState<string | null>(null);
   const { data } = useCalendar(month);
+  // Agenda sem escopo com a conta conectada (design §5.3 da change add-google-workspace-integration).
+  const agendaWarning = featureScopeWarning(useGoogleStatus().data, 'agenda');
   const courseNames = useCourseNames();
   const [year, monthNum] = month.split('-').map(Number) as [number, number];
   const selectedDay = data?.days.find((d) => d.date === selected) ?? null;
   usePauseCloud(selectedDay !== null);
 
   const firstDay = data?.days[0] ? weekdayOf(data.days[0].date) : 0;
-  const markedCount = (data?.days ?? []).filter((d) => d.deadlines.length > 0 || d.notes.length > 0).length;
+  const markedCount = (data?.days ?? []).filter((d) => d.deadlines.length > 0 || d.notes.length > 0 || d.events.length > 0).length;
 
   let stagger = 0;
 
@@ -106,6 +111,26 @@ export default function CalendarPage() {
         </div>
       </div>
 
+      {agendaWarning ? (
+        <div
+          data-calendar-agenda-scope
+          role="status"
+          className="glass-surface flex flex-wrap items-center justify-between gap-3 rounded-[16px] px-4 py-3"
+        >
+          <p className="flex items-start gap-2 text-[14px]" style={{ color: 'var(--text)' }}>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--warning)' }} aria-hidden />
+            <span>{agendaWarning}</span>
+          </p>
+          <Link
+            to="/app/configuracoes"
+            className="focus-ring inline-flex h-9 items-center rounded-[999px] px-4 text-[13px] font-semibold"
+            style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
+          >
+            Reconectar
+          </Link>
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-7 gap-2 sm:gap-3 px-1">
         {WEEKDAYS.map((wd) => (
           <div key={wd} data-weekday className="text-center text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
@@ -125,7 +150,9 @@ export default function CalendarPage() {
             const d = Number(day.date.slice(8));
             const hasDeadlines = day.deadlines.length > 0;
             const hasNotes = day.notes.length > 0;
-            const hasAny = hasDeadlines || hasNotes;
+            const hasEvents = day.events.length > 0;
+            const hasAny = hasDeadlines || hasNotes || hasEvents;
+            const pendingInvite = day.events.some((e) => e.invite === 'pending');
             const isToday = day.date === todayKey;
             return (
               <button
@@ -134,6 +161,7 @@ export default function CalendarPage() {
                 data-calendar-day={day.date}
                 data-deadline-count={day.deadlines.length}
                 data-note-count={day.notes.length}
+                data-event-count={day.events.length}
                 disabled={!hasAny}
                 onClick={() => {
                   if (hasAny) setSelected(day.date);
@@ -151,7 +179,21 @@ export default function CalendarPage() {
                   >
                     {d}
                   </span>
-                  {hasNotes ? <Pin data-calendar-note-icon className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-2)' }} /> : null}
+                  <span className="flex items-center gap-1">
+                    {hasEvents ? (
+                      // Ponto da cor da agenda do primeiro evento (padrão: o destaque); com convite pendente, ganha anel.
+                      <span
+                        data-calendar-event-dot
+                        data-event-invite={pendingInvite ? 'pending' : undefined}
+                        className="h-2 w-2 shrink-0 rounded-[999px]"
+                        style={{
+                          backgroundColor: firstEvent(day.events).calendarColor ?? 'var(--accent-2)',
+                          boxShadow: pendingInvite ? '0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent-2)' : undefined,
+                        }}
+                      />
+                    ) : null}
+                    {hasNotes ? <Pin data-calendar-note-icon className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-2)' }} /> : null}
+                  </span>
                 </div>
                 {hasAny ? (
                   <>
@@ -227,6 +269,79 @@ export default function CalendarPage() {
         </div>
 
         <div className="relative z-10 space-y-4">
+          {selectedDay && selectedDay.events.length > 0 ? (
+            <div data-day-events className="space-y-3">
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent-2)' }}>
+                <CalendarDays className="h-3.5 w-3.5" />
+                Agenda
+              </span>
+              {sortEvents(selectedDay.events).map((ev) => {
+                const meet = safeHttpUrl(ev.meetUrl);
+                const link = safeHttpUrl(ev.htmlLink);
+                const delay = `${stagger++ * 70 + 60}ms`;
+                return (
+                  <div
+                    key={ev.id}
+                    data-day-event={ev.id}
+                    className="popup-stagger relative overflow-hidden rounded-[16px] p-4 space-y-3"
+                    style={{ background: 'var(--modal-item-bg)', boxShadow: 'var(--modal-item-shadow)', animationDelay: delay }}
+                  >
+                    <span aria-hidden="true" className="absolute inset-y-3 left-0 w-1 rounded-r-full" style={{ backgroundColor: ev.calendarColor ?? 'var(--accent-2)' }} />
+                    <div className="space-y-1 pl-2">
+                      <p data-event-time className="text-[12px] font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                        {eventTimeLabel(ev)}
+                      </p>
+                      <p className="text-[15px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>
+                        {ev.title}
+                      </p>
+                      <p className="text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                        {ev.calendarName}
+                      </p>
+                    </div>
+                    {ev.invite === 'pending' || ev.invite === 'tentative' ? (
+                      <span
+                        data-event-invite={ev.invite}
+                        className="ml-2 inline-flex rounded-[999px] px-2.5 py-0.5 text-[11px] font-semibold"
+                        style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+                      >
+                        {ev.invite === 'pending' ? 'Convite pendente' : 'Talvez'}
+                      </span>
+                    ) : null}
+                    {meet || link ? (
+                      <div className="flex flex-wrap items-center gap-2 pl-2">
+                        {meet ? (
+                          <a
+                            href={meet}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-event-meet
+                            className="moodle-open-btn moodle-cta-btn focus-ring inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold"
+                          >
+                            <Video className="h-4 w-4" />
+                            <span>Entrar na call</span>
+                          </a>
+                        ) : null}
+                        {link ? (
+                          <a
+                            href={link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-event-link
+                            className="focus-ring inline-flex h-9 items-center gap-1 rounded-[10px] px-2 text-[13px] font-semibold underline-offset-2 hover:underline"
+                            style={{ color: 'var(--text)' }}
+                          >
+                            <span>Abrir no Google Agenda</span>
+                            <ArrowUpRight className="h-4 w-4" />
+                          </a>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
           {selectedDay && selectedDay.deadlines.length > 0 ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">

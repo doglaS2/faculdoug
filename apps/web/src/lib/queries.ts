@@ -5,6 +5,7 @@ import {
   getCourse,
   getCourses,
   getDashboard,
+  getGoogleStatus,
   getHours,
   getLinks,
   getNotes,
@@ -26,6 +27,7 @@ export const queryKeys = {
   links: ['links'] as const,
   settings: ['settings'] as const,
   notes: ['notes'] as const,
+  googleStatus: ['google-status'] as const,
 };
 
 /** Chaves dos dados que mudam depois de uma sincronização. */
@@ -41,12 +43,24 @@ export const useSyncStatus = () =>
     refetchInterval: (q) => (q.state.data?.running ? 1000 : 60_000),
   });
 
+/** Chaves recarregadas quando termina uma execução do agendador Google: calendário, notificações e o status da conta. */
+export const GOOGLE_RUN_KEYS = [['calendar'], ['notifications'], queryKeys.googleStatus] as const;
+
+/**
+ * Sincronização Google (agendador próprio, design §12.3): quando `lastRun.google.finishedAt` muda, recarrega
+ * o calendário, as notificações e o status Google (pausa de reconexão, `lastSyncAt`). A primeira leitura não conta.
+ */
+export function keysAfterGoogleRun(previous: string | null | undefined, finished: string | null): readonly (readonly string[])[] {
+  return previous !== undefined && finished !== previous ? GOOGLE_RUN_KEYS : [];
+}
+
 /** Quando uma sincronização termina, recarrega os dados da tela. */
 export function useRefreshAfterSync() {
   const queryClient = useQueryClient();
   const { data } = useSyncStatus();
   const wasRunning = useRef(false);
   const lastFinished = useRef<string | null | undefined>(undefined);
+  const lastGoogle = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     if (!data) return;
     const finished = data.lastRun.moodle?.finishedAt ?? null;
@@ -54,8 +68,11 @@ export function useRefreshAfterSync() {
     if ((wasRunning.current && !data.running) || changed) {
       for (const key of DATA_KEYS) void queryClient.invalidateQueries({ queryKey: key });
     }
+    const google = data.lastRun.google?.finishedAt ?? null;
+    for (const key of keysAfterGoogleRun(lastGoogle.current, google)) void queryClient.invalidateQueries({ queryKey: key });
     wasRunning.current = data.running;
     lastFinished.current = finished;
+    lastGoogle.current = google;
   }, [data, queryClient]);
 }
 
@@ -78,5 +95,24 @@ export const useHours = () => useQuery({ queryKey: queryKeys.hours, queryFn: get
 export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: getLinks });
 
 export const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: getSettings });
+
+/** Teto do polling rápido enquanto conecta (design §12.2 estado 3). */
+const CONNECT_POLL_MAX_MS = 5 * 60_000;
+let connectingSince: number | null = null;
+
+/** Status da conta Google: a cada 2 s enquanto conecta, por no máximo 5 min; senão a cada 60 s. */
+export const useGoogleStatus = () =>
+  useQuery({
+    queryKey: queryKeys.googleStatus,
+    queryFn: getGoogleStatus,
+    refetchInterval: (q) => {
+      if (!q.state.data?.connecting) {
+        connectingSince = null;
+        return 60_000;
+      }
+      connectingSince ??= Date.now();
+      return Date.now() - connectingSince < CONNECT_POLL_MAX_MS ? 2000 : 60_000;
+    },
+  });
 
 export const useNotes = () => useQuery({ queryKey: queryKeys.notes, queryFn: getNotes });

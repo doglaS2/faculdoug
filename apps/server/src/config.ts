@@ -17,6 +17,10 @@ export interface Config {
   manualSyncMinIntervalMs: number;
   webDist: string;
   whatsapp: 'real' | 'fake';
+  /** `GOOGLE_BASE_URL`: vazio usa os endpoints reais; definido, todo endpoint Google vira `${base}/<serviço>/...` (só testes e E2E). */
+  googleBaseUrl: string;
+  /** Intervalo do agendador Google (design §5.7 da change add-google-workspace-integration). */
+  googleSyncIntervalMs: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -31,7 +35,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     manualSyncMinIntervalMs: Number(env.FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS ?? 60000),
     webDist: env.FACULDOUG_WEB_DIST || `${REPO_ROOT}apps/web/dist`,
     whatsapp: env.FACULDOUG_WHATSAPP === 'fake' ? 'fake' : 'real',
+    googleBaseUrl: env.GOOGLE_BASE_URL ?? '',
+    googleSyncIntervalMs: positiveInt(env.FACULDOUG_GOOGLE_SYNC_INTERVAL_MS, 300000),
   };
+}
+
+function positiveInt(raw: string | undefined, fallback: number): number {
+  const n = Number(raw);
+  return raw !== undefined && raw !== '' && Number.isInteger(n) && n > 0 ? n : fallback;
 }
 
 export function userAgent(): string {

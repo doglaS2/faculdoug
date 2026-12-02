@@ -3,7 +3,7 @@
 import type { DbAdapter } from '../db/adapter';
 import { getMeta, setMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
-import { finishSyncRun, startSyncRun, type SyncSource } from '../db/repositories/sync-runs';
+import { finishSyncRun, startSyncRun, type UnipampaSource } from '../db/repositories/sync-runs';
 import { syncErrorNotification } from '../domain/notification-rules';
 import { currentTerm, isSameTerm, type TermValue } from '../domain/semester';
 import { AuthError, MoodleAjaxError, ParseError, SessionExpired, type AuthCode } from '../errors';
@@ -13,7 +13,7 @@ import type { MoodleClient } from '../moodle/client';
 import { syncGuri } from './guri-sync';
 import { resyncMoodleContents, syncMoodle, SyncAborted } from './moodle-sync';
 
-export type AuthProblems = Record<SyncSource, AuthCode | null>;
+export type AuthProblems = Record<UnipampaSource, AuthCode | null>;
 
 export interface SourceResult {
   /** `false` quando a fonte foi pulada por estar pausada (ou sem cliente). */
@@ -36,7 +36,7 @@ export interface RunSyncOptions {
   /** Pausas vigentes: a fonte pausada é pulada, sem nenhuma tentativa de login. */
   authProblem: AuthProblems;
   /** Só estas fontes (ex.: `POST /api/sync/resume {source:'guri'}`). Padrão: todas. */
-  sources?: SyncSource[];
+  sources?: UnipampaSource[];
   signal?: AbortSignal;
 }
 
@@ -61,7 +61,7 @@ const SKIPPED: SourceResult = { ran: false, errorCode: null, authCode: null };
 
 /** Roda uma fonte: abre e fecha o `sync_run`, traduz o erro e aplica a pausa só a ela. */
 async function runSource(
-  source: SyncSource,
+  source: UnipampaSource,
   opts: RunSyncOptions,
   authProblem: AuthProblems,
   fn: () => Promise<{ partialParseError?: string | null; partialErrorCode?: string | null; countMismatches?: number }>,
@@ -90,7 +90,7 @@ async function runSource(
 export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
   const { db, now, signal, credentials } = opts;
   const authProblem: AuthProblems = { ...opts.authProblem };
-  const wanted = (s: SyncSource) => (opts.sources ?? ['moodle', 'guri']).includes(s);
+  const wanted = (s: UnipampaSource) => (opts.sources ?? ['moodle', 'guri']).includes(s);
   const result: RunSyncResult = { aborted: false, moodle: SKIPPED, guri: SKIPPED, authProblem };
 
   // Termo usado pelo Moodle nesta execução; só é preenchido se ele rodou sem erro (nem parcial).

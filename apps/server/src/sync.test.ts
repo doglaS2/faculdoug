@@ -2,7 +2,7 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, getMeta, MoodleClient, setMeta, type SyncSource, type SyncStatus } from '@faculdoug/core';
+import { createFetchHttpClient, GuriClient, getMeta, MoodleClient, setMeta, type UnipampaSource, type SyncStatus } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { createApp } from './app';
@@ -57,6 +57,22 @@ describe('Scheduler (fake timers, executor simulado)', () => {
     expect(scheduler.nextRunAt).toBeNull();
   });
 
+  it('travas contadas: quem trava solta só a própria trava', async () => {
+    const { scheduler } = make({ runMs: 10 });
+    await scheduler.lockAndWait();
+    await scheduler.lockAndWait();
+    scheduler.unlock();
+    expect(scheduler.trigger('auto')).toBe(false);
+    scheduler.unlock();
+    expect(scheduler.trigger('auto')).toBe(true);
+    scheduler.unlock(); // unlock sobrando não deixa o contador negativo
+    await vi.advanceTimersByTimeAsync(10);
+    await scheduler.lockAndWait();
+    expect(scheduler.trigger('auto')).toBe(false);
+    scheduler.unlock();
+    await scheduler.stop();
+  });
+
   it('sem credencial não há execução em 5 s', async () => {
     const { scheduler, runs } = make({ hasCredential: false });
     scheduler.start();
@@ -108,7 +124,7 @@ describe('Scheduler (fake timers, executor simulado)', () => {
   });
 
   it('retomada do GURI durante uma execução fica pendente e roda só o GURI quando ela termina (§7.4)', async () => {
-    const calls: (SyncSource[] | undefined)[] = [];
+    const calls: (UnipampaSource[] | undefined)[] = [];
     const scheduler = new Scheduler({
       runner: async ({ sources }) => {
         calls.push(sources);
@@ -130,7 +146,7 @@ describe('Scheduler (fake timers, executor simulado)', () => {
   });
 
   it('a pendência é descartada por lockAndWait e por stop', async () => {
-    const calls: (SyncSource[] | undefined)[] = [];
+    const calls: (UnipampaSource[] | undefined)[] = [];
     const scheduler = new Scheduler({
       runner: async ({ sources, signal }) => {
         calls.push(sources);

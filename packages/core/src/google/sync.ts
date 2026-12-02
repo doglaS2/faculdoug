@@ -1,0 +1,95 @@
+// Sincronização Google (design §7 da change add-google-workspace-integration): roda as funcionalidades
+// concedidas na ordem agenda, email, chat, grava uma linha em `sync_runs` com source 'google' e pausa
+// tudo em `GoogleAuthError`. A G1 só implementa a agenda.
+import type { DbAdapter } from '../db/adapter';
+import { setMeta } from '../db/repositories/meta';
+import { insertNotification } from '../db/repositories/notifications';
+import { finishSyncRun, startSyncRun } from '../db/repositories/sync-runs';
+import { googleSyncErrorNotification } from '../domain/notification-rules';
+import { HttpTransportError } from '../http/types';
+import { SyncAborted } from '../sync/moodle-sync';
+import { fetchAgendaSnapshot, saveAgendaSnapshot } from './calendar';
+import type { GoogleClient } from './client';
+import { GoogleApiError, GoogleAuthError, GoogleParseError } from './errors';
+import type { GoogleFeature } from './oauth';
+
+export const GOOGLE_AUTH_PROBLEM_KEY = 'google_auth_problem';
+export const LAST_GOOGLE_SYNC_KEY = 'last_google_sync_at';
+
+export interface RunGoogleSyncOptions {
+  db: DbAdapter;
+  google: GoogleClient;
+  /** Segundos Unix UTC. */
+  now: number;
+  /** Funcionalidades implementadas e concedidas; as outras não sincronizam. */
+  features: readonly GoogleFeature[];
+  signal?: AbortSignal;
+}
+
+export interface RunGoogleSyncResult {
+  aborted: boolean;
+  ok: boolean;
+  errorCode: string | null;
+  /** `GoogleAuthError`: o Google ficou pausado até um novo connect. */
+  reconnectRequired: boolean;
+  /** Notificações `calendar_invite` criadas. */
+  invites: number;
+}
+
+/** `error_code` de uma funcionalidade que falhou (design §5.4, §7 e §16). */
+export function googleErrorCode(err: unknown, feature: GoogleFeature): string {
+  if (err instanceof HttpTransportError) return 'network';
+  if (err instanceof GoogleApiError) {
+    if (err.code === 'rate_limited') return 'google_rate_limited';
+    if (err.code === 'scope_missing') return `scope_missing:${feature}`;
+    if (err.code === 'api_disabled') return `api_disabled:${feature}`;
+    // 5xx é falha transitória do lado do Google: mesmo tratamento da rede (sem pausa, repete no próximo ciclo).
+    if (err.code === 'server_error') return 'network';
+    return `parse_google_${feature}`;
+  }
+  if (err instanceof GoogleParseError) return `parse_google_${feature}`;
+  return 'internal';
+}
+
+type FeatureRunner = (opts: RunGoogleSyncOptions) => Promise<{ invites?: number }>;
+
+/** Implementação de cada funcionalidade nesta etapa; e-mail (G2) e chat (G4) entram depois. */
+const RUNNERS: Partial<Record<GoogleFeature, FeatureRunner>> = {
+  agenda: async ({ db, google, now, signal }) => {
+    const rows = await fetchAgendaSnapshot(google, now, signal);
+    if (signal?.aborted) throw new SyncAborted();
+    return { invites: await saveAgendaSnapshot(db, rows, now) };
+  },
+};
+
+const ORDER: GoogleFeature[] = ['agenda', 'email', 'chat'];
+
+export async function runGoogleSync(opts: RunGoogleSyncOptions): Promise<RunGoogleSyncResult> {
+  const { db, now, signal } = opts;
+  const result: RunGoogleSyncResult = { aborted: false, ok: true, errorCode: null, reconnectRequired: false, invites: 0 };
+  const runId = await startSyncRun(db, 'google', now);
+  for (const feature of ORDER) {
+    const run = RUNNERS[feature];
+    if (!run || !opts.features.includes(feature)) continue;
+    try {
+      const r = await run(opts);
+      result.invites += r.invites ?? 0;
+    } catch (err) {
+      // Abortado: para sem gravar (a linha aberta não conta como execução terminada).
+      if (err instanceof SyncAborted || signal?.aborted) return { ...result, aborted: true };
+      result.ok = false;
+      if (err instanceof GoogleAuthError) {
+        result.reconnectRequired = true;
+        result.errorCode = 'reconnect_required';
+        await setMeta(db, GOOGLE_AUTH_PROBLEM_KEY, 'reconnect_required');
+        await insertNotification(db, googleSyncErrorNotification(now));
+        break;
+      }
+      result.errorCode ??= googleErrorCode(err, feature);
+    }
+  }
+  if (signal?.aborted) return { ...result, aborted: true };
+  await finishSyncRun(db, runId, Math.floor(Date.now() / 1000), result.errorCode);
+  if (result.ok) await setMeta(db, LAST_GOOGLE_SYNC_KEY, String(now));
+  return result;
+}

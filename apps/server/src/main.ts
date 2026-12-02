@@ -9,6 +9,7 @@ import { createApp } from './app';
 import { loadConfig, type Config } from './config';
 import { createContext, type AppContext } from './context';
 import type { EntryFactory } from './credentials';
+import type { GoogleEntryFactory } from './google/credentials';
 import { createLogger } from './security';
 
 export interface StartOptions {
@@ -16,6 +17,7 @@ export interface StartOptions {
   open?: boolean;
   logger?: Logger;
   entryFactory?: EntryFactory;
+  googleEntryFactory?: GoogleEntryFactory;
   print?: (line: string) => void;
   openBrowser?: (url: string) => void;
 }
@@ -81,7 +83,7 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
   }
 
   const logger = opts.logger ?? createLogger();
-  const ctx = await createContext({ config, logger, entryFactory: opts.entryFactory });
+  const ctx = await createContext({ config, logger, entryFactory: opts.entryFactory, googleEntryFactory: opts.googleEntryFactory });
   const app = createApp(ctx);
   let server: Server;
   try {
@@ -96,6 +98,7 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
     throw err;
   }
   ctx.scheduler.start();
+  ctx.google.scheduler.start();
   print(`faculdoug rodando em ${url}`);
   if (opts.open) open(url);
   const bound = server.address() as { address: string; port: number };
@@ -105,6 +108,8 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
     ctx,
     close: async () => {
       await ctx.scheduler.stop();
+      await ctx.google.scheduler.stop();
+      await ctx.google.cancelConnect();
       await new Promise<void>((resolve) => {
         server.closeAllConnections();
         server.close(() => {

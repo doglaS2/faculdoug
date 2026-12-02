@@ -10,12 +10,14 @@ import {
   runSync,
   setMeta,
   type AuthCode,
-  type SyncSource,
+  type UnipampaSource,
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
 import { userAgent, type Config } from './config';
 import { CredentialStore, type EntryFactory } from './credentials';
 import { openNodeDb, type NodeDb } from './db-node';
+import { GoogleAccount, type GoogleAccountOptions } from './google/account';
+import type { GoogleEntryFactory } from './google/credentials';
 import { Scheduler, type SyncRunner } from './scheduler';
 
 export type AuthProblem = { moodle: AuthCode | null; guri: AuthCode | null };
@@ -37,6 +39,8 @@ export interface AppContext {
   /** O `Scheduler` implementa o `SyncGate`; os testes podem trocar só o gate. */
   syncGate: SyncGate;
   scheduler: Scheduler;
+  /** Conta Google (change add-google-workspace-integration), com agendador próprio. */
+  google: GoogleAccount;
   createMoodleClient(): MoodleClient;
 }
 
@@ -76,13 +80,17 @@ export interface ContextOptions {
   createMoodleClient?: () => MoodleClient;
   /** Só para testes: troca o cliente GURI (ex.: sem throttle). */
   createGuriClient?: () => GuriClient;
+  /** Chaveiro das entradas Google (`google-client`, `google-token`). */
+  googleEntryFactory?: GoogleEntryFactory;
+  /** Só para testes: HttpClients, listener e executor da conta Google. */
+  google?: Pick<GoogleAccountOptions, 'http' | 'loopback' | 'syncRunner'>;
 }
 
 /**
  * Uma execução de sincronização com o estado atual do contexto. Fonte pausada é pulada pelo core;
  * um novo código de pausa é aplicado só à fonte que o devolveu.
  */
-export async function performSync(ctx: AppContext, opts: { sources?: SyncSource[]; signal: AbortSignal }): Promise<void> {
+export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSource[]; signal: AbortSignal }): Promise<void> {
   const credentials = ctx.credentials.load();
   if (!credentials) return;
   const result = await runSync({
@@ -128,45 +136,57 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
       logger.error({ err: { name: (err as Error).name, message: (err as Error).message } }, 'erro na sincronização'),
   });
   ctx.syncGate = ctx.scheduler;
+  ctx.google = new GoogleAccount({ config, host: ctx, entryFactory: opts.googleEntryFactory, ...opts.google });
+  await ctx.google.loadProblem();
   return ctx;
 }
 
 /**
- * Rotina de `DELETE /api/session`, na ordem de design.md §7.4: trava o agendador, fecha o banco,
- * apaga os arquivos, apaga a credencial e os cookies, zera `authProblem`, reabre e destrava.
+ * Rotina de `DELETE /api/session`, na ordem de design.md §7.4: trava os agendadores (Unipampa e Google),
+ * fecha o banco, apaga os arquivos, apaga a credencial da Unipampa e as entradas Google (com revogação de
+ * melhor esforço), apaga os cookies, zera `authProblem`, reabre e destrava.
  */
 const wipeLock = createLock();
 
 export function wipeData(ctx: AppContext): Promise<void> {
-  return wipeLock(async () => {
-    await ctx.syncGate.lockAndWait();
-    let closed = false;
-    let credentialError: Error | null = null;
+  // Dentro do exclusive da conta Google: nenhum callback OAuth em voo grava token ou meta durante a limpeza.
+  return wipeLock(() => ctx.google.exclusive(() => wipeLocked(ctx)));
+}
+
+async function wipeLocked(ctx: AppContext): Promise<void> {
+  await Promise.all([ctx.syncGate.lockAndWait(), ctx.google.scheduler.lockAndWait()]);
+  let closed = false;
+  let credentialError: Error | null = null;
+  try {
+    await ctx.db.closeQueued();
+    closed = true;
+    deleteDbFiles(ctx.config.dataDir);
     try {
-      await ctx.db.closeQueued();
-      closed = true;
-      deleteDbFiles(ctx.config.dataDir);
-      try {
-        ctx.credentials.clear();
-      } catch (err) {
-        // Falha real do chaveiro: termina o resto da limpeza e só então relança (a rota não dá 204).
-        credentialError = err instanceof Error ? err : new Error(String(err));
-      }
-      ctx.moodle.forget();
-      ctx.guri.forget();
-      await ctx.moodle.http.clearCookies();
-      await ctx.guri.http.clearCookies();
-      ctx.authProblem = { moodle: null, guri: null };
-      ctx.db = await openDatabase(ctx.config.dataDir);
-      closed = false;
-    } finally {
-      try {
-        // Falhou no meio: reabre o banco para o servidor não ficar sem conexão.
-        if (closed) ctx.db = await openDatabase(ctx.config.dataDir);
-      } finally {
-        ctx.syncGate.unlock();
-      }
+      ctx.credentials.clear();
+    } catch (err) {
+      // Falha real do chaveiro: termina o resto da limpeza e só então relança (a rota não dá 204).
+      credentialError = err instanceof Error ? err : new Error(String(err));
     }
-    if (credentialError) throw credentialError;
-  });
+    try {
+      await ctx.google.forgetCredentials();
+    } catch (err) {
+      credentialError ??= err instanceof Error ? err : new Error(String(err));
+    }
+    ctx.moodle.forget();
+    ctx.guri.forget();
+    await ctx.moodle.http.clearCookies();
+    await ctx.guri.http.clearCookies();
+    ctx.authProblem = { moodle: null, guri: null };
+    ctx.db = await openDatabase(ctx.config.dataDir);
+    closed = false;
+  } finally {
+    try {
+      // Falhou no meio: reabre o banco para o servidor não ficar sem conexão.
+      if (closed) ctx.db = await openDatabase(ctx.config.dataDir);
+    } finally {
+      ctx.syncGate.unlock();
+      ctx.google.scheduler.unlock();
+    }
+  }
+  if (credentialError) throw credentialError;
 }

@@ -25,6 +25,7 @@ import {
   HtmlAlertDialog,
   HtmlAlertTitle,
 } from '@/components/app/HtmlDialog';
+import { GoogleSection } from '@/components/app/settings/GoogleSection';
 import { ApiError, logout, putLink, putSettings, startSync } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
 import { queryKeys, useCourses, useHours, useLinks, useSession, useSyncStatus } from '@/lib/queries';
@@ -633,7 +634,10 @@ function GoalsSection() {
   );
 }
 
-/** Configurações: conta, sincronização, vínculos GURI↔Moodle e metas de horas (design.md §8.5 e §13.4 item 10). */
+/**
+ * Configurações: conta, sincronização, conta Google (change add-google-workspace-integration §12.2), vínculos
+ * GURI↔Moodle e metas de horas (design.md §8.5 e §13.4 item 10).
+ */
 export default function SettingsPage() {
   return (
     <main className="enter-fade mx-auto w-full max-w-[980px] flex-1 space-y-6 px-4 py-4 lg:px-8">
@@ -641,6 +645,7 @@ export default function SettingsPage() {
         <AccountSection />
         <SyncSection />
       </div>
+      <GoogleSection />
       <LinksSection />
       <GoalsSection />
     </main>

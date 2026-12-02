@@ -1,6 +1,7 @@
-import type { Deadline, Term } from '../api-types';
+import type { Deadline, SyncRun, Term } from '../api-types';
 import type { DbAdapter } from '../db/adapter';
 import { getMeta } from '../db/repositories/meta';
+import type { SyncRunRow } from '../db/repositories/sync-runs';
 import { currentTerm, termLabel, type TermValue } from '../domain/semester';
 import { displayCourseName } from '../domain/text';
 import { unixToIso } from '../domain/time';
@@ -55,3 +56,13 @@ export function toDeadline(r: DeadlineJoinRow): Deadline {
   };
 }
 
+
+/** Linha de `sync_runs` para a API (`SyncRun`). */
+export function toSyncRun(row: SyncRunRow): SyncRun {
+  return {
+    startedAt: unixToIso(row.started_at),
+    finishedAt: row.finished_at === null ? null : unixToIso(row.finished_at),
+    ok: row.ok === null ? null : row.ok === 1,
+    errorCode: row.error_code,
+  };
+}

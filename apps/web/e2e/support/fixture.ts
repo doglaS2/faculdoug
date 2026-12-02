@@ -1,7 +1,7 @@
 // Sequência de antes de cada teste (design.md §10): reset do mock, logout, login via API e, a partir
 // da F1.5, a espera da sincronização ociosa disparada pelo login (com o GURI a partir da Fase 2).
 import { afterAll, beforeEach } from 'vitest';
-import { APP_URL, close, MOCK_URL } from './ab';
+import { ab, APP_URL, close, MOCK_URL } from './ab';
 
 export const TEST_USER = { username: '0000000000', password: 'senha-teste' } as const;
 
@@ -60,6 +60,81 @@ export async function mockScenario(name: string): Promise<void> {
     body: JSON.stringify({ name }),
   });
   if (!res.ok) throw new Error(`POST /__scenario ${name} respondeu ${res.status}`);
+}
+
+/** JSON fictício do cliente OAuth "App para computador" (design §14): só aceito pelo mock. */
+export const MOCK_CLIENT_JSON = JSON.stringify({
+  installed: { client_id: 'mock-client.apps.googleusercontent.com', client_secret: 'mock-secret', redirect_uris: ['http://localhost'] },
+});
+
+interface GoogleStatusBody {
+  connected: boolean;
+  connecting: boolean;
+  problem: 'reconnect_required' | null;
+  lastRun: { startedAt: string; finishedAt: string | null } | null;
+}
+
+export async function getGoogleStatus(): Promise<GoogleStatusBody> {
+  const res = await fetch(`${APP_URL}/api/google/status`, { headers: { 'X-Faculdoug': '1' } });
+  return (await res.json()) as GoogleStatusBody;
+}
+
+async function pollUntil(what: string, check: () => Promise<boolean>, timeoutMs = 30000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await check()) return;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`${what} não aconteceu em ${timeoutMs / 1000} s`);
+}
+
+/**
+ * `POST /api/google/sync` (repete enquanto outra execução roda) e espera terminar a execução que ele iniciou. O
+ * `lastRun` tem resolução de segundo: antes do POST, a fixture espera virar o segundo em que a execução anterior
+ * começou, e então a execução dela é a primeira com `startedAt` no segundo do POST ou depois (uma por vez).
+ */
+export async function googleSyncNow(): Promise<void> {
+  let postedAt = 0;
+  await pollUntil('POST /api/google/sync aceito', async () => {
+    const previous = (await getGoogleStatus()).lastRun;
+    const second = Math.floor(Date.now() / 1000) * 1000;
+    if (previous && Date.parse(previous.startedAt) >= second) await new Promise((r) => setTimeout(r, second + 1000 - Date.now() + 20));
+    postedAt = Math.floor(Date.now() / 1000) * 1000;
+    const res = await fetch(`${APP_URL}/api/google/sync`, { method: 'POST', headers: HEADERS });
+    if (res.status === 202) return true;
+    const body = (await res.json()) as { error?: string };
+    if (body.error !== 'already_running') throw new Error(`POST /api/google/sync respondeu ${res.status} ${body.error ?? ''}`);
+    return false;
+  });
+  await pollUntil('sincronização Google terminar', async () => {
+    const run = (await getGoogleStatus()).lastRun;
+    return run !== null && run.finishedAt !== null && Date.parse(run.startedAt) >= postedAt;
+  });
+}
+
+/**
+ * Conecta a conta Google fictícia (design §14): PUT do cliente fictício, POST connect, o agent-browser abre o
+ * `authUrl` (o mock redireciona para o loopback), polling até `connected`, depois uma sincronização Google.
+ * Devolve o `authUrl` usado.
+ */
+export async function connectGoogle(): Promise<string> {
+  const put = await fetch(`${APP_URL}/api/google/client`, {
+    method: 'PUT',
+    headers: { ...HEADERS, 'content-type': 'application/json' },
+    body: JSON.stringify({ json: MOCK_CLIENT_JSON }),
+  });
+  if (put.status !== 204) throw new Error(`PUT /api/google/client respondeu ${put.status}`);
+  const res = await fetch(`${APP_URL}/api/google/connect`, { method: 'POST', headers: HEADERS });
+  if (res.status !== 200) throw new Error(`POST /api/google/connect respondeu ${res.status}`);
+  const { authUrl } = (await res.json()) as { authUrl: string };
+  await ab(['open', authUrl]);
+  await pollUntil('conta Google conectar', async () => {
+    const s = await getGoogleStatus();
+    // conectada e com a sincronização disparada pelo callback já terminada
+    return s.connected && !s.connecting && s.lastRun !== null;
+  });
+  await googleSyncNow();
+  return authUrl;
 }
 
 /** Resultado do último login da fixture, para o spec conferir. */

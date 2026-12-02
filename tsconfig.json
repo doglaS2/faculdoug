@@ -4,5 +4,5 @@
     "types": ["node", "vitest/globals"],
     "allowImportingTsExtensions": true
   },
-  "include": ["vitest.config.ts", "vitest.e2e.config.ts", "apps/web/e2e/**/*.ts"]
+  "include": ["vitest.config.ts", "vitest.e2e.config.ts", "apps/web/e2e/**/*.ts", "scripts/**/*.ts"]
 }

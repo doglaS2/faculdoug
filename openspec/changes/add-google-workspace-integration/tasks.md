@@ -18,39 +18,43 @@
 
 ## G1. Conta Google e Agenda (branch `google-g1-agenda`)
 
-- [ ] G1.1 Migration M6 e repositórios.
+- [x] G1.1 Migration M6 e repositórios.
   - Covers: `google-account :: Independent Google Scheduler :: Linha em sync_runs`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/sync-runs.ts` (`SyncSource` ganha `'google'`), `db/repositories/google-events.ts` (design §6.1, §6.4)
   - Verify: `migrations.test.ts` aplica M1–M6 sobre um banco com linhas em `sync_runs` e confere que as linhas e ids continuam iguais e que `source='google'` é aceito
-- [ ] G1.2 Mock Google: OAuth e Agenda.
+- [x] G1.2 Mock Google: OAuth e Agenda.
   - Covers: base de todos os scenarios da G1
   - Touch: `packages/mock-unipampa/src/server.ts`, `src/google-data.ts`, `src/scenarios.ts` (design §9: oauth, calendar, cenários `google-denied`, `google-revoked`, `google-narrow-scope`, `google-other-account`, `google-new-invite`, `google-recurring-invite`, `google-bad-link`, `google-rate-limit`)
   - Verify: `google-mock.test.ts` (PKCE conferido, Bearer obrigatório, cenários aplicados e zerados por `__reset`)
-- [ ] G1.3 OAuth e GoogleClient no core.
+- [x] G1.3 OAuth e GoogleClient no core.
   - Covers: `google-account :: Loopback OAuth Connection With PKCE :: *`, `google-account :: Token Lifecycle And Reconnect Pause :: Renovações concorrentes`, `google-account :: Staged Feature Scopes :: *`
   - Touch: `packages/core/src/google/oauth.ts`, `client.ts` (design §5.2–§5.4, §5.7, §5.8)
   - Verify: `oauth.test.ts` (challenge S256 de um verifier fixo, URL com todos os parâmetros, troca e refresh contra o mock da G1.2, decodificação do `id_token`, `grantedFeatures`/`missingFeatures` com `IMPLEMENTED_FEATURES` injetado como `['agenda','email']` e o cenário `google-narrow-scope`); `client.test.ts` (3 chamadas concorrentes = 1 refresh; `invalid_grant` vira `reconnect_required`; 403 de escopo vira `scope_missing`; 403 `accessNotConfigured` vira `api_disabled`; 429 duas vezes e depois 200 = sucesso)
-- [ ] G1.4 Sincronização da Agenda e agendador Google.
+- [x] G1.4 Sincronização da Agenda e agendador Google.
   - Covers: `google-calendar :: Google Calendar Snapshot :: *`, `google-calendar :: Invitations Visible :: *`, `google-account :: Independent Google Scheduler :: Linha em sync_runs`, `google-account :: Token Lifecycle And Reconnect Pause :: Token revogado`
   - Touch: `packages/core/src/google/calendar.ts`, `google/sync.ts`, `domain/notification-rules.ts` (`calendar_invite`, `sync_error` com google), `apps/server/src/google/scheduler.ts`, `context.ts`, `routes/sync.ts` (design §7, §7.1, §8)
   - Verify: `calendar.test.ts` e `google-sync.test.ts` contra o mock (filtros, `eventTypes=default` e `fields` exatos na query, retrato, `first_seen_at`, `series_key`, título "(sem título)", link `javascript:` vira NULL, convite novo só a partir da segunda sincronização, convite recorrente notifica uma vez com o relógio 7 dias à frente, dedupe, pausa); `scheduler.test.ts` (single-flight, sem token não roda, pausado não roda, `POST /api/sync` dispara o Google)
-- [ ] G1.5 Chaveiro, rotas de conta e listener.
+- [x] G1.5 Chaveiro, rotas de conta e listener.
   - Covers: `google-account :: Own OAuth Client Per Student :: *`, `google-account :: Loopback OAuth Connection With PKCE :: *`, `google-account :: Disconnect And Wipe :: *`
   - Touch: `apps/server/src/google/credentials.ts`, `google/loopback.ts`, `routes/google.ts`, `context.ts` (`wipeData`), `security.ts` (`LOG_REDACT`), `config.ts` (design §5.1, §5.2, §5.5–§5.7, §10)
   - Verify: `google-routes.test.ts` (PUT client válido e inválidos; connect sem cliente = 409; fluxo completo contra o mock com GET no loopback; `GET /` sem `state` responde 400 e não fecha o listener; state errado; `access_denied`; timeout com relógio injetado; `connect/cancel` durante reconexão mantém token e dados; reconectar com o cenário `google-other-account` revoga o token antigo, apaga os dados e mantém `mail_rules`; desconectar chama revoke e apaga dados mas mantém regras; `DELETE /api/session` apaga as duas entradas; nenhum arquivo novo no data dir contém `client_secret`)
-- [ ] G1.6 Calendário da API e do front.
+- [x] G1.6 Calendário da API e do front.
   - Covers: `google-calendar :: Events In App Calendar :: *`, `google-calendar :: Events In Home Week :: *`
   - Touch: `packages/core/src/queries/calendar.ts`, `api-types.ts`, `apps/web/src/routes/app/CalendarPage.tsx`, `routes/app/HomePage.tsx`, `lib/home.ts`, `lib/queries.ts` (design §10, §12.3)
   - Verify: `calendar.test.ts` (query: dia inteiro de vários dias, evento com hora atravessando a meia-noite em America/Sao_Paulo, `events` vazio sem conta); `home.test.ts` (ordem eventos, prazos, notas); E2E `google-calendar.spec.ts` (indicador na grade, seção Agenda antes de prazos, "Entrar na call" com `target=_blank`, `google-bad-link` sem o botão, selo "Convite pendente", item "Agenda" no Início, axe com contraste, snap nos dois temas)
-- [ ] G1.7 Seção Conta Google em Configurações, banner e notificações.
+- [x] G1.7 Seção Conta Google em Configurações, banner e notificações.
   - Covers: `google-account :: Own OAuth Client Per Student :: *`, `google-account :: Loopback OAuth Connection With PKCE :: Cancelar uma reconexão`, `google-account :: Disconnect And Wipe :: Desconectar`, `google-account :: Token Lifecycle And Reconnect Pause :: Token revogado`, `google-account :: Google Setup Guide :: Link de Configurações`
   - Touch: `apps/web/src/components/app/settings/GoogleSection.tsx`, `routes/app/SettingsPage.tsx`, `components/app/ShellBanners.tsx`, `routes/app/NotificationsPage.tsx` (fonte Google, `url` relativo), `lib/api.ts` (design §8, §12.2)
   - Verify: E2E `google-account.spec.ts` (carregar JSON fictício por upload, conectar via `connectGoogle()` com o agent-browser abrindo o `authUrl`, "Conectado como aluno.teste@unipampa.edu.br", link "Abrir a página do Google" no estado Conectando, "Cancelar" durante uma reconexão volta a "Conectado como" com os eventos intactos, `google-denied` mostra "Você cancelou a conexão.", `google-revoked` mostra o banner, Desconectar com confirmação, axe, snap)
-- [ ] G1.8 E2E com mock obrigatório, README e smoke.
+- [x] G1.8 E2E com mock obrigatório, README e smoke.
   - Covers: `google-account :: Google Setup Guide :: *`
   - Touch: `apps/web/e2e/support/global-setup.ts` (`GOOGLE_BASE_URL`), `apps/web/e2e/support/fixture.ts` (`connectGoogle()`), `README.md` (design §13), `scripts/smoke-google.ts` e o script `smoke:google` no `package.json` (design §14)
   - Verify: teste que falha se o servidor E2E subir sem `GOOGLE_BASE_URL` apontando para `127.0.0.1`; `smoke-google.test.ts` contra o mock imprime só chaves de contagem e booleanos (nenhum e-mail, título ou token na saída)
-- [ ] G1.G Gate da etapa, relatório `docs/phase-reports/google-g1.md` e parada.
+- [x] G1.9 Correções da auditoria G1 (emenda).
+  - Covers: `google-calendar :: Events In App Calendar :: Dia inteiro de vários dias`, `google-calendar :: Events In App Calendar :: Sem conta Google`, `google-account :: Token Lifecycle And Reconnect Pause :: Token revogado`, `google-account :: Staged Feature Scopes :: *`
+  - Touch: `packages/core/src/queries/calendar.test.ts` (novo), `packages/core/src/google/client.ts` (backoff), `apps/web/src/components/app/settings/GoogleSection.tsx`, `routes/app/CalendarPage.tsx`, `lib/queries.ts` (design §5.3, §12.2 item 5)
+  - Verify: `calendar.test.ts` com os três casos do Verify da G1.6 contra `calendarQuery` com linhas reais em `google_events`; teste de unidade em que o backoff de 429 do `GoogleClient` termina logo ao abortar o `signal`, sem esperar o `sleep`; `lib/queries.ts` invalida também o status Google quando `lastRun.google` muda (teste de unidade); E2E `google-account.spec.ts`: depois de `google-revoked`, a seção mostra o texto de reconexão e "Reconectar", reconectar via `connectGoogle()` faz o banner sumir e os eventos continuam no Calendário; teste de unidade do helper do front que decide o aviso da Agenda (mostra "Reconecte sua conta Google em Configurações para liberar a Agenda." só com a conta conectada e `agenda` em `missingFeatures`; não mostra sem conta nem com a Agenda concedida), já que nenhum cenário do mock nega `calendar.readonly`; o botão "Reconectar" do aviso é um link para `/app/configuracoes`
+- [x] G1.G Gate da etapa, relatório `docs/phase-reports/google-g1.md` e parada.
   - Verify: gate verde; o auditor roda `pnpm smoke:google` com a conta real do aprovador e confere `events > 0` e `grantedFeatures` contendo `agenda`
 
 ## G2. Caixa de entrada: leitura (branch `google-g2-email`)
@@ -66,7 +70,7 @@
 - [ ] G2.3 Rotas de e-mail.
   - Covers: `mail-inbox :: Inbox Filters And Search :: *`, `mail-inbox :: Mark As Read On Open :: *`, `mail-inbox :: Safe Message Reading :: Anexo listado`
   - Touch: `apps/server/src/routes/mail.ts`, `packages/core/src/queries/mail.ts`, `api-types.ts` (design §7.2.1, §10)
-  - Verify: `mail-routes.test.ts` (filtros AND, `q` sem acento, `counts`, detalhe com anexos, read chama modify só se não lida, 404, 409 `feature_unavailable`, rules 400)
+  - Verify: `mail-routes.test.ts` (filtros AND, `q` sem acento, `counts`, detalhe com anexos, read chama modify só se não lida, 404, 409 `feature_unavailable`, rules 400); `google-routes.test.ts`: reconectar com o cenário `google-other-account` mantém `mail_rules` (refaz o item da G1.5, que na G1 usou `notes` porque a tabela ainda não existia)
 - [ ] G2.4 Tela Caixa de entrada, aba E-mail.
   - Covers: `mail-inbox :: Inbox Filters And Search :: *`, `mail-inbox :: Safe Message Reading :: *`, `mail-inbox :: Mark As Read On Open :: *`, `mail-inbox :: Rule-Based Classification :: Classificar remetente`, `mail-inbox :: New Mail Notification :: E-mail de professor`, `google-account :: Staged Feature Scopes :: Etapa nova exige reconexão`, `google-account :: Loopback OAuth Connection With PKCE :: API não ativada`
   - Touch: `apps/web/src/router.tsx`, `components/app/AppShell.tsx`, `components/app/nav.ts`, `routes/app/InboxPage.tsx`, `MailTab.tsx`, `MailReader.tsx`, `RulesSheet.tsx`, `lib/mail-html.ts`, `components/app/settings/GoogleSection.tsx`, `lib/api.ts`, `lib/queries.ts` (design §12.1, §12.2, §12.4)

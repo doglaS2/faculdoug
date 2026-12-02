@@ -1,5 +1,5 @@
 // Mapeamento dos dados da API para o novo Início (design.md §13.4 item 12, emenda F5.9).
-import type { AttendanceSummary, CalendarResponse, CourseCard, HoursResponse } from '@faculdoug/core';
+import type { AttendanceSummary, CalendarResponse, CourseCard, GoogleEvent, HoursResponse } from '@faculdoug/core';
 import { formatTz, nowInTz } from '@faculdoug/core';
 import { absencesLine, aggregateHourGroups, percentLabel, timeLabel } from './format';
 
@@ -37,20 +37,47 @@ export const weekMonths = (days: WeekDay[]): string[] => [...new Set(days.map((d
 
 export interface DayItem {
   id: string;
-  tag: 'Moodle' | 'Anotação';
+  tag: 'Agenda' | 'Moodle' | 'Anotação';
   title: string;
   sub: string;
   done: boolean;
-  /** Prazo: abre em nova aba. */
+  /** Prazo ou evento do Google: abre em nova aba. */
   url?: string;
   /** Post-it: o clique alterna `done`. */
   noteId?: number;
 }
 
-/** Itens do dia: os prazos por `dueAt` crescente, depois os post-its por `id` crescente. */
+/** Horário do evento do Google: `HH:mm–HH:mm` no fuso de São Paulo, ou "Dia inteiro" (design §12.3). */
+export function eventTimeLabel(e: Pick<GoogleEvent, 'allDay' | 'startAt' | 'endAt'>): string {
+  if (e.allDay || !e.startAt) return 'Dia inteiro';
+  const start = timeLabel(new Date(e.startAt));
+  return e.endAt ? `${start}–${timeLabel(new Date(e.endAt))}` : start;
+}
+
+const compareEvents = (a: GoogleEvent, b: GoogleEvent): number =>
+  Number(b.allDay) - Number(a.allDay) || (a.startAt ?? '').localeCompare(b.startAt ?? '') || a.title.localeCompare(b.title);
+
+/** Ordem do dia no Calendário: dia inteiro primeiro, depois por início. */
+export const sortEvents = (events: GoogleEvent[]): GoogleEvent[] => [...events].sort(compareEvents);
+
+/** O primeiro evento na ordem do dia, sem ordenar a lista inteira (`events` não vazio). */
+export const firstEvent = (events: GoogleEvent[]): GoogleEvent => events.reduce((min, e) => (compareEvents(e, min) < 0 ? e : min));
+
+/**
+ * Itens do dia (design §12.3): os eventos do Google por início, depois os prazos por `dueAt` crescente, depois
+ * os post-its por `id` crescente.
+ */
 export function dayItems(date: string, days: CalendarResponse['days'], courseNames: Map<number, string>): DayItem[] {
   const day = days.find((d) => d.date === date);
   if (!day) return [];
+  const events = sortEvents(day.events).map<DayItem>((e) => ({
+    id: `e${e.id}`,
+    tag: 'Agenda',
+    title: e.title,
+    sub: `${eventTimeLabel(e)} · ${e.calendarName}`,
+    done: false,
+    url: e.meetUrl ?? e.htmlLink ?? undefined,
+  }));
   const deadlines = [...day.deadlines]
     .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime())
     .map<DayItem>((d) => ({
@@ -74,7 +101,7 @@ export function dayItems(date: string, days: CalendarResponse['days'], courseNam
         noteId: n.id,
       };
     });
-  return [...deadlines, ...notes];
+  return [...events, ...deadlines, ...notes];
 }
 
 /** Blocos cheios do medidor de 10: `max(1, min(10, round(frequencia / 10)))`; sem frequência, nenhum. */

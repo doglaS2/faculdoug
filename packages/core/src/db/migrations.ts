@@ -25,6 +25,14 @@ CREATE TABLE hour_requests (codigo TEXT PRIMARY KEY, titulo TEXT NOT NULL, carga
   `CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL CHECK (length(text) <= 2000), color TEXT NOT NULL CHECK (color IN ('amarelo','rosa','lilas','verde','azul','pessego')), x REAL NOT NULL, y REAL NOT NULL, z INTEGER NOT NULL, course_id INTEGER REFERENCES courses(id) ON DELETE SET NULL, due_date TEXT, pinned INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);`,
   // M5 (Fase 5, emenda F5.9)
   `ALTER TABLE notes ADD COLUMN done INTEGER NOT NULL DEFAULT 0;`,
+  // M6 (G1 da change add-google-workspace-integration, design §6.1)
+  `CREATE TABLE sync_runs_new (id INTEGER PRIMARY KEY AUTOINCREMENT, source TEXT NOT NULL CHECK (source IN ('moodle','guri','google')), started_at INTEGER NOT NULL, finished_at INTEGER, ok INTEGER, error_code TEXT);
+INSERT INTO sync_runs_new (id, source, started_at, finished_at, ok, error_code) SELECT id, source, started_at, finished_at, ok, error_code FROM sync_runs;
+DROP TABLE sync_runs;
+ALTER TABLE sync_runs_new RENAME TO sync_runs;
+CREATE TABLE google_events (id TEXT PRIMARY KEY, calendar_id TEXT NOT NULL, calendar_name TEXT NOT NULL, calendar_color TEXT, title TEXT NOT NULL, all_day INTEGER NOT NULL, start_at INTEGER, end_at INTEGER, start_date TEXT, end_date TEXT, location TEXT, html_link TEXT, meet_url TEXT, organizer_self INTEGER NOT NULL, organizer_name TEXT, series_key TEXT NOT NULL, response_status TEXT CHECK (response_status IN ('needsAction','declined','tentative','accepted')), first_seen_at INTEGER NOT NULL);
+CREATE INDEX idx_google_events_start ON google_events(start_at);
+CREATE INDEX idx_google_events_start_date ON google_events(start_date);`,
 ];
 
 function splitStatements(sql: string): string[] {

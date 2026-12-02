@@ -32,7 +32,21 @@ export function securityMiddleware(config: Pick<Config, 'port' | 'nodeEnv'>): Mi
   };
 }
 
-export const LOG_REDACT = ['password', 'senha', 'req.headers.cookie', '*.password'];
+export const LOG_REDACT = [
+  'password',
+  'senha',
+  'req.headers.cookie',
+  '*.password',
+  // Google (design §10 da change add-google-workspace-integration)
+  'refresh_token',
+  'access_token',
+  'client_secret',
+  'code',
+  'id_token',
+  '*.json',
+  'authorization',
+  'req.headers.authorization',
+];
 
 export function createLogger(destination?: DestinationStream): Logger {
   return pino({ redact: LOG_REDACT, base: undefined }, destination);

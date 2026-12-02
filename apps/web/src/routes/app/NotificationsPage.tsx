@@ -2,7 +2,7 @@ import type { Notification } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { AlertCircle, AlertTriangle, Bell, Check, CheckCheck, CheckCircle2, FilePlus2, type LucideIcon } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Bell, CalendarDays, Check, CheckCheck, CheckCircle2, FilePlus2, type LucideIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useOpenNotification } from '@/components/app/useOpenNotification';
@@ -15,7 +15,7 @@ import { useNotifications } from '@/lib/queries';
 // API só marca como lida (§13.4 item 10).
 
 interface KindStyle {
-  source: 'Moodle' | 'GURI';
+  source: 'Moodle' | 'GURI' | 'Google';
   Icon: LucideIcon;
   tone: string;
 }
@@ -36,8 +36,14 @@ export function kindStyle(n: Pick<Notification, 'kind' | 'title'>): KindStyle {
       return { source: 'GURI', Icon: AlertCircle, tone: 'var(--warning)' };
     case 'attendance_risk':
       return { source: 'GURI', Icon: AlertCircle, tone: 'var(--danger)' };
+    case 'calendar_invite':
+      return { source: 'Google', Icon: CalendarDays, tone: 'var(--accent-2)' };
     case 'sync_error':
-      return { source: n.title.includes('GURI') ? 'GURI' : 'Moodle', Icon: AlertCircle, tone: 'var(--danger)' };
+      return {
+        source: n.title.includes('Google') ? 'Google' : n.title.includes('GURI') ? 'GURI' : 'Moodle',
+        Icon: AlertCircle,
+        tone: 'var(--danger)',
+      };
     default:
       return { source: 'Moodle', Icon: Bell, tone: 'var(--primary)' };
   }

@@ -1,6 +1,6 @@
-import type { CalendarResponse, CourseCard, Deadline, Note } from '@faculdoug/core';
+import type { CalendarResponse, CourseCard, Deadline, GoogleEvent, Note } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { dayItems, homeCourseRow, homeHours, homeWeek, meterBlocks, weekMonths } from './home';
+import { dayItems, eventTimeLabel, firstEvent, homeCourseRow, homeHours, homeWeek, meterBlocks, weekMonths } from './home';
 
 // Horários em America/Sao_Paulo (UTC-3, sem horário de verão).
 const at = (iso: string) => new Date(iso);
@@ -67,6 +67,24 @@ const note = (over: Partial<Note>): Note => ({
   ...over,
 });
 
+const gEvent = (over: Partial<GoogleEvent>): GoogleEvent => ({
+  id: 'c|e',
+  calendarName: 'Aluno Teste',
+  calendarColor: '#7986cb',
+  title: 'Evento',
+  allDay: false,
+  startAt: '2026-11-25T17:00:00.000Z',
+  endAt: '2026-11-25T18:00:00.000Z',
+  startDate: null,
+  endDate: null,
+  location: null,
+  htmlLink: null,
+  meetUrl: null,
+  invite: null,
+  organizerName: null,
+  ...over,
+});
+
 describe('dayItems', () => {
   const names = new Map([[101, 'Cadeira A']]);
   const days: CalendarResponse['days'] = [
@@ -80,6 +98,7 @@ describe('dayItems', () => {
         note({ id: 7, text: 'Segunda nota', courseId: 999 }),
         note({ id: 3, text: `Linha um ${'x'.repeat(100)}\nlinha dois`, courseId: 101, done: true }),
       ],
+      events: [],
     },
   ];
 
@@ -95,8 +114,40 @@ describe('dayItems', () => {
     expect(items[2]!.noteId).toBe(3);
   });
 
+  it('eventos do Google primeiro (dia inteiro, depois por início), depois prazos e notas; sem "feito"', () => {
+    const withEvents: CalendarResponse['days'] = [
+      {
+        ...days[0]!,
+        events: [
+          gEvent({ id: 'c|tarde', title: 'Reunião do PET', startAt: '2026-11-25T17:00:00.000Z', endAt: '2026-11-25T18:00:00.000Z', meetUrl: 'https://meet.google.com/x', htmlLink: 'https://www.google.com/calendar/event?eid=a' }),
+          gEvent({ id: 'c|manha', title: 'Café', startAt: '2026-11-25T11:30:00.000Z', endAt: '2026-11-25T12:00:00.000Z', htmlLink: 'https://www.google.com/calendar/event?eid=b' }),
+          gEvent({ id: 'c|dia', title: 'Prova', allDay: true, startAt: null, endAt: null, startDate: '2026-11-25', endDate: '2026-11-26' }),
+        ],
+      },
+    ];
+    const items = dayItems('2026-11-25', withEvents, names);
+    expect(items.map((i) => [i.tag, i.title, i.sub])).toEqual([
+      ['Agenda', 'Prova', 'Dia inteiro · Aluno Teste'],
+      ['Agenda', 'Café', '08:30–09:00 · Aluno Teste'],
+      ['Agenda', 'Reunião do PET', '14:00–15:00 · Aluno Teste'],
+      ['Moodle', 'Antes', 'Cadeira A · enviada'],
+      ['Moodle', 'Depois', 'Cadeira A · 23:59'],
+      ['Anotação', `Linha um ${'x'.repeat(100)}`.slice(0, 80), 'Cadeira A · anotação'],
+      ['Anotação', 'Segunda nota', 'anotação'],
+    ]);
+    expect([items[0]!.id, items[0]!.done, items[0]!.url, items[0]!.noteId]).toEqual(['ec|dia', false, undefined, undefined]);
+    expect(items[1]!.url).toBe('https://www.google.com/calendar/event?eid=b');
+    expect(items[2]!.url).toBe('https://meet.google.com/x');
+  });
+
+  it('eventTimeLabel: HH:mm–HH:mm em São Paulo, "Dia inteiro", ou só o início sem fim', () => {
+    expect(eventTimeLabel({ allDay: false, startAt: '2026-11-26T02:30:00.000Z', endAt: '2026-11-26T04:00:00.000Z' })).toBe('23:30–01:00');
+    expect(eventTimeLabel({ allDay: true, startAt: null, endAt: null })).toBe('Dia inteiro');
+    expect(eventTimeLabel({ allDay: false, startAt: '2026-11-26T02:30:00.000Z', endAt: null })).toBe('23:30');
+  });
+
   it('post-it sem cadeira mostra só "anotação"; dia sem itens ou fora da resposta dá lista vazia', () => {
-    const solo: CalendarResponse['days'] = [{ date: '2026-11-26', deadlines: [], notes: [note({ id: 9, courseId: null })] }];
+    const solo: CalendarResponse['days'] = [{ date: '2026-11-26', deadlines: [], notes: [note({ id: 9, courseId: null })], events: [] }];
     expect(dayItems('2026-11-26', solo, names)[0]!.sub).toBe('anotação');
     expect(dayItems('2026-11-27', solo, names)).toEqual([]);
   });
@@ -199,5 +250,17 @@ describe('homeHours (arco das horas)', () => {
       'var(--accent-2)',
       'var(--primary)',
     ]);
+  });
+});
+
+describe('firstEvent', () => {
+  it('é o primeiro da ordem do dia (dia inteiro, depois início), igual a sortEvents()[0]', () => {
+    const evs = [
+      gEvent({ id: 'b', startAt: '2026-11-25T17:00:00.000Z' }),
+      gEvent({ id: 'a', startAt: '2026-11-25T11:00:00.000Z' }),
+      gEvent({ id: 'dia', allDay: true, startAt: null, endAt: null }),
+    ];
+    expect(firstEvent(evs).id).toBe('dia');
+    expect(firstEvent(evs.slice(0, 2)).id).toBe('a');
   });
 });

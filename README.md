@@ -54,7 +54,7 @@ GURI. Fica um card só, com conteúdo e frequência, e a escolha vale nas próxi
 ## Conta Google
 
 O faculdoug mostra no Calendário e no Início os eventos e convites do Google Agenda da sua conta
-`@unipampa.edu.br`. Para isso, cada aluno cria o **próprio** projeto no Google Cloud (uns 10 minutos)
+`@unipampa.edu.br`, e na Caixa de entrada os e-mails do Gmail, separados por categoria. Para isso, cada aluno cria o **próprio** projeto no Google Cloud (uns 10 minutos)
 e carrega no app o arquivo do cliente OAuth desse projeto. O repositório não tem nenhum cliente,
 segredo ou token do Google.
 
@@ -77,9 +77,19 @@ Avisos:
 - Se a Unipampa bloquear o app para a sua conta, a conexão mostra o aviso, e só a TI da universidade
   pode liberar.
 - O que o app guarda: os eventos das agendas que estão visíveis no seu Google Agenda, de 31 dias
-  atrás até 6 meses à frente, no banco em `<dados>` (veja abaixo). A sincronização com o Google roda
-  a cada 5 minutos e também pelo botão "Sincronizar".
-- "Desconectar" apaga esses dados e revoga o acesso do app à sua conta. "Sair e apagar dados" também.
+  atrás até 6 meses à frente, e os 200 e-mails mais recentes da caixa de entrada, **sem o corpo**
+  (remetente, destinatários, assunto, trecho e se está lido), no banco em `<dados>` (veja abaixo). O
+  corpo do e-mail é lido no Gmail na hora em que você abre a mensagem e não é gravado. A sincronização
+  com o Google roda a cada 5 minutos e também pelo botão "Sincronizar".
+- Abrir um e-mail não lido no app marca ele como lido também no Gmail.
+- A Caixa de entrada separa os e-mails em Professores, Coordenação/Direção, Secretaria/Institucional e
+  Outros por uma lista de regras: a primeira que combinar decide. As regras que vêm prontas são
+  **palpites razoáveis** (por exemplo, assunto que cita uma cadeira do semestre vai para Professores, e
+  os avisos automáticos do Moodle vão para Outros, porque o app já avisa deles pela sincronização do
+  Moodle). Ajuste em "Regras" ou use "Classificar remetente…" na mensagem. As regras são suas
+  preferências: "Desconectar" não apaga as regras; "Sair e apagar dados" apaga.
+- "Desconectar" apaga esses dados (eventos e e-mails guardados) e revoga o acesso do app à sua conta.
+  "Sair e apagar dados" também.
 - Quando uma versão nova do faculdoug trouxer funcionalidades novas do Google (e-mail, chat), o app
   avisa em Configurações e pede para reconectar.
 - Se o Google pedir para conectar de novo (por exemplo, depois de 6 meses sem uso ou se você revogar o
@@ -87,7 +97,7 @@ Avisos:
 
 ## Onde ficam os seus dados
 
-Todos os dados sincronizados (cadeiras, prazos, notificações, frequência e eventos do Google Agenda) ficam num banco SQLite,
+Todos os dados sincronizados (cadeiras, prazos, notificações, frequência, eventos do Google Agenda e os metadados dos e-mails da caixa de entrada) ficam num banco SQLite,
 `faculdoug.db`, no diretório de dados do sistema operacional, **fora do repositório**:
 
 | Sistema | Diretório padrão |

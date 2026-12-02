@@ -42,6 +42,10 @@ INSERT INTO mail_rules (position, field, pattern, category) VALUES (1,'from_cont
   `CREATE TABLE chat_spaces (name TEXT PRIMARY KEY, space_type TEXT NOT NULL CHECK (space_type IN ('DIRECT_MESSAGE','GROUP_CHAT','SPACE')), display_name TEXT NOT NULL, last_active_at INTEGER, last_synced_create_time TEXT, seen_at INTEGER, first_synced_at INTEGER NOT NULL);
 CREATE TABLE chat_messages (name TEXT PRIMARY KEY, space_name TEXT NOT NULL REFERENCES chat_spaces(name) ON DELETE CASCADE, sender_id TEXT NOT NULL, sender_name TEXT NOT NULL, text TEXT NOT NULL, create_time INTEGER NOT NULL, thread_name TEXT, client_id TEXT UNIQUE);
 CREATE INDEX idx_chat_messages_space_time ON chat_messages(space_name, create_time);`,
+  // M9 (change add-academic-record, design §5)
+  `CREATE TABLE academic_components (code TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('cccg','obrigatoria','estagio','tcc','acee','outro')), ch INTEGER NOT NULL, situation TEXT NOT NULL, term_label TEXT, ideal_sem INTEGER, position INTEGER NOT NULL);
+CREATE TABLE academic_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, name TEXT NOT NULL, situation TEXT NOT NULL, term_year INTEGER NOT NULL, term_period INTEGER NOT NULL, credits INTEGER, ch INTEGER NOT NULL, grade REAL, position INTEGER NOT NULL);
+CREATE TABLE academic_totals (position INTEGER PRIMARY KEY, key TEXT, label TEXT NOT NULL, required INTEGER NOT NULL, completed INTEGER NOT NULL);`,
 ];
 
 function splitStatements(sql: string): string[] {

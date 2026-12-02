@@ -35,7 +35,7 @@
   - Covers: `Academic Record Sync :: Redirect para fora do GURI`
   - Touch: `packages/core/src/guri/client.ts` (`postForm`, `pageAt`), `packages/core/src/guri/reports.ts` (design §2.6, §4.1)
   - Verify: `reports.test.ts` contra o mock (design §12: multipart, re-login no POST e no GET, resposta não JSON dá `ParseError`, redirect fora do prefixo dá `ParseError` sem GET)
-- [ ] R1.5 Migration M9, repositório e situação derivada.
+- [x] R1.5 Migration M9, repositório e situação derivada.
   - Covers: `Derived Component Status :: Reprovada sendo refeita`, `Derived Component Status :: Semestre do curso`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/academic.ts`, `domain/academic-status.ts` (design §5, §6)
   - Verify: `migrations.test.ts` aplica M1–M9 sem perder linhas; `academic-status.test.ts` cobre os casos de design §12

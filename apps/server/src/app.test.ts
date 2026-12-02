@@ -67,8 +67,19 @@ function captureLogger() {
 }
 
 // A sincronização disparada pelo login é testada em sync.test.ts; aqui o executor é um no-op.
+function fakeGoogleEntries(): (name: string) => KeyringEntry {
+  const stored = new Map<string, string>();
+  return (name) => ({
+    getPassword: () => stored.get(name) ?? null,
+    setPassword: (p: string) => void stored.set(name, p),
+    deletePassword: () => stored.delete(name),
+  });
+}
+
 async function build(over: Partial<Config> = {}, entryFactory?: () => KeyringEntry) {
-  ctx = await createContext({ config: testConfig(over), logger: captureLogger(), entryFactory, syncRunner: () => Promise.resolve() });
+  // As entradas Google ficam sempre num chaveiro falso: com `credentials: 'keyring'`, a fábrica padrão apagaria as
+  // entradas reais `faculdoug`/`google-client` e `google-token` do usuário no DELETE /api/session.
+  ctx = await createContext({ config: testConfig(over), logger: captureLogger(), entryFactory, googleEntryFactory: fakeGoogleEntries(), syncRunner: () => Promise.resolve() });
   app = createApp(ctx);
 }
 

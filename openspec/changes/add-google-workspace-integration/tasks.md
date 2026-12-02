@@ -60,7 +60,7 @@
 
 ## G2. Caixa de entrada: leitura (branch `google-g2-email`)
 
-- [ ] G2.1 Migration M7, regras-semente e classificação.
+- [x] G2.1 Migration M7, regras-semente e classificação.
   - Covers: `mail-inbox :: Rule-Based Classification :: *`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/mail-*.ts`, `google/classify.ts`, `apps/server/src/context.ts` (gancho de reclassificação depois de `runSync` em `performSync`) (design §6.2, §7.3)
   - Verify: `classify.test.ts` (tabela com cada campo, ordem, rótulos do `shortname` e do `fullname`, cadeira com rótulo mais longo, rótulo curto ignorado, os 9 casos do mock); `mail-rules.test.ts` (PUT reclassifica tudo; fim da sync do Moodle reclassifica)

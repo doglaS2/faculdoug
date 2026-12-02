@@ -99,9 +99,10 @@ export function listGoogleEventsBetween(
 
 /**
  * Apaga os dados Google guardados e as chaves `meta.google_*` (design §5.5 passo 4), dentro da
- * transação do chamador. As preferências do aluno (regras de e-mail, a partir da G2) ficam.
+ * transação do chamador. As preferências do aluno (`mail_rules`) ficam.
  */
 export async function deleteGoogleData(db: Exec): Promise<void> {
   await db.run('DELETE FROM google_events');
+  await db.run('DELETE FROM mail_messages');
   await db.run("DELETE FROM meta WHERE substr(key, 1, 7) = 'google_' OR key = 'last_google_sync_at'");
 }

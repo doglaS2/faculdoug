@@ -6,6 +6,7 @@ import {
   isAuthCode,
   MoodleClient,
   getMeta,
+  reclassifyAllMail,
   runMigrations,
   runSync,
   setMeta,
@@ -104,6 +105,9 @@ export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSou
     signal: opts.signal,
   });
   if (result.aborted) return;
+  // Design §7.3 (G2): o fim de cada sincronização do Moodle reclassifica os e-mails guardados, sem rede.
+  // O gancho fica aqui, e não no core do Moodle, para o sync do Moodle não depender do e-mail.
+  if (result.moodle.ran) await reclassifyAllMail(ctx.db, Math.floor(Date.now() / 1000));
   if (result.moodle.authCode) ctx.authProblem = { ...ctx.authProblem, moodle: result.moodle.authCode };
   if (result.guri.authCode) ctx.authProblem = { ...ctx.authProblem, guri: result.guri.authCode };
   // design.md §16: count_mismatch vira warning no log, só com a contagem (sem dados pessoais).

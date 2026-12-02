@@ -1,18 +1,23 @@
 import type { MailCategory, MailDetail } from '@faculdoug/core';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpRight, ImageIcon, Paperclip, Reply, ReplyAll, Tag } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowUpRight, ImageIcon, Paperclip, Reply, ReplyAll, Sun, Tag } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { HtmlDialog, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { getMailRules, putMailRules } from '@/lib/api';
 import { CATEGORY_LABEL, formatSize, mailFullDate, rulesWithSender } from '@/lib/mail';
-import { buildMailSrcdoc, hasImages, MAIL_IFRAME_SANDBOX } from '@/lib/mail-html';
+import { buildMailSrcdoc, hasImages, MAIL_IFRAME_SANDBOX, type MailLook } from '@/lib/mail-html';
 import { useCourses } from '@/lib/queries';
+import { useTheme } from '@/lib/theme';
 import { safeHttpUrl } from '@/lib/url';
 import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 
 // Leitura do e-mail (design §12.4 e §15): o HTML de terceiros vai num iframe sandbox sem script nem mesma origem,
-// com `stripActiveTags` e CSP própria; imagens remotas só depois de "Mostrar imagens". Fundo sempre claro.
+// com `stripActiveTags` e CSP própria; imagens remotas só depois de "Mostrar imagens". No tema escuro o corpo é
+// adaptado ao tema, com "Ver original" para a versão branca (emenda da auditoria G2–G4).
+
+/** Fundo do quadro do corpo em cada aparência, igual ao `body` do `srcdoc` (sem piscar branco ao carregar). */
+const LOOK_BG: Record<MailLook, string> = { light: '#F5F6FB', dark: '#16162A', original: '#fff' };
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as MailCategory[];
 
@@ -28,7 +33,12 @@ export function MailReader({
   const [showImages, setShowImages] = useState(false);
   const [classifyOpen, setClassifyOpen] = useState(false);
   const d = query.data;
-  const srcdoc = useMemo(() => (d?.html != null ? buildMailSrcdoc(d.html, showImages) : null), [d?.html, showImages]);
+  const [original, setOriginal] = useState(false);
+  const { resolved } = useTheme();
+  // trocar de tema volta ao escuro adaptado; "Ver original" vale só até a próxima troca
+  useEffect(() => setOriginal(false), [resolved]);
+  const look: MailLook = resolved === 'dark' ? (original ? 'original' : 'dark') : 'light';
+  const srcdoc = useMemo(() => (d?.html != null ? buildMailSrcdoc(d.html, showImages, look) : null), [d?.html, showImages, look]);
 
   return (
     <article data-mail-reader className="glass-surface space-y-4 rounded-[14px] p-5">
@@ -93,26 +103,35 @@ export function MailReader({
 
           {d.html !== null && srcdoc !== null ? (
             <div className="space-y-2">
-              {hasImages(d.html) && !showImages ? (
-                <button type="button" data-mail-show-images onClick={() => setShowImages(true)} className={INBOX_BTN} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
-                  <ImageIcon className="h-4 w-4" aria-hidden />
-                  Mostrar imagens
-                </button>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                {hasImages(d.html) && !showImages ? (
+                  <button type="button" data-mail-show-images onClick={() => setShowImages(true)} className={INBOX_BTN} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+                    <ImageIcon className="h-4 w-4" aria-hidden />
+                    Mostrar imagens
+                  </button>
+                ) : null}
+                {resolved === 'dark' ? (
+                  <button type="button" data-mail-original aria-pressed={original} onClick={() => setOriginal((v) => !v)} className={INBOX_BTN} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+                    <Sun className="h-4 w-4" aria-hidden />
+                    Ver original
+                  </button>
+                ) : null}
+              </div>
               <iframe
                 data-mail-body
                 title="Conteúdo do e-mail"
                 sandbox={MAIL_IFRAME_SANDBOX}
                 srcDoc={srcdoc}
-                className="h-[70vh] w-full rounded-[12px] border-0"
-                style={{ backgroundColor: '#fff' }}
+                data-mail-look={look}
+                className="h-[70vh] w-full rounded-[12px]"
+                style={{ backgroundColor: LOOK_BG[look], border: '1px solid var(--border)' }}
               />
             </div>
           ) : (
             <pre
               data-mail-body-text
               className="max-h-[70vh] overflow-auto rounded-[12px] p-4 text-[14px] leading-relaxed"
-              style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'system-ui, sans-serif', backgroundColor: '#fff', color: '#111439' }}
+              style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'system-ui, sans-serif', backgroundColor: LOOK_BG[resolved], color: 'var(--text)', border: '1px solid var(--border)' }}
             >
               {d.text ?? ''}
             </pre>

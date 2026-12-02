@@ -35,11 +35,36 @@ export function mailCsp(showImages: boolean): string {
   return `default-src 'none'; style-src 'unsafe-inline'; img-src data: cid:${showImages ? ' https:' : ''}; font-src data:; form-action 'none'`;
 }
 
-/** `srcdoc` do iframe, exatamente como design §12.4, com o HTML já sem as tags ativas. */
-export function buildMailSrcdoc(html: string, showImages: boolean): string {
+/** Como o corpo é pintado: no tema claro, no escuro adaptado, ou o original (branco) pedido por "Ver original". */
+export type MailLook = 'light' | 'dark' | 'original';
+
+const BASE_CSS =
+  'body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:14px;line-height:1.6;margin:0;padding:20px 24px;word-break:break-word}' +
+  'img{max-width:100%;height:auto}table{max-width:100%}p{margin:0 0 12px}' +
+  'blockquote{margin:12px 0;padding-left:12px;border-left:3px solid currentColor;opacity:.85}';
+
+/** CSS de cada aparência (design §12.4, emenda da auditoria G2–G4). */
+export function mailLookCss(look: MailLook): string {
+  if (look === 'dark') {
+    // Escuro adaptado: fundo e texto do tema; cores próprias do e-mail neutralizadas para não sobrar texto preto em
+    // fundo escuro; links na cor de destaque. As imagens continuam como vieram.
+    return (
+      ':root{color-scheme:dark}' +
+      BASE_CSS +
+      'html,body{background:#16162A!important;color:#E7E8F2!important}' +
+      'body *{color:inherit!important;background-color:transparent!important;background-image:none!important;border-color:#2E2E48!important}' +
+      'a,a *{color:#C4B5FD!important}hr{border-color:#2E2E48!important}'
+    );
+  }
+  if (look === 'light') return ':root{color-scheme:light}' + BASE_CSS + 'body{background:#F5F6FB;color:#111439}a{color:#5B21B6}';
+  return ':root{color-scheme:light}' + BASE_CSS + 'body{background:#fff;color:#111439}';
+}
+
+/** `srcdoc` do iframe (design §12.4): CSP, `<base target="_blank">`, o CSS da aparência e o HTML já sem as tags ativas. */
+export function buildMailSrcdoc(html: string, showImages: boolean, look: MailLook = 'light'): string {
   return (
     `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${mailCsp(showImages)}">` +
-    '<base target="_blank"><style>body{font-family:system-ui,sans-serif;color:#111439;background:#fff;margin:16px;word-break:break-word}</style></head><body>' +
+    `<base target="_blank"><style>${mailLookCss(look)}</style></head><body>` +
     stripActiveTags(html) +
     '</body></html>'
   );

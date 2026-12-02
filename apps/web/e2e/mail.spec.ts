@@ -59,6 +59,27 @@ describe('Caixa de entrada: aba E-mail', () => {
     const body = await evalJs<string>("document.querySelector('[data-mail-reader]').innerText");
     expect(body).toContain('Reunião amanhã às 10h no laboratório.');
     expect(body).not.toMatch(/Ã[-ÿ]/);
+    // corpo em HTML acompanha o tema: escuro adaptado com "Ver original"; claro tingido, separado do painel
+    await theme('dark');
+    await reload();
+    await click(`[data-mail-item="${M(1)}"]`);
+    await wait('[data-mail-body]');
+    expect(await attr('[data-mail-body]', 'data-mail-look')).toBe('dark');
+    expect(await attr('[data-mail-body]', 'srcdoc')).toContain('color-scheme:dark');
+    await sleep(400);
+    await shot('google-caixa-leitor-dark.png');
+    await click('[data-mail-original]');
+    expect(await attr('[data-mail-body]', 'data-mail-look')).toBe('original');
+    expect(await attr('[data-mail-original]', 'aria-pressed')).toBe('true');
+    await theme('light');
+    await reload();
+    await click(`[data-mail-item="${M(1)}"]`);
+    await wait('[data-mail-body]');
+    expect(await attr('[data-mail-body]', 'data-mail-look')).toBe('light');
+    expect(await count('[data-mail-original]')).toBe(0);
+    await sleep(400);
+    await shot('google-caixa-leitor-light.png');
+    await axe();
   });
 
   it('9 itens com contagens; filtros por categoria; subfiltro de cadeira; "Só não lidas"; busca "matricula"', async () => {

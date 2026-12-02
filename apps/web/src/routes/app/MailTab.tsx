@@ -1,6 +1,6 @@
 import type { MailListResponse, MailSummary } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ListFilter, Search } from 'lucide-react';
+import { AlertTriangle, ListFilter, PenLine, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Switch } from '@/components/ui/switch';
@@ -8,7 +8,8 @@ import { markMailRead, type MailListFilters } from '@/lib/api';
 import { featureScopeWarning } from '@/lib/google';
 import { categoryBadge, courseChips, MAIL_FILTERS, mailShortDate, type MailFilterId } from '@/lib/mail';
 import { useGoogleStatus, useMailMessage, useMailMessages } from '@/lib/queries';
-import { INBOX_BTN } from './InboxPage';
+import { Composer, type ComposeMode } from './Composer';
+import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 import { MailReader } from './MailReader';
 import { RulesSheet } from './RulesSheet';
 
@@ -40,6 +41,7 @@ export default function MailTab() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [compose, setCompose] = useState<ComposeMode | null>(null);
   const q = useDebounced(search.trim(), 250);
 
   const scopeWarning = featureScopeWarning(status, 'email');
@@ -176,6 +178,10 @@ export default function MailTab() {
             <ListFilter className="h-4 w-4" aria-hidden />
             Regras
           </button>
+          <button type="button" data-mail-compose onClick={() => setCompose({ kind: 'new' })} className={INBOX_BTN_PRIMARY} style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}>
+            <PenLine className="h-4 w-4" aria-hidden />
+            Escrever
+          </button>
         </div>
       </div>
 
@@ -207,7 +213,7 @@ export default function MailTab() {
           className={selectedId ? 'fixed inset-0 z-40 overflow-y-auto bg-bg p-4 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0' : 'hidden lg:block'}
         >
           {selectedId ? (
-            <MailReader key={selectedId} query={detail} onBack={() => open(null)} />
+            <MailReader key={selectedId} query={detail} onBack={() => open(null)} onReply={(kind, original) => setCompose({ kind, original })} />
           ) : (
             <div className="glass-surface flex h-full min-h-[240px] items-center justify-center rounded-[14px] p-6 text-[14px]" style={{ color: 'var(--text-muted)' }}>
               Escolha um e-mail para ler.
@@ -217,6 +223,7 @@ export default function MailTab() {
       </div>
 
       <RulesSheet open={rulesOpen} onOpenChange={setRulesOpen} />
+      {compose ? <Composer mode={compose} selfEmail={status?.email ?? null} onClose={() => setCompose(null)} /> : null}
     </div>
   );
 }

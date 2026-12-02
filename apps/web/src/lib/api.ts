@@ -12,6 +12,7 @@ import type {
   MailDetail,
   MailListResponse,
   MailRule,
+  MailSendInput,
   Note,
   NoteInput,
   Notification,
@@ -138,6 +139,9 @@ export const getMailMessage = (id: string) => request<MailDetail>('GET', `/api/m
 export const markMailRead = (id: string) => request<void>('POST', `/api/mail/messages/${encodeURIComponent(id)}/read`);
 
 export const getMailRules = () => request<MailRule[]>('GET', '/api/mail/rules');
+
+/** Envio por clique (G3): o servidor recusa `clientId` repetido e nunca reenvia sozinho. */
+export const sendMail = (input: MailSendInput) => request<{ id: string }>('POST', '/api/mail/send', input);
 
 export const putMailRules = (rules: Pick<MailRule, 'field' | 'pattern' | 'category' | 'courseId'>[]) =>
   request<MailRule[]>('PUT', '/api/mail/rules', { rules });

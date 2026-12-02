@@ -1,6 +1,6 @@
 import type { MailCategory, MailDetail } from '@faculdoug/core';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpRight, ImageIcon, Paperclip, Tag } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ImageIcon, Paperclip, Reply, ReplyAll, Tag } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { HtmlDialog, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
@@ -16,7 +16,15 @@ import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as MailCategory[];
 
-export function MailReader({ query, onBack }: { query: UseQueryResult<MailDetail>; onBack: () => void }) {
+export function MailReader({
+  query,
+  onBack,
+  onReply,
+}: {
+  query: UseQueryResult<MailDetail>;
+  onBack: () => void;
+  onReply: (kind: 'reply' | 'replyAll', original: MailDetail) => void;
+}) {
   const [showImages, setShowImages] = useState(false);
   const [classifyOpen, setClassifyOpen] = useState(false);
   const d = query.data;
@@ -111,6 +119,14 @@ export function MailReader({ query, onBack }: { query: UseQueryResult<MailDetail
           )}
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <button type="button" data-mail-reply onClick={() => onReply('reply', d)} className={INBOX_BTN_PRIMARY} style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}>
+              <Reply className="h-4 w-4" aria-hidden />
+              Responder
+            </button>
+            <button type="button" data-mail-reply-all onClick={() => onReply('replyAll', d)} className={INBOX_BTN} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+              <ReplyAll className="h-4 w-4" aria-hidden />
+              Responder a todos
+            </button>
             <button type="button" data-mail-classify onClick={() => setClassifyOpen(true)} className={INBOX_BTN} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
               <Tag className="h-4 w-4" aria-hidden />
               Classificar remetente…

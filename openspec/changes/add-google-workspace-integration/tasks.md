@@ -88,7 +88,7 @@
   - Covers: `mail-inbox :: Send And Reply :: Responder`, `mail-inbox :: Send And Reply :: Responder a todos`, `mail-inbox :: Send And Reply :: Clique duplo`, `mail-inbox :: Send And Reply :: Envios simultâneos`, `mail-inbox :: Send And Reply :: Falha no envio`, `mail-inbox :: Send And Reply :: Cabeçalho injetado`
   - Touch: `packages/core/src/google/mime.ts` (montagem), `google/gmail.ts` (send), `apps/server/src/routes/mail.ts`, mock `messages/send` (design §10, §11). Sem escopo novo: o envio usa `gmail.modify` (D11)
   - Verify: `mime.test.ts` (bytes exatos de uma mensagem nova e de uma resposta com `In-Reply-To`/`References`, assunto UTF-8 em encoded-words de até 75 caracteres sem partir caractere, "Re: " sem duplicar, Cc sem o próprio e-mail e sem duplicatas, base64url sem padding, citação a partir de HTML na mensagem 8); `mail-send.test.ts` (201, 409 duplicate sequencial e simultâneo com um único envio no mock, reserva liberada depois de falha, 400 com CR/LF ou vírgula em `to`, 409 sem escopo, 404 replyTo, 502 sem reenvio)
-- [ ] G3.2 Compositor no front.
+- [x] G3.2 Compositor no front.
   - Covers: `mail-inbox :: Send And Reply :: *`
   - Touch: `apps/web/src/routes/app/Composer.tsx`, `MailTab.tsx`, `MailReader.tsx` (design §11, §12.4)
   - Verify: E2E `mail-send.spec.ts` (Escrever e enviar; Responder com citação e assunto "Re: "; Responder a todos; "fulano@" bloqueia Enviar; botão desabilitado durante o envio; falha mantém o texto; Descartar pede confirmação; o mock confere os campos do `raw`; axe; snap)

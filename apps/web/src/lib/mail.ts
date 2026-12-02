@@ -98,3 +98,18 @@ export function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
 }
+
+/** Mesma regex do servidor (design §10): rejeita vírgula, `<>`, aspas e CR/LF. */
+export const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+
+/**
+ * Campo Para/Cc: e-mails separados por vírgula ou ponto e vírgula. Devolve os e-mails e o primeiro inválido
+ * (para "E-mail inválido: {x}"), ou `null` quando todos valem.
+ */
+export function parseRecipients(text: string): { emails: string[]; invalid: string | null } {
+  const emails = text
+    .split(/[,;]/)
+    .map((s) => s.trim())
+    .filter((s) => s !== '');
+  return { emails, invalid: emails.find((e) => !EMAIL_RE.test(e)) ?? null };
+}

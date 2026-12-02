@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categoryBadge, courseChips, formatSize, mailFullDate, mailShortDate, moveRule, ruleIsValid, rulesWithSender, type RuleDraft } from './mail';
+import { categoryBadge, courseChips, formatSize, mailFullDate, mailShortDate, moveRule, parseRecipients, ruleIsValid, rulesWithSender, type RuleDraft } from './mail';
 
 describe('datas da lista e da leitura', () => {
   const now = new Date('2026-10-15T15:00:00-03:00');
@@ -79,5 +79,15 @@ describe('formatSize', () => {
     expect(formatSize(900)).toBe('900 B');
     expect(formatSize(48213)).toBe('47 KB');
     expect(formatSize(1258291)).toBe('1,2 MB');
+  });
+});
+
+describe('parseRecipients', () => {
+  it('vírgula ou ponto e vírgula; o primeiro inválido vai para a mensagem', () => {
+    expect(parseRecipients('a@x.br, b@y.org; c@z.com.br')).toEqual({ emails: ['a@x.br', 'b@y.org', 'c@z.com.br'], invalid: null });
+    expect(parseRecipients('a@x.br, fulano@')).toEqual({ emails: ['a@x.br', 'fulano@'], invalid: 'fulano@' });
+    expect(parseRecipients('<a@x.br>').invalid).toBe('<a@x.br>');
+    expect(parseRecipients('"a"@x.br').invalid).toBe('"a"@x.br');
+    expect(parseRecipients('  ;, ')).toEqual({ emails: [], invalid: null });
   });
 });

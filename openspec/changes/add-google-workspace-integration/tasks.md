@@ -3,6 +3,7 @@
 ## Regras de execução
 
 - Leia `design.md` inteiro antes da primeira task, e a seção citada em cada `Touch` antes de começar a task. As regras de `openspec/changes/build-faculdoug-app/design.md` §6.10, §7.2, §10 e §14 continuam valendo.
+- **G2, G3 e G4 juntas** (emenda de 01/12/2026, design §18): uma branch `google-g2-g4-inbox`, um gate no fim com `FACULDOUG_PHASE=g4`, relatório `docs/phase-reports/google-g2-g4.md` e screenshots em `fase-g4/`. Nas G2.G, G3.G e G4.G o executor só marca o gate; as partes reais dessas tasks e a G4.1 são do auditor, depois do gate.
 - **Uma etapa por vez**, na branch `google-g<n>-<slug>` a partir de `main`. Ao fim da etapa: gate, relatório `docs/phase-reports/google-g<n>.md` e **pare**. A etapa seguinte só começa depois do PASS do auditor e do merge.
 - **Gate de toda etapa:** `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm --filter @faculdoug/web check:chunks && pnpm e2e && pnpm check:secrets`, todos verdes. Os E2E rodam com `FACULDOUG_PHASE=g<n>`.
 - **Dados e credenciais:** nenhum teste acessa o Google real (só o mock via `GOOGLE_BASE_URL`). Nenhum client ID, secret, token ou dado pessoal real entra no repositório.
@@ -96,7 +97,7 @@
 
 ## G4. Chat (branch `google-g4-chat`)
 
-- [ ] G4.1 Spike real com o aprovador presente, antes de qualquer código da etapa.
+- [ ] G4.1 Spike real com o aprovador presente (pela emenda de 01/12/2026, roda com o auditor depois do gate da branch conjunta; o executor não faz esta task e implementa a G4 como o design descreve).
   - Covers: risco "Envio no Chat exigir configuração do Chat app" e "`sub` diferente do id do Chat" (design §17, §19)
   - Touch: script descartável fora do repositório (scratchpad), com o cliente e o token do chaveiro, que lista um espaço escolhido pelo aprovador e envia uma mensagem de texto autorizada por ele
   - Verify: o relatório registra só booleanos: `selfIdMatches` e `createOk` (com o código de erro literal, sem dados, se falhar). Se `createOk` for falso mesmo depois do passo 7 do README (design §13), `PARKED` e parar

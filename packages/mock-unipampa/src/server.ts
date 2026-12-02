@@ -35,7 +35,7 @@ import {
   OTHER_ACCOUNT,
   unsignedIdToken,
 } from './google-data';
-import { inboxMails, isUnread, messageResource } from './gmail-data';
+import { inboxMails, isUnread, messageResource, parseSentRaw } from './gmail-data';
 import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
@@ -84,7 +84,14 @@ export function createMockApp(state: MockState = createState()) {
     state.clockNow = now;
     return c.json({ now: new Date(now).toISOString() });
   });
-  app.get('/__state', (c) => c.json({ scenario: state.scenario, counters: state.counters }));
+  app.get('/__state', (c) =>
+    c.json({
+      scenario: state.scenario,
+      counters: state.counters,
+      // envios do Gmail já decodificados, para o E2E conferir os campos do `raw` (G3)
+      gmailSent: state.google.sent.map((s) => ({ id: s.id, threadId: s.threadId, ...parseSentRaw(s.raw) })),
+    }),
+  );
   // axe-core para a auditoria de acessibilidade do E2E (design.md §10.1)
   app.get('/__axe.js', (c) => c.body(readFileSync(axePath, 'utf8'), 200, { 'content-type': 'application/javascript; charset=utf-8' }));
 
@@ -401,6 +408,18 @@ export function createMockApp(state: MockState = createState()) {
     const m = inboxMails(state).find((x) => x.id === c.req.param('id'));
     if (!m) return c.json({ error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }, 404);
     return c.json(messageResource(state, m, c.req.query('format') ?? 'full', c.req.queries('metadataHeaders') ?? []));
+  });
+
+  app.post('/google/gmail/v1/users/me/messages/send', async (c) => {
+    state.counters.gmailSendCalls++;
+    const body = (await c.req.json().catch(() => ({}))) as { raw?: unknown; threadId?: unknown };
+    if (typeof body.raw !== 'string' || body.raw === '' || /[+/=]/.test(body.raw)) {
+      return c.json({ error: { code: 400, message: "Invalid value for ByteString: raw", status: 'INVALID_ARGUMENT' } }, 400);
+    }
+    const id = `sent-${state.google.sent.length + 1}`;
+    const threadId = typeof body.threadId === 'string' && body.threadId !== '' ? body.threadId : null;
+    state.google.sent.push({ raw: body.raw, threadId, id });
+    return c.json({ id, threadId: threadId ?? id, labelIds: ['SENT'] });
   });
 
   app.post('/google/gmail/v1/users/me/messages/:id/modify', async (c) => {

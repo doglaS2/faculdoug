@@ -9,7 +9,7 @@ import { mailNewNotification } from '../domain/notification-rules';
 import { loadClassifier } from './classify';
 import type { GoogleClient } from './client';
 import { GoogleApiError, GoogleParseError } from './errors';
-import { decodeMimeHeader, parseAddressList, parseFrom, type GmailPart } from './mime';
+import { decodeMimeHeader, parseAddressList, parseFrom, rawToBase64Url, type GmailPart } from './mime';
 
 export const MAIL_SYNCED_KEY = 'google_mail_synced';
 /** Tamanho da janela da caixa de entrada (design D5). */
@@ -177,4 +177,16 @@ export async function fetchMailFull(client: GoogleClient, id: string, signal?: A
 /** `messages.modify` removendo `UNREAD`. */
 export async function markMailReadRemote(client: GoogleClient, id: string, signal?: AbortSignal): Promise<void> {
   await client.postJson('gmail', `${client.endpoints.gmail}/users/me/messages/${encodeURIComponent(id)}/modify`, { removeLabelIds: ['UNREAD'] }, signal);
+}
+
+/** `messages.send` com o `raw` em base64url; `threadId` só em resposta (design §11). Nunca é repetido sozinho. */
+export async function sendMail(client: GoogleClient, raw: string, threadId: string | null, signal?: AbortSignal): Promise<{ id: string; threadId: string }> {
+  const res = await client.postJson<{ id?: unknown; threadId?: unknown }>(
+    'gmail',
+    `${client.endpoints.gmail}/users/me/messages/send`,
+    threadId ? { raw: rawToBase64Url(raw), threadId } : { raw: rawToBase64Url(raw) },
+    signal,
+  );
+  if (!nonEmpty(res.id) || !nonEmpty(res.threadId)) throw new GoogleParseError('email');
+  return { id: res.id, threadId: res.threadId };
 }

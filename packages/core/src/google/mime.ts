@@ -1,6 +1,7 @@
 // MIME do Gmail (design §7.2, §7.2.1 e §11 da change add-google-workspace-integration): cabeçalhos com
 // RFC 2047, endereços, corpo de `format=full` (texto, HTML, charset e anexos) e, na G3, a montagem do envio.
 // Sem Buffer nem node:*: bytes com TextEncoder/TextDecoder e base64 com btoa/atob.
+import { formatTz } from '../domain/time';
 import { GoogleParseError } from './errors';
 import { base64UrlDecode } from './oauth';
 
@@ -182,4 +183,128 @@ export function parseMessageBody(payload: GmailPart): ParsedBody {
   };
   walk(payload);
   return { text: texts.length > 0 ? texts.join('\n') : null, html, attachments };
+}
+
+// ---------- Envio (G3, design §11) ----------
+
+const CRLF = '\r\n';
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+/** Cabeçalho vindo do Gmail sem CR/LF: impede injetar outro cabeçalho no envio. */
+const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').trim();
+
+/** Bytes de base64 por encoded-word: 75 − `=?UTF-8?B?` − `?=` = 63 caracteres, ou seja 60 de base64 = 45 bytes. */
+const WORD_BYTES = 45;
+
+/**
+ * Assunto sempre codificado em `=?UTF-8?B?...?=`, em encoded-words de no máximo 75 caracteres separadas por
+ * CRLF + espaço, sem partir um caractere UTF-8 entre duas palavras.
+ */
+export function encodeSubject(subject: string): string {
+  const enc = new TextEncoder();
+  const words: string[] = [];
+  let chunk: number[] = [];
+  for (const ch of subject) {
+    const b = enc.encode(ch);
+    if (chunk.length + b.length > WORD_BYTES) {
+      words.push(bytesToBase64(Uint8Array.from(chunk)));
+      chunk = [];
+    }
+    chunk.push(...b);
+  }
+  if (chunk.length > 0 || words.length === 0) words.push(bytesToBase64(Uint8Array.from(chunk)));
+  return words.map((w) => `=?UTF-8?B?${w}?=`).join(`${CRLF} `);
+}
+
+export interface OutgoingMail {
+  /** `meta.google_email`, sem nome. */
+  from: string;
+  to: readonly string[];
+  cc: readonly string[];
+  subject: string;
+  /** Texto simples; quebras de linha viram CRLF. */
+  body: string;
+  /** Message-ID da mensagem respondida (só em resposta). */
+  inReplyTo?: string | null;
+  /** References da mensagem respondida (só em resposta). */
+  references?: string | null;
+}
+
+/** Mensagem RFC 2822 com CRLF, na ordem de cabeçalhos de design §11, e o corpo em base64 com linhas de 76. */
+export function buildRawMessage(m: OutgoingMail): string {
+  const lines = [`From: ${oneLine(m.from)}`, `To: ${m.to.map(oneLine).join(', ')}`];
+  if (m.cc.length > 0) lines.push(`Cc: ${m.cc.map(oneLine).join(', ')}`);
+  lines.push(`Subject: ${encodeSubject(m.subject)}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64');
+  const inReplyTo = m.inReplyTo ? oneLine(m.inReplyTo) : '';
+  if (inReplyTo !== '') {
+    lines.push(`In-Reply-To: ${inReplyTo}`);
+    const refs = m.references ? oneLine(m.references) : '';
+    lines.push(`References: ${refs !== '' ? `${refs} ${inReplyTo}` : inReplyTo}`);
+  }
+  const body = bytesToBase64(new TextEncoder().encode(m.body.replace(/\r?\n/g, CRLF)));
+  const bodyLines = body.match(/.{1,76}/g) ?? [''];
+  return [...lines, '', ...bodyLines, ''].join(CRLF);
+}
+
+/** `raw` do `messages.send`: base64url sem padding. */
+export function rawToBase64Url(raw: string): string {
+  return bytesToBase64(new TextEncoder().encode(raw)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Assunto da resposta: "Re: " na frente quando ainda não começa com `re:` (sem diferença de maiúsculas). */
+export const replySubject = (subject: string): string => (/^re:/i.test(subject.trim()) ? subject : `Re: ${subject}`);
+
+/**
+ * "Responder a todos": `Cc` = `to` + `cc` originais, sem o próprio e-mail e sem duplicatas (sem diferença de
+ * maiúsculas). O remetente original vai em `To` e por isso também sai do `Cc`.
+ */
+export function replyAllCc(original: { to: readonly string[]; cc: readonly string[] }, self: string, originalFrom: string): string[] {
+  const seen = new Set([self.toLowerCase(), originalFrom.toLowerCase()]);
+  const out: string[] = [];
+  for (const e of [...original.to, ...original.cc]) {
+    const k = e.toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(e);
+  }
+  return out;
+}
+
+const QUOTE_ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
+
+/**
+ * Texto citado a partir do HTML (design §11): tira `<style>`/`<script>` com o conteúdo, troca `<br>`, `</p>` e
+ * `</div>` por quebra de linha, tira as outras tags, decodifica as entidades básicas e colapsa mais de 2 linhas
+ * vazias seguidas.
+ */
+export function htmlToQuoteText(html: string): string {
+  return html
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<br\s*\/?>|<\/p\s*>|<\/div\s*>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (e) => QUOTE_ENTITIES[e]!)
+    .replace(/\n{4,}/g, '\n\n\n')
+    .trim();
+}
+
+/** Máximo de linhas citadas na resposta. */
+export const MAX_QUOTED_LINES = 200;
+
+/**
+ * Corpo pré-preenchido da resposta: duas linhas vazias, `Em {dd/mm/aaaa HH:mm}, {from_name} escreveu:` e o texto
+ * original com `> ` em cada linha (no máximo 200). Sem `text`, o texto sai do `html`.
+ */
+export function replyQuote(original: { date: string; fromName: string; text: string | null; html: string | null }): string {
+  const source = original.text ?? (original.html !== null ? htmlToQuoteText(original.html) : '');
+  const quoted = source
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .slice(0, MAX_QUOTED_LINES)
+    .map((l) => `> ${l}`);
+  return `\n\nEm ${formatTz(new Date(original.date), 'dd/MM/yyyy HH:mm')}, ${original.fromName} escreveu:\n${quoted.join('\n')}`;
 }

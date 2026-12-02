@@ -1,6 +1,6 @@
 // G2.2: parse de cabeçalhos e do corpo do Gmail (design §7.2 e §7.2.1 da change add-google-workspace-integration).
 import { describe, expect, it } from 'vitest';
-import { decodeMimeHeader, parseAddressList, parseFrom, parseMessageBody, type GmailPart } from './mime';
+import { buildRawMessage, decodeMimeHeader, encodeSubject, htmlToQuoteText, parseAddressList, parseFrom, parseMessageBody, rawToBase64Url, replyAllCc, replyQuote, replySubject, type GmailPart } from './mime';
 import { GoogleParseError } from './errors';
 import { base64UrlEncode } from './oauth';
 
@@ -112,5 +112,114 @@ describe('parseMessageBody', () => {
 
   it('o enc do teste confere com o base64url sem padding', () => {
     expect(enc('ab?')).toBe('YWI_');
+  });
+});
+
+describe('montagem do envio (G3, design §11)', () => {
+  const CRLF = '\r\n';
+
+  it('bytes exatos de uma mensagem nova: cabeçalhos na ordem, assunto codificado e corpo em base64 com CRLF', () => {
+    const raw = buildRawMessage({ from: 'aluno.teste@unipampa.edu.br', to: ['ana.exemplo@unipampa.edu.br'], cc: [], subject: 'Olá', body: 'Oi!\nTudo bem?' });
+    expect(raw).toBe(
+      [
+        'From: aluno.teste@unipampa.edu.br',
+        'To: ana.exemplo@unipampa.edu.br',
+        'Subject: =?UTF-8?B?T2zDoQ==?=',
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset="UTF-8"',
+        'Content-Transfer-Encoding: base64',
+        '',
+        'T2khDQpUdWRvIGJlbT8=',
+        '',
+      ].join(CRLF),
+    );
+  });
+
+  it('bytes exatos de uma resposta: Cc, In-Reply-To e References (References original + Message-ID)', () => {
+    const raw = buildRawMessage({
+      from: 'aluno.teste@unipampa.edu.br',
+      to: ['bruno.exemplo@unipampa.edu.br'],
+      cc: ['colega@unipampa.edu.br', 'outra@exemplo.org'],
+      subject: 'Re: Dúvida sobre a prova',
+      body: 'Obrigado!\n\nEm 10/10/2026 09:00, Prof. Bruno Exemplo escreveu:\n> Oi!',
+      inReplyTo: '<duvida-8@mock.exemplo>',
+      references: '<anterior-8@mock.exemplo>',
+    });
+    expect(raw).toBe(
+      [
+        'From: aluno.teste@unipampa.edu.br',
+        'To: bruno.exemplo@unipampa.edu.br',
+        'Cc: colega@unipampa.edu.br, outra@exemplo.org',
+        'Subject: =?UTF-8?B?UmU6IETDunZpZGEgc29icmUgYSBwcm92YQ==?=',
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset="UTF-8"',
+        'Content-Transfer-Encoding: base64',
+        'In-Reply-To: <duvida-8@mock.exemplo>',
+        'References: <anterior-8@mock.exemplo> <duvida-8@mock.exemplo>',
+        '',
+        'T2JyaWdhZG8hDQoNCkVtIDEwLzEwLzIwMjYgMDk6MDAsIFByb2YuIEJydW5vIEV4ZW1wbG8gZXNj',
+        'cmV2ZXU6DQo+IE9pIQ==',
+        '',
+      ].join(CRLF),
+    );
+  });
+
+  it('resposta sem References original usa só o Message-ID; CR/LF em cabeçalho vindo do Gmail vira espaço', () => {
+    const raw = buildRawMessage({ from: 'a@x.br', to: ['b@x.br'], cc: [], subject: 's', body: 'b', inReplyTo: '<m@x>\r\nBcc: c@x.br', references: null });
+    expect(raw).toContain(`In-Reply-To: <m@x> Bcc: c@x.br${CRLF}References: <m@x> Bcc: c@x.br${CRLF}`);
+    expect(raw.split(CRLF).filter((l) => l.startsWith('Bcc:'))).toEqual([]);
+  });
+
+  it('assunto UTF-8 em encoded-words de até 75 caracteres, separadas por CRLF + espaço, sem partir caractere', () => {
+    const subject = 'Ação '.repeat(30).trim();
+    const encoded = encodeSubject(subject);
+    const words = encoded.split(`${CRLF} `);
+    expect(words.length).toBeGreaterThan(1);
+    for (const w of words) {
+      expect(w.length).toBeLessThanOrEqual(75);
+      expect(w).toMatch(/^=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=$/);
+      // cada palavra decodifica sozinha em UTF-8 válido
+      const bytes = Uint8Array.from(atob(w.slice(10, -2)), (c) => c.charCodeAt(0));
+      expect(() => new TextDecoder('utf-8', { fatal: true }).decode(bytes)).not.toThrow();
+    }
+    expect(decodeMimeHeader(encoded)).toBe(subject);
+    expect(encodeSubject('')).toBe('=?UTF-8?B??=');
+  });
+
+  it('base64url do raw sem padding', () => {
+    expect(rawToBase64Url('ab?')).toBe('YWI_');
+    expect(rawToBase64Url('a')).toBe('YQ');
+  });
+
+  it('"Re: " sem duplicar (sem diferença de maiúsculas)', () => {
+    expect(replySubject('Dúvida sobre a prova')).toBe('Re: Dúvida sobre a prova');
+    expect(replySubject('RE: Dúvida')).toBe('RE: Dúvida');
+    expect(replySubject('re:Dúvida')).toBe('re:Dúvida');
+    expect(replySubject('Reunião')).toBe('Re: Reunião');
+  });
+
+  it('Responder a todos: Cc = to + cc originais sem o próprio e-mail e sem duplicatas', () => {
+    expect(
+      replyAllCc({ to: ['aluno.teste@unipampa.edu.br', 'Colega@unipampa.edu.br'], cc: ['colega@unipampa.edu.br', 'ALUNO.TESTE@unipampa.edu.br', 'x@y.br'] }, 'aluno.teste@unipampa.edu.br', 'bruno@x.br'),
+    ).toEqual(['Colega@unipampa.edu.br', 'x@y.br']);
+    // o remetente original já vai em To
+    expect(replyAllCc({ to: ['bruno@x.br'], cc: [] }, 'a@x.br', 'bruno@x.br')).toEqual([]);
+  });
+
+  it('citação a partir do HTML da mensagem 8 (sem text/plain)', () => {
+    const html = '<style>p{color:red}</style><p>Oi!</p><p>A prova cobre os capítulos 1 a 4.<br>Abraço,<br>Bruno &amp; equipe</p><script>x()</script>';
+    expect(htmlToQuoteText(html)).toBe('Oi!\nA prova cobre os capítulos 1 a 4.\nAbraço,\nBruno & equipe');
+    expect(replyQuote({ date: '2026-10-10T12:00:00Z', fromName: 'Prof. Bruno Exemplo', text: null, html })).toBe(
+      '\n\nEm 10/10/2026 09:00, Prof. Bruno Exemplo escreveu:\n> Oi!\n> A prova cobre os capítulos 1 a 4.\n> Abraço,\n> Bruno & equipe',
+    );
+  });
+
+  it('citação: entidades, mais de 2 linhas vazias colapsadas e no máximo 200 linhas citadas', () => {
+    expect(htmlToQuoteText('<div>a&lt;b&gt; &quot;c&quot; &#39;d&#39;&nbsp;e</div><div></div><div></div><div></div><div>f</div>')).toBe('a<b> "c" \'d\' e\n\n\nf');
+    const text = Array.from({ length: 250 }, (_, i) => `linha ${i + 1}`).join('\n');
+    const q = replyQuote({ date: '2026-10-10T12:00:00Z', fromName: 'A', text, html: null });
+    const quoted = q.split('\n').filter((l) => l.startsWith('> '));
+    expect(quoted).toHaveLength(200);
+    expect(quoted.at(-1)).toBe('> linha 200');
   });
 });

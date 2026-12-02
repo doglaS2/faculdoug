@@ -218,3 +218,25 @@ export function messageResource(state: MockState, m: MockMail, format: string, m
   const top = [...headerList(m), { name: 'MIME-Version', value: '1.0' }, ...(m.body.headers ?? [])];
   return { ...base, payload: { partId: '', ...m.body, headers: top } };
 }
+
+/** Campos de um `raw` recebido em `messages.send`, para os testes conferirem o que o app enviou. */
+export interface ParsedSent {
+  headers: Record<string, string>;
+  /** `Subject` com as encoded-words decodificadas. */
+  subject: string;
+  body: string;
+}
+
+export function parseSentRaw(rawB64Url: string): ParsedSent {
+  const text = Buffer.from(rawB64Url, 'base64url').toString('utf8');
+  const split = text.indexOf('\r\n\r\n');
+  const head = (split >= 0 ? text.slice(0, split) : text).replace(/\r\n[ \t]/g, ' ');
+  const headers: Record<string, string> = {};
+  for (const line of head.split('\r\n')) {
+    const i = line.indexOf(':');
+    if (i > 0) headers[line.slice(0, i)] = line.slice(i + 1).trim();
+  }
+  const subject = (headers.Subject ?? '').replace(/=\?UTF-8\?B\?([^?]*)\?=\s*/gi, (_, b: string) => Buffer.from(b, 'base64').toString('utf8')).trim();
+  const body = Buffer.from((split >= 0 ? text.slice(split + 4) : '').replace(/\s+/g, ''), 'base64').toString('utf8');
+  return { headers, subject, body };
+}

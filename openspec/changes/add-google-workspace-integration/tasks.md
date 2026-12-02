@@ -84,7 +84,7 @@
 
 ## G3. Envio de e-mail (branch `google-g3-envio`)
 
-- [ ] G3.1 Montagem MIME, rota de envio e mock.
+- [x] G3.1 Montagem MIME, rota de envio e mock.
   - Covers: `mail-inbox :: Send And Reply :: Responder`, `mail-inbox :: Send And Reply :: Responder a todos`, `mail-inbox :: Send And Reply :: Clique duplo`, `mail-inbox :: Send And Reply :: Envios simultâneos`, `mail-inbox :: Send And Reply :: Falha no envio`, `mail-inbox :: Send And Reply :: Cabeçalho injetado`
   - Touch: `packages/core/src/google/mime.ts` (montagem), `google/gmail.ts` (send), `apps/server/src/routes/mail.ts`, mock `messages/send` (design §10, §11). Sem escopo novo: o envio usa `gmail.modify` (D11)
   - Verify: `mime.test.ts` (bytes exatos de uma mensagem nova e de uma resposta com `In-Reply-To`/`References`, assunto UTF-8 em encoded-words de até 75 caracteres sem partir caractere, "Re: " sem duplicar, Cc sem o próprio e-mail e sem duplicatas, base64url sem padding, citação a partir de HTML na mensagem 8); `mail-send.test.ts` (201, 409 duplicate sequencial e simultâneo com um único envio no mock, reserva liberada depois de falha, 400 com CR/LF ou vírgula em `to`, 409 sem escopo, 404 replyTo, 502 sem reenvio)

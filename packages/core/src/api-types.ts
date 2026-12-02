@@ -296,6 +296,16 @@ export interface MailRule {
   courseId: number | null;
 }
 
+/** `POST /api/mail/send` (G3): texto simples; `clientId` impede envio duplicado. */
+export interface MailSendInput {
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+  replyToId: string | null;
+  clientId: string;
+}
+
 /** `GET /api/assignments/:cmid/submission-form` (design.md §12). */
 export interface SubmissionFormResponse {
   supported: boolean;

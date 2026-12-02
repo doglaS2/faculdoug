@@ -10,7 +10,9 @@ import {
   mailSummaryById,
   markMailRead,
   markMailReadRemote,
+  buildRawMessage,
   normalizeName,
+  sendMail,
   parseMessageBody,
   reclassifyMailIn,
   replaceMailRules,
@@ -42,6 +44,20 @@ const Rule = z
   .refine((r) => r.field === 'subject_mentions_course' || normalizeName(r.pattern) !== '');
 const RulesBody = z.object({ rules: z.array(Rule).max(100) }).strict();
 
+/** Mesma regex do compositor (design §10): rejeita vírgula, `<>`, aspas e CR/LF. */
+export const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+const Email = z.string().regex(EMAIL_RE);
+const SendBody = z
+  .object({
+    to: z.array(Email).min(1).max(50),
+    cc: z.array(Email).max(50),
+    subject: z.string().min(1).max(300),
+    body: z.string().min(1).max(50000),
+    replyToId: z.string().min(1).max(200).nullable(),
+    clientId: z.string().uuid(),
+  })
+  .strict();
+
 /** Falha ao falar com o Google na hora (leitura ou marcação): 502, sem reenvio. */
 export function isGoogleFailure(err: unknown): boolean {
   return err instanceof GoogleApiError || err instanceof GoogleAuthError || err instanceof GoogleParseError || err instanceof HttpTransportError;
@@ -49,6 +65,12 @@ export function isGoogleFailure(err: unknown): boolean {
 
 /** Rotas da caixa de entrada (design §7.2.1, §7.3 e §10 da change add-google-workspace-integration). */
 export function mailRoutes(ctx: AppContext) {
+  /**
+   * Envios por `clientId` desde o início do processo (design §11): reservado ao chegar, antes de chamar o Google;
+   * liberado se o envio falha (reenvio manual), marcado como enviado se dá certo.
+   */
+  const sends = new Map<string, 'inflight' | 'sent'>();
+
   const unreachable = (c: Context, err: unknown, event: string) => {
     if (!isGoogleFailure(err)) throw err;
     // sem assunto, endereço nem corpo no log (design §10)
@@ -90,6 +112,42 @@ export function mailRoutes(ctx: AppContext) {
       }
       await markMailRead(ctx.db, row.id);
       return c.body(null, 204);
+    })
+    .post('/api/mail/send', async (c) => {
+      const parsed = SendBody.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
+      const input = parsed.data;
+      if (!ctx.google.hasFeature('email')) return c.json({ error: 'feature_unavailable' }, 409);
+      if (sends.has(input.clientId)) return c.json({ error: 'duplicate' }, 409);
+      sends.set(input.clientId, 'inflight');
+      let sent = false;
+      try {
+        const original = input.replyToId === null ? null : await getMailMessage(ctx.db, input.replyToId);
+        if (input.replyToId !== null && !original) return c.json({ error: 'not_found' }, 404);
+        const client = ctx.google.apiClient();
+        const from = ctx.google.email;
+        if (!client || !from) return c.json({ error: 'google_unreachable' }, 502);
+        const raw = buildRawMessage({
+          from,
+          to: input.to,
+          cc: input.cc,
+          subject: input.subject,
+          body: input.body,
+          inReplyTo: original?.message_id_header ?? null,
+          references: original?.references_header ?? null,
+        });
+        try {
+          const r = await sendMail(client, raw, original?.thread_id ?? null);
+          sent = true;
+          ctx.logger.info({ event: 'mail_sent', reply: original !== null }, 'e-mail enviado');
+          return c.json({ id: r.id }, 201);
+        } catch (err) {
+          return unreachable(c, err, 'mail_send_failed');
+        }
+      } finally {
+        if (sent) sends.set(input.clientId, 'sent');
+        else sends.delete(input.clientId);
+      }
     })
     .get('/api/mail/rules', async (c) => c.json<MailRule[]>(await mailRulesQuery(ctx.db)))
     .put('/api/mail/rules', async (c) => {

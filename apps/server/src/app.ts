@@ -17,6 +17,7 @@ import { settingsRoutes } from './routes/settings';
 import { syncRoutes } from './routes/sync';
 import { googleRoutes } from './routes/google';
 import { mailRoutes } from './routes/mail';
+import { chatRoutes } from './routes/chat';
 import { accessLog, securityMiddleware } from './security';
 
 export function createApp(ctx: AppContext): Hono {
@@ -38,6 +39,7 @@ export function createApp(ctx: AppContext): Hono {
   app.route('/', assignmentsRoutes(ctx));
   app.route('/', googleRoutes(ctx));
   app.route('/', mailRoutes(ctx));
+  app.route('/', chatRoutes(ctx));
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
 
   // Front estático, com fallback de SPA para index.html em todo GET fora de /api.

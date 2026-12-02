@@ -105,7 +105,7 @@
   - Covers: `google-chat :: Chat Spaces And Messages Sync :: *`, `google-chat :: Conversation Names :: *`, `google-chat :: Chat Notification :: *`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/chat-*.ts`, `google/chat.ts`, `google/sync.ts`, `notification-rules.ts` (`chat_message`), `oauth.ts` (`IMPLEMENTED_FEATURES` += `chat`), mock (design §6.3, §7.4, §8, §9, cenário `google-new-chat`)
   - Verify: `chat.test.ts` (primeira busca de 30 dias, primeira busca vazia mantém o cursor nulo, incremental pelo `createTime` paginando por `nextPageToken`, espaço sem atividade não chama `messages.list`, nome de DM pelos remetentes sem "Alguém", limite de 500, espaço removido apaga mensagens); `google-sync.test.ts` (uma notificação por conversa e por sync, nunca na primeira busca)
-- [ ] G4.3 Rotas de Chat.
+- [x] G4.3 Rotas de Chat.
   - Covers: `google-chat :: Read Conversation :: *`, `google-chat :: Send Chat Message :: *`
   - Touch: `apps/server/src/routes/chat.ts`, `packages/core/src/queries/chat.ts`, `api-types.ts` (design §10)
   - Verify: `chat-routes.test.ts` (lista ordenada com `unseenCount`, mensagens com `mine`, refresh=1 busca no mock, mutex por espaço, create com `requestId`, repetição devolve a mesma mensagem, o envio não move `last_synced_create_time` e a mensagem do colega anterior ao envio é lida na busca seguinte, `seen`, 404, 409 sem escopo)

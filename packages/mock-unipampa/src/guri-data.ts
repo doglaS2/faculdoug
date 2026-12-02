@@ -176,3 +176,15 @@ export function currentTermHtml(): string {
 export function hoursHtml(): string {
   return renderHours(guriHours());
 }
+
+/** Relatórios de `pta/relatorios/geraRelatorio`: 4 = Histórico Escolar, 5 = Integralização. */
+export const GURI_REPORTS = { 4: 'historico.html', 5: 'integralizacao.html' } as const;
+export type GuriReportId = keyof typeof GURI_REPORTS;
+
+export const isGuriReport = (n: number): n is GuriReportId => n === 4 || n === 5;
+
+/** Relatório fictício; `broken` tira o `#data_table2` da Integralização (cenário `guri-report-broken`). */
+export function reportHtml(n: GuriReportId, broken = false): string {
+  const html = read(GURI_REPORTS[n]);
+  return broken && n === 5 ? html.replace('id="data_table2"', 'id="tabela_componentes"') : html;
+}

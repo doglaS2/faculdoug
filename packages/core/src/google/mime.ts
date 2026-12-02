@@ -1,6 +1,7 @@
 // MIME do Gmail (design §7.2, §7.2.1 e §11 da change add-google-workspace-integration): cabeçalhos com
 // RFC 2047, endereços, corpo de `format=full` (texto, HTML, charset e anexos) e, na G3, a montagem do envio.
 // Sem Buffer nem node:*: bytes com TextEncoder/TextDecoder e base64 com btoa/atob.
+import { GoogleParseError } from './errors';
 import { base64UrlDecode } from './oauth';
 
 /** Parte MIME como a API do Gmail devolve em `payload` (`format=full`). */
@@ -148,9 +149,17 @@ function charsetOf(p: GmailPart): string {
   return m ? m[1]! : 'utf-8';
 }
 
+/** Texto da parte; `data` que não é base64url vira `GoogleParseError('email')`. */
 function partText(p: GmailPart): string {
   const data = p.body?.data;
-  return data ? decodeBytes(base64UrlDecode(data), charsetOf(p)) : '';
+  if (!data) return '';
+  let bytes: Uint8Array;
+  try {
+    bytes = base64UrlDecode(data);
+  } catch {
+    throw new GoogleParseError('email');
+  }
+  return decodeBytes(bytes, charsetOf(p));
 }
 
 /**

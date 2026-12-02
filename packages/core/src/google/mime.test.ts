@@ -1,6 +1,7 @@
 // G2.2: parse de cabeçalhos e do corpo do Gmail (design §7.2 e §7.2.1 da change add-google-workspace-integration).
 import { describe, expect, it } from 'vitest';
 import { decodeMimeHeader, parseAddressList, parseFrom, parseMessageBody, type GmailPart } from './mime';
+import { GoogleParseError } from './errors';
 import { base64UrlEncode } from './oauth';
 
 const enc = (s: string) => base64UrlEncode(new TextEncoder().encode(s));
@@ -99,6 +100,10 @@ describe('parseMessageBody', () => {
         { filename: 'notas.txt', size: 11 },
       ],
     });
+  });
+
+  it('data que não é base64url vira GoogleParseError email', () => {
+    expect(() => parseMessageBody({ mimeType: 'text/plain', filename: '', headers: [], body: { size: 3, data: '***' } })).toThrow(GoogleParseError);
   });
 
   it('parte sem dados não quebra', () => {

@@ -8,7 +8,7 @@ import { insertNotification } from '../db/repositories/notifications';
 import { mailNewNotification } from '../domain/notification-rules';
 import { loadClassifier } from './classify';
 import type { GoogleClient } from './client';
-import { GoogleParseError } from './errors';
+import { GoogleApiError, GoogleParseError } from './errors';
 import { decodeMimeHeader, parseAddressList, parseFrom, type GmailPart } from './mime';
 
 export const MAIL_SYNCED_KEY = 'google_mail_synced';
@@ -100,12 +100,23 @@ export async function fetchMailSnapshot(client: GoogleClient, known: ReadonlySet
   const window = await listIds(client, `labelIds=INBOX&maxResults=${INBOX_WINDOW}`, signal);
   const unread = await listIds(client, 'labelIds=INBOX&labelIds=UNREAD&maxResults=500', signal);
   const metas: MailMetadata[] = [];
+  const windowIds = new Set(window);
   for (const id of window) {
     if (known.has(id)) continue;
-    const m = await client.getJson<ApiMessage>('gmail', `${client.endpoints.gmail}/users/me/messages/${encodeURIComponent(id)}?${METADATA_QUERY}`, signal);
+    let m: ApiMessage;
+    try {
+      m = await client.getJson<ApiMessage>('gmail', `${client.endpoints.gmail}/users/me/messages/${encodeURIComponent(id)}?${METADATA_QUERY}`, signal);
+    } catch (err) {
+      // Apagada ou movida entre a listagem e o get: fica para a próxima execução, sem derrubar as outras.
+      if (err instanceof GoogleApiError && err.status === 404) {
+        windowIds.delete(id);
+        continue;
+      }
+      throw err;
+    }
     metas.push(toMailMetadata(m));
   }
-  return { windowIds: new Set(window), unreadIds: new Set(unread), metas };
+  return { windowIds, unreadIds: new Set(unread), metas };
 }
 
 /**

@@ -9,7 +9,7 @@ import type { MailMessageRow } from '../db/repositories/mail-messages';
 import { getMeta } from '../db/repositories/meta';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { GoogleClient, singleGoogleHttp } from './client';
-import { GoogleParseError } from './errors';
+import { GoogleApiError, GoogleParseError } from './errors';
 import { fetchMailFull, fetchMailSnapshot, markMailReadRemote, METADATA_QUERY, saveMailSnapshot, toMailMetadata } from './gmail';
 import { googleEndpoints } from './oauth';
 
@@ -66,6 +66,27 @@ describe('fetchMailSnapshot', () => {
     expect(snap.metas).toHaveLength(200);
     expect(snap.metas.every((m) => m.subject.startsWith('Boletim '))).toBe(true);
     expect(metadataGets()).toHaveLength(200);
+  });
+
+  it('mensagem que some entre a listagem e o get (404) é pulada sem derrubar as outras', async () => {
+    const gone = MOCK_MAILS[3]!.id;
+    const origFetch = client.getJson.bind(client);
+    client.getJson = (async (service: 'gmail', url: string, signal?: AbortSignal) => {
+      if (url.includes(`/messages/${gone}?`)) throw new GoogleApiError('unexpected_status', 404);
+      return origFetch(service, url, signal);
+    });
+    const snap = await fetchMailSnapshot(client, new Set());
+    expect(snap.metas.map((m) => m.id)).toEqual(MOCK_MAILS.filter((m) => m.id !== gone).map((m) => m.id));
+    expect(snap.windowIds.has(gone)).toBe(false);
+  });
+
+  it('outro erro no get derruba a execução do e-mail', async () => {
+    const origFetch = client.getJson.bind(client);
+    client.getJson = (async (service: 'gmail', url: string, signal?: AbortSignal) => {
+      if (url.includes('format=metadata')) throw new GoogleApiError('server_error', 500);
+      return origFetch(service, url, signal);
+    });
+    await expect(fetchMailSnapshot(client, new Set())).rejects.toBeInstanceOf(GoogleApiError);
   });
 
   it('metadata só para ids novos', async () => {

@@ -13,6 +13,8 @@ export * from './guri/parsers/current-term';
 export * from './guri/parsers/diary-list';
 export * from './guri/parsers/diary';
 export * from './guri/parsers/hours';
+export * from './guri/parsers/integralizacao';
+export * from './guri/parsers/historico';
 export * from './domain/attendance';
 export * from './domain/linking';
 export type * from './api-types';

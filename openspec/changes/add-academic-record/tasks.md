@@ -27,7 +27,7 @@
   - Covers: base de todos os scenarios
   - Touch: `packages/mock-unipampa/fixtures/guri/integralizacao.html`, `historico.html`, `src/server.ts`, `src/guri-data.ts`, `src/scenarios.ts` (design §1, §11)
   - Verify: `server.test.ts`: POST `geraRelatorio` devolve o JSON com `redirect` para 4 e 5; o GET serve o fixture em ISO-8859-1; as duas rotas exigem sessão; `guri-report-broken` e `guri-report-bad-redirect` são aplicados e zerados por `__reset`
-- [ ] R1.3 Parsers da Integralização e do Histórico.
+- [x] R1.3 Parsers da Integralização e do Histórico.
   - Covers: `Academic Record Sync :: Retrato gravado` (parte de leitura)
   - Touch: `packages/core/src/guri/parsers/integralizacao.ts`, `historico.ts`, `src/guri/types.ts` (design §4.2, §4.3)
   - Verify: `integralizacao.test.ts` e `historico.test.ts` (seções e `kind`, totais e `key`, "Não Consta", período especial, média `-`, linhas ignoradas, `ParseError`)

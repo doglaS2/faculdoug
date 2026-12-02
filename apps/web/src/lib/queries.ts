@@ -43,6 +43,17 @@ export const useSyncStatus = () =>
     refetchInterval: (q) => (q.state.data?.running ? 1000 : 60_000),
   });
 
+/** Chaves recarregadas quando termina uma execução do agendador Google: calendário, notificações e o status da conta. */
+export const GOOGLE_RUN_KEYS = [['calendar'], ['notifications'], queryKeys.googleStatus] as const;
+
+/**
+ * Sincronização Google (agendador próprio, design §12.3): quando `lastRun.google.finishedAt` muda, recarrega
+ * o calendário, as notificações e o status Google (pausa de reconexão, `lastSyncAt`). A primeira leitura não conta.
+ */
+export function keysAfterGoogleRun(previous: string | null | undefined, finished: string | null): readonly (readonly string[])[] {
+  return previous !== undefined && finished !== previous ? GOOGLE_RUN_KEYS : [];
+}
+
 /** Quando uma sincronização termina, recarrega os dados da tela. */
 export function useRefreshAfterSync() {
   const queryClient = useQueryClient();
@@ -57,12 +68,8 @@ export function useRefreshAfterSync() {
     if ((wasRunning.current && !data.running) || changed) {
       for (const key of DATA_KEYS) void queryClient.invalidateQueries({ queryKey: key });
     }
-    // Sincronização Google (agendador próprio): recarrega o calendário quando uma execução termina (design §12.3).
     const google = data.lastRun.google?.finishedAt ?? null;
-    if (lastGoogle.current !== undefined && google !== lastGoogle.current) {
-      void queryClient.invalidateQueries({ queryKey: ['calendar'] });
-      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-    }
+    for (const key of keysAfterGoogleRun(lastGoogle.current, google)) void queryClient.invalidateQueries({ queryKey: key });
     wasRunning.current = data.running;
     lastFinished.current = finished;
     lastGoogle.current = google;

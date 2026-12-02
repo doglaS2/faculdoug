@@ -1,0 +1,18 @@
+// G1.9: o fim de uma execução Google recarrega também o status da conta (design §12.2 e §12.3).
+import { describe, expect, it } from 'vitest';
+import { keysAfterGoogleRun, queryKeys } from './queries';
+
+describe('keysAfterGoogleRun', () => {
+  it('quando lastRun.google muda, invalida calendário, notificações e o status Google', () => {
+    const keys = keysAfterGoogleRun('2026-12-01T10:00:00.000Z', '2026-12-01T10:05:00.000Z');
+    expect(keys).toEqual([['calendar'], ['notifications'], queryKeys.googleStatus]);
+    expect(keysAfterGoogleRun(null, '2026-12-01T10:05:00.000Z')).toContainEqual(['google-status']);
+    expect(keysAfterGoogleRun('2026-12-01T10:05:00.000Z', null)).toContainEqual(['google-status']);
+  });
+
+  it('a primeira leitura e um lastRun igual não invalidam nada', () => {
+    expect(keysAfterGoogleRun(undefined, '2026-12-01T10:05:00.000Z')).toEqual([]);
+    expect(keysAfterGoogleRun('2026-12-01T10:05:00.000Z', '2026-12-01T10:05:00.000Z')).toEqual([]);
+    expect(keysAfterGoogleRun(null, null)).toEqual([]);
+  });
+});

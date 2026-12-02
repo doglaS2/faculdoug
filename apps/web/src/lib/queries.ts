@@ -2,13 +2,19 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import {
   getCalendar,
+  getChatMessages,
+  getChatSpaces,
   getCourse,
   getCourses,
   getDashboard,
   getGoogleStatus,
   getHours,
   getLinks,
+  getMailMessage,
+  getMailMessages,
+  getMailRules,
   getNotes,
+  type MailListFilters,
   getNotifications,
   getSession,
   getSettings,
@@ -28,10 +34,18 @@ export const queryKeys = {
   settings: ['settings'] as const,
   notes: ['notes'] as const,
   googleStatus: ['google-status'] as const,
+  mailMessages: (f: MailListFilters) => ['mail', 'messages', f] as const,
+  mailMessage: (id: string) => ['mail', 'message', id] as const,
+  mailRules: ['mail', 'rules'] as const,
+  chatSpaces: ['chat', 'spaces'] as const,
+  chatMessages: (id: string) => ['chat', 'messages', id] as const,
 };
 
-/** Chaves dos dados que mudam depois de uma sincronização. */
-export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links'], ['notes']] as const;
+/**
+ * Chaves dos dados que mudam depois de uma sincronização. `mail` entra porque o fim da sincronização do Moodle
+ * reclassifica os e-mails (design §7.3).
+ */
+export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links'], ['notes'], ['mail']] as const;
 
 export const useSession = () => useQuery({ queryKey: queryKeys.session, queryFn: getSession });
 
@@ -43,8 +57,8 @@ export const useSyncStatus = () =>
     refetchInterval: (q) => (q.state.data?.running ? 1000 : 60_000),
   });
 
-/** Chaves recarregadas quando termina uma execução do agendador Google: calendário, notificações e o status da conta. */
-export const GOOGLE_RUN_KEYS = [['calendar'], ['notifications'], queryKeys.googleStatus] as const;
+/** Chaves recarregadas quando termina uma execução do agendador Google: calendário, e-mail, chat, notificações e o status da conta. */
+export const GOOGLE_RUN_KEYS = [['calendar'], ['mail'], ['chat'], ['notifications'], queryKeys.googleStatus] as const;
 
 /**
  * Sincronização Google (agendador próprio, design §12.3): quando `lastRun.google.finishedAt` muda, recarrega
@@ -116,3 +130,35 @@ export const useGoogleStatus = () =>
   });
 
 export const useNotes = () => useQuery({ queryKey: queryKeys.notes, queryFn: getNotes });
+
+/** Lista da aba E-mail; só busca com o e-mail liberado (sem ele a API responde 409). */
+export const useMailMessages = (f: MailListFilters, enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.mailMessages(f), queryFn: () => getMailMessages(f), enabled, placeholderData: (prev) => prev });
+
+/** Corpo lido no Gmail na hora de abrir (design D6): fica só no cache em memória, sem nova tentativa automática. */
+export const useMailMessage = (id: string | null) =>
+  useQuery({ queryKey: queryKeys.mailMessage(id ?? ''), queryFn: () => getMailMessage(id!), enabled: id !== null, retry: false, staleTime: 60_000 });
+
+export const useMailRules = (enabled = true) => useQuery({ queryKey: queryKeys.mailRules, queryFn: getMailRules, enabled });
+
+/** Conversas da aba Chat; só busca com o Chat liberado (sem ele a API responde 409). */
+export const useChatSpaces = (enabled: boolean) => useQuery({ queryKey: queryKeys.chatSpaces, queryFn: getChatSpaces, enabled });
+
+/** Intervalo da conversa aberta (design D10): o react-query pausa com a aba do navegador oculta. */
+export const CHAT_POLL_MS = 10_000;
+
+/**
+ * Mensagens da conversa aberta: a primeira leitura vem do banco; as seguintes, a cada 10 s com a aba visível,
+ * pedem `refresh=1` (o servidor busca no Google).
+ */
+export function useChatMessages(id: string | null) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: queryKeys.chatMessages(id ?? ''),
+    queryFn: () => getChatMessages(id!, queryClient.getQueryData(queryKeys.chatMessages(id!)) !== undefined),
+    enabled: id !== null,
+    refetchInterval: CHAT_POLL_MS,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+}

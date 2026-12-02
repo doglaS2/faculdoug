@@ -33,6 +33,15 @@ ALTER TABLE sync_runs_new RENAME TO sync_runs;
 CREATE TABLE google_events (id TEXT PRIMARY KEY, calendar_id TEXT NOT NULL, calendar_name TEXT NOT NULL, calendar_color TEXT, title TEXT NOT NULL, all_day INTEGER NOT NULL, start_at INTEGER, end_at INTEGER, start_date TEXT, end_date TEXT, location TEXT, html_link TEXT, meet_url TEXT, organizer_self INTEGER NOT NULL, organizer_name TEXT, series_key TEXT NOT NULL, response_status TEXT CHECK (response_status IN ('needsAction','declined','tentative','accepted')), first_seen_at INTEGER NOT NULL);
 CREATE INDEX idx_google_events_start ON google_events(start_at);
 CREATE INDEX idx_google_events_start_date ON google_events(start_date);`,
+  // M7 (G2 da change add-google-workspace-integration, design §6.2)
+  `CREATE TABLE mail_rules (id INTEGER PRIMARY KEY AUTOINCREMENT, position INTEGER NOT NULL, field TEXT NOT NULL CHECK (field IN ('from_email','from_contains','subject_contains','subject_mentions_course')), pattern TEXT NOT NULL DEFAULT '', category TEXT NOT NULL CHECK (category IN ('professores','coordenacao','secretaria','outros')), course_id INTEGER REFERENCES courses(id) ON DELETE SET NULL);
+CREATE TABLE mail_messages (id TEXT PRIMARY KEY, thread_id TEXT NOT NULL, from_name TEXT NOT NULL, from_email TEXT NOT NULL, to_json TEXT NOT NULL, cc_json TEXT NOT NULL, subject TEXT NOT NULL, snippet TEXT NOT NULL, message_id_header TEXT, references_header TEXT, internal_date INTEGER NOT NULL, unread INTEGER NOT NULL, category TEXT NOT NULL CHECK (category IN ('professores','coordenacao','secretaria','outros')), course_id INTEGER, first_seen_at INTEGER NOT NULL);
+CREATE INDEX idx_mail_messages_date ON mail_messages(internal_date DESC);
+INSERT INTO mail_rules (position, field, pattern, category) VALUES (1,'from_contains','moodle','outros'), (2,'subject_mentions_course','','professores'), (3,'from_contains','coord','coordenacao'), (4,'from_contains','direcao','coordenacao'), (5,'from_contains','diretor','coordenacao'), (6,'from_contains','secretaria','secretaria'), (7,'from_contains','prograd','secretaria');`,
+  // M8 (G4 da change add-google-workspace-integration, design §6.3)
+  `CREATE TABLE chat_spaces (name TEXT PRIMARY KEY, space_type TEXT NOT NULL CHECK (space_type IN ('DIRECT_MESSAGE','GROUP_CHAT','SPACE')), display_name TEXT NOT NULL, last_active_at INTEGER, last_synced_create_time TEXT, seen_at INTEGER, first_synced_at INTEGER NOT NULL);
+CREATE TABLE chat_messages (name TEXT PRIMARY KEY, space_name TEXT NOT NULL REFERENCES chat_spaces(name) ON DELETE CASCADE, sender_id TEXT NOT NULL, sender_name TEXT NOT NULL, text TEXT NOT NULL, create_time INTEGER NOT NULL, thread_name TEXT, client_id TEXT UNIQUE);
+CREATE INDEX idx_chat_messages_space_time ON chat_messages(space_name, create_time);`,
 ];
 
 function splitStatements(sql: string): string[] {

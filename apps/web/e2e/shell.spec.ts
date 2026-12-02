@@ -21,7 +21,7 @@ describe('shell de /app', () => {
     await openApp();
     expect(await display('[data-shell-sidebar]')).not.toBe('none');
     expect(await display('[data-shell-bottom-nav]')).toBe('none');
-    expect(await railTitles()).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário', 'Horas', 'Anotações', 'Notificações', 'Configurações']);
+    expect(await railTitles()).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário', 'Caixa de entrada', 'Horas', 'Anotações', 'Notificações', 'Configurações']);
     expect(await count('header [data-theme-toggle]')).toBe(1);
   });
 
@@ -77,7 +77,7 @@ describe('shell de /app', () => {
     expect(await attr('[data-sidebar-open]', 'aria-expanded')).toBe('true');
     expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-sidebar-backdrop]')).backdropFilter")).toContain('blur');
     const labels = await evalJs<string[]>("[...document.querySelectorAll('[data-shell-drawer] nav a')].map(a => a.querySelector('span span').textContent.trim())");
-    expect(labels).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário', 'Horas', 'Anotações', 'Notificações', 'Configurações']);
+    expect(labels).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário', 'Caixa de entrada', 'Horas', 'Anotações', 'Notificações', 'Configurações']);
     expect(await text('[data-shell-drawer] [data-sidebar-name]')).toBe('Aluno');
     // foco no primeiro item e preso na sidebar
     expect(await evalJs<string | null>("document.activeElement?.getAttribute('data-sidebar-item') ?? null")).toBe('/app');

@@ -1,0 +1,151 @@
+/*
+ * Rotas sem design próprio (hoje, a Caixa de entrada em /app/caixa): o AppShell marca o contêiner e o <body> com
+ * `data-screen-fallback`. Estas regras repetem as de desempenho que inicio.html tem em design-screens.css:
+ * superfícies e sidebar sólidas, sem `backdrop-filter` sobre o fundo animado, e sem transições nem
+ * `backdrop-filter` durante a onda de troca de tema. Sem isso, cada quadro do fundo refaz o desfoque de todas as
+ * superfícies e o scroll, o hover e a troca de tema travam. Escrito à mão (design-screens.css é gerado).
+ */
+
+html.theme-switching [data-screen-fallback] *,
+html.theme-switching [data-screen-fallback] *::before,
+html.theme-switching [data-screen-fallback] *::after {
+  transition: none !important;
+  animation-play-state: paused !important;
+}
+
+html.theme-switching [data-screen-fallback] .glass-sidebar,
+html.theme-switching [data-screen-fallback] .glass-surface,
+html.theme-switching [data-screen-fallback] .meta-glass-control,
+html.theme-switching [data-screen-fallback] .meta-glass-pill {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+[data-screen-fallback] .glass-sidebar {
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.dark [data-screen-fallback] .glass-sidebar {
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
+}
+
+[data-screen-fallback] .glass-surface {
+  background: var(--surface);
+  box-shadow: var(--glass-card-shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-screen-fallback] .sidebar-nav-item {
+  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+/* Seletor (GlassSelect): as mesmas regras do glass-select de configuracoes.html, para as rotas sem design. */
+[data-screen-fallback] .glass-select-trigger {
+  background-color: var(--surface);
+  color: var(--text);
+  box-shadow: var(--glass-btn-shadow);
+  transition: box-shadow 0.2s ease, background-color 0.2s ease, transform 0.18s ease;
+}
+
+[data-screen-fallback] .glass-select-trigger:hover {
+  box-shadow: 0 8px 20px -8px rgba(124, 58, 237, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+[data-screen-fallback] .glass-select-trigger[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--ring), 0 10px 24px -8px rgba(124, 58, 237, 0.32);
+}
+
+[data-screen-fallback] .glass-select-trigger .select-chevron {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+[data-screen-fallback] .glass-select-trigger[aria-expanded="true"] .select-chevron {
+  transform: rotate(180deg);
+}
+
+[data-screen-fallback] .glass-select-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 100%;
+  min-width: 280px;
+  z-index: 45;
+  border-radius: 14px;
+  padding: 6px;
+  background: var(--surface);
+  box-shadow: 0 20px 44px -12px rgba(15, 16, 28, 0.22), 0 0 0 1px var(--border), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  opacity: 0;
+  transform: translate3d(0, -6px, 0) scale(0.97);
+  transform-origin: top right;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.dark [data-screen-fallback] .glass-select-menu {
+  background: #171729;
+  box-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+[data-screen-fallback] .glass-select-menu.open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+
+[data-screen-fallback] .glass-select-opt {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 9px 10px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+[data-screen-fallback] .glass-select-opt:hover,
+[data-screen-fallback] .glass-select-opt:focus-visible {
+  background-color: var(--surface-2);
+  outline: none;
+}
+
+[data-screen-fallback] .glass-select-opt.is-selected {
+  background: var(--glass-nav-active);
+  color: var(--accent-2);
+  font-weight: 600;
+}
+
+[data-screen-fallback] .glass-select-opt.is-unlink {
+  color: var(--text-muted);
+}
+
+[data-screen-fallback] .glass-select-opt.is-unlink:hover,
+[data-screen-fallback] .glass-select-opt.is-unlink:focus-visible {
+  color: var(--warning);
+}
+
+[data-screen-fallback] .glass-select-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background-color: var(--border);
+  opacity: 0.7;
+}
+
+/* Menu na largura do campo, para caber em colunas estreitas (sheet de regras, diálogo). */
+[data-screen-fallback] .glass-select-menu.glass-select-menu-fit {
+  left: 0;
+  right: auto;
+  min-width: 100%;
+  max-height: 260px;
+  overflow-y: auto;
+  transform-origin: top left;
+}

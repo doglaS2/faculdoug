@@ -45,7 +45,7 @@ Cada colega cria o próprio projeto Google Cloud. O repositório nunca contém c
 ## Non-Goals
 
 - Responder convites (aceitar ou recusar), criar ou editar eventos do Google Agenda.
-- Anexos: enviar, baixar ou pré-visualizar. A mensagem mostra só o nome do anexo e o link "Abrir no Gmail".
+- Anexos: enviar ou pré-visualizar. Baixar entrou por emenda da auditoria G2–G4: o arquivo é baixado sem ser aberto no app.
 - E-mail em HTML ou com formatação no envio, rascunhos, arquivar, apagar, marcar como não lido, mover entre marcadores, pastas além da caixa de entrada.
 - Reações, edição ou exclusão de mensagens do Chat, criar espaços, cards, anexos no Chat, chamadas do Meet.
 - Responder dentro de uma thread específica de um espaço (SPACE) com threads. Em DM e grupo a conversa é linear, então enviar já é responder; num espaço com threads a mensagem enviada entra como mensagem nova.

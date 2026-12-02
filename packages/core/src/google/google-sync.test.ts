@@ -12,6 +12,9 @@ import { GoogleClient, singleGoogleHttp } from './client';
 import { GoogleApiError, GoogleParseError } from './errors';
 import { googleEndpoints } from './oauth';
 import { googleErrorCode, runGoogleSync } from './sync';
+import { saveMailSnapshot, type MailMetadata } from './gmail';
+import { setMeta } from '../db/repositories/meta';
+import { NEW_MAIL } from '../../../mock-unipampa/src/gmail-data';
 
 let mock: RunningMock;
 let db: NodeDb;
@@ -50,7 +53,7 @@ const count = async (sql: string) => (await db.get<{ n: number }>(`SELECT COUNT(
 describe('runGoogleSync', () => {
   it('agenda concedida: grava uma linha google ok, o retrato e last_google_sync_at', async () => {
     const r = await runGoogleSync({ db, google: await client(), now: NOW, features: ['agenda'] });
-    expect(r).toEqual({ aborted: false, ok: true, errorCode: null, reconnectRequired: false, invites: 0 });
+    expect(r).toEqual({ aborted: false, ok: true, errorCode: null, reconnectRequired: false, invites: 0, mails: 0, chats: 0 });
     expect(await lastFinishedSyncRun(db, 'google')).toMatchObject({ source: 'google', ok: 1, error_code: null, started_at: NOW });
     expect(await count('sync_runs')).toBe(1);
     expect(await count('google_events')).toBe(4);
@@ -123,6 +126,131 @@ describe('runGoogleSync', () => {
     const r = await runGoogleSync({ db, google, now: NOW + 300, features: ['agenda'] });
     expect(r).toMatchObject({ ok: false, errorCode: 'parse_google_agenda' });
     expect(await count('google_events')).toBe(4);
+  });
+});
+
+describe('runGoogleSync com o e-mail (G2)', () => {
+  /** Cadeiras do termo atual, para a regra "assunto cita uma cadeira" casar. */
+  async function seedCourses() {
+    await setMeta(db, 'current_term', '2026-2');
+    await setMeta(db, 'current_term_source', 'guri');
+    for (const [id, name] of [[101, '447001-ESTRUTURAS DE DADOS II'], [103, '447003-ENGENHARIA DE SOFTWARE I']] as const) {
+      await db.run('INSERT INTO courses (id, shortname, fullname, term_year, term_period, view_url, updated_at) VALUES (?, ?, ?, 2026, 2, ?, 1)', [id, name, name, 'https://exemplo.org']);
+    }
+  }
+  const mailNotifications = () => db.all<{ title: string; body: string; url: string; dedupe_key: string }>("SELECT title, body, url, dedupe_key FROM notifications WHERE kind = 'mail_new' ORDER BY id");
+
+  it('agenda e e-mail na mesma execução: uma linha ok, 9 e-mails e nenhuma mail_new na primeira vez', async () => {
+    await seedCourses();
+    const r = await runGoogleSync({ db, google: await client(), now: NOW, features: ['agenda', 'email'] });
+    expect(r).toMatchObject({ ok: true, errorCode: null, mails: 0 });
+    expect(await count('mail_messages')).toBe(9);
+    expect(await count('google_events')).toBe(4);
+    expect(await count('sync_runs')).toBe(1);
+    expect(await mailNotifications()).toEqual([]);
+  });
+
+  it('mail_new só da segunda sincronização, só Professores e Coordenação, abrindo a mensagem no app', async () => {
+    await seedCourses();
+    const google = await client();
+    await runGoogleSync({ db, google, now: NOW, features: ['email'] });
+    await scenario('google-new-mail');
+    const r = await runGoogleSync({ db, google, now: NOW + 300, features: ['email'] });
+    expect(r.mails).toBe(1);
+    expect(await mailNotifications()).toEqual([
+      { title: 'E-mail de Prof. Ana Exemplo', body: '[447001] Aula extra', url: `/app/caixa/email?id=${NEW_MAIL.id}`, dedupe_key: `mail:${NEW_MAIL.id}` },
+    ]);
+    // a terceira execução não repete
+    expect((await runGoogleSync({ db, google, now: NOW + 600, features: ['email'] })).mails).toBe(0);
+  });
+
+  it('nova não lida de Secretaria ou Outros não notifica; já lida também não', async () => {
+    const google = await client();
+    await runGoogleSync({ db, google, now: NOW, features: ['email'] });
+    await db.run('DELETE FROM mail_messages'); // as 9 voltam como novas, sem a primeira vez
+    await runGoogleSync({ db, google, now: NOW + 300, features: ['email'] });
+    // sem cadeiras: a 1 e a 9 caem em Outros; a 2 (coordenacao, não lida) é a única que notifica
+    expect((await mailNotifications()).map((n) => n.title)).toEqual(['E-mail de Coordenação de Engenharia de Software']);
+  });
+
+  it('no máximo 5 mail_new por execução, as mais novas, com o assunto cortado em 140 caracteres', async () => {
+    await setMeta(db, 'google_mail_synced', '1');
+    const metas: MailMetadata[] = Array.from({ length: 7 }, (_, i) => ({
+      id: `c${i}`,
+      threadId: `c${i}`,
+      fromName: `Coordenação ${i}`,
+      fromEmail: `coord${i}@unipampa.edu.br`,
+      to: [],
+      cc: [],
+      subject: i === 6 ? 'x'.repeat(200) : `Aviso ${i}`,
+      snippet: '',
+      messageIdHeader: null,
+      referencesHeader: null,
+      internalDate: NOW - 100 + i,
+    }));
+    const created = await saveMailSnapshot(db, { windowIds: new Set(metas.map((m) => m.id)), unreadIds: new Set(metas.map((m) => m.id)), metas }, NOW);
+    expect(created).toBe(5);
+    const n = await mailNotifications();
+    expect(n.map((x) => x.dedupe_key).sort()).toEqual(['mail:c2', 'mail:c3', 'mail:c4', 'mail:c5', 'mail:c6']);
+    const long = n.find((x) => x.dedupe_key === 'mail:c6')!.body;
+    expect(Array.from(long)).toHaveLength(140);
+    expect(long.endsWith('…')).toBe(true);
+  });
+
+  it('google-gmail-down: a Agenda atualiza, os e-mails ficam e a execução fecha com ok = 0 e network', async () => {
+    const google = await client();
+    await runGoogleSync({ db, google, now: NOW, features: ['agenda', 'email'] });
+    await db.run('DELETE FROM google_events');
+    await scenario('google-gmail-down');
+    const r = await runGoogleSync({ db, google, now: NOW + 300, features: ['agenda', 'email'] });
+    expect(r).toMatchObject({ ok: false, errorCode: 'network', reconnectRequired: false });
+    expect(await count('google_events')).toBe(4);
+    expect(await count('mail_messages')).toBe(9);
+    expect(await lastFinishedSyncRun(db, 'google')).toMatchObject({ ok: 0, error_code: 'network' });
+    expect(await getMeta(db, 'last_google_sync_at')).toBe(String(NOW));
+  });
+
+  it('google-api-disabled: api_disabled:email, só o e-mail para', async () => {
+    const google = await client();
+    await scenario('google-api-disabled');
+    const r = await runGoogleSync({ db, google, now: NOW, features: ['agenda', 'email'] });
+    expect(r).toMatchObject({ ok: false, errorCode: 'api_disabled:email' });
+    expect(await count('google_events')).toBe(4);
+    expect(await count('mail_messages')).toBe(0);
+  });
+
+  it('sem o e-mail concedido não chama a API do Gmail', async () => {
+    await runGoogleSync({ db, google: await client(), now: NOW, features: ['agenda'] });
+    expect(mock.state.google.requests.some((r) => r.startsWith('/google/gmail/'))).toBe(false);
+  });
+});
+
+describe('runGoogleSync com o Chat (G4)', () => {
+  it('uma chat_message por conversa e por execução, nunca na primeira busca', async () => {
+    await setMeta(db, 'google_sub', '100000000000000000001');
+    const google = await client();
+    const first = await runGoogleSync({ db, google, now: NOW, features: ['agenda', 'email', 'chat'] });
+    expect(first).toMatchObject({ ok: true, chats: 0 });
+    expect(await count('chat_spaces')).toBe(3);
+    await scenario('google-new-chat');
+    const now2 = NOW + 300;
+    // duas mensagens novas do colega na DM e uma no grupo: uma notificação por conversa
+    for (const [space, id] of [['spaces/dm-colega', 'x1'], ['spaces/grupo-es', 'x2']] as const) {
+      mock.state.google.chatCreated.push({ space, message: { name: `${space}/messages/${id}`, sender: { name: 'users/200000000000000000001', displayName: 'Colega Fictício', type: 'HUMAN' }, text: id, createdAtMs: Date.now() + 2000, thread: { name: 't' } } });
+    }
+    const second = await runGoogleSync({ db, google, now: now2, features: ['agenda', 'email', 'chat'] });
+    expect(second.chats).toBe(2);
+    const n = await db.all<{ dedupe_key: string; body: string }>("SELECT dedupe_key, body FROM notifications WHERE kind = 'chat_message' ORDER BY dedupe_key");
+    expect(n).toEqual([
+      { dedupe_key: 'chat:spaces/dm-colega/messages/x1', body: '2 mensagens novas em Colega Fictício' },
+      { dedupe_key: 'chat:spaces/grupo-es/messages/x2', body: 'x2' },
+    ]);
+    expect((await runGoogleSync({ db, google, now: now2 + 300, features: ['agenda', 'email', 'chat'] })).chats).toBe(0);
+  });
+
+  it('sem o chat concedido não chama a API do Chat', async () => {
+    await runGoogleSync({ db, google: await client(), now: NOW, features: ['agenda', 'email'] });
+    expect(mock.state.google.requests.some((r) => r.startsWith('/google/chat/'))).toBe(false);
   });
 });
 

@@ -254,6 +254,77 @@ export interface GoogleEvent {
   organizerName: string | null;
 }
 
+/** Categoria do e-mail (design §10 da change add-google-workspace-integration). */
+export type MailCategory = 'professores' | 'coordenacao' | 'secretaria' | 'outros';
+
+export interface MailSummary {
+  id: string;
+  threadId: string;
+  fromName: string;
+  fromEmail: string;
+  subject: string;
+  snippet: string;
+  date: ISO;
+  unread: boolean;
+  category: MailCategory;
+  courseId: number | null;
+  courseName: string | null;
+}
+
+/** `GET /api/mail/messages`: `counts` ignora os filtros. */
+export interface MailListResponse {
+  messages: MailSummary[];
+  counts: Record<MailCategory | 'todas' | 'naoLidas', number>;
+}
+
+/** `GET /api/mail/messages/:id`: o corpo vem do Gmail na hora e não é guardado. */
+export interface MailDetail extends MailSummary {
+  to: string[];
+  cc: string[];
+  text: string | null;
+  html: string | null;
+  attachments: { filename: string; size: number }[];
+  gmailUrl: string;
+}
+
+export interface MailRule {
+  id: number;
+  position: number;
+  field: 'from_email' | 'from_contains' | 'subject_contains' | 'subject_mentions_course';
+  pattern: string;
+  category: MailCategory;
+  courseId: number | null;
+}
+
+/** `POST /api/mail/send` (G3): texto simples; `clientId` impede envio duplicado. */
+export interface MailSendInput {
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+  replyToId: string | null;
+  clientId: string;
+}
+
+/** Conversa do Google Chat (G4). `id` = parte depois de `spaces/`. */
+export interface ChatSpace {
+  id: string;
+  type: 'DIRECT_MESSAGE' | 'GROUP_CHAT' | 'SPACE';
+  displayName: string;
+  lastActiveAt: ISO | null;
+  lastMessage: { senderName: string; text: string; createdAt: ISO } | null;
+  unseenCount: number;
+}
+
+export interface ChatMessage {
+  name: string;
+  senderName: string;
+  mine: boolean;
+  text: string;
+  createdAt: ISO;
+  threadName: string | null;
+}
+
 /** `GET /api/assignments/:cmid/submission-form` (design.md §12). */
 export interface SubmissionFormResponse {
   supported: boolean;

@@ -2,12 +2,19 @@
 // Na Fase 6, com VITE_RUNTIME=mobile, este módulo passa a reexportar api.mobile.ts.
 import type {
   CalendarResponse,
+  ChatMessage,
+  ChatSpace,
   CourseCard,
   CourseDetail,
   DashboardResponse,
   GoogleStatus,
   HoursResponse,
   LinksResponse,
+  MailCategory,
+  MailDetail,
+  MailListResponse,
+  MailRule,
+  MailSendInput,
   Note,
   NoteInput,
   Notification,
@@ -109,6 +116,74 @@ export const cancelGoogleConnect = () => request<void>('POST', '/api/google/conn
 export const disconnectGoogle = () => request<void>('DELETE', '/api/google/connection');
 
 export const startGoogleSync = () => request<{ started: true }>('POST', '/api/google/sync');
+
+// ---------- Caixa de entrada: e-mail (design §7.2.1, §7.3 e §10) ----------
+
+export interface MailListFilters {
+  category?: MailCategory;
+  courseId?: number;
+  unread?: boolean;
+  q?: string;
+}
+
+export function getMailMessages(f: MailListFilters = {}) {
+  const q = new URLSearchParams();
+  if (f.category) q.set('category', f.category);
+  if (f.courseId !== undefined) q.set('courseId', String(f.courseId));
+  if (f.unread) q.set('unread', '1');
+  if (f.q) q.set('q', f.q);
+  const qs = q.toString();
+  return request<MailListResponse>('GET', `/api/mail/messages${qs ? `?${qs}` : ''}`);
+}
+
+export const getMailMessage = (id: string) => request<MailDetail>('GET', `/api/mail/messages/${encodeURIComponent(id)}`);
+
+/**
+ * Baixa um anexo (emenda da auditoria G2–G4): a rota exige `X-Faculdoug`, então o arquivo vem por `fetch` e é
+ * salvo por um link temporário de `blob:`; nunca é aberto nem pré-visualizado no app.
+ */
+export async function downloadMailAttachment(id: string, n: number, filename: string): Promise<void> {
+  const res = await fetch(`/api/mail/messages/${encodeURIComponent(id)}/attachments/${n}`, { headers: { 'X-Faculdoug': '1' } });
+  if (!res.ok) {
+    const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new ApiError(res.status, payload?.error ?? null, null);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'anexo';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+}
+
+export const markMailRead = (id: string) => request<void>('POST', `/api/mail/messages/${encodeURIComponent(id)}/read`);
+
+export const getMailRules = () => request<MailRule[]>('GET', '/api/mail/rules');
+
+/** Envio por clique (G3): o servidor recusa `clientId` repetido e nunca reenvia sozinho. */
+export const sendMail = (input: MailSendInput) => request<{ id: string }>('POST', '/api/mail/send', input);
+
+export const putMailRules = (rules: Pick<MailRule, 'field' | 'pattern' | 'category' | 'courseId'>[]) =>
+  request<MailRule[]>('PUT', '/api/mail/rules', { rules });
+
+// ---------- Caixa de entrada: Chat (design §7.4 e §10) ----------
+
+export const getChatSpaces = () => request<ChatSpace[]>('GET', '/api/chat/spaces');
+
+/** `refresh=1` busca mensagens novas no Google antes de responder (conversa aberta, a cada 10 s). */
+export const getChatMessages = (id: string, refresh: boolean) =>
+  request<ChatMessage[]>('GET', `/api/chat/spaces/${encodeURIComponent(id)}/messages?refresh=${refresh ? 1 : 0}`);
+
+/** Envio com `clientId` (vira o `requestId` no Google): o reenvio manual usa o mesmo e não duplica. */
+export const sendChatMessage = (id: string, input: { text: string; clientId: string }) =>
+  request<ChatMessage>('POST', `/api/chat/spaces/${encodeURIComponent(id)}/messages`, input);
+
+export const markChatSeen = (id: string) => request<void>('POST', `/api/chat/spaces/${encodeURIComponent(id)}/seen`);
 
 // ---------- Entrega de trabalho (design.md §12) ----------
 

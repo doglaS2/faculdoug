@@ -60,63 +60,63 @@
 
 ## G2. Caixa de entrada: leitura (branch `google-g2-email`)
 
-- [ ] G2.1 Migration M7, regras-semente e classificação.
+- [x] G2.1 Migration M7, regras-semente e classificação.
   - Covers: `mail-inbox :: Rule-Based Classification :: *`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/mail-*.ts`, `google/classify.ts`, `apps/server/src/context.ts` (gancho de reclassificação depois de `runSync` em `performSync`) (design §6.2, §7.3)
   - Verify: `classify.test.ts` (tabela com cada campo, ordem, rótulos do `shortname` e do `fullname`, cadeira com rótulo mais longo, rótulo curto ignorado, os 9 casos do mock); `mail-rules.test.ts` (PUT reclassifica tudo; fim da sync do Moodle reclassifica)
-- [ ] G2.2 Gmail no core e no mock.
+- [x] G2.2 Gmail no core e no mock.
   - Covers: `mail-inbox :: Inbox Window Sync :: *`, `mail-inbox :: New Mail Notification :: *`, `google-account :: Independent Google Scheduler :: Falha parcial`, `google-account :: Loopback OAuth Connection With PKCE :: API não ativada`
   - Touch: `packages/core/src/google/gmail.ts`, `google/mime.ts` (parse), `google/sync.ts`, `notification-rules.ts` (`mail_new`), `oauth.ts` (`IMPLEMENTED_FEATURES` += `email`), mock (design §5.3, §7.2, §8, §9, cenários `google-new-mail`, `google-api-disabled`, `google-gmail-down`)
   - Verify: `gmail.test.ts` (janela de 200, unread pelo segundo list, metadata só para ids novos, remoção fora da janela, RFC 2047 B e Q, `From` nos três formatos); `mime.test.ts` (texto, HTML, charset iso-8859-1, anexo); `google-sync.test.ts` (`mail_new` só professores e coordenação, só da segunda sync, máx. 5; `google-gmail-down` mantém os e-mails e atualiza a Agenda com `ok = false`/`network`; `google-api-disabled` grava `api_disabled:email`)
-- [ ] G2.3 Rotas de e-mail.
+- [x] G2.3 Rotas de e-mail.
   - Covers: `mail-inbox :: Inbox Filters And Search :: *`, `mail-inbox :: Mark As Read On Open :: *`, `mail-inbox :: Safe Message Reading :: Anexo listado`
   - Touch: `apps/server/src/routes/mail.ts`, `packages/core/src/queries/mail.ts`, `api-types.ts` (design §7.2.1, §10)
   - Verify: `mail-routes.test.ts` (filtros AND, `q` sem acento, `counts`, detalhe com anexos, read chama modify só se não lida, 404, 409 `feature_unavailable`, rules 400); `google-routes.test.ts`: reconectar com o cenário `google-other-account` mantém `mail_rules` (refaz o item da G1.5, que na G1 usou `notes` porque a tabela ainda não existia)
-- [ ] G2.4 Tela Caixa de entrada, aba E-mail.
+- [x] G2.4 Tela Caixa de entrada, aba E-mail.
   - Covers: `mail-inbox :: Inbox Filters And Search :: *`, `mail-inbox :: Safe Message Reading :: *`, `mail-inbox :: Mark As Read On Open :: *`, `mail-inbox :: Rule-Based Classification :: Classificar remetente`, `mail-inbox :: New Mail Notification :: E-mail de professor`, `google-account :: Staged Feature Scopes :: Etapa nova exige reconexão`, `google-account :: Loopback OAuth Connection With PKCE :: API não ativada`
   - Touch: `apps/web/src/router.tsx`, `components/app/AppShell.tsx`, `components/app/nav.ts`, `routes/app/InboxPage.tsx`, `MailTab.tsx`, `MailReader.tsx`, `RulesSheet.tsx`, `lib/mail-html.ts`, `components/app/settings/GoogleSection.tsx`, `lib/api.ts`, `lib/queries.ts` (design §12.1, §12.2, §12.4)
   - Verify: `mail-html.test.ts` (`stripActiveTags` remove meta refresh, base, link, form, script e iframe, sem diferença de maiúsculas); E2E `mail.spec.ts` (9 itens; filtros e contagens; subfiltro de cadeira; busca "matricula"; abrir não lida tira o ponto e o mock conta 1 modify; iframe com o `sandbox` exato, CSP sem `https:` em `img-src` e com `form-action 'none'`, `srcdoc` sem o meta refresh; "Mostrar imagens"; anexo listado; Classificar remetente move o Bruno; sheet de regras salva e reordena; notificação `google-new-mail` abre a mensagem; sem conta mostra o convite para conectar; `google-narrow-scope` mostra "Há funcionalidades novas. Reconecte para liberar: E-mail." em Configurações e o aviso na aba E-mail; `google-api-disabled` mostra o aviso do passo 3 do README; abaixo de 1024 px a leitura abre por cima com "Voltar"; axe com contraste; snap nos dois temas)
-- [ ] G2.5 README e smoke da etapa.
+- [x] G2.5 README e smoke da etapa.
   - Touch: `README.md` (regras-semente são palpites; dados guardados), `scripts/smoke-google.ts` (`inboxWindow`, `unread`, `byCategory`)
   - Verify: `smoke-google.test.ts` atualizado
-- [ ] G2.G Gate, relatório `docs/phase-reports/google-g2.md` e parada.
+- [x] G2.G Gate, relatório `docs/phase-reports/google-g2.md` e parada.
   - Verify: gate verde; o auditor roda `pnpm smoke:google` (reconexão real com `email` concedido) e, com o aprovador presente, abre um e-mail não lido escolhido por ele e confere no Gmail que ficou lido
 
 ## G3. Envio de e-mail (branch `google-g3-envio`)
 
-- [ ] G3.1 Montagem MIME, rota de envio e mock.
+- [x] G3.1 Montagem MIME, rota de envio e mock.
   - Covers: `mail-inbox :: Send And Reply :: Responder`, `mail-inbox :: Send And Reply :: Responder a todos`, `mail-inbox :: Send And Reply :: Clique duplo`, `mail-inbox :: Send And Reply :: Envios simultâneos`, `mail-inbox :: Send And Reply :: Falha no envio`, `mail-inbox :: Send And Reply :: Cabeçalho injetado`
   - Touch: `packages/core/src/google/mime.ts` (montagem), `google/gmail.ts` (send), `apps/server/src/routes/mail.ts`, mock `messages/send` (design §10, §11). Sem escopo novo: o envio usa `gmail.modify` (D11)
   - Verify: `mime.test.ts` (bytes exatos de uma mensagem nova e de uma resposta com `In-Reply-To`/`References`, assunto UTF-8 em encoded-words de até 75 caracteres sem partir caractere, "Re: " sem duplicar, Cc sem o próprio e-mail e sem duplicatas, base64url sem padding, citação a partir de HTML na mensagem 8); `mail-send.test.ts` (201, 409 duplicate sequencial e simultâneo com um único envio no mock, reserva liberada depois de falha, 400 com CR/LF ou vírgula em `to`, 409 sem escopo, 404 replyTo, 502 sem reenvio)
-- [ ] G3.2 Compositor no front.
+- [x] G3.2 Compositor no front.
   - Covers: `mail-inbox :: Send And Reply :: *`
   - Touch: `apps/web/src/routes/app/Composer.tsx`, `MailTab.tsx`, `MailReader.tsx` (design §11, §12.4)
   - Verify: E2E `mail-send.spec.ts` (Escrever e enviar; Responder com citação e assunto "Re: "; Responder a todos; "fulano@" bloqueia Enviar; botão desabilitado durante o envio; falha mantém o texto; Descartar pede confirmação; o mock confere os campos do `raw`; axe; snap)
-- [ ] G3.G Gate, relatório `docs/phase-reports/google-g3.md` e parada.
+- [x] G3.G Gate, relatório `docs/phase-reports/google-g3.md` e parada.
   - Verify: gate verde; com o aprovador presente: enviar um e-mail para o próprio endereço, depois responder a ele, e conferir no Gmail que a resposta ficou na mesma conversa. Se o envio falhar por escopo, `PARKED` com a saída literal (design §19)
 
 ## G4. Chat (branch `google-g4-chat`)
 
-- [ ] G4.1 Spike real com o aprovador presente (pela emenda de 01/12/2026, roda com o auditor depois do gate da branch conjunta; o executor não faz esta task e implementa a G4 como o design descreve).
+- [x] G4.1 Spike real com o aprovador presente (pela emenda de 01/12/2026, roda com o auditor depois do gate da branch conjunta; o executor não faz esta task e implementa a G4 como o design descreve).
   - Covers: risco "Envio no Chat exigir configuração do Chat app" e "`sub` diferente do id do Chat" (design §17, §19)
   - Touch: script descartável fora do repositório (scratchpad), com o cliente e o token do chaveiro, que lista um espaço escolhido pelo aprovador e envia uma mensagem de texto autorizada por ele
   - Verify: o relatório registra só booleanos: `selfIdMatches` e `createOk` (com o código de erro literal, sem dados, se falhar). Se `createOk` for falso mesmo depois do passo 7 do README (design §13), `PARKED` e parar
-- [ ] G4.2 Migration M8, Chat no core e no mock.
+- [x] G4.2 Migration M8, Chat no core e no mock.
   - Covers: `google-chat :: Chat Spaces And Messages Sync :: *`, `google-chat :: Conversation Names :: *`, `google-chat :: Chat Notification :: *`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/chat-*.ts`, `google/chat.ts`, `google/sync.ts`, `notification-rules.ts` (`chat_message`), `oauth.ts` (`IMPLEMENTED_FEATURES` += `chat`), mock (design §6.3, §7.4, §8, §9, cenário `google-new-chat`)
   - Verify: `chat.test.ts` (primeira busca de 30 dias, primeira busca vazia mantém o cursor nulo, incremental pelo `createTime` paginando por `nextPageToken`, espaço sem atividade não chama `messages.list`, nome de DM pelos remetentes sem "Alguém", limite de 500, espaço removido apaga mensagens); `google-sync.test.ts` (uma notificação por conversa e por sync, nunca na primeira busca)
-- [ ] G4.3 Rotas de Chat.
+- [x] G4.3 Rotas de Chat.
   - Covers: `google-chat :: Read Conversation :: *`, `google-chat :: Send Chat Message :: *`
   - Touch: `apps/server/src/routes/chat.ts`, `packages/core/src/queries/chat.ts`, `api-types.ts` (design §10)
   - Verify: `chat-routes.test.ts` (lista ordenada com `unseenCount`, mensagens com `mine`, refresh=1 busca no mock, mutex por espaço, create com `requestId`, repetição devolve a mesma mensagem, o envio não move `last_synced_create_time` e a mensagem do colega anterior ao envio é lida na busca seguinte, `seen`, 404, 409 sem escopo)
-- [ ] G4.4 Aba Chat no front.
+- [x] G4.4 Aba Chat no front.
   - Covers: `google-chat :: Read Conversation :: *`, `google-chat :: Send Chat Message :: *`, `google-chat :: Chat Notification :: Nova mensagem na DM`, `google-chat :: Conversation Names :: Nome da DM`
   - Touch: `apps/web/src/routes/app/ChatTab.tsx`, `InboxPage.tsx` (abas), `lib/api.ts`, `lib/queries.ts` (design §12.1, §12.5)
   - Verify: E2E `chat.spec.ts` (3 conversas; DM "Colega Fictício"; mensagens próprias à direita; `<b>oi</b>` literal; `google-new-chat` aparece em ≤ 12 s com a conversa aberta; Enter envia e Shift+Enter quebra; badge some ao abrir; notificação abre a conversa; axe; snap nos dois temas)
-- [ ] G4.5 README e smoke da etapa.
+- [x] G4.5 README e smoke da etapa.
   - Touch: `README.md` (passo 7 com o resultado do spike), `scripts/smoke-google.ts` (`spaces`, `byType`, `messagesSample`, `selfIdMatches`)
   - Verify: `smoke-google.test.ts` atualizado
-- [ ] G4.G Gate, relatório `docs/phase-reports/google-g4.md` e parada.
+- [x] G4.G Gate, relatório `docs/phase-reports/google-g4.md` e parada.
   - Verify: gate verde; o auditor roda `pnpm smoke:google` (com `selfIdMatches = true`) e, com o aprovador presente, envia uma mensagem numa conversa escolhida por ele pelo próprio app
 
 ## Cobertura

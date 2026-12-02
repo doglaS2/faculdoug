@@ -68,7 +68,12 @@ Abrir um e-mail SHALL buscar o corpo no Gmail na hora, sem gravá-lo. O HTML SHA
 #### Scenario: Anexo listado
 
 - **WHEN** o aluno abre "Documentos pendentes"
-- **THEN** a leitura lista `documentos.pdf` com a nota "Abra no Gmail para baixar"
+- **THEN** a leitura lista `documentos.pdf` com o tamanho e o botão "Baixar"
+
+#### Scenario: Baixar anexo
+
+- **WHEN** o aluno clica "Baixar" em `documentos.pdf`
+- **THEN** `GET /api/mail/messages/:id/attachments/0` responde 200 com os bytes do anexo, `Content-Type: application/octet-stream`, `Content-Disposition: attachment` com o nome do arquivo e `X-Content-Type-Options: nosniff`, e nada do anexo é gravado no banco, em disco ou no log
 
 ### Requirement: Mark As Read On Open
 

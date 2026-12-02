@@ -37,3 +37,9 @@ export function featureScopeWarning(status: Pick<GoogleStatus, 'connected' | 'mi
   if (!status?.connected || !status.missingFeatures.includes(feature)) return null;
   return `Reconecte sua conta Google em Configurações para liberar ${FEATURE_ARTICLE[feature]}.`;
 }
+
+/** `/app/caixa`: aba E-mail, ou Chat quando só o Chat está concedido (design §12.1). */
+export function inboxDefaultTab(status: Pick<GoogleStatus, 'grantedFeatures'> | undefined): '/app/caixa/email' | '/app/caixa/chat' {
+  const granted = status?.grantedFeatures ?? [];
+  return granted.includes('chat') && !granted.includes('email') ? '/app/caixa/chat' : '/app/caixa/email';
+}

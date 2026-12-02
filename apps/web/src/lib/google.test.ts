@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiDisabledText, connectErrorText, featureScopeWarning, missingFeaturesText, RECONNECT_REQUIRED_TEXT } from './google';
+import { apiDisabledText, connectErrorText, featureScopeWarning, inboxDefaultTab, missingFeaturesText, RECONNECT_REQUIRED_TEXT } from './google';
 
 describe('textos da seção Conta Google (design §12.2)', () => {
   it('connectError', () => {
@@ -42,5 +42,14 @@ describe('aviso de reconexão e de funcionalidade sem escopo (design §5.3 e §1
   it('com a Agenda concedida não mostra nada', () => {
     expect(featureScopeWarning({ connected: true, missingFeatures: [] }, 'agenda')).toBeNull();
     expect(featureScopeWarning({ connected: true, missingFeatures: ['email'] }, 'agenda')).toBeNull();
+  });
+});
+
+describe('inboxDefaultTab', () => {
+  it('/app/caixa abre o E-mail, ou o Chat quando só o Chat está concedido', () => {
+    expect(inboxDefaultTab({ grantedFeatures: ['agenda', 'email', 'chat'] })).toBe('/app/caixa/email');
+    expect(inboxDefaultTab({ grantedFeatures: ['agenda', 'chat'] })).toBe('/app/caixa/chat');
+    expect(inboxDefaultTab({ grantedFeatures: [] })).toBe('/app/caixa/email');
+    expect(inboxDefaultTab(undefined)).toBe('/app/caixa/email');
   });
 });

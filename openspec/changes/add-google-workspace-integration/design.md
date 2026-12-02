@@ -292,7 +292,7 @@ Agendador (`apps/server/src/google/scheduler.ts`):
 
 - `GET /api/mail/messages/:id`:
   - o servidor faz `GET messages/<id>?format=full` e monta `MailDetail` (§10) com `mime.ts`;
-  - texto: concatena as partes `text/plain` fora de anexos; HTML: a primeira `text/html`. O charset vem do header da parte; o padrão é UTF-8, com suporte a `iso-8859-1` e `windows-1252` via `TextDecoder`;
+  - texto: concatena as partes `text/plain` fora de anexos; HTML: a primeira `text/html`. a API do Gmail entrega `body.data` já em UTF-8, mesmo quando o header da parte declara outro charset (verificado na conta real; emenda da auditoria G2–G4). O corpo é decodificado como UTF-8 estrito, e o charset do header (`iso-8859-1`, `windows-1252`, via `TextDecoder`) só é usado quando os bytes não são UTF-8 válido;
   - anexos: partes com `filename` não vazio, com nome e tamanho;
   - id desconhecido localmente: 404 `{error:'not_found'}`.
 - `POST /api/mail/messages/:id/read`:
@@ -433,6 +433,7 @@ interface ChatMessage { name: string; senderName: string; mine: boolean; text: s
 | `GET /api/mail/messages?category=&courseId=&unread=1&q=` | — | `MailListResponse`. Filtros combinam com AND; `q` busca em `norm(subject + from_name + from_email + snippet)`; ordem `internal_date` decrescente. `counts` ignora os filtros. 409 `{error:'feature_unavailable'}` sem o escopo `email` |
 | `GET /api/mail/messages/:id` | — | `MailDetail` · 404 · 502 `{error:'google_unreachable'}` |
 | `POST /api/mail/messages/:id/read` | — | 204 · 404 · 502 |
+| `GET /api/mail/messages/:id/attachments/:n` | — | bytes do anexo `n` (na ordem de `MailDetail.attachments`), `application/octet-stream`, `Content-Disposition: attachment` com o nome limpo (sem controle, aspas e barras; `filename*` UTF-8), `nosniff`, `no-store` · 404 (mensagem ou anexo) · 409 `feature_unavailable` · 502. Usa `body.data` da parte ou `messages.attachments.get`; acima de 25 MB, 502; nada é gravado |
 | `GET /api/mail/rules` | — | `MailRule[]` por `position` |
 | `PUT /api/mail/rules` | `{rules: {field, pattern(0..200), category, courseId}[]}` (máx. 100; `position` = índice + 1; `pattern` não vazio exceto em `subject_mentions_course`) | `MailRule[]`; reclassifica tudo · 400 `invalid_body` |
 | `POST /api/mail/send` | `MailSendInput` (`to` com 1 a 50 e-mails; `cc` com 0 a 50; cada e-mail casa `^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$` também no servidor, o que rejeita vírgula, `<>`, aspas e CR/LF; `subject` 1..300; `body` 1..50000; `clientId` UUID) | 201 `{id}` · 409 `{error:'duplicate'}` (mesmo `clientId` em envio ou já enviado desde o início do processo) · 409 `feature_unavailable` (sem `email`) · 404 (`replyToId` desconhecido) · 502 `google_unreachable` |
@@ -548,10 +549,10 @@ Vazio: "Nenhum e-mail aqui.".
 
 **Leitura** (`data-mail-reader`):
 - assunto, remetente com e-mail, para, cc e data completa;
-- anexos (só nome e tamanho) com a nota "Abra no Gmail para baixar";
+- anexos com nome, tamanho e o botão "Baixar" (emenda da auditoria G2–G4, pedido do aprovador), com a nota "O arquivo é baixado sem ser aberto no app."; o front busca `GET /api/mail/messages/:id/attachments/:n` com `X-Faculdoug` e salva por um link temporário de `blob:`; falha mostra o toast "Não consegui baixar o anexo. Tente de novo ou abra no Gmail.";
 - corpo:
   - antes de montar o `srcdoc`, o HTML do e-mail passa por `stripActiveTags` (`apps/web/src/lib/mail-html.ts`), que remove por regex, sem diferença de maiúsculas, as tags `<meta …>`, `<base …>`, `<link …>`, `<form …>`/`</form>` e os blocos `<script …>…</script>` e `<iframe …>…</iframe>`. Isso impede `<meta http-equiv="refresh">` de navegar o iframe;
-  - HTML num `iframe` `sandbox="allow-popups allow-popups-to-escape-sandbox"` com `srcdoc` = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: cid:{imgs}; font-src data:; form-action 'none'"><base target="_blank"><style>body{font-family:system-ui,sans-serif;color:#111439;background:#fff;margin:16px;word-break:break-word}</style></head><body>` + html + `</body></html>`;
+  - HTML num `iframe` `sandbox="allow-popups allow-popups-to-escape-sandbox"` com `srcdoc` = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: cid:{imgs}; font-src data:; form-action 'none'"><base target="_blank"><style>{aparência}</style></head><body>` + html + `</body></html>`. A aparência (emenda da auditoria G2–G4, pedido do aprovador) segue o tema: no claro, fundo `#F5F6FB` e texto `#111439`, com borda `var(--border)` no quadro para separar do painel; no escuro, "escuro adaptado": fundo `#16162A`, texto `#E7E8F2`, cores e fundos próprios do e-mail neutralizados (`color:inherit`, `background-color:transparent`, sem `background-image`) e links `#C4B5FD`, com o botão "Ver original" (`aria-pressed`, rótulo fixo) que mostra a versão branca original até o aluno soltar o botão ou trocar de tema; o `html,body` do escuro leva `!important` para o CSS do e-mail não repintar o fundo. As três aparências têm a mesma base tipográfica (system-ui 14px, entrelinha 1,6, padding 20px 24px, imagens e tabelas com largura máxima de 100%). A aparência nunca muda a CSP, o sandbox nem a remoção de tags ativas;
   - `{imgs}` vazio por padrão e ` https:` depois de "Mostrar imagens" (`data-mail-show-images`), visível só se o HTML contém `<img`;
   - a altura do iframe é fixa em 70 vh com rolagem interna, porque sem `allow-same-origin` não dá para medir;
   - sem HTML, o texto vai num `<pre>` com quebra (`white-space: pre-wrap`);

@@ -167,6 +167,44 @@ export function googleSyncErrorNotification(now: number): NewNotification {
   };
 }
 
+/** Corta em `max` caracteres, com "…" no fim quando passa (design §8). */
+export function truncateText(s: string, max = 140): string {
+  const chars = Array.from(s);
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : s;
+}
+
+/** `mail_new` (design §8): abre a mensagem dentro do app. */
+export function mailNewNotification(m: { id: string; from_name: string; subject: string }, now: number): NewNotification {
+  return {
+    kind: 'mail_new',
+    title: `E-mail de ${m.from_name}`,
+    body: truncateText(m.subject),
+    url: `/app/caixa/email?id=${encodeURIComponent(m.id)}`,
+    course_id: null,
+    dedupe_key: `mail:${m.id}`,
+    created_at: now,
+  };
+}
+
+/**
+ * `chat_message` (design §8): uma por conversa e por execução, com o dedupe da última mensagem nova; com mais de
+ * uma nova, o corpo traz a contagem.
+ */
+export function chatMessageNotification(
+  c: { last: { name: string; sender_name: string; text: string }; count: number; displayName: string; spaceId: string },
+  now: number,
+): NewNotification {
+  return {
+    kind: 'chat_message',
+    title: `${c.last.sender_name} no Chat`,
+    body: c.count > 1 ? `${c.count} mensagens novas em ${c.displayName}` : truncateText(c.last.text),
+    url: `/app/caixa/chat?space=${encodeURIComponent(c.spaceId)}`,
+    course_id: null,
+    dedupe_key: `chat:${c.last.name}`,
+    created_at: now,
+  };
+}
+
 /** `calendar_invite` (design §8): `url` é o `html_link` já filtrado por `https:`, senão o Calendário. */
 export function calendarInviteNotification(
   e: { id: string; title: string; all_day: number; start_at: number | null; start_date: string | null; organizer_name: string | null; html_link: string | null },

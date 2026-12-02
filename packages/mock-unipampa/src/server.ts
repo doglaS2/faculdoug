@@ -2,6 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import type { IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
@@ -34,6 +35,8 @@ import {
   OTHER_ACCOUNT,
   unsignedIdToken,
 } from './google-data';
+import { currentSpaces, listMessages, messageResource as chatMessageResource, SELF_USER, spaceResource } from './chat-data';
+import { inboxMails, isUnread, messageResource, MOCK_ATTACHMENTS, parseSentRaw } from './gmail-data';
 import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
@@ -82,7 +85,16 @@ export function createMockApp(state: MockState = createState()) {
     state.clockNow = now;
     return c.json({ now: new Date(now).toISOString() });
   });
-  app.get('/__state', (c) => c.json({ scenario: state.scenario, counters: state.counters }));
+  app.get('/__state', (c) =>
+    c.json({
+      scenario: state.scenario,
+      counters: state.counters,
+      // caminhos das chamadas de API do Google (inclusive as que falharam), para os E2E contarem tentativas
+      googleRequests: state.google.requests,
+      // envios do Gmail já decodificados, para o E2E conferir os campos do `raw` (G3)
+      gmailSent: state.google.sent.map((s) => ({ id: s.id, threadId: s.threadId, ...parseSentRaw(s.raw) })),
+    }),
+  );
   // axe-core para a auditoria de acessibilidade do E2E (design.md §10.1)
   app.get('/__axe.js', (c) => c.body(readFileSync(axePath, 'utf8'), 200, { 'content-type': 'application/javascript; charset=utf-8' }));
 
@@ -362,9 +374,119 @@ export function createMockApp(state: MockState = createState()) {
         state.google.rateLimitLeft--;
         return c.json({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', errors: [{ reason: 'rateLimitExceeded' }] } }, 429);
       }
+      if (service === 'gmail' && state.google.gmailDown) {
+        // google-gmail-down: a conexão cai sem resposta (erro de rede para o cliente).
+        (c.env as { incoming: IncomingMessage }).incoming.socket.destroy();
+        return c.body(null, 503);
+      }
+      if (service === 'gmail' && state.google.gmailDisabled) {
+        return c.json(
+          {
+            error: {
+              code: 403,
+              message: 'Gmail API has not been used in project 000000000000 before or it is disabled.',
+              errors: [{ message: 'Access Not Configured.', domain: 'usageLimits', reason: 'accessNotConfigured' }],
+              status: 'PERMISSION_DENIED',
+            },
+          },
+          403,
+        );
+      }
       await next();
     });
   }
+
+  // Gmail (design §9): list com labelIds, get metadata/full, modify e send.
+  app.get('/google/gmail/v1/users/me/messages', (c) => {
+    const labels = c.req.queries('labelIds') ?? [];
+    const max = Math.min(Math.max(Number(c.req.query('maxResults') ?? '100') || 100, 1), 500);
+    const list = inboxMails(state)
+      .filter((m) => (!labels.includes('UNREAD') || isUnread(state, m)) && labels.every((l) => l === 'INBOX' || l === 'UNREAD'))
+      .slice(0, max)
+      .map((m) => ({ id: m.id, threadId: m.threadId }));
+    return c.json(list.length > 0 ? { messages: list, resultSizeEstimate: list.length } : { resultSizeEstimate: 0 });
+  });
+
+  app.get('/google/gmail/v1/users/me/messages/:id/attachments/:aid', (c) => {
+    const m = inboxMails(state).find((x) => x.id === c.req.param('id'));
+    const bytes = m ? MOCK_ATTACHMENTS[c.req.param('aid')] : undefined;
+    if (!bytes) return c.json({ error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }, 404);
+    state.counters.gmailAttachmentCalls++;
+    return c.json({ size: bytes.length, data: Buffer.from(bytes).toString('base64url') });
+  });
+
+  app.get('/google/gmail/v1/users/me/messages/:id', (c) => {
+    const m = inboxMails(state).find((x) => x.id === c.req.param('id'));
+    if (!m) return c.json({ error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }, 404);
+    return c.json(messageResource(state, m, c.req.query('format') ?? 'full', c.req.queries('metadataHeaders') ?? []));
+  });
+
+  // Chat (design §9): spaces, spaces.messages.list (filter createTime > e orderBy) e messages.create com requestId.
+  app.get('/google/chat/v1/spaces', (c) => {
+    const all = currentSpaces(state).map((s) => spaceResource(state, s));
+    const offset = Number(c.req.query('pageToken') ?? '0') || 0;
+    const size = Math.min(Math.max(Number(c.req.query('pageSize') ?? '100') || 100, 1), 1000);
+    const page = all.slice(offset, offset + size);
+    return c.json(offset + size < all.length ? { spaces: page, nextPageToken: String(offset + size) } : { spaces: page });
+  });
+
+  const chatSpace = (id: string) => currentSpaces(state).find((s) => s.name === `spaces/${id}`);
+  app.get('/google/chat/v1/spaces/:id/messages', (c) => {
+    const s = chatSpace(c.req.param('id'));
+    if (!s) return c.json({ error: { code: 404, message: 'Not found', status: 'NOT_FOUND' } }, 404);
+    const res = listMessages(state, s, {
+      filter: c.req.query('filter'),
+      orderBy: c.req.query('orderBy'),
+      pageSize: c.req.query('pageSize') ? Number(c.req.query('pageSize')) : undefined,
+      pageToken: c.req.query('pageToken'),
+    });
+    if (!res) return c.json({ error: { code: 400, message: 'Invalid filter', status: 'INVALID_ARGUMENT' } }, 400);
+    return c.json(res);
+  });
+
+  app.post('/google/chat/v1/spaces/:id/messages', async (c) => {
+    state.counters.chatCreateCalls++;
+    const s = chatSpace(c.req.param('id'));
+    if (!s) return c.json({ error: { code: 404, message: 'Not found', status: 'NOT_FOUND' } }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { text?: unknown };
+    if (typeof body.text !== 'string' || body.text === '') return c.json({ error: { code: 400, message: 'Message text is empty', status: 'INVALID_ARGUMENT' } }, 400);
+    const requestId = c.req.query('requestId') ?? '';
+    const seen = requestId ? state.google.chatRequests.get(requestId) : undefined;
+    const existing = seen ? currentSpaces(state).flatMap((x) => x.messages).find((m) => m.name === seen) : undefined;
+    if (existing) return c.json(chatMessageResource(state, existing));
+    const n = state.google.chatCreated.length + 1;
+    const message = {
+      name: `${s.name}/messages/criada-${n}`,
+      sender: { name: SELF_USER, type: 'HUMAN' as const },
+      text: body.text,
+      createdAtMs: state.clockNow ?? Date.now(),
+      thread: { name: `${s.name}/threads/criada-${n}` },
+    };
+    state.google.chatCreated.push({ space: s.name, message });
+    if (requestId) state.google.chatRequests.set(requestId, message.name);
+    return c.json(chatMessageResource(state, message));
+  });
+
+  app.post('/google/gmail/v1/users/me/messages/send', async (c) => {
+    state.counters.gmailSendCalls++;
+    const body = (await c.req.json().catch(() => ({}))) as { raw?: unknown; threadId?: unknown };
+    if (typeof body.raw !== 'string' || body.raw === '' || /[+/=]/.test(body.raw)) {
+      return c.json({ error: { code: 400, message: "Invalid value for ByteString: raw", status: 'INVALID_ARGUMENT' } }, 400);
+    }
+    const id = `sent-${state.google.sent.length + 1}`;
+    const threadId = typeof body.threadId === 'string' && body.threadId !== '' ? body.threadId : null;
+    state.google.sent.push({ raw: body.raw, threadId, id });
+    return c.json({ id, threadId: threadId ?? id, labelIds: ['SENT'] });
+  });
+
+  app.post('/google/gmail/v1/users/me/messages/:id/modify', async (c) => {
+    state.counters.gmailModifyCalls++;
+    const m = inboxMails(state).find((x) => x.id === c.req.param('id'));
+    if (!m) return c.json({ error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { removeLabelIds?: unknown };
+    if (Array.isArray(body.removeLabelIds) && body.removeLabelIds.includes('UNREAD')) state.google.readMail.add(m.id);
+    return c.json({ id: m.id, threadId: m.threadId, labelIds: isUnread(state, m) ? ['UNREAD', 'INBOX'] : ['INBOX'] });
+  });
 
   app.get('/google/calendar/v3/users/me/calendarList', (c) =>
     c.json({ kind: 'calendar#calendarList', items: CALENDARS.map((cal) => ({ kind: 'calendar#calendarListEntry', ...cal })) }),

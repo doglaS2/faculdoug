@@ -7,6 +7,12 @@ export interface NodeDb extends DbAdapter {
   closeQueued(): Promise<void>;
 }
 
+/** Leitura avulsa de um banco existente, em modo somente leitura (smoke da auditoria); `close` ao terminar. */
+export function openReadonlyDb(path: string): { all<T>(sql: string, params?: unknown[]): T[]; close(): void } {
+  const db = new Database(path, { readonly: true, fileMustExist: true });
+  return { all: <T>(sql: string, params: unknown[] = []) => db.prepare(sql).all(...params) as T[], close: () => db.close() };
+}
+
 /** Abre o SQLite com better-sqlite3 (`:memory:` para testes) e devolve um `DbAdapter` serializado. */
 export function openNodeDb(path: string): NodeDb {
   const db = new Database(path);

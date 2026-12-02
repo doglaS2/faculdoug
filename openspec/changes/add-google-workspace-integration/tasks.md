@@ -109,7 +109,7 @@
   - Covers: `google-chat :: Read Conversation :: *`, `google-chat :: Send Chat Message :: *`
   - Touch: `apps/server/src/routes/chat.ts`, `packages/core/src/queries/chat.ts`, `api-types.ts` (design §10)
   - Verify: `chat-routes.test.ts` (lista ordenada com `unseenCount`, mensagens com `mine`, refresh=1 busca no mock, mutex por espaço, create com `requestId`, repetição devolve a mesma mensagem, o envio não move `last_synced_create_time` e a mensagem do colega anterior ao envio é lida na busca seguinte, `seen`, 404, 409 sem escopo)
-- [ ] G4.4 Aba Chat no front.
+- [x] G4.4 Aba Chat no front.
   - Covers: `google-chat :: Read Conversation :: *`, `google-chat :: Send Chat Message :: *`, `google-chat :: Chat Notification :: Nova mensagem na DM`, `google-chat :: Conversation Names :: Nome da DM`
   - Touch: `apps/web/src/routes/app/ChatTab.tsx`, `InboxPage.tsx` (abas), `lib/api.ts`, `lib/queries.ts` (design §12.1, §12.5)
   - Verify: E2E `chat.spec.ts` (3 conversas; DM "Colega Fictício"; mensagens próprias à direita; `<b>oi</b>` literal; `google-new-chat` aparece em ≤ 12 s com a conversa aberta; Enter envia e Shift+Enter quebra; badge some ao abrir; notificação abre a conversa; axe; snap nos dois temas)

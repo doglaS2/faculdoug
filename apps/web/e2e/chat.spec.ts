@@ -1,0 +1,141 @@
+// G4.4: aba Chat da Caixa de entrada (design §12.1 e §12.5 da change add-google-workspace-integration).
+import { describe, expect, it } from 'vitest';
+import { ab, axe, click, count, evalJs, fill, MOCK_URL, open, press, snap, text, theme, viewport, wait } from './support/ab';
+import { connectGoogle, googleSyncNow, mockScenario } from './support/fixture';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const spaceIds = () => evalJs<string[]>("[...document.querySelectorAll('[data-chat-space]')].map(e => e.getAttribute('data-chat-space'))");
+const mockState = async () => (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { chatCreateCalls: number }; googleRequests: string[] };
+
+async function until(what: string, check: () => Promise<boolean>, timeoutMs = 8000): Promise<number> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (await check()) return Date.now() - start;
+    await sleep(200);
+  }
+  throw new Error(`${what} não aconteceu em ${timeoutMs / 1000} s`);
+}
+
+async function openChat(query = ''): Promise<void> {
+  await open(`/app/caixa/chat${query}`);
+  await wait('[data-chat-list]');
+  await until('lista de conversas', async () => (await count('[data-chat-space]')) > 0);
+}
+
+const threadText = () => evalJs<string>("document.querySelector('[data-chat-thread]')?.innerText ?? ''");
+
+describe('Caixa de entrada: aba Chat', () => {
+  it('3 conversas por última atividade; a DM aparece como "Colega Fictício"; abas E-mail e Chat', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    await connectGoogle();
+    await openChat();
+    expect(await spaceIds()).toEqual(['dm-colega', 'grupo-es', 'monitoria-calc']);
+    expect(await text('[data-chat-space="dm-colega"] [data-chat-space-name]')).toBe('Colega Fictício');
+    expect(await text('[data-chat-space="grupo-es"] [data-chat-space-name]')).toBe('Trabalho de ES');
+    expect(await text('[data-chat-space="monitoria-calc"] [data-chat-space-name]')).toBe('Monitoria de Cálculo');
+    expect(await evalJs<string[]>("[...document.querySelectorAll('[role=tab]')].map(e => e.textContent.trim())")).toEqual(['E-mail', 'Chat']);
+    expect(await evalJs<string | null>("document.querySelector('[data-inbox-tab=chat]').getAttribute('aria-selected')")).toBe('true');
+    await axe();
+  });
+
+  it('mensagens próprias à direita, agrupadas por dia, e <b>oi</b> mostrado como texto; links em nova aba', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openChat('?space=dm-colega');
+    await wait('[data-chat-thread="dm-colega"] [data-chat-message]');
+    const mine = await evalJs<{ align: string; text: string }[]>(
+      "[...document.querySelectorAll('[data-chat-mine]')].map(e => ({ align: getComputedStyle(e).alignItems, text: e.querySelector('[data-chat-bubble]').innerText }))",
+    );
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.align).toBe('flex-end');
+    expect(mine[0]!.text).toContain('Pode ser às 10h.');
+    expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-chat-message]:not([data-chat-mine])')).alignItems")).toBe('flex-start');
+    expect(await count('[data-chat-day]')).toBeGreaterThan(0);
+    await click('[data-chat-space="grupo-es"]');
+    await wait('[data-chat-thread="grupo-es"] [data-chat-message]');
+    expect(await threadText()).toContain('<b>oi</b>');
+    expect(await evalJs<number>("document.querySelectorAll('[data-chat-thread] b').length")).toBe(0);
+    expect(await evalJs<{ href: string; target: string; rel: string } | null>(
+      "(() => { const a = document.querySelector('[data-chat-thread] a[href^=\"https://exemplo.org\"]'); return a && { href: a.getAttribute('href'), target: a.target, rel: a.rel }; })()",
+    )).toEqual({ href: 'https://exemplo.org/diagrama', target: '_blank', rel: 'noopener noreferrer' });
+    expect(await threadText()).toContain('[anexo]');
+    await axe();
+    await snap('google-caixa-chat');
+    await axe();
+  });
+
+  it('google-new-chat aparece em até 12 s com a conversa aberta, sem recarregar', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openChat('?space=dm-colega');
+    await wait('[data-chat-thread="dm-colega"] [data-chat-message]');
+    await evalJs('(window.__semReload = true, true)');
+    await mockScenario('google-new-chat');
+    const took = await until('mensagem nova na conversa aberta', async () => (await threadText()).includes('Chegou a nota da prova!'), 12000);
+    expect(took).toBeLessThanOrEqual(12000);
+    expect(await evalJs<boolean>('window.__semReload === true')).toBe(true);
+  });
+
+  it('Enter envia ("Enviando…" e depois normal, com requestId no mock); Shift+Enter quebra linha', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openChat('?space=dm-colega');
+    await wait('[data-chat-input]');
+    await mockScenario('slow');
+    await fill('[data-chat-input]', 'Chego em 5 min');
+    await press('Enter');
+    await wait('[data-chat-pending="sending"]');
+    expect(await text('[data-chat-pending="sending"]')).toContain('Enviando…');
+    expect(await evalJs<string>("document.querySelector('[data-chat-input]').value")).toBe('');
+    await until('balão normal', async () => (await count('[data-chat-pending]')) === 0 && (await threadText()).includes('Chego em 5 min'), 15000);
+    const s = await mockState();
+    expect(s.counters.chatCreateCalls).toBe(1);
+    expect(s.googleRequests.filter((r) => r.includes('/messages?requestId='))).toHaveLength(1);
+    // Shift+Enter quebra a linha sem enviar
+    await fill('[data-chat-input]', 'linha 1');
+    await press('Shift+Enter');
+    await ab(['type', '[data-chat-input]', 'linha 2']);
+    expect(await evalJs<string>("document.querySelector('[data-chat-input]').value")).toBe('linha 1\nlinha 2');
+    expect((await mockState()).counters.chatCreateCalls).toBe(1);
+    await press('Enter');
+    await until('segundo envio', async () => (await mockState()).counters.chatCreateCalls === 2, 15000);
+  });
+
+  it('o badge de não vistas some ao abrir a conversa; a notificação abre a conversa', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await sleep(1100); // timestamps em segundos: a mensagem nova fica depois da primeira busca
+    await mockScenario('google-new-chat');
+    await googleSyncNow();
+    await openChat();
+    await wait('[data-chat-space="dm-colega"] [data-chat-unseen]');
+    expect(await text('[data-chat-space="dm-colega"] [data-chat-unseen]')).toContain('1');
+    await open('/app/notificacoes');
+    await wait('[data-notification-id]');
+    const id = await evalJs<string | null>(
+      "[...document.querySelectorAll('[data-notification-id]')].find(e => e.textContent.includes('Colega Fictício no Chat'))?.getAttribute('data-notification-id') ?? null",
+    );
+    expect(id).not.toBeNull();
+    await click(`[data-notification-id="${id}"]`);
+    await wait('[data-chat-thread="dm-colega"]');
+    expect(await evalJs<string>('location.pathname + location.search')).toBe('/app/caixa/chat?space=dm-colega');
+    await until('badge some', async () => (await count('[data-chat-space="dm-colega"] [data-chat-unseen]')) === 0);
+    await sleep(500);
+    expect(await count('[data-chat-space="dm-colega"] [data-chat-unseen]')).toBe(0);
+  });
+
+  it('abaixo de 1024 px a conversa abre por cima, com "Voltar"', async () => {
+    await viewport(800, 900);
+    await connectGoogle();
+    await openChat();
+    await click('[data-chat-space="dm-colega"]');
+    await wait('[data-chat-thread="dm-colega"]');
+    expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-chat-thread]').parentElement).position")).toBe('fixed');
+    await axe();
+    await snap('google-caixa-chat-mobile');
+    await click('[data-chat-back]');
+    await sleep(300);
+    expect(await count('[data-chat-thread]')).toBe(0);
+  });
+});

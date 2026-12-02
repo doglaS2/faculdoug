@@ -2,7 +2,7 @@ import type { Notification } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { AlertCircle, AlertTriangle, Bell, CalendarDays, Check, CheckCheck, CheckCircle2, FilePlus2, Mail, type LucideIcon } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Bell, CalendarDays, Check, CheckCheck, CheckCircle2, FilePlus2, Mail, MessageCircle, type LucideIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useOpenNotification } from '@/components/app/useOpenNotification';
@@ -40,6 +40,8 @@ export function kindStyle(n: Pick<Notification, 'kind' | 'title'>): KindStyle {
       return { source: 'Google', Icon: CalendarDays, tone: 'var(--accent-2)' };
     case 'mail_new':
       return { source: 'Google', Icon: Mail, tone: 'var(--accent-2)' };
+    case 'chat_message':
+      return { source: 'Google', Icon: MessageCircle, tone: 'var(--accent-2)' };
     case 'sync_error':
       return {
         source: n.title.includes('Google') ? 'Google' : n.title.includes('GURI') ? 'GURI' : 'Moodle',

@@ -2,6 +2,8 @@
 // Na Fase 6, com VITE_RUNTIME=mobile, este módulo passa a reexportar api.mobile.ts.
 import type {
   CalendarResponse,
+  ChatMessage,
+  ChatSpace,
   CourseCard,
   CourseDetail,
   DashboardResponse,
@@ -145,6 +147,20 @@ export const sendMail = (input: MailSendInput) => request<{ id: string }>('POST'
 
 export const putMailRules = (rules: Pick<MailRule, 'field' | 'pattern' | 'category' | 'courseId'>[]) =>
   request<MailRule[]>('PUT', '/api/mail/rules', { rules });
+
+// ---------- Caixa de entrada: Chat (design §7.4 e §10) ----------
+
+export const getChatSpaces = () => request<ChatSpace[]>('GET', '/api/chat/spaces');
+
+/** `refresh=1` busca mensagens novas no Google antes de responder (conversa aberta, a cada 10 s). */
+export const getChatMessages = (id: string, refresh: boolean) =>
+  request<ChatMessage[]>('GET', `/api/chat/spaces/${encodeURIComponent(id)}/messages?refresh=${refresh ? 1 : 0}`);
+
+/** Envio com `clientId` (vira o `requestId` no Google): o reenvio manual usa o mesmo e não duplica. */
+export const sendChatMessage = (id: string, input: { text: string; clientId: string }) =>
+  request<ChatMessage>('POST', `/api/chat/spaces/${encodeURIComponent(id)}/messages`, input);
+
+export const markChatSeen = (id: string) => request<void>('POST', `/api/chat/spaces/${encodeURIComponent(id)}/seen`);
 
 // ---------- Entrega de trabalho (design.md §12) ----------
 

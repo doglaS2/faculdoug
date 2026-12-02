@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { DATA_KEYS, keysAfterGoogleRun, queryKeys } from './queries';
 
 describe('keysAfterGoogleRun', () => {
-  it('quando lastRun.google muda, invalida calendário, e-mail (G2), notificações e o status Google', () => {
+  it('quando lastRun.google muda, invalida calendário, e-mail (G2), chat (G4), notificações e o status Google', () => {
     const keys = keysAfterGoogleRun('2026-12-01T10:00:00.000Z', '2026-12-01T10:05:00.000Z');
-    expect(keys).toEqual([['calendar'], ['mail'], ['notifications'], queryKeys.googleStatus]);
+    expect(keys).toEqual([['calendar'], ['mail'], ['chat'], ['notifications'], queryKeys.googleStatus]);
     expect(keysAfterGoogleRun(null, '2026-12-01T10:05:00.000Z')).toContainEqual(['google-status']);
     expect(keysAfterGoogleRun('2026-12-01T10:05:00.000Z', null)).toContainEqual(['google-status']);
   });

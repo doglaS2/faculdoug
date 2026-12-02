@@ -1,5 +1,6 @@
-import { Inbox, Mail } from 'lucide-react';
+import { Inbox, Mail, MessageCircle } from 'lucide-react';
 import { Link, Navigate, Outlet, useLocation } from 'react-router';
+import { inboxDefaultTab } from '@/lib/google';
 import { useGoogleStatus } from '@/lib/queries';
 
 // Caixa de entrada (design §12.1 da change add-google-workspace-integration): abas no topo e a aba atual no
@@ -8,19 +9,17 @@ import { useGoogleStatus } from '@/lib/queries';
 export const INBOX_BTN = 'focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-opacity hover:opacity-85';
 export const INBOX_BTN_PRIMARY = 'focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-opacity hover:opacity-90';
 
-/** `/app/caixa`: abre a aba E-mail. */
-export function InboxIndex() {
-  return <Navigate to="/app/caixa/email" replace />;
-}
-
-const TABS = [{ to: '/app/caixa/email', label: 'E-mail', Icon: Mail, id: 'email' }] as const;
+const TABS = [
+  { to: '/app/caixa/email', label: 'E-mail', Icon: Mail, id: 'email' },
+  { to: '/app/caixa/chat', label: 'Chat', Icon: MessageCircle, id: 'chat' },
+] as const;
 
 export default function InboxPage() {
   const { data: status } = useGoogleStatus();
   const { pathname } = useLocation();
 
   // `/app/caixa` redireciona com ou sem conta conectada (design §12.1).
-  if (pathname.replace(/\/+$/, '') === '/app/caixa') return <InboxIndex />;
+  if (pathname.replace(/\/+$/, '') === '/app/caixa') return status ? <Navigate to={inboxDefaultTab(status)} replace /> : <div aria-busy="true" className="min-h-40" />;
 
   return (
     <main data-inbox className="mx-auto w-full max-w-[1280px] flex-1 space-y-4 px-4 py-3 lg:px-8">

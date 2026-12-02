@@ -292,7 +292,7 @@ Agendador (`apps/server/src/google/scheduler.ts`):
 
 - `GET /api/mail/messages/:id`:
   - o servidor faz `GET messages/<id>?format=full` e monta `MailDetail` (§10) com `mime.ts`;
-  - texto: concatena as partes `text/plain` fora de anexos; HTML: a primeira `text/html`. O charset vem do header da parte; o padrão é UTF-8, com suporte a `iso-8859-1` e `windows-1252` via `TextDecoder`;
+  - texto: concatena as partes `text/plain` fora de anexos; HTML: a primeira `text/html`. a API do Gmail entrega `body.data` já em UTF-8, mesmo quando o header da parte declara outro charset (verificado na conta real; emenda da auditoria G2–G4). O corpo é decodificado como UTF-8 estrito, e o charset do header (`iso-8859-1`, `windows-1252`, via `TextDecoder`) só é usado quando os bytes não são UTF-8 válido;
   - anexos: partes com `filename` não vazio, com nome e tamanho;
   - id desconhecido localmente: 404 `{error:'not_found'}`.
 - `POST /api/mail/messages/:id/read`:

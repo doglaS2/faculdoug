@@ -48,8 +48,11 @@ export const HOSTILE_HTML =
   '<body><p>Olá, turma!</p><p>A <b>Lista 3</b> está no Moodle.</p><img src="https://exemplo.org/pixel.png" alt="">' +
   '<p><a href="https://exemplo.org/lista3">Ver a lista</a></p></body></html>';
 
-/** Mensagem 5 em iso-8859-1: "Reunião amanhã às 10h." */
-const LATIN1_TEXT = Uint8Array.from([...'Reuni'].map((c) => c.charCodeAt(0)).concat([0xe3], [...'o amanh'].map((c) => c.charCodeAt(0)), [0xe3, 0x20, 0xe0], [...'s 10h no laborat'].map((c) => c.charCodeAt(0)), [0xf3], [...'rio.'].map((c) => c.charCodeAt(0))));
+/**
+ * Mensagem 5: header `iso-8859-1` com o corpo já em UTF-8, como a API do Gmail real entrega (ela converte o
+ * `body.data` para UTF-8 e mantém o header original).
+ */
+const LATIN1_DECLARED_TEXT = 'Reunião amanhã às 10h no laboratório.';
 
 const id = (n: number) => `18f00000000000${n.toString(16).padStart(2, '0')}`;
 
@@ -110,7 +113,7 @@ export const MOCK_MAILS: MockMail[] = [
     snippet: 'Reunião amanhã às 10h no laboratório.',
     ageMs: 74 * HOUR_MS,
     unread: false,
-    body: textPart('', 'iso-8859-1', LATIN1_TEXT),
+    body: textPart(LATIN1_DECLARED_TEXT, 'iso-8859-1'),
   },
   {
     n: 6,

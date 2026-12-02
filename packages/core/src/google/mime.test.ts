@@ -78,7 +78,13 @@ describe('parseMessageBody', () => {
     expect(parseMessageBody(part('text/html', '<p>só html</p>'))).toEqual({ text: null, html: '<p>só html</p>', attachments: [] });
   });
 
-  it('charset iso-8859-1 e windows-1252 pelo header da parte', () => {
+  it('header iso-8859-1 com corpo já em UTF-8 (como a API do Gmail entrega): decodifica como UTF-8, sem mojibake', () => {
+    const utf8 = new TextEncoder().encode('Prezada Comunidade Acadêmica, até 17/12 às 10h');
+    expect(parseMessageBody(part('text/html', utf8, { charset: 'iso-8859-1' })).html).toBe('Prezada Comunidade Acadêmica, até 17/12 às 10h');
+    expect(parseMessageBody(part('text/plain', utf8, { charset: 'windows-1252' })).text).toBe('Prezada Comunidade Acadêmica, até 17/12 às 10h');
+  });
+
+  it('bytes que não são UTF-8 válido: charset iso-8859-1 e windows-1252 pelo header da parte', () => {
     const latin1 = Uint8Array.from([0x52, 0x65, 0x75, 0x6e, 0x69, 0xe3, 0x6f]); // "Reunião"
     expect(parseMessageBody(part('text/plain', latin1, { charset: 'iso-8859-1' })).text).toBe('Reunião');
     const cp1252 = Uint8Array.from([0x93, 0x6f, 0x69, 0x94, 0x20, 0x80]); // “oi” €

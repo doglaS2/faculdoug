@@ -97,7 +97,7 @@
 
 ## G4. Chat (branch `google-g4-chat`)
 
-- [ ] G4.1 Spike real com o aprovador presente (pela emenda de 01/12/2026, roda com o auditor depois do gate da branch conjunta; o executor não faz esta task e implementa a G4 como o design descreve).
+- [x] G4.1 Spike real com o aprovador presente (pela emenda de 01/12/2026, roda com o auditor depois do gate da branch conjunta; o executor não faz esta task e implementa a G4 como o design descreve).
   - Covers: risco "Envio no Chat exigir configuração do Chat app" e "`sub` diferente do id do Chat" (design §17, §19)
   - Touch: script descartável fora do repositório (scratchpad), com o cliente e o token do chaveiro, que lista um espaço escolhido pelo aprovador e envia uma mensagem de texto autorizada por ele
   - Verify: o relatório registra só booleanos: `selfIdMatches` e `createOk` (com o código de erro literal, sem dados, se falhar). Se `createOk` for falso mesmo depois do passo 7 do README (design §13), `PARKED` e parar

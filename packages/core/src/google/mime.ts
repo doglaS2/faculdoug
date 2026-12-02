@@ -160,7 +160,20 @@ function partText(p: GmailPart): string {
   } catch {
     throw new GoogleParseError('email');
   }
-  return decodeBytes(bytes, charsetOf(p));
+  return decodeBodyBytes(bytes, charsetOf(p));
+}
+
+/**
+ * Corpo de `format=full`: a API do Gmail já entrega `body.data` convertido para UTF-8, mesmo quando o header da
+ * parte ainda declara `iso-8859-1` (verificado na conta real). Por isso tenta UTF-8 estrito primeiro e só usa o
+ * charset do header quando os bytes não são UTF-8 válido.
+ */
+function decodeBodyBytes(bytes: Uint8Array, charset: string): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return decodeBytes(bytes, charset);
+  }
 }
 
 /**

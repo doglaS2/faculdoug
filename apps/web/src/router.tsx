@@ -7,7 +7,7 @@ import CourseDetailPage from '@/routes/app/CourseDetailPage';
 import CoursesPage from '@/routes/app/CoursesPage';
 import HomePage from '@/routes/app/HomePage';
 import HoursPage from '@/routes/app/HoursPage';
-import InboxPage, { InboxIndex } from '@/routes/app/InboxPage';
+import InboxPage from '@/routes/app/InboxPage';
 import MailTab from '@/routes/app/MailTab';
 import NotesPage from '@/routes/app/NotesPage';
 import GradePage from '@/routes/app/grade/GradePage';
@@ -62,10 +62,8 @@ export const router = createBrowserRouter([
           {
             path: 'caixa',
             element: <InboxPage />,
-            children: [
-              { index: true, element: <InboxIndex /> },
-              { path: 'email', element: <MailTab /> },
-            ],
+            // `/app/caixa` sem aba: o próprio InboxPage redireciona (design §12.1)
+            children: [{ path: 'email', element: <MailTab /> }],
           },
           { path: 'horas', element: <HoursPage /> },
           { path: 'anotacoes', element: <NotesPage /> },

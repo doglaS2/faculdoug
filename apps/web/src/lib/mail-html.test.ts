@@ -18,6 +18,12 @@ describe('stripActiveTags', () => {
     expect(stripActiveTags('<script>x()</script >b')).toBe('b');
   });
 
+  it('tag remontada pela remoção de outra também sai (achado da auditoria G2)', () => {
+    expect(stripActiveTags('<me<form>ta http-equiv="refresh" content="0;url=https://exemplo.org/">ok')).toBe('ok');
+    expect(stripActiveTags('<scr<script>x</script>ipt>alert(1)</script>fim')).toBe('alert(1)fim');
+    expect(stripActiveTags('<ba<link>se href="https://exemplo.org/"><p>a</p>')).toBe('<p>a</p>');
+  });
+
   it('não mexe em texto comum nem em tags parecidas', () => {
     expect(stripActiveTags('<p>metadados e baseline</p><linkedin>')).toBe('<p>metadados e baseline</p><linkedin>');
   });

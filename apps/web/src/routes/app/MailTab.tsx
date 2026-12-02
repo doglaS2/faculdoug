@@ -54,8 +54,13 @@ export default function MailTab() {
     return filter === 'professores' && course !== undefined ? all.filter((m) => m.courseId === course) : all;
   }, [data, filter, course]);
 
-  // Abrir uma não lida marca como lida no Gmail e na lista, de forma otimista (design §7.2.1); uma vez por id.
+  // Abrir uma não lida marca como lida no Gmail e na lista, de forma otimista (design §7.2.1): uma tentativa por
+  // abertura. Uma falha não tenta de novo sozinha (a lista refeita volta com a mensagem não lida); abrir outra
+  // mensagem e voltar tenta outra vez.
   const marked = useRef(new Set<string>());
+  useEffect(() => {
+    marked.current.clear();
+  }, [selectedId]);
   const selectedSummary: Pick<MailSummary, 'id' | 'unread'> | undefined = data?.messages.find((m) => m.id === selectedId) ?? detail.data;
   const openUnreadId = selectedSummary?.unread ? selectedSummary.id : null;
   useEffect(() => {
@@ -68,7 +73,7 @@ export default function MailTab() {
         : old,
     );
     void markMailRead(id)
-      .catch(() => marked.current.delete(id))
+      .catch(() => undefined)
       .finally(() => void queryClient.invalidateQueries({ queryKey: ['mail', 'messages'] }));
   }, [openUnreadId, queryClient]);
 

@@ -42,6 +42,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     expect(await count('[data-rail-item="/app/caixa"]')).toBe(1);
     await axe();
     await snap('google-caixa-sem-conta');
+    await axe();
   });
 
   it('9 itens com contagens; filtros por categoria; subfiltro de cadeira; "Só não lidas"; busca "matricula"', async () => {
@@ -127,6 +128,23 @@ describe('Caixa de entrada: aba E-mail', () => {
     expect((await counters()).gmailModifyCalls).toBe(before + 1);
     await axe();
     await snap('google-caixa-email');
+    // o snap termina no tema escuro: o axe com contraste também roda nele
+    await axe();
+  });
+
+  it('marcar como lido que falha não tenta de novo sozinho (achado da auditoria G2)', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox();
+    await waitItems(9);
+    await mockScenario('google-gmail-down');
+    await click(`[data-mail-item="${M(2)}"]`);
+    await wait('[data-mail-reader]');
+    await sleep(4000);
+    const state = (await (await fetch(`${MOCK_URL}/__state`)).json()) as { googleRequests: string[] };
+    expect(state.googleRequests.filter((r) => r.endsWith(`/messages/${M(2)}/modify`))).toHaveLength(1);
+    // a lista refeita mostra a mensagem ainda não lida
+    expect(await count(`[data-mail-item="${M(2)}"] [data-unread]`)).toBe(1);
   });
 
   it('anexo listado com "Abra no Gmail para baixar"; e-mail só em HTML com Cc', async () => {

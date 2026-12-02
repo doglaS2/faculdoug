@@ -4,16 +4,27 @@
 /** Atributos exatos do `sandbox` do iframe do corpo (design §12.4). */
 export const MAIL_IFRAME_SANDBOX = 'allow-popups allow-popups-to-escape-sandbox';
 
-/**
- * Remove, sem diferença de maiúsculas, `<meta>`, `<base>`, `<link>`, `<form>`/`</form>` e os blocos
- * `<script>…</script>` e `<iframe>…</iframe>`. Sobras sem par (`<script>` sem fechamento) também saem.
- */
-export function stripActiveTags(html: string): string {
+function stripOnce(html: string): string {
   return html
     .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '')
     .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe\s*>/gi, '')
     .replace(/<\/?(?:script|iframe)\b[^>]*>/gi, '')
     .replace(/<\/?(?:meta|base|link|form)\b[^>]*>/gi, '');
+}
+
+/**
+ * Remove, sem diferença de maiúsculas, `<meta>`, `<base>`, `<link>`, `<form>`/`</form>` e os blocos
+ * `<script>…</script>` e `<iframe>…</iframe>`. Sobras sem par (`<script>` sem fechamento) também saem. Repete
+ * até o texto parar de mudar: uma tag montada pela remoção de outra (`<me<form>ta …>`) também sai.
+ */
+export function stripActiveTags(html: string): string {
+  let prev: string;
+  let out = html;
+  do {
+    prev = out;
+    out = stripOnce(out);
+  } while (out !== prev);
+  return out;
 }
 
 /** O corpo tem imagem? Só então "Mostrar imagens" aparece. */

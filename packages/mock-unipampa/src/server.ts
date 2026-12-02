@@ -88,6 +88,8 @@ export function createMockApp(state: MockState = createState()) {
     c.json({
       scenario: state.scenario,
       counters: state.counters,
+      // caminhos das chamadas de API do Google (inclusive as que falharam), para os E2E contarem tentativas
+      googleRequests: state.google.requests,
       // envios do Gmail já decodificados, para o E2E conferir os campos do `raw` (G3)
       gmailSent: state.google.sent.map((s) => ({ id: s.id, threadId: s.threadId, ...parseSentRaw(s.raw) })),
     }),

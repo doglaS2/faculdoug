@@ -1,7 +1,7 @@
 import type { MailCategory, MailDetail } from '@faculdoug/core';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight, ImageIcon, Paperclip, Tag } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { HtmlDialog, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { getMailRules, putMailRules } from '@/lib/api';
@@ -20,6 +20,7 @@ export function MailReader({ query, onBack }: { query: UseQueryResult<MailDetail
   const [showImages, setShowImages] = useState(false);
   const [classifyOpen, setClassifyOpen] = useState(false);
   const d = query.data;
+  const srcdoc = useMemo(() => (d?.html != null ? buildMailSrcdoc(d.html, showImages) : null), [d?.html, showImages]);
 
   return (
     <article data-mail-reader className="glass-surface space-y-4 rounded-[14px] p-5">
@@ -82,7 +83,7 @@ export function MailReader({ query, onBack }: { query: UseQueryResult<MailDetail
             </div>
           ) : null}
 
-          {d.html !== null ? (
+          {d.html !== null && srcdoc !== null ? (
             <div className="space-y-2">
               {hasImages(d.html) && !showImages ? (
                 <button type="button" data-mail-show-images onClick={() => setShowImages(true)} className={INBOX_BTN} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
@@ -94,7 +95,7 @@ export function MailReader({ query, onBack }: { query: UseQueryResult<MailDetail
                 data-mail-body
                 title="Conteúdo do e-mail"
                 sandbox={MAIL_IFRAME_SANDBOX}
-                srcDoc={buildMailSrcdoc(d.html, showImages)}
+                srcDoc={srcdoc}
                 className="h-[70vh] w-full rounded-[12px] border-0"
                 style={{ backgroundColor: '#fff' }}
               />

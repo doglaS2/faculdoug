@@ -295,3 +295,26 @@ describe('mock Google: Gmail (G2)', () => {
     expect((await fetch(`${G}/calendar/v3/users/me/calendarList`, { headers: { authorization: `Bearer ${t.access_token}` } })).status).toBe(200);
   });
 });
+
+describe('mock Google: Gmail send (G3)', () => {
+  it('messages/send grava em state.google.sent, conta em gmailSendCalls e devolve {id, threadId}; /__state decodifica o raw', async () => {
+    const t = await connect();
+    const raw = Buffer.from('From: a@x.br\r\nTo: b@x.br\r\nSubject: =?UTF-8?B?T2zDoQ==?=\r\n\r\nT2kh\r\n').toString('base64url');
+    const res = await fetch(`${G}/gmail/v1/users/me/messages/send`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ raw, threadId: 't-1' }),
+    });
+    expect(await res.json()).toEqual({ id: 'sent-1', threadId: 't-1', labelIds: ['SENT'] });
+    expect(mock.state.counters.gmailSendCalls).toBe(1);
+    const state = (await (await fetch(`${mock.url}/__state`)).json()) as { gmailSent: { headers: Record<string, string>; subject: string; body: string; threadId: string }[] };
+    expect(state.gmailSent).toEqual([{ id: 'sent-1', threadId: 't-1', headers: { From: 'a@x.br', To: 'b@x.br', Subject: '=?UTF-8?B?T2zDoQ==?=' }, subject: 'Olá', body: 'Oi!' }]);
+  });
+
+  it('raw que não é base64url é 400', async () => {
+    const t = await connect();
+    const res = await fetch(`${G}/gmail/v1/users/me/messages/send`, { method: 'POST', headers: { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify({ raw: 'a+b/c=' }) });
+    expect(res.status).toBe(400);
+    expect(mock.state.google.sent).toEqual([]);
+  });
+});

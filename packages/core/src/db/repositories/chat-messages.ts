@@ -22,9 +22,12 @@ export const MAX_CHAT_MESSAGES = 500;
 /** Upsert por `name`; devolve os nomes que ainda não existiam. Roda na transação do chamador. */
 export async function upsertChatMessages(db: Exec, messages: readonly ChatMessageInput[], clientId: string | null = null): Promise<Set<string>> {
   const inserted = new Set<string>();
+  // só os nomes do lote, em blocos de 200 (limite de parâmetros do SQLite folgado)
   const existing = new Set<string>();
-  for (const space of new Set(messages.map((m) => m.space_name))) {
-    for (const r of await db.all<{ name: string }>('SELECT name FROM chat_messages WHERE space_name = ?', [space])) existing.add(r.name);
+  const names = [...new Set(messages.map((m) => m.name))];
+  for (let i = 0; i < names.length; i += 200) {
+    const chunk = names.slice(i, i + 200);
+    for (const r of await db.all<{ name: string }>(`SELECT name FROM chat_messages WHERE name IN (${chunk.map(() => '?').join(',')})`, chunk)) existing.add(r.name);
   }
   for (const m of messages) {
     const existed = existing.has(m.name);

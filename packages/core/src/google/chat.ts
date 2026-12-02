@@ -128,11 +128,15 @@ function withSpaceLock<T>(spaceName: string, fn: () => Promise<T>): Promise<T> {
 
 const selfIdOf = async (db: Exec) => `users/${(await getMeta(db, 'google_sub')) ?? ''}`;
 
-/** Recalcula o nome de DM e grupo sem nome a partir das mensagens guardadas. */
+/**
+ * Recalcula o nome de DM e grupo sem nome a partir das mensagens guardadas. `apiDisplayName` `null` (o `refresh=1`,
+ * que não lê a lista de espaços) só recalcula a DM: grupo e espaço ficam com o nome guardado até a próxima
+ * sincronização, que sabe se o Google deu nome a eles (achado da auditoria G4).
+ */
 async function refreshName(tx: Exec, spaceName: string, selfId: string, apiDisplayName: string | null): Promise<string> {
   const row = (await getChatSpace(tx, spaceName))!;
-  const named = row.space_type !== 'DIRECT_MESSAGE' && (apiDisplayName ?? '') !== '';
-  const name = named ? row.display_name : conversationName(row.space_type, '', await listChatSenders(tx, spaceName), selfId);
+  const keep = row.space_type !== 'DIRECT_MESSAGE' && (apiDisplayName === null || apiDisplayName !== '');
+  const name = keep ? row.display_name : conversationName(row.space_type, '', await listChatSenders(tx, spaceName), selfId);
   if (name !== row.display_name) await setChatSpaceName(tx, spaceName, name);
   return name;
 }

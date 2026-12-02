@@ -124,6 +124,9 @@ describe('GET /api/chat/spaces/:id/messages', () => {
     const fresh = await messages('dm-colega', true);
     expect(listCalls()).toHaveLength(1);
     expect(fresh.body.at(-1)).toMatchObject({ text: 'Nova!', mine: false });
+    // abrir um grupo com nome (refresh=1) não troca o nome dele
+    await messages('grupo-es', true);
+    expect((await spaces()).body.find((s) => s.id === 'grupo-es')!.displayName).toBe('Trabalho de ES');
     expect((await messages('nao-existe')).status).toBe(404);
     expect((await messages('a%2Fb')).status).toBe(404);
     expect((await req('/api/chat/spaces/dm-colega/messages?refresh=sim', { headers: API })).status).toBe(400);

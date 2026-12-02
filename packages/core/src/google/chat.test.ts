@@ -182,6 +182,16 @@ describe('refreshChatSpace e a consulta da conversa', () => {
     ]);
   });
 
+  it('refresh de grupo e espaço com nome mantém o nome do Google (achado da auditoria G4)', async () => {
+    await syncChat(db, client, NOW);
+    mock.state.google.chatCreated.push({ space: GROUP_SPACE, message: { name: `${GROUP_SPACE}/messages/nova`, sender: { ...COLEGA, type: 'HUMAN' }, text: 'nova', createdAtMs: Date.now() + 1000, thread: { name: 't' } } });
+    await refreshChatSpace(db, client, GROUP_SPACE, NOW + 10);
+    await refreshChatSpace(db, client, SPACE_SPACE, NOW + 10);
+    expect((await spaceRow(GROUP_SPACE))!.display_name).toBe('Trabalho de ES');
+    expect((await spaceRow(SPACE_SPACE))!.display_name).toBe('Monitoria de Cálculo');
+    expect(await count(GROUP_SPACE)).toBe(5);
+  });
+
   it('duas atualizações do mesmo espaço em paralelo são serializadas (sem duplicar nem perder o cursor)', async () => {
     await syncChat(db, client, NOW);
     addDmMessages(3);

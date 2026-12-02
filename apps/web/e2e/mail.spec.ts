@@ -241,7 +241,8 @@ describe('Caixa de entrada: aba E-mail', () => {
     await connectGoogle();
     await open('/app/configuracoes');
     await wait('[data-google-missing]');
-    expect(await text('[data-google-missing]')).toContain('Há funcionalidades novas. Reconecte para liberar: E-mail.');
+    // com a G4 implementada, o cenário (só a Agenda concedida) deixa faltando o E-mail e o Chat
+    expect(await text('[data-google-missing]')).toContain('Há funcionalidades novas. Reconecte para liberar: E-mail, Chat.');
     expect(await text('[data-google-missing] [data-google-reconnect]')).toBe('Reconectar');
     await openInboxScope();
     expect(await text('[data-mail-scope]')).toContain('Reconecte sua conta Google em Configurações para liberar o E-mail.');

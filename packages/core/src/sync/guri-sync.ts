@@ -1,5 +1,6 @@
 // Sincronização do GURI, na ordem exata de design.md §6.11 (Fase 2).
 import type { DbAdapter } from '../db/adapter';
+import { replaceAcademicAttempts, replaceAcademicComponents } from '../db/repositories/academic';
 import { listCourses } from '../db/repositories/courses';
 import {
   listCourseLinks,
@@ -23,7 +24,10 @@ import type { GuriClient } from '../guri/client';
 import { parseCurrentTerm } from '../guri/parsers/current-term';
 import { parseDiary } from '../guri/parsers/diary';
 import { parseDiaryList } from '../guri/parsers/diary-list';
+import { parseHistorico } from '../guri/parsers/historico';
 import { parseHours } from '../guri/parsers/hours';
+import { parseIntegralizacao } from '../guri/parsers/integralizacao';
+import { fetchGuriReport, type GuriReportId } from '../guri/reports';
 import type { GuriDiary } from '../guri/types';
 import { loadCurrentTerm } from '../queries/common';
 import { SyncAborted } from './moodle-sync';
@@ -57,6 +61,12 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
     const p = await guri.page(path);
     check();
     return p.html;
+  };
+  const report = async (n: GuriReportId): Promise<string> => {
+    check();
+    const html = await fetchGuriReport(guri, n);
+    check();
+    return html;
   };
   let partialErrorCode: string | null = null;
   const partial = (err: unknown) => {
@@ -157,6 +167,21 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
   try {
     const hours = parseHours(await page('/pta/aproveitamento'));
     await db.transaction((tx) => replaceHours(tx, hours));
+  } catch (err) {
+    partial(err);
+  }
+
+  // 5b. Histórico acadêmico (design.md §10 de add-academic-record): cada relatório substitui o seu
+  // retrato; se um falha, o retrato anterior dele fica e o outro segue.
+  try {
+    const integ = parseIntegralizacao(await report(5));
+    await db.transaction((tx) => replaceAcademicComponents(tx, integ, now));
+  } catch (err) {
+    partial(err);
+  }
+  try {
+    const hist = parseHistorico(await report(4));
+    await db.transaction((tx) => replaceAcademicAttempts(tx, hist, now));
   } catch (err) {
     partial(err);
   }

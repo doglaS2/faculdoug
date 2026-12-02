@@ -39,7 +39,7 @@
   - Covers: `Derived Component Status :: Reprovada sendo refeita`, `Derived Component Status :: Semestre do curso`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/academic.ts`, `domain/academic-status.ts` (design §5, §6)
   - Verify: `migrations.test.ts` aplica M1–M9 sem perder linhas; `academic-status.test.ts` cobre os casos de design §12
-- [ ] R1.6 Sync passo 5b.
+- [x] R1.6 Sync passo 5b.
   - Covers: `Academic Record Sync :: Retrato gravado`, `:: Integralização quebrada`, `:: Redirect para fora do GURI`
   - Touch: `packages/core/src/sync/guri-sync.ts` (design §10)
   - Verify: `guri-sync.test.ts` (retrato gravado; `guri-report-broken` dá `parse_integralizacao`, com o retrato anterior mantido e o Histórico regravado; `guri-report-bad-redirect` sem GET para fora; nenhum log com `visualizaRelatorio`)

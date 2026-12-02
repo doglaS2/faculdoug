@@ -156,6 +156,48 @@ describe('Conta Google em Configurações', () => {
     expect(await googleEventsCount()).toBeGreaterThan(0);
   });
 
+  it('google-revoked: a seção mostra o texto de reconexão e "Reconectar"; reconectar tira o banner e mantém os eventos', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    await connectGoogle();
+    const before = await googleEventsCount();
+    expect(before).toBeGreaterThan(0);
+    await mockScenario('google-revoked');
+    await googleSyncNow();
+    await openSettings();
+    await wait('[data-google-reconnect-required]');
+    expect(await text('[data-google-reconnect-required]')).toContain('Sua conta Google desconectou. Reconecte para voltar a sincronizar.');
+    expect(await text('[data-google-reconnect-required] button')).toBe('Reconectar');
+    // "Reconectar" no lugar de "Sincronizar agora"
+    expect(await count(`${SECTION} [data-google-sync]`)).toBe(0);
+    expect(await text('[data-google-email]')).toBe('Conectado como aluno.teste@unipampa.edu.br');
+    await snap('google-configuracoes-reconectar', { settleMs: 800 });
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await openSettings();
+      await wait('[data-google-reconnect-required]');
+      await axe({ include: SECTION });
+    }
+
+    // o botão roda o mesmo fluxo de conectar: pede um authUrl novo
+    await stubWindowOpen();
+    await click('[data-google-reconnect-required] button');
+    await wait('[data-google-state="connecting"]');
+    await fetch(`${APP_URL}/api/google/connect/cancel`, { method: 'POST', headers: HEADERS });
+
+    await connectGoogle();
+    expect((await getGoogleStatus()).problem).toBeNull();
+    await open('/app');
+    await wait('main');
+    // o shell já leu o status Google (1 s basta com o servidor local)
+    await wait(1000);
+    expect(await count('[data-shell-banner="google-reconnect"]')).toBe(0);
+    await openSettings();
+    await wait('[data-google-sync]');
+    expect(await count('[data-google-reconnect-required]')).toBe(0);
+    expect(await googleEventsCount()).toBe(before);
+  });
+
   it('Desconectar pede confirmação, revoga no mock e tira os eventos do Calendário', async () => {
     await viewport(1440, 900);
     await connectGoogle();

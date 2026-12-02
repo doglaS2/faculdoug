@@ -15,7 +15,7 @@ import {
   putGoogleClient,
   startGoogleSync,
 } from '@/lib/api';
-import { apiDisabledText, connectErrorText, FEATURE_LABEL, missingFeaturesText, README_GOOGLE_URL } from '@/lib/google';
+import { apiDisabledText, connectErrorText, FEATURE_LABEL, missingFeaturesText, README_GOOGLE_URL, RECONNECT_REQUIRED_TEXT } from '@/lib/google';
 import { queryKeys, useGoogleStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
@@ -104,6 +104,8 @@ export function GoogleSection() {
   const s: GoogleStatus | undefined = status;
   const connected = s?.connected === true;
   const disabledApi = connected ? apiDisabledText(s?.lastRun?.errorCode) : null;
+  // Token revogado (item 5): a seção troca 'Sincronizar agora' por 'Reconectar'; os dados guardados continuam.
+  const revoked = connected && s?.problem === 'reconnect_required';
 
   return (
     <section aria-labelledby="sec-google" data-settings-section="google" className="glass-surface space-y-5 rounded-[14px] p-6">
@@ -211,6 +213,17 @@ export function GoogleSection() {
             </ul>
           </div>
 
+          {revoked ? (
+            <div data-google-reconnect-required className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] p-3" style={{ backgroundColor: 'var(--surface-2)' }}>
+              <p className="flex items-start gap-2 text-[13px]" style={{ color: 'var(--text)' }}>
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--warning)' }} aria-hidden />
+                <span>{RECONNECT_REQUIRED_TEXT}</span>
+              </p>
+              <button type="button" data-google-reconnect disabled={busy} onClick={() => void connect()} className={BTN} style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}>
+                Reconectar
+              </button>
+            </div>
+          ) : null}
           {s.missingFeatures.length > 0 ? (
             <div data-google-missing className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] p-3" style={{ backgroundColor: 'var(--surface-2)' }}>
               <p className="text-[13px]" style={{ color: 'var(--text)' }}>
@@ -224,22 +237,24 @@ export function GoogleSection() {
           {disabledApi ? <Notice kind="api-disabled">{disabledApi}</Notice> : null}
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              data-google-sync
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await startGoogleSync();
-                  toast('Sincronizando com o Google...');
-                }, 'Não foi possível sincronizar agora.')
-              }
-              className={BTN}
-              style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Sincronizar agora
-            </button>
+            {revoked ? null : (
+              <button
+                type="button"
+                data-google-sync
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await startGoogleSync();
+                    toast('Sincronizando com o Google...');
+                  }, 'Não foi possível sincronizar agora.')
+                }
+                className={BTN}
+                style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Sincronizar agora
+              </button>
+            )}
             <button
               type="button"
               data-google-disconnect

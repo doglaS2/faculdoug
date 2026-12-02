@@ -113,7 +113,7 @@
   - Covers: `google-chat :: Read Conversation :: *`, `google-chat :: Send Chat Message :: *`, `google-chat :: Chat Notification :: Nova mensagem na DM`, `google-chat :: Conversation Names :: Nome da DM`
   - Touch: `apps/web/src/routes/app/ChatTab.tsx`, `InboxPage.tsx` (abas), `lib/api.ts`, `lib/queries.ts` (design §12.1, §12.5)
   - Verify: E2E `chat.spec.ts` (3 conversas; DM "Colega Fictício"; mensagens próprias à direita; `<b>oi</b>` literal; `google-new-chat` aparece em ≤ 12 s com a conversa aberta; Enter envia e Shift+Enter quebra; badge some ao abrir; notificação abre a conversa; axe; snap nos dois temas)
-- [ ] G4.5 README e smoke da etapa.
+- [x] G4.5 README e smoke da etapa.
   - Touch: `README.md` (passo 7 com o resultado do spike), `scripts/smoke-google.ts` (`spaces`, `byType`, `messagesSample`, `selfIdMatches`)
   - Verify: `smoke-google.test.ts` atualizado
 - [ ] G4.G Gate, relatório `docs/phase-reports/google-g4.md` e parada.

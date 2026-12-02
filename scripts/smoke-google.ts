@@ -3,6 +3,8 @@
 // uma allowlist com contagens e booleanos: nenhum e-mail, título, link ou token. Nunca chama modify, send ou create.
 // Desde a G2, com o e-mail concedido, lê a janela da caixa de entrada (só metadata) e conta por categoria com as
 // regras e as cadeiras do termo atual do banco do app, lido SOMENTE LEITURA (sem banco: as regras-semente).
+// Desde a G4, com o Chat concedido, lista os espaços e lê uma amostra de mensagens (só GETs) para contar por tipo
+// e conferir se o `sub` da conta aparece como remetente (`users/<sub>`).
 // Sai com código ≠ 0 se o refresh falhar ou se a Agenda não estiver concedida.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,6 +13,7 @@ import {
   createGoogleHttp,
   fetchAgendaSnapshot,
   fetchMailSnapshot,
+  listChatSpaces,
   GoogleClient,
   googleEndpoints,
   grantedFeatures,
@@ -38,7 +41,16 @@ export const SMOKE_GOOGLE_KEYS = [
   'byCategory.coordenacao',
   'byCategory.secretaria',
   'byCategory.outros',
+  'spaces',
+  'byType.dm',
+  'byType.group',
+  'byType.space',
+  'messagesSample',
+  'selfIdMatches',
 ] as const;
+
+/** Espaços mais recentes lidos na amostra do Chat (uma página cada). */
+export const CHAT_SAMPLE_SPACES = 5;
 export type SmokeGoogleKey = (typeof SMOKE_GOOGLE_KEYS)[number];
 
 export const NO_GOOGLE_MESSAGE = 'Sem cliente ou token Google no chaveiro. Conecte a conta Google no app primeiro.';
@@ -142,6 +154,34 @@ export async function runSmokeGoogle(opts: SmokeGoogleOptions): Promise<number> 
       out('byCategory.outros', by.outros);
     } catch {
       out('inboxWindow', 'fail');
+      return 1;
+    }
+  }
+  if (granted.includes('chat')) {
+    try {
+      const spaces = await listChatSpaces(client);
+      out('spaces', spaces.length);
+      out('byType.dm', spaces.filter((s) => s.type === 'DIRECT_MESSAGE').length);
+      out('byType.group', spaces.filter((s) => s.type === 'GROUP_CHAT').length);
+      out('byType.space', spaces.filter((s) => s.type === 'SPACE').length);
+      // amostra: uma página das conversas mais recentes, só leitura
+      const recent = [...spaces].sort((a, b) => (b.lastActiveAt ?? 0) - (a.lastActiveAt ?? 0)).slice(0, CHAT_SAMPLE_SPACES);
+      const self = `users/${token.sub}`;
+      let sample = 0;
+      let matches = false;
+      for (const s of recent) {
+        const res = await client.getJson<{ messages?: { sender?: { name?: unknown } }[] }>(
+          'chat',
+          `${opts.endpoints.chat}/${s.name}/messages?pageSize=50&orderBy=${encodeURIComponent('createTime desc')}`,
+        );
+        const msgs = Array.isArray(res.messages) ? res.messages : [];
+        sample += msgs.length;
+        if (msgs.some((m) => m.sender?.name === self)) matches = true;
+      }
+      out('messagesSample', sample);
+      out('selfIdMatches', matches);
+    } catch {
+      out('spaces', 'fail');
       return 1;
     }
   }

@@ -103,6 +103,29 @@ describe('smoke:google contra o mock', () => {
     expect(lines.at(-1)).toBe('inboxWindow=fail');
   });
 
+  it('G4: com o Chat concedido, spaces, byType, messagesSample e selfIdMatches; nunca chama create', async () => {
+    const scopes = [...GMAIL_SCOPES, 'https://www.googleapis.com/auth/chat.spaces.readonly', 'https://www.googleapis.com/auth/chat.messages.readonly', 'https://www.googleapis.com/auth/chat.messages.create'];
+    const { code, lines } = await smoke(scopes);
+    expect(code).toBe(0);
+    expect(lines).toContain('grantedFeatures.chat=true');
+    expect(lines.slice(-6)).toEqual(['spaces=3', 'byType.dm=1', 'byType.group=1', 'byType.space=1', 'messagesSample=9', 'selfIdMatches=true']);
+    for (const line of lines) expect(line).toMatch(/^[A-Za-z.]+=(\d+|true|false|ok|fail)$/);
+    const all = lines.join('\n');
+    for (const leak of ['Colega', 'Trabalho', 'users/', 'spaces/']) expect(all).not.toContain(leak);
+    expect(mock.state.counters.chatCreateCalls).toBe(0);
+  });
+
+  it('G4: token de outra conta (sub diferente): selfIdMatches=false', async () => {
+    const store = new GoogleCredentialStore('memory');
+    const scopes = ['openid', 'email', 'https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/chat.spaces.readonly', 'https://www.googleapis.com/auth/chat.messages.readonly', 'https://www.googleapis.com/auth/chat.messages.create'];
+    const t = await connectMockGoogle(mock.url, { scopes });
+    store.client.save({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'mock-secret' });
+    store.token.save({ refreshToken: t.refreshToken, scopes: t.scopes, email: 'outra.conta@unipampa.edu.br', sub: '100000000000000000002' });
+    const lines: string[] = [];
+    await runSmokeGoogle({ store, endpoints: googleEndpoints(`${mock.url}/google`), http: singleGoogleHttp(createFetchHttpClient({ userAgent: 't' })), print: (l) => lines.push(l) });
+    expect(lines.at(-1)).toBe('selfIdMatches=false');
+  });
+
   it('nunca chama modify, send ou create: só GETs de API', async () => {
     await smoke();
     expect(mock.state.google.requests.every((r) => r.startsWith('/google/calendar/v3/'))).toBe(true);

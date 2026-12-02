@@ -90,13 +90,16 @@ export async function loadClassifier(db: Exec, now: number): Promise<(m: Classif
   return createClassifier(await listMailRules(db), courses);
 }
 
+/** Reclassifica todas as linhas de `mail_messages` dentro da transação do chamador, sem rede. */
+export async function reclassifyMailIn(tx: Exec, now: number): Promise<void> {
+  const classify = await loadClassifier(tx, now);
+  for (const m of await listMailForClassify(tx)) {
+    const c = classify(m);
+    if (c.category !== m.category || c.course_id !== m.course_id) await setMailCategory(tx, m.id, c.category, c.course_id);
+  }
+}
+
 /** Reclassifica todas as linhas de `mail_messages` numa transação, sem rede (design §7.3). */
 export async function reclassifyAllMail(db: DbAdapter, now: number): Promise<void> {
-  await db.transaction(async (tx) => {
-    const classify = await loadClassifier(tx, now);
-    for (const m of await listMailForClassify(tx)) {
-      const c = classify(m);
-      if (c.category !== m.category || c.course_id !== m.course_id) await setMailCategory(tx, m.id, c.category, c.course_id);
-    }
-  });
+  await db.transaction((tx) => reclassifyMailIn(tx, now));
 }

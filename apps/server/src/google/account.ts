@@ -24,6 +24,7 @@ import {
   buildAuthUrl,
   type DbAdapter,
   type GoogleEndpoints,
+  type GoogleFeature,
   type GoogleHttp,
   type GoogleStatus,
 } from '@faculdoug/core';
@@ -112,6 +113,24 @@ export class GoogleAccount {
       this.client = { key, client: new GoogleClient({ ...secret, refreshToken: token.refreshToken, http: this.http, endpoints: this.endpoints }) };
     }
     return this.client.client;
+  }
+
+  /** Funcionalidade implementada e concedida na conexão atual (design §5.3). */
+  hasFeature(feature: GoogleFeature): boolean {
+    const token = this.store.token.load();
+    return token !== null && IMPLEMENTED_FEATURES.includes(feature) && grantedFeatures(token.scopes).includes(feature);
+  }
+
+  /** Cliente das APIs para as rotas de leitura e envio; `null` sem cliente OAuth ou sem conta. */
+  apiClient(): GoogleClient | null {
+    const secret = this.store.client.load();
+    const token = this.store.token.load();
+    return secret && token ? this.googleClient(secret, token) : null;
+  }
+
+  /** E-mail da conta conectada (remetente do envio e `gmailUrl`). */
+  get email(): string | null {
+    return this.store.token.load()?.email ?? null;
   }
 
   /** Uma execução de `runGoogleSync` com o estado atual (design §7). Nunca lança erro do Google. */

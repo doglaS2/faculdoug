@@ -78,3 +78,23 @@ describe('fim da sincronização do Moodle', () => {
     expect(await category('m1')).toEqual({ category: 'outros', course_id: null });
   });
 });
+
+describe('PUT /api/mail/rules', () => {
+  it('grava a lista com position = índice + 1 e reclassifica todas as linhas na hora', async () => {
+    await insertMail('m8', 'Prof. Bruno Exemplo', 'bruno.exemplo@unipampa.edu.br', 'Dúvida sobre a prova');
+    await insertMail('m5', 'Colega Fictício', 'colega@unipampa.edu.br', 'Grupo do trabalho');
+    const current = (await (await req('/api/mail/rules', { headers: API })).json()) as { field: string; pattern: string; category: string; courseId: number | null }[];
+    const rules = [
+      { field: 'from_email', pattern: 'bruno.exemplo@unipampa.edu.br', category: 'professores', courseId: 103 },
+      ...current.map(({ field, pattern, category, courseId }) => ({ field, pattern, category, courseId })),
+      { field: 'subject_contains', pattern: 'grupo', category: 'secretaria', courseId: null },
+    ];
+    const res = await req('/api/mail/rules', { method: 'PUT', headers: MUT, body: JSON.stringify({ rules }) });
+    expect(res.status).toBe(200);
+    const saved = (await res.json()) as { position: number; field: string; courseId: number | null }[];
+    expect(saved.map((r) => r.position)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(saved[0]).toMatchObject({ field: 'from_email', courseId: 103 });
+    expect(await category('m8')).toEqual({ category: 'professores', course_id: 103 });
+    expect(await category('m5')).toEqual({ category: 'secretaria', course_id: null });
+  });
+});

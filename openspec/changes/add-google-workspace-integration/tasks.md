@@ -68,7 +68,7 @@
   - Covers: `mail-inbox :: Inbox Window Sync :: *`, `mail-inbox :: New Mail Notification :: *`, `google-account :: Independent Google Scheduler :: Falha parcial`, `google-account :: Loopback OAuth Connection With PKCE :: API não ativada`
   - Touch: `packages/core/src/google/gmail.ts`, `google/mime.ts` (parse), `google/sync.ts`, `notification-rules.ts` (`mail_new`), `oauth.ts` (`IMPLEMENTED_FEATURES` += `email`), mock (design §5.3, §7.2, §8, §9, cenários `google-new-mail`, `google-api-disabled`, `google-gmail-down`)
   - Verify: `gmail.test.ts` (janela de 200, unread pelo segundo list, metadata só para ids novos, remoção fora da janela, RFC 2047 B e Q, `From` nos três formatos); `mime.test.ts` (texto, HTML, charset iso-8859-1, anexo); `google-sync.test.ts` (`mail_new` só professores e coordenação, só da segunda sync, máx. 5; `google-gmail-down` mantém os e-mails e atualiza a Agenda com `ok = false`/`network`; `google-api-disabled` grava `api_disabled:email`)
-- [ ] G2.3 Rotas de e-mail.
+- [x] G2.3 Rotas de e-mail.
   - Covers: `mail-inbox :: Inbox Filters And Search :: *`, `mail-inbox :: Mark As Read On Open :: *`, `mail-inbox :: Safe Message Reading :: Anexo listado`
   - Touch: `apps/server/src/routes/mail.ts`, `packages/core/src/queries/mail.ts`, `api-types.ts` (design §7.2.1, §10)
   - Verify: `mail-routes.test.ts` (filtros AND, `q` sem acento, `counts`, detalhe com anexos, read chama modify só se não lida, 404, 409 `feature_unavailable`, rules 400); `google-routes.test.ts`: reconectar com o cenário `google-other-account` mantém `mail_rules` (refaz o item da G1.5, que na G1 usou `notes` porque a tabela ainda não existia)

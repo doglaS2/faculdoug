@@ -280,9 +280,12 @@ describe('POST /api/google/connect e o listener', () => {
     expect((await req('/api/google/connect/cancel', { method: 'POST', headers: MUT })).status).toBe(204);
   });
 
-  it('reconectar com google-other-account revoga o token antigo, apaga os dados da conta anterior e mantém o resto', async () => {
+  it('reconectar com google-other-account revoga o token antigo, apaga os dados da conta anterior e mantém mail_rules', async () => {
     await connectFully();
-    await ctx.db.run("INSERT INTO notes (text, color, x, y, z, created_at, updated_at) VALUES ('fica', 'amarelo', 0, 0, 1, 1, 1)");
+    expect(await count('mail_messages')).toBe(9);
+    // regra criada pelo aluno, no topo da lista
+    await ctx.db.run("INSERT INTO mail_rules (position, field, pattern, category) VALUES (0, 'from_email', 'bruno.exemplo@unipampa.edu.br', 'professores')");
+    await ctx.db.run("INSERT INTO mail_messages (id, thread_id, from_name, from_email, to_json, cc_json, subject, snippet, internal_date, unread, category, first_seen_at) VALUES ('velha-mail', 't', 'A', 'a@exemplo.org', '[]', '[]', 'Só da conta antiga', '', 1, 0, 'outros', 1)");
     await ctx.db.run("INSERT INTO google_events (id, calendar_id, calendar_name, title, all_day, organizer_self, series_key, first_seen_at) VALUES ('velha|x', 'velha', 'Antiga', 'Só da conta antiga', 0, 1, 'x', 1)");
     const revokes = mock.state.counters.googleRevokes;
     await scenario('google-other-account');
@@ -293,7 +296,11 @@ describe('POST /api/google/connect e o listener', () => {
     expect(await status()).toMatchObject({ connected: true, email: 'outra.conta@unipampa.edu.br' });
     expect(await getMeta(ctx.db, 'google_sub')).toBe('100000000000000000002');
     expect(await ctx.db.get("SELECT id FROM google_events WHERE id = 'velha|x'")).toBeUndefined();
-    expect(await count('notes')).toBe(1);
+    expect(await count('mail_rules')).toBe(8);
+    expect(await ctx.db.get("SELECT field, pattern, category FROM mail_rules WHERE position = 0")).toEqual({ field: 'from_email', pattern: 'bruno.exemplo@unipampa.edu.br', category: 'professores' });
+    // os e-mails da conta anterior foram apagados; os 9 que existem agora vieram da sincronização da conta nova
+    expect(await ctx.db.get("SELECT id FROM mail_messages WHERE id = 'velha-mail'")).toBeUndefined();
+    expect(await ctx.db.get("SELECT category FROM mail_messages WHERE from_email = 'bruno.exemplo@unipampa.edu.br'")).toEqual({ category: 'professores' });
   });
 
   it('reconectar com a mesma conta revoga o token antigo e mantém os dados', async () => {
@@ -409,6 +416,8 @@ describe('desconectar e apagar', () => {
     expect(mock.state.counters.googleRevokes).toBe(1);
     expect(await status()).toMatchObject({ connected: false, client: 'present', email: null });
     expect(await count('google_events')).toBe(0);
+    expect(await count('mail_messages')).toBe(0);
+    expect(await count('mail_rules')).toBe(7);
     expect(await ctx.db.all("SELECT key FROM meta WHERE key LIKE 'google%' OR key = 'last_google_sync_at'")).toEqual([]);
     expect(await count('notes')).toBe(1);
     const cal = (await (await req('/api/calendar?month=2026-12', { headers: API })).json()) as { days: { events: unknown[] }[] };

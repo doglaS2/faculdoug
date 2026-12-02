@@ -11,6 +11,7 @@ import {
   markMailRead,
   markMailReadRemote,
   buildRawMessage,
+  EMAIL_RE,
   normalizeName,
   sendMail,
   parseMessageBody,
@@ -44,8 +45,6 @@ const Rule = z
   .refine((r) => r.field === 'subject_mentions_course' || normalizeName(r.pattern) !== '');
 const RulesBody = z.object({ rules: z.array(Rule).max(100) }).strict();
 
-/** Mesma regex do compositor (design §10): rejeita vírgula, `<>`, aspas e CR/LF. */
-export const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const Email = z.string().regex(EMAIL_RE);
 const SendBody = z
   .object({

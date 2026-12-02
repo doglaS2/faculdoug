@@ -93,6 +93,17 @@ describe('POST /api/mail/send', () => {
     expect(p.headers.References).toBe('<anterior-8@mock.exemplo> <duvida-8@mock.exemplo>');
   });
 
+  it('resposta a mensagem sem Message-ID: vai na thread, sem In-Reply-To nem References', async () => {
+    await connect();
+    await ctx.db.run('UPDATE mail_messages SET message_id_header = NULL, references_header = NULL WHERE id = ?', [BRUNO.id]);
+    expect((await send(base({ to: ['bruno.exemplo@unipampa.edu.br'], subject: 'Re: Dúvida sobre a prova', replyToId: BRUNO.id }))).status).toBe(201);
+    const s = mock.state.google.sent[0]!;
+    expect(s.threadId).toBe(BRUNO.threadId);
+    const p = parseSentRaw(s.raw);
+    expect(p.headers['In-Reply-To']).toBeUndefined();
+    expect(p.headers.References).toBeUndefined();
+  });
+
   it('mesmo clientId de novo (clique duplo): 409 duplicate e um único envio', async () => {
     await connect();
     const body = base();

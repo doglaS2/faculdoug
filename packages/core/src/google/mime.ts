@@ -187,6 +187,12 @@ export function parseMessageBody(payload: GmailPart): ParsedBody {
 
 // ---------- Envio (G3, design §11) ----------
 
+/**
+ * E-mail aceito em Para/Cc, no compositor e no servidor (design §10): rejeita vírgula, `<>`, aspas e CR/LF.
+ * Fonte única: o front e a rota importam daqui.
+ */
+export const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
+
 const CRLF = '\r\n';
 
 function bytesToBase64(bytes: Uint8Array): string {

@@ -1,5 +1,5 @@
 // Regras de tela da aba E-mail (design §12.4 da change add-google-workspace-integration), puras para teste.
-import { formatTz, type MailCategory, type MailRule, type MailSummary } from '@faculdoug/core';
+import { EMAIL_RE, formatTz, type MailCategory, type MailRule, type MailSummary } from '@faculdoug/core';
 import { dateKey } from './format';
 
 export type MailFilterId = MailCategory | 'todas';
@@ -99,8 +99,6 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
 }
 
-/** Mesma regex do servidor (design §10): rejeita vírgula, `<>`, aspas e CR/LF. */
-export const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 /**
  * Campo Para/Cc: e-mails separados por vírgula ou ponto e vírgula. Devolve os e-mails e o primeiro inválido

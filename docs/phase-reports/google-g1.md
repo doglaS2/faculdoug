@@ -203,3 +203,77 @@ Gerado no commit que marca o G1.G, antes deste relatório ser preenchido.
  vitest.config.ts                                   |   2 +-
  78 files changed, 5395 insertions(+), 148 deletions(-)
 ```
+
+## Correções da auditoria (G1.9)
+
+A emenda `45305ad` (fingerprint `sha256:0e951015105ac12dd769e74a5db712d0bc6832d251e0339583f6b76dfd0f3ffe`, conferido antes e depois de marcar a task) abriu a G1.9. O que mudou:
+
+- **Teste da `calendarQuery`** (`packages/core/src/queries/calendar.test.ts`, novo, com linhas reais em `google_events`):
+  - dia inteiro com `start.date = D` e `end.date = D+2` aparece em D e D+1, e não em D+2;
+  - evento com hora que atravessa a meia-noite em America/Sao_Paulo aparece nos dois dias locais;
+  - sem conta Google, `events` é `[]` nos 31 dias.
+  Acrescentei dois casos de borda: dia inteiro que atravessa a virada do mês, e evento que termina exatamente à meia-noite local. A query já estava correta, e nenhum caso falhou.
+- **Backoff abortável** (`packages/core/src/google/client.ts`). A espera de 2/4/8 s depois de um 429 corre em paralelo com o abort do `signal` e termina logo com `SyncAborted`. A espera padrão também limpa o timer no abort. Dois testes novos:
+  - com um `sleep` injetado que nunca termina, abortar encerra a chamada depois de uma única tentativa;
+  - com a espera padrão, abortar depois de 20 ms encerra em menos de 1 s.
+- **Status Google atualizado** (`apps/web/src/lib/queries.ts`). Quando `lastRun.google.finishedAt` muda, a invalidação passa a incluir `['google-status']`, além de `calendar` e `notifications`. A decisão está no helper puro `keysAfterGoogleRun`, testado em `queries.test.ts`.
+- **Reconectar depois de token revogado** (design §12.2, item 5, em `GoogleSection.tsx`). Com `problem = 'reconnect_required'`, a seção mostra "Sua conta Google desconectou. Reconecte para voltar a sincronizar." e o botão "Reconectar", que roda o mesmo `connect()`. Esse botão substitui "Sincronizar agora". O texto fica em `RECONNECT_REQUIRED_TEXT` (`lib/google.ts`), com teste. Um caso novo no E2E `google-account.spec.ts` cobre o fluxo:
+  - depois de `google-revoked`, a seção mostra o texto e o botão, e não mostra "Sincronizar agora";
+  - o axe com contraste roda na seção, nos dois temas;
+  - clicar em "Reconectar" leva ao estado "Conectando";
+  - reconectar via `connectGoogle()` limpa o `problem`, o banner some do shell e a contagem de eventos do Calendário fica igual à de antes.
+- **Aviso da Agenda sem escopo** (design §5.3, em `CalendarPage.tsx`). O helper puro `featureScopeWarning(status, 'agenda')` devolve "Reconecte sua conta Google em Configurações para liberar a Agenda." só quando a conta está conectada e `agenda` está em `missingFeatures`. O Calendário mostra esse texto e um link-botão "Reconectar" para `/app/configuracoes`. O teste de unidade cobre os três casos: conectada sem a Agenda, sem conta, e com a Agenda concedida. Como a task prescreve, não há E2E nem cenário novo no mock.
+
+### Comandos e resultados
+
+- **Durante o trabalho:**
+  - `pnpm test`: 46 arquivos, 642 testes verdes.
+  - `FACULDOUG_PHASE=g1 pnpm e2e google-account google-calendar`: 2 specs, 16 testes verdes.
+- **Gate completo** com `FACULDOUG_PHASE=g1`, numa execução só, sem nenhuma repetição (2756 s no total):
+
+| Comando | Resultado |
+|---|---|
+| `pnpm lint` | ok |
+| `pnpm typecheck` | ok |
+| `pnpm test` | 46 arquivos, 642 testes; cobertura do core em 98,53% de linhas e 90,75% de branches |
+| `pnpm build` | ok |
+| `pnpm --filter @faculdoug/web check:chunks` | ok |
+| `pnpm e2e` | 21 specs, 134 testes (2664 s) |
+| `pnpm check:secrets` | ok |
+
+### Screenshots
+
+Novos: `fase-g1/google-configuracoes-reconectar-light.png` e `fase-g1/google-configuracoes-reconectar-dark.png` (seção Conta Google no estado de reconexão, com o banner do shell).
+
+Os demais `google-*` foram recapturados pela mesma execução: Calendário, dia aberto, Início e Configurações em 1440 e 390 px, sem cliente e conectada. O visual não mudou, porque o aviso da Agenda não aparece com o mock, que concede `calendar.readonly`.
+
+### Desvios
+
+- **Helper do `queries.ts`.** O teste de unidade é sobre um helper puro extraído do hook (`keysAfterGoogleRun`), porque o repositório não tem biblioteca para testar hooks React, e a G1.9 proíbe dependência nova.
+- **Banner no E2E da reconexão.** A ausência do banner é conferida depois de 1 s com a página carregada, junto com `problem = null` lido da API.
+- **Dois botões "Reconectar".** Se a conta estiver revogada e com funcionalidades faltando ao mesmo tempo, a seção mostra os dois avisos, cada um com o seu "Reconectar". O design descreve os dois avisos sem prioridade entre eles, e nenhum cenário da G1 produz esse caso.
+
+### PARKED
+
+Nenhum.
+
+### `git diff --stat 45305ad..HEAD`
+
+Antes do commit deste relatório e da marcação da G1.G:
+
+```
+ apps/web/e2e/google-account.spec.ts                |  42 +++++++++
+ apps/web/e2e/support/fixture.ts                    |   1 +
+ .../src/components/app/settings/GoogleSection.tsx  |  49 ++++++----
+ apps/web/src/lib/google.test.ts                    |  24 ++++-
+ apps/web/src/lib/google.ts                         |  16 +++-
+ apps/web/src/lib/queries.test.ts                   |  18 ++++
+ apps/web/src/lib/queries.ts                        |  17 +++-
+ apps/web/src/routes/app/CalendarPage.tsx           |  28 +++++-
+ docs/phase-reports/fase-g1/google-*.png (14)       | Bin (12 recapturados, 2 novos)
+ .../add-google-workspace-integration/tasks.md      |   2 +-
+ packages/core/src/google/client.test.ts            |  46 ++++++++++
+ packages/core/src/google/client.ts                 |  39 +++++++-
+ packages/core/src/queries/calendar.test.ts         | 101 +++++++++++++++++++++
+ 26 files changed, 351 insertions(+), 32 deletions(-)
+```

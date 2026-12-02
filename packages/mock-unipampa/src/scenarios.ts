@@ -30,6 +30,10 @@ export const SCENARIOS = [
   'google-recurring-invite',
   'google-bad-link',
   'google-rate-limit',
+  // etapa G2
+  'google-new-mail',
+  'google-api-disabled',
+  'google-gmail-down',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -102,6 +106,9 @@ export interface MockState {
     /** Toda chamada a /google/oauth/token (troca e refresh). */
     googleTokenCalls: number;
     googleRevokes: number;
+    gmailModifyCalls: number;
+    gmailSendCalls: number;
+    chatCreateCalls: number;
   };
 }
 
@@ -126,6 +133,18 @@ export interface MockGoogleState {
   extraEvents: MockCalendarEvent[];
   /** Caminho e query de cada chamada de API (/google/calendar, gmail, chat), na ordem. */
   requests: string[];
+  /** `google-new-mail`: a mensagem 10 entra na INBOX. */
+  newMail: boolean;
+  /** Mensagens marcadas como lidas por `messages.modify`. */
+  readMail: Set<string>;
+  /** `google-api-disabled`: toda chamada à API do Gmail responde 403 `accessNotConfigured`. */
+  gmailDisabled: boolean;
+  /** `google-gmail-down`: toda chamada à API do Gmail perde a conexão (erro de rede). */
+  gmailDown: boolean;
+  /** Gancho dos testes de integração: quantas mensagens lidas extras, mais novas que as da lista, entram na INBOX. */
+  bulkMail: number;
+  /** Envios de `messages.send`, na ordem. */
+  sent: { raw: string; threadId: string | null; id: string }[];
 }
 
 function createGoogleState(): MockGoogleState {
@@ -143,6 +162,12 @@ function createGoogleState(): MockGoogleState {
     rateLimitLeft: 0,
     extraEvents: [],
     requests: [],
+    newMail: false,
+    readMail: new Set(),
+    gmailDisabled: false,
+    gmailDown: false,
+    bulkMail: 0,
+    sent: [],
   };
 }
 
@@ -175,6 +200,9 @@ export function createState(): MockState {
       lastSaveStatement: null,
       googleTokenCalls: 0,
       googleRevokes: 0,
+      gmailModifyCalls: 0,
+      gmailSendCalls: 0,
+      chatCreateCalls: 0,
     },
   };
 }
@@ -244,6 +272,15 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'google-rate-limit':
       state.google.rateLimitLeft = 2;
+      break;
+    case 'google-new-mail':
+      state.google.newMail = true;
+      break;
+    case 'google-api-disabled':
+      state.google.gmailDisabled = true;
+      break;
+    case 'google-gmail-down':
+      state.google.gmailDown = true;
       break;
     default:
       break;

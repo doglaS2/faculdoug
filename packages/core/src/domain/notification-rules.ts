@@ -167,6 +167,25 @@ export function googleSyncErrorNotification(now: number): NewNotification {
   };
 }
 
+/** Corta em `max` caracteres, com "…" no fim quando passa (design §8). */
+export function truncateText(s: string, max = 140): string {
+  const chars = Array.from(s);
+  return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : s;
+}
+
+/** `mail_new` (design §8): abre a mensagem dentro do app. */
+export function mailNewNotification(m: { id: string; from_name: string; subject: string }, now: number): NewNotification {
+  return {
+    kind: 'mail_new',
+    title: `E-mail de ${m.from_name}`,
+    body: truncateText(m.subject),
+    url: `/app/caixa/email?id=${encodeURIComponent(m.id)}`,
+    course_id: null,
+    dedupe_key: `mail:${m.id}`,
+    created_at: now,
+  };
+}
+
 /** `calendar_invite` (design §8): `url` é o `html_link` já filtrado por `https:`, senão o Calendário. */
 export function calendarInviteNotification(
   e: { id: string; title: string; all_day: number; start_at: number | null; start_date: string | null; organizer_name: string | null; html_link: string | null },

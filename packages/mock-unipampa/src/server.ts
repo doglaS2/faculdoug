@@ -2,6 +2,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import type { IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { serve } from '@hono/node-server';
@@ -34,6 +35,7 @@ import {
   OTHER_ACCOUNT,
   unsignedIdToken,
 } from './google-data';
+import { inboxMails, isUnread, messageResource } from './gmail-data';
 import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
@@ -362,9 +364,53 @@ export function createMockApp(state: MockState = createState()) {
         state.google.rateLimitLeft--;
         return c.json({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', errors: [{ reason: 'rateLimitExceeded' }] } }, 429);
       }
+      if (service === 'gmail' && state.google.gmailDown) {
+        // google-gmail-down: a conexão cai sem resposta (erro de rede para o cliente).
+        (c.env as { incoming: IncomingMessage }).incoming.socket.destroy();
+        return c.body(null, 503);
+      }
+      if (service === 'gmail' && state.google.gmailDisabled) {
+        return c.json(
+          {
+            error: {
+              code: 403,
+              message: 'Gmail API has not been used in project 000000000000 before or it is disabled.',
+              errors: [{ message: 'Access Not Configured.', domain: 'usageLimits', reason: 'accessNotConfigured' }],
+              status: 'PERMISSION_DENIED',
+            },
+          },
+          403,
+        );
+      }
       await next();
     });
   }
+
+  // Gmail (design §9): list com labelIds, get metadata/full, modify e send.
+  app.get('/google/gmail/v1/users/me/messages', (c) => {
+    const labels = c.req.queries('labelIds') ?? [];
+    const max = Math.min(Math.max(Number(c.req.query('maxResults') ?? '100') || 100, 1), 500);
+    const list = inboxMails(state)
+      .filter((m) => (!labels.includes('UNREAD') || isUnread(state, m)) && labels.every((l) => l === 'INBOX' || l === 'UNREAD'))
+      .slice(0, max)
+      .map((m) => ({ id: m.id, threadId: m.threadId }));
+    return c.json(list.length > 0 ? { messages: list, resultSizeEstimate: list.length } : { resultSizeEstimate: 0 });
+  });
+
+  app.get('/google/gmail/v1/users/me/messages/:id', (c) => {
+    const m = inboxMails(state).find((x) => x.id === c.req.param('id'));
+    if (!m) return c.json({ error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }, 404);
+    return c.json(messageResource(state, m, c.req.query('format') ?? 'full', c.req.queries('metadataHeaders') ?? []));
+  });
+
+  app.post('/google/gmail/v1/users/me/messages/:id/modify', async (c) => {
+    state.counters.gmailModifyCalls++;
+    const m = inboxMails(state).find((x) => x.id === c.req.param('id'));
+    if (!m) return c.json({ error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }, 404);
+    const body = (await c.req.json().catch(() => ({}))) as { removeLabelIds?: unknown };
+    if (Array.isArray(body.removeLabelIds) && body.removeLabelIds.includes('UNREAD')) state.google.readMail.add(m.id);
+    return c.json({ id: m.id, threadId: m.threadId, labelIds: isUnread(state, m) ? ['UNREAD', 'INBOX'] : ['INBOX'] });
+  });
 
   app.get('/google/calendar/v3/users/me/calendarList', (c) =>
     c.json({ kind: 'calendar#calendarList', items: CALENDARS.map((cal) => ({ kind: 'calendar#calendarListEntry', ...cal })) }),

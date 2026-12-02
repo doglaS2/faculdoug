@@ -1,6 +1,6 @@
 // Sincronização Google (design §7 da change add-google-workspace-integration): roda as funcionalidades
 // concedidas na ordem agenda, email, chat, grava uma linha em `sync_runs` com source 'google' e pausa
-// tudo em `GoogleAuthError`. A G1 só implementa a agenda.
+// tudo em `GoogleAuthError`.
 import type { DbAdapter } from '../db/adapter';
 import { setMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
@@ -8,9 +8,11 @@ import { finishSyncRun, startSyncRun } from '../db/repositories/sync-runs';
 import { googleSyncErrorNotification } from '../domain/notification-rules';
 import { HttpTransportError } from '../http/types';
 import { SyncAborted } from '../sync/moodle-sync';
+import { listMailIds } from '../db/repositories/mail-messages';
 import { fetchAgendaSnapshot, saveAgendaSnapshot } from './calendar';
 import type { GoogleClient } from './client';
 import { GoogleApiError, GoogleAuthError, GoogleParseError } from './errors';
+import { fetchMailSnapshot, saveMailSnapshot } from './gmail';
 import type { GoogleFeature } from './oauth';
 
 export const GOOGLE_AUTH_PROBLEM_KEY = 'google_auth_problem';
@@ -34,6 +36,8 @@ export interface RunGoogleSyncResult {
   reconnectRequired: boolean;
   /** Notificações `calendar_invite` criadas. */
   invites: number;
+  /** Notificações `mail_new` criadas. */
+  mails: number;
 }
 
 /** `error_code` de uma funcionalidade que falhou (design §5.4, §7 e §16). */
@@ -51,14 +55,19 @@ export function googleErrorCode(err: unknown, feature: GoogleFeature): string {
   return 'internal';
 }
 
-type FeatureRunner = (opts: RunGoogleSyncOptions) => Promise<{ invites?: number }>;
+type FeatureRunner = (opts: RunGoogleSyncOptions) => Promise<{ invites?: number; mails?: number }>;
 
-/** Implementação de cada funcionalidade nesta etapa; e-mail (G2) e chat (G4) entram depois. */
+/** Implementação de cada funcionalidade: busca tudo pela rede e só então abre a transação. */
 const RUNNERS: Partial<Record<GoogleFeature, FeatureRunner>> = {
   agenda: async ({ db, google, now, signal }) => {
     const rows = await fetchAgendaSnapshot(google, now, signal);
     if (signal?.aborted) throw new SyncAborted();
     return { invites: await saveAgendaSnapshot(db, rows, now) };
+  },
+  email: async ({ db, google, now, signal }) => {
+    const snap = await fetchMailSnapshot(google, await listMailIds(db), signal);
+    if (signal?.aborted) throw new SyncAborted();
+    return { mails: await saveMailSnapshot(db, snap, now) };
   },
 };
 
@@ -66,7 +75,7 @@ const ORDER: GoogleFeature[] = ['agenda', 'email', 'chat'];
 
 export async function runGoogleSync(opts: RunGoogleSyncOptions): Promise<RunGoogleSyncResult> {
   const { db, now, signal } = opts;
-  const result: RunGoogleSyncResult = { aborted: false, ok: true, errorCode: null, reconnectRequired: false, invites: 0 };
+  const result: RunGoogleSyncResult = { aborted: false, ok: true, errorCode: null, reconnectRequired: false, invites: 0, mails: 0 };
   const runId = await startSyncRun(db, 'google', now);
   for (const feature of ORDER) {
     const run = RUNNERS[feature];
@@ -74,6 +83,7 @@ export async function runGoogleSync(opts: RunGoogleSyncOptions): Promise<RunGoog
     try {
       const r = await run(opts);
       result.invites += r.invites ?? 0;
+      result.mails += r.mails ?? 0;
     } catch (err) {
       // Abortado: para sem gravar (a linha aberta não conta como execução terminada).
       if (err instanceof SyncAborted || signal?.aborted) return { ...result, aborted: true };

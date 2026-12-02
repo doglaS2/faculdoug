@@ -64,7 +64,7 @@
   - Covers: `mail-inbox :: Rule-Based Classification :: *`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/mail-*.ts`, `google/classify.ts`, `apps/server/src/context.ts` (gancho de reclassificação depois de `runSync` em `performSync`) (design §6.2, §7.3)
   - Verify: `classify.test.ts` (tabela com cada campo, ordem, rótulos do `shortname` e do `fullname`, cadeira com rótulo mais longo, rótulo curto ignorado, os 9 casos do mock); `mail-rules.test.ts` (PUT reclassifica tudo; fim da sync do Moodle reclassifica)
-- [ ] G2.2 Gmail no core e no mock.
+- [x] G2.2 Gmail no core e no mock.
   - Covers: `mail-inbox :: Inbox Window Sync :: *`, `mail-inbox :: New Mail Notification :: *`, `google-account :: Independent Google Scheduler :: Falha parcial`, `google-account :: Loopback OAuth Connection With PKCE :: API não ativada`
   - Touch: `packages/core/src/google/gmail.ts`, `google/mime.ts` (parse), `google/sync.ts`, `notification-rules.ts` (`mail_new`), `oauth.ts` (`IMPLEMENTED_FEATURES` += `email`), mock (design §5.3, §7.2, §8, §9, cenários `google-new-mail`, `google-api-disabled`, `google-gmail-down`)
   - Verify: `gmail.test.ts` (janela de 200, unread pelo segundo list, metadata só para ids novos, remoção fora da janela, RFC 2047 B e Q, `From` nos três formatos); `mime.test.ts` (texto, HTML, charset iso-8859-1, anexo); `google-sync.test.ts` (`mail_new` só professores e coordenação, só da segunda sync, máx. 5; `google-gmail-down` mantém os e-mails e atualiza a Agenda com `ok = false`/`network`; `google-api-disabled` grava `api_disabled:email`)

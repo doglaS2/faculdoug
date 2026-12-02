@@ -42,6 +42,35 @@ const BACKOFF_MS = [2000, 4000, 8000];
 /** Margem para renovar antes de expirar (design §5.4). */
 const EXPIRY_MARGIN_MS = 60_000;
 
+/** Espera padrão: o abort limpa o timer, para não segurar o processo. */
+function timerSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    const t = setTimeout(done, ms);
+    signal?.addEventListener('abort', done, { once: true });
+    function done() {
+      clearTimeout(t);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    }
+  });
+}
+
+/** Termina a espera logo que o signal é abortado (design §5.4: sync cancelável), com SyncAborted. */
+async function abortableSleep(wait: Promise<void>, signal?: AbortSignal): Promise<void> {
+  if (!signal) return wait;
+  if (signal.aborted) throw new SyncAborted();
+  let onAbort = () => {};
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(new SyncAborted());
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    await Promise.race([wait, aborted]);
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}
+
 /** `reason` do erro do Google: `error.errors[].reason` (APIs v1/v3) e `error.details[].reason` (ErrorInfo). */
 function errorReasons(res: HttpResponse): string[] {
   try {
@@ -59,8 +88,8 @@ export interface GoogleClientOptions extends ClientCredentials {
   refreshToken: string;
   /** Relógio em ms (testes). */
   now?: () => number;
-  /** Espera entre novas tentativas (testes). */
-  sleep?: (ms: number) => Promise<void>;
+  /** Espera entre novas tentativas (testes). O abort do signal encerra a espera de qualquer forma. */
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 
 export class GoogleClient {
@@ -68,12 +97,12 @@ export class GoogleClient {
   private token: { value: string; expiresAt: number } | null = null;
   private refreshing: Promise<string> | null = null;
   private readonly now: () => number;
-  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
 
   constructor(private readonly opts: GoogleClientOptions) {
     this.endpoints = opts.endpoints;
     this.now = opts.now ?? (() => Date.now());
-    this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.sleep = opts.sleep ?? timerSleep;
   }
 
   /** Access token válido, renovando uma única vez para chamadas concorrentes. */
@@ -137,7 +166,7 @@ export class GoogleClient {
       if (res.status === 429 || reasons.some((r) => RATE_REASONS.has(r))) {
         const wait = BACKOFF_MS[attempt];
         if (wait === undefined) throw new GoogleApiError('rate_limited', res.status);
-        await this.sleep(wait);
+        await abortableSleep(this.sleep(wait, signal), signal);
         continue;
       }
       throw new GoogleApiError(res.status >= 500 ? 'server_error' : 'unexpected_status', res.status);

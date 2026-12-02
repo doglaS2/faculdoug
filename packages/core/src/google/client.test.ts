@@ -154,6 +154,52 @@ describe('GoogleClient: tradução de erros', () => {
     expect(calls.filter((c) => !c.url.endsWith('/token'))).toHaveLength(4);
   });
 
+  it('abortar o signal durante a espera depois de um 429 encerra logo, sem esperar o sleep', async () => {
+    const calls: HttpRequest[] = [];
+    const fake: HttpClient = {
+      send: (req) => {
+        calls.push(req);
+        const r = req.url.endsWith('/token') ? { status: 200, text: '{"access_token":"t","expires_in":3600}' } : { status: 429, text: '' };
+        return Promise.resolve({ status: r.status, url: req.url, headers: {}, bytes: new TextEncoder().encode(r.text), text: () => r.text });
+      },
+      clearCookies: () => Promise.resolve(),
+    };
+    const ac = new AbortController();
+    const waits: number[] = [];
+    // sleep que nunca termina: só o abort pode encerrar a espera
+    const client = new GoogleClient({
+      ...CLIENT,
+      refreshToken: 'r',
+      http: singleGoogleHttp(fake),
+      endpoints: googleEndpoints('http://g.test'),
+      sleep: (ms) => {
+        waits.push(ms);
+        queueMicrotask(() => ac.abort());
+        return new Promise<void>(() => {});
+      },
+    });
+    expect(await errorOf(client.getJson('calendar', 'http://g.test/calendar/v3/x', ac.signal))).toBeInstanceOf(SyncAborted);
+    expect(waits).toEqual([2000]);
+    expect(calls.filter((c) => !c.url.endsWith('/token'))).toHaveLength(1);
+  });
+
+  it('a espera padrão entre tentativas é cancelada pelo abort (sem timer pendurado)', async () => {
+    const fake: HttpClient = {
+      send: (req) => {
+        const text = req.url.endsWith('/token') ? '{"access_token":"t","expires_in":3600}' : '';
+        return Promise.resolve({ status: req.url.endsWith('/token') ? 200 : 429, url: req.url, headers: {}, bytes: new TextEncoder().encode(text), text: () => text });
+      },
+      clearCookies: () => Promise.resolve(),
+    };
+    const ac = new AbortController();
+    const client = new GoogleClient({ ...CLIENT, refreshToken: 'r', http: singleGoogleHttp(fake), endpoints: googleEndpoints('http://g.test') });
+    const started = Date.now();
+    const p = errorOf(client.getJson('calendar', 'http://g.test/calendar/v3/x', ac.signal));
+    setTimeout(() => ac.abort(), 20);
+    expect(await p).toBeInstanceOf(SyncAborted);
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('401 com token guardado renova e repete uma vez; 401 de novo vira reconnect_required', async () => {
     const ok = fakeClient([{ status: 200, body: { a: 1 } }, { status: 401 }, { status: 200, body: { a: 2 } }]);
     expect(await ok.client.getJson('calendar', 'http://g.test/x')).toEqual({ a: 1 });

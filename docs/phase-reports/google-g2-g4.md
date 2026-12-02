@@ -273,3 +273,17 @@ Validação da change: `openspec validate add-google-workspace-integration --str
 - **G2.G real:** `pnpm smoke:google` com reconexão real e `email` concedido. Depois, com o aprovador, abrir um e-mail não lido escolhido por ele e conferir no Gmail que ficou lido.
 - **G3.G real:** com o aprovador, enviar um e-mail para o próprio endereço, responder a ele e conferir no Gmail que a resposta ficou na mesma conversa. Se o envio falhar por escopo, registrar `PARKED` com a saída literal (design §19).
 - **G4.G real:** a parte real do gate do Chat, depois do spike.
+
+## Auditoria (02/12/2026)
+
+- Revisão independente do diff: PASS. O teste "502 sem reenvio" não detectava reenvio, porque o mock derruba a conexão antes de contar a chamada; agora o teste de unidade e o E2E contam as tentativas que chegam ao mock (d82059e).
+- `pnpm test` apagava as entradas Google reais do chaveiro: `app.test.ts` rodava "Sair e apagar dados" no modo chaveiro sem uma fábrica Google falsa. Corrigido com a fábrica falsa e com `test-support/keyring-guard.ts`, que bloqueia `@napi-rs/keyring` em todo teste de unidade (30d429e).
+- `pnpm smoke:google` com a conta real: `refresh=ok`, agenda, email e chat concedidos, `inboxWindow=200`, `spaces=35`, `selfIdMatches=true`.
+- G4.1: `selfIdMatches=true`; `createOk=false` antes do passo 7 do README e `createOk=true` depois de configurar o app de Chat no projeto. O README agora descreve o passo 7 como obrigatório para enviar.
+- Verificações reais com o aprovador presente:
+  - abrir um e-mail não lido no app marcou o e-mail como lido no Gmail;
+  - o envio de e-mail e a resposta ficaram na mesma conversa;
+  - a mensagem no Chat apareceu como própria no app e no Google Chat.
+- Emenda da auditoria, acentos quebrados: a API do Gmail entrega o corpo já em UTF-8 mesmo com o header `iso-8859-1`. O corpo agora é decodificado como UTF-8 estrito, e o charset do header só é usado quando os bytes não são UTF-8 válido (design §7.2.1). O mock reproduz o comportamento real. Testei 40 e-mails reais e nenhum ficou com mojibake.
+- Fluidez na Caixa de entrada: a rota não tinha `data-screen`, então ficava sem as regras de desempenho de inicio.html (superfícies e sidebar sem `backdrop-filter` sobre o fundo animado, e transições pausadas na troca de tema). Agora `data-screen-fallback` aplica as mesmas regras (`styles/screen-fallback.css`).
+- Testes reaplicados só para essas correções: as unidades de `google`, `mock-unipampa` e as rotas de e-mail (195), e o E2E `mail.spec` (12).

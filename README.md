@@ -69,9 +69,11 @@ segredo ou token do Google.
 5. Em "Clientes" → "Criar cliente", escolha o tipo **App para computador** e baixe o JSON.
 6. No FaculDoug: Configurações → Conta Google → "Carregar arquivo do cliente (.json)" →
    "Conectar conta Google". Aprove na aba do Google que abrir.
-7. Se o envio de mensagens no Chat falhar: no Google Cloud, abra "Google Chat API" → "Configuração" e
-   preencha o nome do app, um avatar e uma descrição. (O passo exato ainda vai ser confirmado no
-   primeiro teste real do envio no Chat.)
+7. Para enviar mensagens no Chat, o Google exige um "app de Chat" configurado no projeto (a leitura funciona
+   sem isso). No Google Cloud, abra "APIs e serviços" → "Google Chat API" → aba "Configuração" e preencha
+   o nome do app (por exemplo `FaculDoug`), a URL https de um avatar e uma descrição curta. Deixe
+   "Ativar recursos interativos" desligado e salve. Sem esse passo, o envio pelo app mostra
+   "Não enviada. Tentar de novo".
 
 Avisos:
 

@@ -18,11 +18,12 @@ describe('Horas', () => {
     expect(await text(`${groupSel} [data-hour-approved]`)).toBe('60 h');
     expect(await text(`${groupSel} [data-hour-requested]`)).toBe('60 h solicitadas');
     expect(await count(`${groupSel} [data-hour-progress]`)).toBe(0);
-    expect(await hoursTotal()).toBe('60 h aprovadas');
+    // Sem meta, o topo soma os 3 grupos do mock: 60 + 20 + 0.
+    expect(await hoursTotal()).toBe('80 h aprovadas');
     const row = await evalJs<string[]>(
-      "['data-request-code','data-request-title','data-request-hours','data-request-status'].map(a => document.querySelector('[data-hour-request=\"A1\"] [' + a + ']').textContent.trim())",
+      "['data-request-code','data-request-title','data-request-hours','data-request-status'].map(a => document.querySelector('[data-hour-request=\"90001\"] [' + a + ']').textContent.trim())",
     );
-    expect(row).toEqual(['#A1', 'Projeto de extensão fictício', '60 h / 60 h', 'Deferido']);
+    expect(row).toEqual(['#90001', 'Unipampa Cidadã', '60 h / 60 h', 'Deferido']);
     expect(await attr('[data-guri-hours-link]', 'href')).toBe('https://guri.unipampa.edu.br/pta/aproveitamento');
   });
 

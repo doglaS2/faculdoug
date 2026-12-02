@@ -93,9 +93,17 @@ describe('syncGuri: primeira sincronização', () => {
     expect(records).toHaveLength(59);
     expect(records[0]).toMatchObject({ seq: 0, date: '2026-08-17', status: 'presente', conteudo: '[Ambos] Apresentação do plano de ensino.' });
 
-    expect(await db.all('SELECT * FROM hour_groups')).toEqual([{ grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', ch_solicitada: 60, ch_aprovada: 60 }]);
+    // Layout real do aproveitamento: a content-row de cada grupo não vira grupo (add-academic-record §9).
+    expect(await db.all('SELECT * FROM hour_groups')).toEqual([
+      { grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', ch_solicitada: 60, ch_aprovada: 60 },
+      { grupo: 'ACG - Grupo I - Atividades de Ensino', periodo: '2026/1', ch_solicitada: 30, ch_aprovada: 20 },
+      { grupo: 'ACG - Grupo II - Atividades de Pesquisa', periodo: '2026/2', ch_solicitada: 0, ch_aprovada: 0 },
+    ]);
     expect(await db.all('SELECT * FROM hour_requests')).toEqual([
-      { codigo: 'A1', titulo: 'Projeto de extensão fictício', carga_solicitada: 60, status: 'Deferido', carga_aprovada: 60 },
+      { codigo: '90001', titulo: 'Unipampa Cidadã', carga_solicitada: 60, status: 'Deferido', carga_aprovada: 60 },
+      { codigo: '90002', titulo: 'Curso online de Git', carga_solicitada: 20, status: 'Deferido', carga_aprovada: 20 },
+      { codigo: '90003', titulo: 'Oficina de testes', carga_solicitada: 10, status: 'Em análise', carga_aprovada: null },
+      { codigo: '90004', titulo: 'Grupo de estudos fictício', carga_solicitada: 8, status: 'Indeferido', carga_aprovada: 0 },
     ]);
 
     // AL9001↔101, AL9002↔102 (pelo nome normalizado), AL9003↔103; AL9999 e "RP VI 2026.2" ficam sem vínculo.

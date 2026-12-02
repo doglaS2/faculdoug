@@ -19,7 +19,7 @@
 
 ## R1. Histórico acadêmico (branch `academic-record`)
 
-- [ ] R1.1 Correção do aproveitamento.
+- [x] R1.1 Correção do aproveitamento.
   - Covers: `academic-record :: Complementary Hours Without Nested Rows :: Layout real do aproveitamento`, `:: Solicitações de vários grupos`
   - Touch: `packages/core/src/guri/parsers/hours.ts`, `packages/mock-unipampa/fixtures/guri/aproveitamento.html`, `src/guri-data.ts` (design §9)
   - Verify: `parsers.test.ts` com o fixture novo: 3 grupos e 4 solicitações (design §12), e nenhum `grupo` contém "Código"; mais um HTML mínimo inline com um grupo e uma solicitação para o scenario "Layout real do aproveitamento"; `server.test.ts` do mock continua verde

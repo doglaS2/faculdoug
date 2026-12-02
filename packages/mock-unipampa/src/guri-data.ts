@@ -21,9 +21,17 @@ export interface GuriClassFixture {
   diary: { presente: number; justificada: number; falta: number };
 }
 
+export interface HoursRequestFixture {
+  codigo: string;
+  titulo: string;
+  cargaSolicitada: string;
+  status: string;
+  cargaAprovada: string;
+}
+
+/** Cada grupo carrega as próprias solicitações, como a `tr.content-row` do GURI real. */
 export interface HoursFixture {
-  groups: { grupo: string; chSolicitada: string; chAprovada: string; periodo: string }[];
-  requests: { codigo: string; titulo: string; cargaSolicitada: string; status: string; cargaAprovada: string }[];
+  groups: { grupo: string; chSolicitada: string; chAprovada: string; periodo: string; requests: HoursRequestFixture[] }[];
 }
 
 /** Turmas do cenário `default` (design.md §9). */
@@ -115,17 +123,23 @@ export function renderCurrentTerm(year: number, semestre: string): string {
   return fill(read('meus-horarios.html'), { anos, semestres });
 }
 
+/**
+ * Layout real de `/pta/aproveitamento`: cada grupo é uma linha seguida da `tr.content-row` oculta com
+ * a tabela das solicitações dele (design.md §9 de add-academic-record).
+ */
 export function renderHours(h: HoursFixture): string {
+  const request = (r: HoursRequestFixture) =>
+    `<tr><td>${r.codigo}</td><td>${r.titulo}</td><td>${r.cargaSolicitada}</td><td>${r.status}</td><td>${r.cargaAprovada}</td><td>Visualizar</td><td>Editar</td><td>Excluir</td></tr>`;
   const groups = h.groups
-    .map((g) => `<tr><td>${g.grupo}</td><td>${g.chSolicitada}</td><td>${g.chAprovada}</td><td>${g.periodo}</td><td>Solicitações</td></tr>`)
-    .join('\n');
-  const requests = h.requests
     .map(
-      (r) =>
-        `<tr><td>${r.codigo}</td><td>${r.titulo}</td><td>${r.cargaSolicitada}</td><td>${r.status}</td><td>${r.cargaAprovada}</td><td>Visualizar</td><td>Editar</td><td>Excluir</td></tr>`,
+      (g) => `<tr><td>${g.grupo}</td><td>${g.chSolicitada}</td><td>${g.chAprovada}</td><td>${g.periodo}</td><td><button type="button" class="btn btn-primary btn-sm">Solicitações</button></td></tr>
+<tr class="content-row" style="display:none;"><td colspan="5"><table class="table">
+<tr><th>Código</th><th>Título da Atividade</th><th>Carga Solicitada</th><th>Status</th><th>Carga Aprovada</th><th>Visualizar</th><th>Editar</th><th>Excluir</th></tr>
+${g.requests.map(request).join('\n')}
+</table></td></tr>`,
     )
     .join('\n');
-  return fill(read('aproveitamento.html'), { groups, requests });
+  return fill(read('aproveitamento.html'), { groups });
 }
 
 /** Registros de uma turma: presenças, depois justificadas, depois faltas, mais as faltas do cenário. */

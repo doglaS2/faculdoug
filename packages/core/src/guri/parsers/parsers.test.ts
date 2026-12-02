@@ -172,10 +172,32 @@ describe('parseDiary', () => {
 });
 
 describe('parseHours', () => {
-  it('grupo ACEE 60h/60h em 2026/1 e solicitação A1 deferida: "60h" vira 60', () => {
-    expect(parseHours(asGuri(hoursHtml()))).toEqual({
+  it('layout real do mock: 3 grupos e as 4 solicitações, na ordem do documento, sem a tabela aninhada virar grupo', () => {
+    const h = parseHours(asGuri(hoursHtml()));
+    expect(h.groups).toEqual([
+      { grupo: 'ACEE - Unipampa Cidadã', chSolicitada: 60, chAprovada: 60, periodo: '2026/1' },
+      { grupo: 'ACG - Grupo I - Atividades de Ensino', chSolicitada: 30, chAprovada: 20, periodo: '2026/1' },
+      { grupo: 'ACG - Grupo II - Atividades de Pesquisa', chSolicitada: 0, chAprovada: 0, periodo: '2026/2' },
+    ]);
+    expect(h.groups.some((g) => g.grupo.includes('Código'))).toBe(false);
+    expect(h.requests).toEqual([
+      { codigo: '90001', titulo: 'Unipampa Cidadã', cargaSolicitada: 60, status: 'Deferido', cargaAprovada: 60 },
+      { codigo: '90002', titulo: 'Curso online de Git', cargaSolicitada: 20, status: 'Deferido', cargaAprovada: 20 },
+      { codigo: '90003', titulo: 'Oficina de testes', cargaSolicitada: 10, status: 'Em análise', cargaAprovada: null },
+      { codigo: '90004', titulo: 'Grupo de estudos fictício', cargaSolicitada: 8, status: 'Indeferido', cargaAprovada: 0 },
+    ]);
+  });
+
+  it('layout real mínimo: um grupo com a content-row da solicitação dele dá um grupo e uma solicitação', () => {
+    const html = `<table id="data_table_grupos"><thead><tr><th>Grupo</th><th>Ch. Solicitada</th><th>Ch. Aprovada</th><th>Ano/Período</th><th>Solicitações</th></tr></thead>
+      <tbody><tr><td>ACEE - Unipampa Cidadã</td><td>60h</td><td>60h</td><td>2026/1</td><td><button>Solicitações</button></td></tr>
+      <tr class="content-row" style="display:none;"><td colspan="5"><table class="table">
+        <tr><th>Código</th><th>Título da Atividade</th><th>Carga Solicitada</th><th>Status</th><th>Carga Aprovada</th></tr>
+        <tr><td>90001</td><td>Unipampa Cidadã</td><td>60h</td><td>Deferido</td><td>60h</td></tr>
+      </table></td></tr></tbody></table>`;
+    expect(parseHours(html)).toEqual({
       groups: [{ grupo: 'ACEE - Unipampa Cidadã', chSolicitada: 60, chAprovada: 60, periodo: '2026/1' }],
-      requests: [{ codigo: 'A1', titulo: 'Projeto de extensão fictício', cargaSolicitada: 60, status: 'Deferido', cargaAprovada: 60 }],
+      requests: [{ codigo: '90001', titulo: 'Unipampa Cidadã', cargaSolicitada: 60, status: 'Deferido', cargaAprovada: 60 }],
     });
   });
 
@@ -183,13 +205,20 @@ describe('parseHours', () => {
     const h = parseHours(
       asGuri(
         renderHours({
-          groups: [],
-          requests: [{ codigo: 'B2', titulo: 'Curso fictício', cargaSolicitada: '20h', status: 'Em análise', cargaAprovada: '' }],
+          groups: [
+            {
+              grupo: 'ACG - Ensino',
+              chSolicitada: '20h',
+              chAprovada: '0h',
+              periodo: '2026/2',
+              requests: [{ codigo: 'B2', titulo: 'Curso fictício', cargaSolicitada: '20h', status: 'Em análise', cargaAprovada: '' }],
+            },
+          ],
         }),
       ),
     );
-    expect(h.requests[0]).toEqual({ codigo: 'B2', titulo: 'Curso fictício', cargaSolicitada: 20, status: 'Em análise', cargaAprovada: null });
-    expect(h.groups).toEqual([]);
+    expect(h.requests).toEqual([{ codigo: 'B2', titulo: 'Curso fictício', cargaSolicitada: 20, status: 'Em análise', cargaAprovada: null }]);
+    expect(h.groups.map((g) => g.grupo)).toEqual(['ACG - Ensino']);
   });
 
   it('tabela de layout externa não é confundida com a de grupos', () => {

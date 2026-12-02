@@ -4,11 +4,11 @@
 <body>
 <div class="container">
   <h3>ACGs / ACEEs</h3>
-  <table class="table"><tr><th>Grupo</th><th>Ch. Solicitada</th><th>Ch. Aprovada</th><th>Ano/Período</th><th>Solicitações</th></tr>
+  <table class="table table-bordered" id="data_table_grupos">
+    <thead><tr><th>Grupo</th><th>Ch. Solicitada</th><th>Ch. Aprovada</th><th>Ano/Período</th><th>Solicitações</th></tr></thead>
+    <tbody>
 {{groups}}
-  </table>
-  <table class="table"><tr><th>Código</th><th>Título da Atividade</th><th>Carga Solicitada</th><th>Status</th><th>Carga Aprovada</th><th>Visualizar</th><th>Editar</th><th>Excluir</th></tr>
-{{requests}}
+    </tbody>
   </table>
 </div>
 </body>

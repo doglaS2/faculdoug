@@ -31,7 +31,7 @@
   - Covers: `Academic Record Sync :: Retrato gravado` (parte de leitura)
   - Touch: `packages/core/src/guri/parsers/integralizacao.ts`, `historico.ts`, `src/guri/types.ts` (design §4.2, §4.3)
   - Verify: `integralizacao.test.ts` e `historico.test.ts` (seções e `kind`, totais e `key`, "Não Consta", período especial, média `-`, linhas ignoradas, `ParseError`)
-- [ ] R1.4 Leitura dos relatórios.
+- [x] R1.4 Leitura dos relatórios.
   - Covers: `Academic Record Sync :: Redirect para fora do GURI`
   - Touch: `packages/core/src/guri/client.ts` (`postForm`, `pageAt`), `packages/core/src/guri/reports.ts` (design §2.6, §4.1)
   - Verify: `reports.test.ts` contra o mock (design §12: multipart, re-login no POST e no GET, resposta não JSON dá `ParseError`, redirect fora do prefixo dá `ParseError` sem GET)

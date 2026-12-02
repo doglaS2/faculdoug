@@ -9,6 +9,7 @@ export * from './moodle/types';
 export * from './moodle/client';
 export * from './guri/types';
 export * from './guri/client';
+export * from './guri/reports';
 export * from './guri/parsers/current-term';
 export * from './guri/parsers/diary-list';
 export * from './guri/parsers/diary';

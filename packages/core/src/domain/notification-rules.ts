@@ -186,6 +186,25 @@ export function mailNewNotification(m: { id: string; from_name: string; subject:
   };
 }
 
+/**
+ * `chat_message` (design §8): uma por conversa e por execução, com o dedupe da última mensagem nova; com mais de
+ * uma nova, o corpo traz a contagem.
+ */
+export function chatMessageNotification(
+  c: { last: { name: string; sender_name: string; text: string }; count: number; displayName: string; spaceId: string },
+  now: number,
+): NewNotification {
+  return {
+    kind: 'chat_message',
+    title: `${c.last.sender_name} no Chat`,
+    body: c.count > 1 ? `${c.count} mensagens novas em ${c.displayName}` : truncateText(c.last.text),
+    url: `/app/caixa/chat?space=${encodeURIComponent(c.spaceId)}`,
+    course_id: null,
+    dedupe_key: `chat:${c.last.name}`,
+    created_at: now,
+  };
+}
+
 /** `calendar_invite` (design §8): `url` é o `html_link` já filtrado por `https:`, senão o Calendário. */
 export function calendarInviteNotification(
   e: { id: string; title: string; all_day: number; start_at: number | null; start_date: string | null; organizer_name: string | null; html_link: string | null },

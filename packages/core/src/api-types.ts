@@ -306,6 +306,25 @@ export interface MailSendInput {
   clientId: string;
 }
 
+/** Conversa do Google Chat (G4). `id` = parte depois de `spaces/`. */
+export interface ChatSpace {
+  id: string;
+  type: 'DIRECT_MESSAGE' | 'GROUP_CHAT' | 'SPACE';
+  displayName: string;
+  lastActiveAt: ISO | null;
+  lastMessage: { senderName: string; text: string; createdAt: ISO } | null;
+  unseenCount: number;
+}
+
+export interface ChatMessage {
+  name: string;
+  senderName: string;
+  mine: boolean;
+  text: string;
+  createdAt: ISO;
+  threadName: string | null;
+}
+
 /** `GET /api/assignments/:cmid/submission-form` (design.md §12). */
 export interface SubmissionFormResponse {
   supported: boolean;

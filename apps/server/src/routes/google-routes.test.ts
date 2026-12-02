@@ -180,7 +180,9 @@ describe('POST /api/google/connect e o listener', () => {
     const u = new URL(authUrl);
     expect(u.origin + u.pathname).toBe(`${mock.url}/google/oauth/auth`);
     expect(u.searchParams.get('redirect_uri')).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-    expect(u.searchParams.get('scope')).toBe('openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.modify');
+    expect(u.searchParams.get('scope')).toBe(
+      'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.messages.readonly https://www.googleapis.com/auth/chat.messages.create',
+    );
     expect(u.searchParams.get('code_challenge_method')).toBe('S256');
     expect(u.searchParams.get('prompt')).toBe('select_account consent');
     expect(u.searchParams.get('access_type')).toBe('offline');
@@ -191,7 +193,7 @@ describe('POST /api/google/connect e o listener', () => {
     expect(page.html).not.toContain('aluno.teste');
     await ctx.google.scheduler.idle();
     const s = await status();
-    expect(s).toMatchObject({ connected: true, email: 'aluno.teste@unipampa.edu.br', connecting: false, connectError: null, problem: null, grantedFeatures: ['agenda', 'email'], missingFeatures: [], implementedFeatures: ['agenda', 'email'] });
+    expect(s).toMatchObject({ connected: true, email: 'aluno.teste@unipampa.edu.br', connecting: false, connectError: null, problem: null, grantedFeatures: ['agenda', 'email', 'chat'], missingFeatures: [], implementedFeatures: ['agenda', 'email', 'chat'] });
     expect(s.lastRun).toMatchObject({ ok: true });
     expect(await getMeta(ctx.db, 'google_email')).toBe('aluno.teste@unipampa.edu.br');
     expect(await getMeta(ctx.db, 'google_sub')).toBe('100000000000000000001');

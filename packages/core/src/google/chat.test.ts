@@ -1,0 +1,216 @@
+// G4.2: Chat por espaços com atividade nova (design D10 e §7.4 da change add-google-workspace-integration).
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
+import { COLEGA, DM_SPACE, GROUP_SPACE, SELF_USER, SPACE_SPACE, type MockChatMessage } from '../../../mock-unipampa/src/chat-data';
+import { connectMockGoogle, MOCK_ACCOUNT } from '../../../mock-unipampa/src/google-data';
+import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
+import { runMigrations } from '../db/migrations';
+import type { ChatSpaceRow } from '../db/repositories/chat-spaces';
+import { setMeta } from '../db/repositories/meta';
+import { createFetchHttpClient } from '../http/fetch-client';
+import { chatMessagesQuery, conversationName, refreshChatSpace, syncChat, toChatMessageInput } from './chat';
+import { GoogleClient, singleGoogleHttp } from './client';
+import { googleEndpoints } from './oauth';
+
+let mock: RunningMock;
+let db: NodeDb;
+let client: GoogleClient;
+const control = createFetchHttpClient({ userAgent: 'test' });
+const NOW = Math.floor(Date.now() / 1000);
+const CHAT_SCOPES = [
+  'openid',
+  'email',
+  'https://www.googleapis.com/auth/chat.spaces.readonly',
+  'https://www.googleapis.com/auth/chat.messages.readonly',
+  'https://www.googleapis.com/auth/chat.messages.create',
+];
+
+beforeAll(async () => {
+  mock = await startMock({ port: 0 });
+});
+afterAll(async () => {
+  await mock.close();
+});
+beforeEach(async () => {
+  await control.send({ method: 'POST', url: `${mock.url}/__reset` });
+  db = openNodeDb(':memory:');
+  await runMigrations(db);
+  await setMeta(db, 'google_sub', MOCK_ACCOUNT.sub);
+  const { refreshToken } = await connectMockGoogle(mock.url, { scopes: CHAT_SCOPES });
+  client = new GoogleClient({
+    clientId: 'mock-client.apps.googleusercontent.com',
+    clientSecret: 's',
+    refreshToken,
+    http: singleGoogleHttp(createFetchHttpClient({ userAgent: 'test' })),
+    endpoints: googleEndpoints(`${mock.url}/google`),
+    sleep: () => Promise.resolve(),
+  });
+});
+
+const chatRequests = () => mock.state.google.requests.filter((r) => r.startsWith('/google/chat/'));
+const listCalls = () => chatRequests().filter((r) => r.includes('/messages'));
+const spaceRow = (name: string) => db.get<ChatSpaceRow>('SELECT * FROM chat_spaces WHERE name = ?', [name]);
+const count = async (space: string) => (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM chat_messages WHERE space_name = ?', [space]))!.n;
+const scenario = (name: string) => control.send({ method: 'POST', url: `${mock.url}/__scenario`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+
+/** Mensagens extras do colega na DM, a partir de agora, uma por segundo. */
+function addDmMessages(n: number, startMs = Date.now() + 1000) {
+  for (let i = 0; i < n; i++) {
+    const message: MockChatMessage = {
+      name: `${DM_SPACE}/messages/extra-${i}`,
+      sender: { ...COLEGA, type: 'HUMAN' },
+      text: `extra ${i}`,
+      createdAtMs: startMs + i * 1000,
+      thread: { name: `${DM_SPACE}/threads/extra-${i}` },
+    };
+    mock.state.google.chatCreated.push({ space: DM_SPACE, message });
+  }
+}
+
+describe('syncChat', () => {
+  it('lista os espaços com pageSize=1000 e, na primeira busca, pede 50 dos últimos 30 dias em ordem decrescente', async () => {
+    await syncChat(db, client, NOW);
+    const reqs = chatRequests();
+    expect(reqs[0]).toBe('/google/chat/v1/spaces?pageSize=1000');
+    const since = new Date((NOW - 30 * 86400) * 1000).toISOString();
+    const q = `pageSize=50&orderBy=${encodeURIComponent('createTime desc')}&filter=${encodeURIComponent(`createTime > "${since}"`)}`;
+    expect(listCalls().sort()).toEqual([DM_SPACE, GROUP_SPACE, SPACE_SPACE].map((s) => `/google/chat/v1/${s}/messages?${q}`).sort());
+    expect(await count(DM_SPACE)).toBe(3);
+    expect(await count(GROUP_SPACE)).toBe(4);
+    expect(await count(SPACE_SPACE)).toBe(2);
+    const dm = (await spaceRow(DM_SPACE))!;
+    expect(dm).toMatchObject({ space_type: 'DIRECT_MESSAGE', display_name: 'Colega Fictício', first_synced_at: NOW, seen_at: null });
+    expect(dm.last_synced_create_time).toMatch(/Z$/);
+    expect(dm.last_active_at).toBeGreaterThan(0);
+    expect((await spaceRow(GROUP_SPACE))!.display_name).toBe('Trabalho de ES');
+    expect((await spaceRow(SPACE_SPACE))!.display_name).toBe('Monitoria de Cálculo');
+  });
+
+  it('remetente sem nome vira "Alguém", só anexo vira "[anexo]" e o texto é guardado como veio', async () => {
+    await syncChat(db, client, NOW);
+    const rows = await db.all<{ name: string; sender_name: string; text: string; thread_name: string }>('SELECT name, sender_name, text, thread_name FROM chat_messages ORDER BY name');
+    const by = (n: string) => rows.find((r) => r.name.endsWith(`/messages/${n}`))!;
+    expect(by('s2').sender_name).toBe('Alguém');
+    expect(by('g4').text).toBe('[anexo]');
+    expect(by('g2').text).toBe('<b>oi</b>');
+    expect(by('dm1').thread_name).toBe(`${DM_SPACE}/threads/dm1`);
+  });
+
+  it('primeira busca vazia mantém o cursor nulo: a próxima continua sendo a primeira', async () => {
+    mock.state.clockNow = Date.now() - 60 * 86400 * 1000; // as mensagens fixas passam de 30 dias
+    await syncChat(db, client, NOW);
+    expect(await count(DM_SPACE)).toBe(0);
+    expect((await spaceRow(DM_SPACE))!.last_synced_create_time).toBeNull();
+  });
+
+  it('espaço sem atividade nova não chama messages.list', async () => {
+    await syncChat(db, client, NOW);
+    mock.state.google.requests.length = 0;
+    await syncChat(db, client, NOW + 300);
+    expect(chatRequests()).toEqual(['/google/chat/v1/spaces?pageSize=1000']);
+  });
+
+  it('incremental pelo createTime, em ordem crescente, paginando por nextPageToken (pageSize 200)', async () => {
+    await syncChat(db, client, NOW);
+    const cursor = (await spaceRow(DM_SPACE))!.last_synced_create_time!;
+    addDmMessages(250);
+    mock.state.google.requests.length = 0;
+    await syncChat(db, client, NOW + 300);
+    const q = `pageSize=200&orderBy=${encodeURIComponent('createTime asc')}&filter=${encodeURIComponent(`createTime > "${cursor}"`)}`;
+    expect(listCalls()).toEqual([`/google/chat/v1/${DM_SPACE}/messages?${q}`, `/google/chat/v1/${DM_SPACE}/messages?${q}&pageToken=200`]);
+    expect(await count(DM_SPACE)).toBe(253);
+    expect((await spaceRow(DM_SPACE))!.last_synced_create_time).not.toBe(cursor);
+  });
+
+  it('guarda no máximo 500 mensagens por espaço, apagando as mais antigas', async () => {
+    await syncChat(db, client, NOW);
+    addDmMessages(600);
+    await syncChat(db, client, NOW + 300);
+    expect(await count(DM_SPACE)).toBe(500);
+    const oldest = await db.get<{ name: string }>('SELECT name FROM chat_messages WHERE space_name = ? ORDER BY create_time, name LIMIT 1', [DM_SPACE]);
+    expect(oldest!.name).toBe(`${DM_SPACE}/messages/extra-100`);
+  });
+
+  it('espaço que some da lista é apagado com as mensagens', async () => {
+    await syncChat(db, client, NOW);
+    mock.state.google.chatHidden.add(GROUP_SPACE);
+    await syncChat(db, client, NOW + 300);
+    expect(await spaceRow(GROUP_SPACE)).toBeUndefined();
+    expect(await count(GROUP_SPACE)).toBe(0);
+  });
+
+  it('chat_message: uma por conversa e por execução, nunca na primeira busca', async () => {
+    expect(await syncChat(db, client, NOW)).toBe(0);
+    await scenario('google-new-chat');
+    expect(await syncChat(db, client, NOW + 300)).toBe(1);
+    const n = await db.all<{ title: string; body: string; url: string; dedupe_key: string }>("SELECT title, body, url, dedupe_key FROM notifications WHERE kind = 'chat_message'");
+    expect(n).toEqual([{ title: 'Colega Fictício no Chat', body: 'Chegou a nota da prova!', url: '/app/caixa/chat?space=dm-colega', dedupe_key: `chat:${DM_SPACE}/messages/dm-nova` }]);
+    // duas mensagens novas na mesma conversa: uma notificação com a contagem
+    addDmMessages(2);
+    expect(await syncChat(db, client, NOW + 600)).toBe(1);
+    const last = await db.get<{ title: string; body: string }>("SELECT title, body FROM notifications WHERE kind = 'chat_message' ORDER BY id DESC LIMIT 1");
+    expect(last).toEqual({ title: 'Colega Fictício no Chat', body: '2 mensagens novas em Colega Fictício' });
+    expect(await syncChat(db, client, NOW + 900)).toBe(0);
+  });
+
+  it('mensagem nova do próprio aluno ou num SPACE não notifica', async () => {
+    await syncChat(db, client, NOW);
+    mock.state.google.chatCreated.push({ space: DM_SPACE, message: { name: `${DM_SPACE}/messages/minha`, sender: { name: SELF_USER, type: 'HUMAN' }, text: 'minha', createdAtMs: Date.now() + 1000, thread: { name: 't' } } });
+    mock.state.google.chatCreated.push({ space: SPACE_SPACE, message: { name: `${SPACE_SPACE}/messages/nova`, sender: { ...COLEGA, type: 'HUMAN' }, text: 'no espaço', createdAtMs: Date.now() + 1000, thread: { name: 't' } } });
+    expect(await syncChat(db, client, NOW + 300)).toBe(0);
+  });
+});
+
+describe('refreshChatSpace e a consulta da conversa', () => {
+  it('busca só aquele espaço, sem mover last_active_at, e devolve as mensagens em ordem crescente com mine', async () => {
+    await syncChat(db, client, NOW);
+    const before = (await spaceRow(DM_SPACE))!;
+    await scenario('google-new-chat');
+    mock.state.google.requests.length = 0;
+    await refreshChatSpace(db, client, DM_SPACE, NOW + 10);
+    expect(listCalls()).toHaveLength(1);
+    expect(listCalls()[0]).toContain(`/google/chat/v1/${DM_SPACE}/messages?pageSize=200`);
+    const after = (await spaceRow(DM_SPACE))!;
+    expect(after.last_active_at).toBe(before.last_active_at);
+    expect(after.last_synced_create_time).not.toBe(before.last_synced_create_time);
+    const msgs = await chatMessagesQuery(db, DM_SPACE, MOCK_ACCOUNT.sub);
+    expect(msgs.map((m) => [m.senderName, m.mine, m.text])).toEqual([
+      ['Colega Fictício', false, 'Oi! Vamos revisar a lista amanhã?'],
+      ['Aluno Teste', true, 'Pode ser às 10h.'],
+      ['Colega Fictício', false, 'Fechado, te vejo na biblioteca.'],
+      ['Colega Fictício', false, 'Chegou a nota da prova!'],
+    ]);
+  });
+
+  it('duas atualizações do mesmo espaço em paralelo são serializadas (sem duplicar nem perder o cursor)', async () => {
+    await syncChat(db, client, NOW);
+    addDmMessages(3);
+    await Promise.all([refreshChatSpace(db, client, DM_SPACE, NOW + 1), refreshChatSpace(db, client, DM_SPACE, NOW + 1)]);
+    expect(await count(DM_SPACE)).toBe(6);
+    // a segunda rodou depois da primeira: já usou o cursor novo e não trouxe nada de novo
+    const calls = listCalls().slice(-2);
+    expect(calls[0]).not.toBe(calls[1]);
+  });
+});
+
+describe('conversationName e toChatMessageInput', () => {
+  it('DM e grupo sem nome: os nomes distintos dos outros remetentes, sem "Alguém"; nenhum: "Conversa"', () => {
+    const senders = [
+      { sender_id: 'users/2', sender_name: 'Ana' },
+      { sender_id: SELF_USER, sender_name: 'Aluno Teste' },
+      { sender_id: 'users/9', sender_name: 'Alguém' },
+      { sender_id: 'users/3', sender_name: 'Bruno' },
+      { sender_id: 'users/2', sender_name: 'Ana' },
+    ];
+    expect(conversationName('DIRECT_MESSAGE', '', senders, SELF_USER)).toBe('Ana, Bruno');
+    expect(conversationName('GROUP_CHAT', '', senders, SELF_USER)).toBe('Ana, Bruno');
+    expect(conversationName('GROUP_CHAT', 'Trabalho', senders, SELF_USER)).toBe('Trabalho');
+    expect(conversationName('SPACE', 'Monitoria', [], SELF_USER)).toBe('Monitoria');
+    expect(conversationName('DIRECT_MESSAGE', '', [{ sender_id: 'users/9', sender_name: 'Alguém' }], SELF_USER)).toBe('Conversa');
+  });
+
+  it('formato inesperado vira GoogleParseError chat', () => {
+    expect(() => toChatMessageInput(DM_SPACE, { name: 'x', createTime: 'nada', sender: { name: 'users/1' } })).toThrow('parse_google_chat');
+    expect(() => toChatMessageInput(DM_SPACE, { createTime: '2026-01-01T00:00:00Z', sender: { name: 'users/1' } })).toThrow('parse_google_chat');
+  });
+});

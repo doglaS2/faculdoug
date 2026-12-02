@@ -12,6 +12,7 @@ import { listMailIds } from '../db/repositories/mail-messages';
 import { fetchAgendaSnapshot, saveAgendaSnapshot } from './calendar';
 import type { GoogleClient } from './client';
 import { GoogleApiError, GoogleAuthError, GoogleParseError } from './errors';
+import { syncChat } from './chat';
 import { fetchMailSnapshot, saveMailSnapshot } from './gmail';
 import type { GoogleFeature } from './oauth';
 
@@ -38,6 +39,8 @@ export interface RunGoogleSyncResult {
   invites: number;
   /** Notificações `mail_new` criadas. */
   mails: number;
+  /** Notificações `chat_message` criadas. */
+  chats: number;
 }
 
 /** `error_code` de uma funcionalidade que falhou (design §5.4, §7 e §16). */
@@ -55,7 +58,7 @@ export function googleErrorCode(err: unknown, feature: GoogleFeature): string {
   return 'internal';
 }
 
-type FeatureRunner = (opts: RunGoogleSyncOptions) => Promise<{ invites?: number; mails?: number }>;
+type FeatureRunner = (opts: RunGoogleSyncOptions) => Promise<{ invites?: number; mails?: number; chats?: number }>;
 
 /** Implementação de cada funcionalidade: busca tudo pela rede e só então abre a transação. */
 const RUNNERS: Partial<Record<GoogleFeature, FeatureRunner>> = {
@@ -69,13 +72,14 @@ const RUNNERS: Partial<Record<GoogleFeature, FeatureRunner>> = {
     if (signal?.aborted) throw new SyncAborted();
     return { mails: await saveMailSnapshot(db, snap, now) };
   },
+  chat: async ({ db, google, now, signal }) => ({ chats: await syncChat(db, google, now, signal) }),
 };
 
 const ORDER: GoogleFeature[] = ['agenda', 'email', 'chat'];
 
 export async function runGoogleSync(opts: RunGoogleSyncOptions): Promise<RunGoogleSyncResult> {
   const { db, now, signal } = opts;
-  const result: RunGoogleSyncResult = { aborted: false, ok: true, errorCode: null, reconnectRequired: false, invites: 0, mails: 0 };
+  const result: RunGoogleSyncResult = { aborted: false, ok: true, errorCode: null, reconnectRequired: false, invites: 0, mails: 0, chats: 0 };
   const runId = await startSyncRun(db, 'google', now);
   for (const feature of ORDER) {
     const run = RUNNERS[feature];
@@ -84,6 +88,7 @@ export async function runGoogleSync(opts: RunGoogleSyncOptions): Promise<RunGoog
       const r = await run(opts);
       result.invites += r.invites ?? 0;
       result.mails += r.mails ?? 0;
+      result.chats += r.chats ?? 0;
     } catch (err) {
       // Abortado: para sem gravar (a linha aberta não conta como execução terminada).
       if (err instanceof SyncAborted || signal?.aborted) return { ...result, aborted: true };

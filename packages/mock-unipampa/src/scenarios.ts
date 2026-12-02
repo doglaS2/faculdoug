@@ -34,6 +34,8 @@ export const SCENARIOS = [
   'google-new-mail',
   'google-api-disabled',
   'google-gmail-down',
+  // etapa G4
+  'google-new-chat',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -143,6 +145,16 @@ export interface MockGoogleState {
   gmailDown: boolean;
   /** Gancho dos testes de integração: quantas mensagens lidas extras, mais novas que as da lista, entram na INBOX. */
   bulkMail: number;
+  /** `google-new-chat`: instante (ms) da mensagem nova do colega na DM; `null` sem o cenário. */
+  newChatAt: number | null;
+  /** Mensagens criadas por `spaces.messages.create`, por espaço. */
+  chatCreated: { space: string; message: import('./chat-data').MockChatMessage }[];
+  /** Instante (ms) do reset: as mensagens fixas do Chat têm idade relativa a ele, para não andarem com o relógio. */
+  chatEpoch: number;
+  /** Gancho dos testes de integração: espaços que somem da lista (e mensagens extras ficam em `chatCreated`). */
+  chatHidden: Set<string>;
+  /** `requestId` já usado em `messages.create` e o nome da mensagem criada (idempotência). */
+  chatRequests: Map<string, string>;
   /** Envios de `messages.send`, na ordem. */
   sent: { raw: string; threadId: string | null; id: string }[];
 }
@@ -167,6 +179,11 @@ function createGoogleState(): MockGoogleState {
     gmailDisabled: false,
     gmailDown: false,
     bulkMail: 0,
+    newChatAt: null,
+    chatCreated: [],
+    chatHidden: new Set(),
+    chatEpoch: Date.now(),
+    chatRequests: new Map(),
     sent: [],
   };
 }
@@ -281,6 +298,9 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'google-gmail-down':
       state.google.gmailDown = true;
+      break;
+    case 'google-new-chat':
+      state.google.newChatAt = state.clockNow ?? Date.now();
       break;
     default:
       break;

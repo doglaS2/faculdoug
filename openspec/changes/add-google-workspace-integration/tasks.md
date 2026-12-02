@@ -101,7 +101,7 @@
   - Covers: risco "Envio no Chat exigir configuração do Chat app" e "`sub` diferente do id do Chat" (design §17, §19)
   - Touch: script descartável fora do repositório (scratchpad), com o cliente e o token do chaveiro, que lista um espaço escolhido pelo aprovador e envia uma mensagem de texto autorizada por ele
   - Verify: o relatório registra só booleanos: `selfIdMatches` e `createOk` (com o código de erro literal, sem dados, se falhar). Se `createOk` for falso mesmo depois do passo 7 do README (design §13), `PARKED` e parar
-- [ ] G4.2 Migration M8, Chat no core e no mock.
+- [x] G4.2 Migration M8, Chat no core e no mock.
   - Covers: `google-chat :: Chat Spaces And Messages Sync :: *`, `google-chat :: Conversation Names :: *`, `google-chat :: Chat Notification :: *`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/chat-*.ts`, `google/chat.ts`, `google/sync.ts`, `notification-rules.ts` (`chat_message`), `oauth.ts` (`IMPLEMENTED_FEATURES` += `chat`), mock (design §6.3, §7.4, §8, §9, cenário `google-new-chat`)
   - Verify: `chat.test.ts` (primeira busca de 30 dias, primeira busca vazia mantém o cursor nulo, incremental pelo `createTime` paginando por `nextPageToken`, espaço sem atividade não chama `messages.list`, nome de DM pelos remetentes sem "Alguém", limite de 500, espaço removido apaga mensagens); `google-sync.test.ts` (uma notificação por conversa e por sync, nunca na primeira busca)

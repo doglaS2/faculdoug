@@ -14,7 +14,7 @@ export const GOOGLE_FEATURES = {
   ], // G4
 } as const;
 export type GoogleFeature = keyof typeof GOOGLE_FEATURES;
-export const IMPLEMENTED_FEATURES: GoogleFeature[] = ['agenda', 'email']; // cada etapa acrescenta a sua
+export const IMPLEMENTED_FEATURES: GoogleFeature[] = ['agenda', 'email', 'chat']; // cada etapa acrescenta a sua
 export const BASE_SCOPES = ['openid', 'email'];
 
 const FEATURE_ORDER = Object.keys(GOOGLE_FEATURES) as GoogleFeature[];

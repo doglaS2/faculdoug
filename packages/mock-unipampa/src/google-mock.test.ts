@@ -318,3 +318,52 @@ describe('mock Google: Gmail send (G3)', () => {
     expect(mock.state.google.sent).toEqual([]);
   });
 });
+
+describe('mock Google: Chat (G4)', () => {
+  const chat = (path: string, token: string, init: RequestInit = {}) =>
+    fetch(`${G}/chat/v1/${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(init.headers ?? {}) } });
+
+  it('spaces: DM, grupo e espaço, com lastActiveTime; Bearer obrigatório', async () => {
+    const t = await connect();
+    const res = (await (await chat('spaces?pageSize=1000', t.access_token)).json()) as { spaces: { name: string; spaceType: string; displayName: string; lastActiveTime: string }[] };
+    expect(res.spaces.map((s) => [s.name, s.spaceType, s.displayName])).toEqual([
+      ['spaces/dm-colega', 'DIRECT_MESSAGE', ''],
+      ['spaces/grupo-es', 'GROUP_CHAT', 'Trabalho de ES'],
+      ['spaces/monitoria-calc', 'SPACE', 'Monitoria de Cálculo'],
+    ]);
+    expect(Date.parse(res.spaces[0]!.lastActiveTime)).toBeLessThan(Date.now());
+    expect((await chat('spaces', 'outro')).status).toBe(401);
+  });
+
+  it('messages.list com filter createTime >, orderBy e paginação; filtro inválido é 400', async () => {
+    const t = await connect();
+    const desc = (await (await chat(`spaces/dm-colega/messages?pageSize=2&orderBy=${encodeURIComponent('createTime desc')}`, t.access_token)).json()) as { messages: { name: string }[]; nextPageToken?: string };
+    expect(desc.messages.map((m) => m.name.split('/').at(-1))).toEqual(['dm3', 'dm2']);
+    expect(desc.nextPageToken).toBe('2');
+    const after = new Date(Date.now() - 2.5 * 3600 * 1000).toISOString();
+    const asc = (await (await chat(`spaces/dm-colega/messages?orderBy=${encodeURIComponent('createTime asc')}&filter=${encodeURIComponent(`createTime > "${after}"`)}`, t.access_token)).json()) as { messages: { name: string }[] };
+    expect(asc.messages.map((m) => m.name.split('/').at(-1))).toEqual(['dm3']);
+    expect((await chat(`spaces/dm-colega/messages?filter=${encodeURIComponent('lixo')}`, t.access_token)).status).toBe(400);
+    expect((await chat('spaces/nao-existe/messages', t.access_token)).status).toBe(404);
+  });
+
+  it('messages.create grava, conta em chatCreateCalls e respeita requestId (a repetição devolve a mesma mensagem)', async () => {
+    const t = await connect();
+    const post = () => chat('spaces/dm-colega/messages?requestId=r-1', t.access_token, { method: 'POST', body: JSON.stringify({ text: 'Chego em 5 min' }) });
+    const a = (await (await post()).json()) as { name: string; sender: { name: string }; text: string };
+    const b = (await (await post()).json()) as { name: string };
+    expect(a).toMatchObject({ text: 'Chego em 5 min', sender: { name: 'users/100000000000000000001' } });
+    expect(b.name).toBe(a.name);
+    expect(mock.state.counters.chatCreateCalls).toBe(2);
+    expect(mock.state.google.chatCreated).toHaveLength(1);
+  });
+
+  it('google-new-chat acrescenta a mensagem do colega na DM; __reset zera', async () => {
+    const t = await connect();
+    await scenario('google-new-chat');
+    const res = (await (await chat(`spaces/dm-colega/messages?orderBy=${encodeURIComponent('createTime desc')}&pageSize=1`, t.access_token)).json()) as { messages: { text: string; sender: { displayName: string } }[] };
+    expect(res.messages[0]).toMatchObject({ text: 'Chegou a nota da prova!', sender: { displayName: 'Colega Fictício' } });
+    await fetch(`${mock.url}/__reset`, { method: 'POST' });
+    expect(mock.state.google.newChatAt).toBeNull();
+  });
+});

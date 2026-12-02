@@ -104,5 +104,7 @@ export function listGoogleEventsBetween(
 export async function deleteGoogleData(db: Exec): Promise<void> {
   await db.run('DELETE FROM google_events');
   await db.run('DELETE FROM mail_messages');
+  await db.run('DELETE FROM chat_messages');
+  await db.run('DELETE FROM chat_spaces');
   await db.run("DELETE FROM meta WHERE substr(key, 1, 7) = 'google_' OR key = 'last_google_sync_at'");
 }

@@ -8,6 +8,7 @@ import {
   FileText,
   GitBranch,
   Home,
+  Inbox,
   Monitor,
   Moon,
   MoreHorizontal,
@@ -65,6 +66,8 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   // Grade (emenda F5.8): entre Cadeiras e Calendário, como em cadeira_detalhe.html e grade_curricular.html
   { to: '/app/grade', label: 'Grade', Icon: GitBranch },
   { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
+  // Caixa de entrada (change add-google-workspace-integration, design §12.1): logo depois de Calendário.
+  { to: '/app/caixa', label: 'Caixa de entrada', Icon: Inbox },
   { to: '/app/horas', label: 'Horas', Icon: Clock },
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
 ];
@@ -79,7 +82,9 @@ const BOTTOM_ITEMS: SidebarItem[] = [
   { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
 ];
-const MORE_PATHS = ['/app/grade', '/app/horas', '/app/notificacoes', '/app/configuracoes'];
+const MORE_PATHS = ['/app/grade', '/app/caixa', '/app/horas', '/app/notificacoes', '/app/configuracoes'];
+/** A rota está na sheet "Mais" (a Caixa de entrada tem subrotas por aba). */
+const inMore = (path: string, to: string) => path === to || path.startsWith(`${to}/`);
 
 function SidebarLink({
   item,
@@ -486,6 +491,7 @@ function BottomItem({ item }: { item: SidebarItem }) {
 
 const MORE_ITEMS = [
   { to: '/app/grade', label: 'Grade', Icon: GitBranch, id: 'grade' },
+  { to: '/app/caixa', label: 'Caixa de entrada', Icon: Inbox, id: 'caixa' },
   { to: '/app/horas', label: 'Horas', Icon: Clock, id: 'horas' },
   { to: '/app/notificacoes', label: 'Notificações', Icon: Bell, id: 'notificacoes' },
   { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes' },
@@ -494,7 +500,7 @@ const MORE_ITEMS = [
 function BottomNav({ unread, path }: { unread: number; path: string }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const navigate = useNavigate();
-  const moreActive = MORE_PATHS.includes(path);
+  const moreActive = MORE_PATHS.some((p) => inMore(path, p));
   const go = (to: string) => {
     setMoreOpen(false);
     void navigate(to);
@@ -539,8 +545,8 @@ function BottomNav({ unread, path }: { unread: number; path: string }) {
                   type="button"
                   data-more-item={item.id}
                   onClick={() => go(item.to)}
-                  className={`sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium${path === item.to ? ' sidebar-nav-active' : ''}`}
-                  style={{ color: path === item.to ? 'var(--accent-2)' : 'var(--text-muted)' }}
+                  className={`sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium${inMore(path, item.to) ? ' sidebar-nav-active' : ''}`}
+                  style={{ color: inMore(path, item.to) ? 'var(--accent-2)' : 'var(--text-muted)' }}
                 >
                   <span className="flex items-center gap-3">
                     <item.Icon className="h-4 w-4 shrink-0" />

@@ -1,0 +1,268 @@
+// G2.4: Caixa de entrada, aba E-mail (design §12.1, §12.2 e §12.4 da change add-google-workspace-integration).
+import { describe, expect, it } from 'vitest';
+import { ab, attr, axe, click, count, evalJs, fill, MOCK_URL, open, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
+import { connectGoogle, googleSyncNow, mockScenario } from './support/fixture';
+
+const M = (n: number) => `18f00000000000${n.toString(16).padStart(2, '0')}`;
+const NEW_MAIL = M(10);
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const counters = async () => ((await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { gmailModifyCalls: number } }).counters;
+const items = () => evalJs<string[]>("[...document.querySelectorAll('[data-mail-item]')].map(e => e.getAttribute('data-mail-item'))");
+const subjects = () => evalJs<string[]>("[...document.querySelectorAll('[data-mail-item] [data-mail-subject]')].map(e => e.textContent)");
+const chipCount = (id: string) => text(`[data-mail-filter="${id}"] [data-mail-count]`);
+
+/** Espera a lista assentar num número de itens (o filtro e a busca refazem a consulta). */
+async function waitItems(n: number, timeoutMs = 8000): Promise<string[]> {
+  const start = Date.now();
+  let last: string[] = [];
+  while (Date.now() - start < timeoutMs) {
+    last = await items();
+    if (last.length === n) return last;
+    await sleep(150);
+  }
+  throw new Error(`lista com ${last.length} itens, esperado ${n}`);
+}
+
+async function openInbox(query = ''): Promise<void> {
+  await open(`/app/caixa/email${query}`);
+  await wait('[data-mail-toolbar]');
+}
+
+describe('Caixa de entrada: aba E-mail', () => {
+  it('sem conta: convite para conectar com "Abrir Configurações"; o item da navegação aparece desde a G2', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    await open('/app/caixa');
+    await wait('[data-inbox-connect]');
+    expect(await evalJs<string>('location.pathname')).toBe('/app/caixa/email');
+    expect(await text('[data-inbox-connect]')).toContain('Conecte sua conta Google da Unipampa em Configurações para ver seus e-mails e conversas aqui.');
+    expect(await attr('[data-inbox-connect] a', 'href')).toBe('/app/configuracoes');
+    expect(await text('[data-inbox-connect] a')).toBe('Abrir Configurações');
+    expect(await count('[data-rail-item="/app/caixa"]')).toBe(1);
+    await axe();
+    await snap('google-caixa-sem-conta');
+  });
+
+  it('9 itens com contagens; filtros por categoria; subfiltro de cadeira; "Só não lidas"; busca "matricula"', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox();
+    expect(await waitItems(9)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(M));
+    expect(await chipCount('todas')).toBe('9');
+    expect(await chipCount('professores')).toBe('2');
+    expect(await chipCount('coordenacao')).toBe('2');
+    expect(await chipCount('secretaria')).toBe('1');
+    expect(await chipCount('outros')).toBe('4');
+    expect(await count('[data-mail-item] [data-unread]')).toBe(4);
+    // selo da categoria: Professores leva a cadeira
+    expect(await text(`[data-mail-item="${M(1)}"] [data-mail-badge]`)).toBe('Estruturas de Dados II');
+    expect(await text(`[data-mail-item="${M(3)}"] [data-mail-badge]`)).toBe('Secretaria/Institucional');
+
+    await click('[data-mail-filter="professores"]');
+    expect(await waitItems(2)).toEqual([M(1), M(9)]);
+    await wait('[data-mail-courses]');
+    await click('[data-mail-course="101"]');
+    expect(await waitItems(1)).toEqual([M(1)]);
+    expect(await subjects()).toEqual(['[447001] Lista 3 de Estruturas de Dados II']);
+    await click('[data-mail-course="101"]');
+    await waitItems(2);
+
+    await click('[data-mail-filter="coordenacao"]');
+    expect(await waitItems(2)).toEqual([M(2), M(7)]);
+    await click('[data-mail-unread-only]');
+    expect(await waitItems(1)).toEqual([M(2)]);
+    await click('[data-mail-unread-only]');
+    await click('[data-mail-filter="todas"]');
+    await waitItems(9);
+
+    await fill('[data-mail-search]', 'matricula');
+    expect(await waitItems(1)).toEqual([M(2)]);
+    expect(await subjects()).toEqual(['Ajuste de matrícula']);
+    await fill('[data-mail-search]', 'nada-com-isso');
+    await wait('[data-mail-empty]');
+    expect(await text('[data-mail-empty]')).toBe('Nenhum e-mail aqui.');
+    await axe();
+  });
+
+  it('abrir a não lida tira o ponto, conta 1 modify no mock e a leitura é segura (sandbox, CSP, sem meta refresh); "Mostrar imagens"', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox();
+    await waitItems(9);
+    const before = (await counters()).gmailModifyCalls;
+    await click(`[data-mail-item="${M(1)}"]`);
+    await wait('[data-mail-body]');
+    expect(await text('[data-mail-reader-subject]')).toBe('[447001] Lista 3 de Estruturas de Dados II');
+    expect(await evalJs<string>('location.search')).toBe(`?id=${M(1)}`);
+    const start = Date.now();
+    while ((await count(`[data-mail-item="${M(1)}"] [data-unread]`)) > 0 && Date.now() - start < 5000) await sleep(150);
+    expect(await count(`[data-mail-item="${M(1)}"] [data-unread]`)).toBe(0);
+    expect(await chipCount('todas')).toBe('9');
+    expect((await counters()).gmailModifyCalls).toBe(before + 1);
+
+    expect(await attr('[data-mail-body]', 'sandbox')).toBe('allow-popups allow-popups-to-escape-sandbox');
+    const srcdoc = await attr('[data-mail-body]', 'srcdoc');
+    expect(srcdoc).toContain("img-src data: cid:;");
+    expect(srcdoc).not.toContain('https:;');
+    expect(srcdoc).toContain("form-action 'none'");
+    expect(srcdoc).not.toContain('http-equiv="refresh"');
+    expect(srcdoc).not.toContain('<script');
+    // nenhum script do e-mail rodou (nem no app, nem no iframe sem allow-scripts)
+    expect(await evalJs<boolean>('window.__pwned === true')).toBe(false);
+    await sleep(800);
+    expect(await evalJs<string>('location.pathname')).toBe('/app/caixa/email');
+
+    await click('[data-mail-show-images]');
+    await sleep(200);
+    expect(await attr('[data-mail-body]', 'srcdoc')).toContain('img-src data: cid: https:;');
+    expect(await count('[data-mail-show-images]')).toBe(0);
+
+    // reabrir a mesma (já lida) não chama o modify de novo
+    await click(`[data-mail-item="${M(4)}"]`);
+    await wait('[data-mail-body-text]');
+    await click(`[data-mail-item="${M(1)}"]`);
+    await wait('[data-mail-body]');
+    await sleep(500);
+    expect((await counters()).gmailModifyCalls).toBe(before + 1);
+    await axe();
+    await snap('google-caixa-email');
+  });
+
+  it('anexo listado com "Abra no Gmail para baixar"; e-mail só em HTML com Cc', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox(`?id=${M(3)}`);
+    await wait('[data-mail-attachments]');
+    expect(await text('[data-mail-attachments]')).toContain('documentos.pdf');
+    expect(await text('[data-mail-attachments]')).toContain('Abra no Gmail para baixar');
+    expect(await text('[data-mail-body-text]')).toContain('Faltam documentos no seu cadastro.');
+    expect(await attr('[data-mail-open-gmail]', 'href')).toBe(`https://mail.google.com/mail/?authuser=aluno.teste%40unipampa.edu.br#inbox/${M(3)}`);
+    expect(await attr('[data-mail-open-gmail]', 'target')).toBe('_blank');
+    await click(`[data-mail-item="${M(8)}"]`);
+    await wait('[data-mail-body]');
+    expect(await text('[data-mail-reader-cc]')).toBe('colega@unipampa.edu.br, aluno.teste@unipampa.edu.br');
+  });
+
+  it('"Classificar remetente…" move o Bruno para Professores · Engenharia de Software I', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox(`?id=${M(8)}`);
+    await wait('[data-mail-classify]');
+    expect(await text(`[data-mail-item="${M(8)}"] [data-mail-badge]`)).toBe('Outros');
+    await click('[data-mail-classify]');
+    await wait('[data-mail-classify-dialog]');
+    await ab(['select', '[data-mail-classify-category]', 'professores']);
+    await ab(['select', '[data-mail-classify-course]', '103']);
+    await axe();
+    await click('[data-mail-classify-save]');
+    const start = Date.now();
+    while ((await text(`[data-mail-item="${M(8)}"] [data-mail-badge]`)) !== 'Engenharia de Software I' && Date.now() - start < 8000) await sleep(200);
+    expect(await text(`[data-mail-item="${M(8)}"] [data-mail-badge]`)).toBe('Engenharia de Software I');
+    expect(await chipCount('professores')).toBe('3');
+    const rules = (await (await fetch('http://127.0.0.1:4317/api/mail/rules', { headers: { 'X-Faculdoug': '1' } })).json()) as { position: number; field: string; pattern: string }[];
+    expect(rules[0]).toMatchObject({ position: 1, field: 'from_email', pattern: 'bruno.exemplo@unipampa.edu.br' });
+  });
+
+  it('a sheet de Regras salva e reordena: o aviso do Moodle passa a Professores quando a regra da cadeira vem antes', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox();
+    await waitItems(9);
+    await click('[data-mail-rules-open]');
+    await wait('[data-mail-rules] [data-mail-rule="0"]');
+    expect(await text('[data-mail-rules]')).toContain('A primeira regra que combinar decide a categoria. As regras que vieram prontas são palpites; ajuste para a sua caixa.');
+    expect(await count('[data-mail-rules] [data-mail-rule]')).toBe(7);
+    await axe();
+    // a regra 1 (remetente contém "moodle") desce para baixo da regra da cadeira
+    await click('[data-mail-rule="0"] [data-mail-rule-down]');
+    await click('[data-mail-rules-save]');
+    await sleep(300);
+    const start = Date.now();
+    while ((await chipCount('professores')) !== '3' && Date.now() - start < 8000) await sleep(200);
+    expect(await chipCount('professores')).toBe('3');
+    // o nome vem do Moodle fictício, sem acento
+    expect(await text(`[data-mail-item="${M(4)}"] [data-mail-badge]`)).toBe('Calculo Numerico');
+    const rules = (await (await fetch('http://127.0.0.1:4317/api/mail/rules', { headers: { 'X-Faculdoug': '1' } })).json()) as { position: number; field: string; pattern: string }[];
+    expect(rules.slice(0, 2).map((r) => [r.position, r.field, r.pattern])).toEqual([
+      [1, 'subject_mentions_course', ''],
+      [2, 'from_contains', 'moodle'],
+    ]);
+    // a sheet nos dois temas
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await reload();
+      await wait('[data-mail-toolbar]');
+      await click('[data-mail-rules-open]');
+      await wait('[data-mail-rules] [data-mail-rule="0"]');
+      await sleep(400);
+      await shot(`google-caixa-regras-${t}.png`);
+    }
+  });
+
+  it('notificação de google-new-mail abre a mensagem dentro do app', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await mockScenario('google-new-mail');
+    await googleSyncNow();
+    await open('/app/notificacoes');
+    await wait('[data-notification-id]');
+    const id = await evalJs<string | null>(
+      "[...document.querySelectorAll('[data-notification-id]')].find(e => e.textContent.includes('E-mail de Prof. Ana Exemplo'))?.getAttribute('data-notification-id') ?? null",
+    );
+    expect(id).not.toBeNull();
+    await click(`[data-notification-id="${id}"]`);
+    await wait('[data-mail-reader-subject]');
+    expect(await evalJs<string>('location.pathname + location.search')).toBe(`/app/caixa/email?id=${NEW_MAIL}`);
+    expect(await text('[data-mail-reader-subject]')).toBe('[447001] Aula extra');
+  });
+
+  it('google-narrow-scope: Configurações pede reconexão para o E-mail e a aba E-mail mostra o aviso', async () => {
+    await viewport(1440, 900);
+    await mockScenario('google-narrow-scope');
+    await connectGoogle();
+    await open('/app/configuracoes');
+    await wait('[data-google-missing]');
+    expect(await text('[data-google-missing]')).toContain('Há funcionalidades novas. Reconecte para liberar: E-mail.');
+    expect(await text('[data-google-missing] [data-google-reconnect]')).toBe('Reconectar');
+    await openInboxScope();
+    expect(await text('[data-mail-scope]')).toContain('Reconecte sua conta Google em Configurações para liberar o E-mail.');
+    expect(await attr('[data-mail-scope] a', 'href')).toBe('/app/configuracoes');
+    await axe();
+  });
+
+  it('google-api-disabled: Configurações mostra o aviso do passo 3 do README', async () => {
+    await viewport(1440, 900);
+    await mockScenario('google-api-disabled');
+    await connectGoogle();
+    await open('/app/configuracoes');
+    await wait('[data-google-notice="api-disabled"]');
+    expect(await text('[data-google-notice="api-disabled"]')).toBe('A API Gmail não está ativada no seu projeto. Veja o passo 3 do README.');
+  });
+
+  it('abaixo de 1024 px a leitura abre por cima, com "Voltar"', async () => {
+    await viewport(800, 900);
+    await connectGoogle();
+    await openInbox();
+    await waitItems(9);
+    expect(await count('[data-mail-reader]')).toBe(0);
+    await click(`[data-mail-item="${M(2)}"]`);
+    await wait('[data-mail-body-text]');
+    const box = await evalJs<{ position: string; top: number; width: number }>(
+      "(() => { const s = document.querySelector('[data-mail-reader]').parentElement; const r = s.getBoundingClientRect(); return { position: getComputedStyle(s).position, top: Math.round(r.top), width: Math.round(r.width) }; })()",
+    );
+    expect(box).toEqual({ position: 'fixed', top: 0, width: 800 });
+    expect(await text('[data-mail-back]')).toBe('Voltar');
+    await axe();
+    await snap('google-caixa-email-mobile');
+    await click('[data-mail-back]');
+    await sleep(300);
+    expect(await count('[data-mail-reader]')).toBe(0);
+    expect(await evalJs<string>('location.search')).toBe('');
+  });
+});
+
+async function openInboxScope(): Promise<void> {
+  await open('/app/caixa/email');
+  await wait('[data-mail-scope]');
+}

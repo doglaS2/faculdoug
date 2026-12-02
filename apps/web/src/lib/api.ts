@@ -8,6 +8,10 @@ import type {
   GoogleStatus,
   HoursResponse,
   LinksResponse,
+  MailCategory,
+  MailDetail,
+  MailListResponse,
+  MailRule,
   Note,
   NoteInput,
   Notification,
@@ -109,6 +113,34 @@ export const cancelGoogleConnect = () => request<void>('POST', '/api/google/conn
 export const disconnectGoogle = () => request<void>('DELETE', '/api/google/connection');
 
 export const startGoogleSync = () => request<{ started: true }>('POST', '/api/google/sync');
+
+// ---------- Caixa de entrada: e-mail (design §7.2.1, §7.3 e §10) ----------
+
+export interface MailListFilters {
+  category?: MailCategory;
+  courseId?: number;
+  unread?: boolean;
+  q?: string;
+}
+
+export function getMailMessages(f: MailListFilters = {}) {
+  const q = new URLSearchParams();
+  if (f.category) q.set('category', f.category);
+  if (f.courseId !== undefined) q.set('courseId', String(f.courseId));
+  if (f.unread) q.set('unread', '1');
+  if (f.q) q.set('q', f.q);
+  const qs = q.toString();
+  return request<MailListResponse>('GET', `/api/mail/messages${qs ? `?${qs}` : ''}`);
+}
+
+export const getMailMessage = (id: string) => request<MailDetail>('GET', `/api/mail/messages/${encodeURIComponent(id)}`);
+
+export const markMailRead = (id: string) => request<void>('POST', `/api/mail/messages/${encodeURIComponent(id)}/read`);
+
+export const getMailRules = () => request<MailRule[]>('GET', '/api/mail/rules');
+
+export const putMailRules = (rules: Pick<MailRule, 'field' | 'pattern' | 'category' | 'courseId'>[]) =>
+  request<MailRule[]>('PUT', '/api/mail/rules', { rules });
 
 // ---------- Entrega de trabalho (design.md §12) ----------
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiDisabledText, connectErrorText, missingFeaturesText } from './google';
+import { apiDisabledText, connectErrorText, featureScopeWarning, missingFeaturesText, RECONNECT_REQUIRED_TEXT } from './google';
 
 describe('textos da seção Conta Google (design §12.2)', () => {
   it('connectError', () => {
@@ -20,5 +20,27 @@ describe('textos da seção Conta Google (design §12.2)', () => {
   it('funcionalidades novas', () => {
     expect(missingFeaturesText(['email'])).toBe('Há funcionalidades novas. Reconecte para liberar: E-mail.');
     expect(missingFeaturesText(['email', 'chat'])).toBe('Há funcionalidades novas. Reconecte para liberar: E-mail, Chat.');
+  });
+});
+
+describe('aviso de reconexão e de funcionalidade sem escopo (design §5.3 e §12.2 item 5)', () => {
+  it('texto do token revogado', () => {
+    expect(RECONNECT_REQUIRED_TEXT).toBe('Sua conta Google desconectou. Reconecte para voltar a sincronizar.');
+  });
+
+  it('Agenda sem escopo com a conta conectada mostra o aviso', () => {
+    expect(featureScopeWarning({ connected: true, missingFeatures: ['agenda'] }, 'agenda')).toBe(
+      'Reconecte sua conta Google em Configurações para liberar a Agenda.',
+    );
+  });
+
+  it('sem conta não mostra nada, mesmo com agenda em missingFeatures', () => {
+    expect(featureScopeWarning({ connected: false, missingFeatures: ['agenda'] }, 'agenda')).toBeNull();
+    expect(featureScopeWarning(undefined, 'agenda')).toBeNull();
+  });
+
+  it('com a Agenda concedida não mostra nada', () => {
+    expect(featureScopeWarning({ connected: true, missingFeatures: [] }, 'agenda')).toBeNull();
+    expect(featureScopeWarning({ connected: true, missingFeatures: ['email'] }, 'agenda')).toBeNull();
   });
 });

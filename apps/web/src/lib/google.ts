@@ -1,5 +1,5 @@
 // Textos da seção Conta Google (design §12.2 da change add-google-workspace-integration).
-import type { GoogleFeature } from '@faculdoug/core';
+import type { GoogleFeature, GoogleStatus } from '@faculdoug/core';
 
 export const README_GOOGLE_URL = 'https://github.com/doglaS2/faculdoug#conta-google';
 
@@ -23,3 +23,17 @@ export function apiDisabledText(errorCode: string | null | undefined): string | 
 /** Aviso de funcionalidades novas (item 5): "Há funcionalidades novas. Reconecte para liberar: {lista}." */
 export const missingFeaturesText = (missing: GoogleFeature[]): string =>
   `Há funcionalidades novas. Reconecte para liberar: ${missing.map((f) => FEATURE_LABEL[f]).join(', ')}.`;
+
+/** Token revogado ou expirado, com `problem = 'reconnect_required'` (item 5). */
+export const RECONNECT_REQUIRED_TEXT = 'Sua conta Google desconectou. Reconecte para voltar a sincronizar.';
+
+const FEATURE_ARTICLE: Record<GoogleFeature, string> = { agenda: 'a Agenda', email: 'o E-mail', chat: 'o Chat' };
+
+/**
+ * Aviso da tela de uma funcionalidade sem escopo (design §5.3): só com a conta conectada e a funcionalidade
+ * em `missingFeatures` (implementada e não concedida). Sem conta, ou com a funcionalidade concedida, nada.
+ */
+export function featureScopeWarning(status: Pick<GoogleStatus, 'connected' | 'missingFeatures'> | undefined, feature: GoogleFeature): string | null {
+  if (!status?.connected || !status.missingFeatures.includes(feature)) return null;
+  return `Reconecte sua conta Google em Configurações para liberar ${FEATURE_ARTICLE[feature]}.`;
+}

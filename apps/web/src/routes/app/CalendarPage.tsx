@@ -1,13 +1,15 @@
 import { formatTz } from '@faculdoug/core';
-import { ArrowUpRight, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, Clock, FileUp, Pin, StickyNote, Video, X } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, Clock, FileUp, Pin, StickyNote, Video, X } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { usePauseCloud } from '@/components/app/CloudBackdrop';
 import { HtmlDialog, HtmlDialogClose, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { useCourseNames } from '@/components/app/useNoteActions';
 import { dateKey, timeLabel } from '@/lib/format';
+import { featureScopeWarning } from '@/lib/google';
 import { eventTimeLabel, firstEvent, sortEvents } from '@/lib/home';
 import { noteDateLabel } from '@/lib/notes';
-import { useCalendar } from '@/lib/queries';
+import { useCalendar, useGoogleStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
 // Calendário copiado de docs/designs/calendario/calendario.html (design.md §13.4, emenda F5.6), com os dados de
@@ -41,6 +43,8 @@ export default function CalendarPage() {
   const [month, setMonth] = useState(currentMonth);
   const [selected, setSelected] = useState<string | null>(null);
   const { data } = useCalendar(month);
+  // Agenda sem escopo com a conta conectada (design §5.3 da change add-google-workspace-integration).
+  const agendaWarning = featureScopeWarning(useGoogleStatus().data, 'agenda');
   const courseNames = useCourseNames();
   const [year, monthNum] = month.split('-').map(Number) as [number, number];
   const selectedDay = data?.days.find((d) => d.date === selected) ?? null;
@@ -106,6 +110,26 @@ export default function CalendarPage() {
           </button>
         </div>
       </div>
+
+      {agendaWarning ? (
+        <div
+          data-calendar-agenda-scope
+          role="status"
+          className="glass-surface flex flex-wrap items-center justify-between gap-3 rounded-[16px] px-4 py-3"
+        >
+          <p className="flex items-start gap-2 text-[14px]" style={{ color: 'var(--text)' }}>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--warning)' }} aria-hidden />
+            <span>{agendaWarning}</span>
+          </p>
+          <Link
+            to="/app/configuracoes"
+            className="focus-ring inline-flex h-9 items-center rounded-[999px] px-4 text-[13px] font-semibold"
+            style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
+          >
+            Reconectar
+          </Link>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-7 gap-2 sm:gap-3 px-1">
         {WEEKDAYS.map((wd) => (

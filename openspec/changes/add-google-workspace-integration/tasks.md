@@ -79,7 +79,7 @@
 - [x] G2.5 README e smoke da etapa.
   - Touch: `README.md` (regras-semente são palpites; dados guardados), `scripts/smoke-google.ts` (`inboxWindow`, `unread`, `byCategory`)
   - Verify: `smoke-google.test.ts` atualizado
-- [ ] G2.G Gate, relatório `docs/phase-reports/google-g2.md` e parada.
+- [x] G2.G Gate, relatório `docs/phase-reports/google-g2.md` e parada.
   - Verify: gate verde; o auditor roda `pnpm smoke:google` (reconexão real com `email` concedido) e, com o aprovador presente, abre um e-mail não lido escolhido por ele e confere no Gmail que ficou lido
 
 ## G3. Envio de e-mail (branch `google-g3-envio`)
@@ -92,7 +92,7 @@
   - Covers: `mail-inbox :: Send And Reply :: *`
   - Touch: `apps/web/src/routes/app/Composer.tsx`, `MailTab.tsx`, `MailReader.tsx` (design §11, §12.4)
   - Verify: E2E `mail-send.spec.ts` (Escrever e enviar; Responder com citação e assunto "Re: "; Responder a todos; "fulano@" bloqueia Enviar; botão desabilitado durante o envio; falha mantém o texto; Descartar pede confirmação; o mock confere os campos do `raw`; axe; snap)
-- [ ] G3.G Gate, relatório `docs/phase-reports/google-g3.md` e parada.
+- [x] G3.G Gate, relatório `docs/phase-reports/google-g3.md` e parada.
   - Verify: gate verde; com o aprovador presente: enviar um e-mail para o próprio endereço, depois responder a ele, e conferir no Gmail que a resposta ficou na mesma conversa. Se o envio falhar por escopo, `PARKED` com a saída literal (design §19)
 
 ## G4. Chat (branch `google-g4-chat`)
@@ -116,7 +116,7 @@
 - [x] G4.5 README e smoke da etapa.
   - Touch: `README.md` (passo 7 com o resultado do spike), `scripts/smoke-google.ts` (`spaces`, `byType`, `messagesSample`, `selfIdMatches`)
   - Verify: `smoke-google.test.ts` atualizado
-- [ ] G4.G Gate, relatório `docs/phase-reports/google-g4.md` e parada.
+- [x] G4.G Gate, relatório `docs/phase-reports/google-g4.md` e parada.
   - Verify: gate verde; o auditor roda `pnpm smoke:google` (com `selfIdMatches = true`) e, com o aprovador presente, envia uma mensagem numa conversa escolhida por ele pelo próprio app
 
 ## Cobertura

@@ -1,11 +1,11 @@
 import type { MailCategory, MailDetail } from '@faculdoug/core';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpRight, ImageIcon, Paperclip, Reply, ReplyAll, Sun, Tag } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Download, ImageIcon, Loader2, Paperclip, Reply, ReplyAll, Sun, Tag } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { GlassSelect } from '@/components/app/GlassSelect';
 import { HtmlDialog, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
-import { getMailRules, putMailRules } from '@/lib/api';
+import { downloadMailAttachment, getMailRules, putMailRules } from '@/lib/api';
 import { CATEGORY_LABEL, formatSize, mailFullDate, rulesWithSender } from '@/lib/mail';
 import { buildMailSrcdoc, hasImages, MAIL_IFRAME_SANDBOX, type MailLook } from '@/lib/mail-html';
 import { useCourses } from '@/lib/queries';
@@ -35,6 +35,17 @@ export function MailReader({
   const [classifyOpen, setClassifyOpen] = useState(false);
   const d = query.data;
   const [original, setOriginal] = useState(false);
+  const [downloading, setDownloading] = useState<number | null>(null);
+  const download = async (id: string, n: number, filename: string) => {
+    setDownloading(n);
+    try {
+      await downloadMailAttachment(id, n, filename);
+    } catch {
+      toast('Não consegui baixar o anexo. Tente de novo ou abra no Gmail.');
+    } finally {
+      setDownloading(null);
+    }
+  };
   const { resolved } = useTheme();
   // trocar de tema volta ao escuro adaptado; "Ver original" vale só até a próxima troca
   useEffect(() => setOriginal(false), [resolved]);
@@ -93,11 +104,23 @@ export function MailReader({
                     <Paperclip className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
                     <span className="truncate font-medium">{a.filename}</span>
                     <span style={{ color: 'var(--text-muted)' }}>{formatSize(a.size)}</span>
+                    <button
+                      type="button"
+                      data-mail-attachment-download={i}
+                      disabled={downloading !== null}
+                      onClick={() => void download(d.id, i, a.filename)}
+                      aria-label={`Baixar ${a.filename}`}
+                      className="focus-ring ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-[12px] font-semibold disabled:opacity-60"
+                      style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                    >
+                      {downloading === i ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Download className="h-3.5 w-3.5" aria-hidden />}
+                      Baixar
+                    </button>
                   </li>
                 ))}
               </ul>
               <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-                Abra no Gmail para baixar
+                O arquivo é baixado sem ser aberto no app.
               </p>
             </div>
           ) : null}

@@ -9,6 +9,7 @@ import { mailNewNotification } from '../domain/notification-rules';
 import { loadClassifier } from './classify';
 import type { GoogleClient } from './client';
 import { GoogleApiError, GoogleParseError } from './errors';
+import { base64UrlDecode } from './oauth';
 import { decodeMimeHeader, parseAddressList, parseFrom, rawToBase64Url, type GmailPart } from './mime';
 
 export const MAIL_SYNCED_KEY = 'google_mail_synced';
@@ -189,4 +190,35 @@ export async function sendMail(client: GoogleClient, raw: string, threadId: stri
   );
   if (!nonEmpty(res.id) || !nonEmpty(res.threadId)) throw new GoogleParseError('email');
   return { id: res.id, threadId: res.threadId };
+}
+
+/** Maior anexo que o app baixa: o limite de anexo do Gmail. */
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Bytes de um anexo (download, emenda da auditoria G2–G4): `body.data` quando o Gmail já o mandou na parte, senão
+ * `messages.attachments.get`. Passou de `MAX_ATTACHMENT_BYTES`: `GoogleParseError('email')`. Nunca grava nada.
+ */
+export async function fetchAttachmentBytes(client: GoogleClient, messageId: string, part: GmailPart, signal?: AbortSignal): Promise<Uint8Array> {
+  if (typeof part.body?.size === 'number' && part.body.size > MAX_ATTACHMENT_BYTES) throw new GoogleParseError('email');
+  let data = part.body?.data;
+  if (!data) {
+    const id = part.body?.attachmentId;
+    if (!nonEmpty(id)) throw new GoogleParseError('email');
+    const res = await client.getJson<{ data?: unknown }>(
+      'gmail',
+      `${client.endpoints.gmail}/users/me/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(id)}`,
+      signal,
+    );
+    if (!nonEmpty(res.data)) throw new GoogleParseError('email');
+    data = res.data;
+  }
+  let bytes: Uint8Array;
+  try {
+    bytes = base64UrlDecode(data);
+  } catch {
+    throw new GoogleParseError('email');
+  }
+  if (bytes.length > MAX_ATTACHMENT_BYTES) throw new GoogleParseError('email');
+  return bytes;
 }

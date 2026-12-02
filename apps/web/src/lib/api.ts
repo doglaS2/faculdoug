@@ -138,6 +138,29 @@ export function getMailMessages(f: MailListFilters = {}) {
 
 export const getMailMessage = (id: string) => request<MailDetail>('GET', `/api/mail/messages/${encodeURIComponent(id)}`);
 
+/**
+ * Baixa um anexo (emenda da auditoria G2–G4): a rota exige `X-Faculdoug`, então o arquivo vem por `fetch` e é
+ * salvo por um link temporário de `blob:`; nunca é aberto nem pré-visualizado no app.
+ */
+export async function downloadMailAttachment(id: string, n: number, filename: string): Promise<void> {
+  const res = await fetch(`/api/mail/messages/${encodeURIComponent(id)}/attachments/${n}`, { headers: { 'X-Faculdoug': '1' } });
+  if (!res.ok) {
+    const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new ApiError(res.status, payload?.error ?? null, null);
+  }
+  const url = URL.createObjectURL(await res.blob());
+  try {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'anexo';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+}
+
 export const markMailRead = (id: string) => request<void>('POST', `/api/mail/messages/${encodeURIComponent(id)}/read`);
 
 export const getMailRules = () => request<MailRule[]>('GET', '/api/mail/rules');

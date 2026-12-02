@@ -36,7 +36,7 @@ import {
   unsignedIdToken,
 } from './google-data';
 import { currentSpaces, listMessages, messageResource as chatMessageResource, SELF_USER, spaceResource } from './chat-data';
-import { inboxMails, isUnread, messageResource, parseSentRaw } from './gmail-data';
+import { inboxMails, isUnread, messageResource, MOCK_ATTACHMENTS, parseSentRaw } from './gmail-data';
 import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
@@ -405,6 +405,14 @@ export function createMockApp(state: MockState = createState()) {
       .slice(0, max)
       .map((m) => ({ id: m.id, threadId: m.threadId }));
     return c.json(list.length > 0 ? { messages: list, resultSizeEstimate: list.length } : { resultSizeEstimate: 0 });
+  });
+
+  app.get('/google/gmail/v1/users/me/messages/:id/attachments/:aid', (c) => {
+    const m = inboxMails(state).find((x) => x.id === c.req.param('id'));
+    const bytes = m ? MOCK_ATTACHMENTS[c.req.param('aid')] : undefined;
+    if (!bytes) return c.json({ error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }, 404);
+    state.counters.gmailAttachmentCalls++;
+    return c.json({ size: bytes.length, data: Buffer.from(bytes).toString('base64url') });
   });
 
   app.get('/google/gmail/v1/users/me/messages/:id', (c) => {

@@ -1,6 +1,6 @@
 // G2.2: parse de cabeçalhos e do corpo do Gmail (design §7.2 e §7.2.1 da change add-google-workspace-integration).
 import { describe, expect, it } from 'vitest';
-import { buildRawMessage, decodeMimeHeader, encodeSubject, htmlToQuoteText, parseAddressList, parseFrom, parseMessageBody, rawToBase64Url, replyAllCc, replyQuote, replySubject, type GmailPart } from './mime';
+import { attachmentDisposition, attachmentParts, buildRawMessage, decodeMimeHeader, encodeSubject, htmlToQuoteText, parseAddressList, parseFrom, parseMessageBody, rawToBase64Url, replyAllCc, replyQuote, replySubject, type GmailPart } from './mime';
 import { GoogleParseError } from './errors';
 import { base64UrlEncode } from './oauth';
 
@@ -227,5 +227,29 @@ describe('montagem do envio (G3, design §11)', () => {
     const quoted = q.split('\n').filter((l) => l.startsWith('> '));
     expect(quoted).toHaveLength(200);
     expect(quoted.at(-1)).toBe('> linha 200');
+  });
+});
+
+describe('anexos para download', () => {
+  it('attachmentParts segue a mesma ordem de parseMessageBody(...).attachments, sem descer em parte com nome', () => {
+    const p = multi('mixed', [
+      multi('alternative', [part('text/plain', 'oi'), part('text/html', '<p>oi</p>')]),
+      { mimeType: 'application/pdf', filename: 'a.pdf', body: { size: 10, attachmentId: 'A' } },
+      multi('mixed', [{ mimeType: 'image/png', filename: 'b.png', body: { size: 5, attachmentId: 'B' } }]),
+      { mimeType: 'message/rfc822', filename: 'c.eml', body: { size: 3, attachmentId: 'C' }, parts: [{ mimeType: 'text/plain', filename: 'dentro.txt', body: { size: 1 } }] },
+    ]);
+    expect(attachmentParts(p).map((x) => x.filename)).toEqual(parseMessageBody(p).attachments.map((a) => a.filename));
+    expect(attachmentParts(p).map((x) => x.body?.attachmentId)).toEqual(['A', 'B', 'C']);
+  });
+
+  it('attachmentDisposition limpa o nome vindo do e-mail e leva o nome UTF-8 em filename*', () => {
+    expect(attachmentDisposition('documentos.pdf')).toBe(`attachment; filename="documentos.pdf"; filename*=UTF-8''documentos.pdf`);
+    expect(attachmentDisposition('Relatório (final).pdf')).toBe(`attachment; filename="Relat_rio (final).pdf"; filename*=UTF-8''Relat%C3%B3rio%20%28final%29.pdf`);
+    const evil = attachmentDisposition('../a"b\\c\r\nSet-Cookie: x=1.pdf');
+    expect(evil).not.toMatch(/[\r\n]/);
+    expect(evil).not.toContain('../');
+    expect(evil).not.toContain('\\');
+    expect(evil.split('"').length).toBe(3);
+    expect(attachmentDisposition('')).toBe(`attachment; filename="anexo"; filename*=UTF-8''anexo`);
   });
 });

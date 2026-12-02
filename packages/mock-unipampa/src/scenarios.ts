@@ -110,6 +110,7 @@ export interface MockState {
     googleRevokes: number;
     gmailModifyCalls: number;
     gmailSendCalls: number;
+    gmailAttachmentCalls: number;
     chatCreateCalls: number;
   };
 }
@@ -219,6 +220,7 @@ export function createState(): MockState {
       googleRevokes: 0,
       gmailModifyCalls: 0,
       gmailSendCalls: 0,
+      gmailAttachmentCalls: 0,
       chatCreateCalls: 0,
     },
   };

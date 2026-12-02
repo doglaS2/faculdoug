@@ -54,6 +54,11 @@ export const HOSTILE_HTML =
  */
 const LATIN1_DECLARED_TEXT = 'Reunião amanhã às 10h no laboratório.';
 
+/** Bytes dos anexos fictícios, por `attachmentId` (`messages.attachments.get`, download pelo app). */
+export const MOCK_ATTACHMENTS: Record<string, Uint8Array> = {
+  'anexo-docs-3': new TextEncoder().encode(['%PDF-1.4', '% documento fictício do mock', '%%EOF', ''].join('\n')),
+};
+
 const id = (n: number) => `18f00000000000${n.toString(16).padStart(2, '0')}`;
 
 function multipart(subtype: string, parts: Omit<MockPart, 'partId'>[]): MockMail['body'] {

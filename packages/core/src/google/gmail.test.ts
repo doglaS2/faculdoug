@@ -10,7 +10,7 @@ import { getMeta } from '../db/repositories/meta';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { GoogleClient, singleGoogleHttp } from './client';
 import { GoogleApiError, GoogleParseError } from './errors';
-import { fetchMailFull, fetchMailSnapshot, markMailReadRemote, METADATA_QUERY, saveMailSnapshot, toMailMetadata } from './gmail';
+import { fetchAttachmentBytes, fetchMailFull, MAX_ATTACHMENT_BYTES, fetchMailSnapshot, markMailReadRemote, METADATA_QUERY, saveMailSnapshot, toMailMetadata } from './gmail';
 import { googleEndpoints } from './oauth';
 
 let mock: RunningMock;
@@ -167,5 +167,20 @@ describe('leitura e marcação', () => {
     await markMailReadRemote(client, MOCK_MAILS[2]!.id);
     expect(mock.state.counters.gmailModifyCalls).toBe(1);
     expect(mock.state.google.readMail.has(MOCK_MAILS[2]!.id)).toBe(true);
+  });
+});
+
+describe('fetchAttachmentBytes', () => {
+  // cliente que falha se for chamado: os dois casos abaixo não podem ir ao Gmail
+  const offline = { endpoints: { gmail: 'https://gmail.invalid' }, getJson: () => Promise.reject(new Error('não deveria chamar o Gmail')) } as unknown as GoogleClient;
+
+  it('usa body.data quando o Gmail já mandou o anexo na parte', async () => {
+    const data = btoa('oi').replace(/=+$/, '');
+    expect(new TextDecoder().decode(await fetchAttachmentBytes(offline, 'm1', { filename: 'a.txt', body: { size: 2, data } }))).toBe('oi');
+  });
+
+  it('acima de 25 MB ou sem attachmentId: GoogleParseError, sem chamar o Gmail', async () => {
+    await expect(fetchAttachmentBytes(offline, 'm1', { filename: 'grande.zip', body: { size: MAX_ATTACHMENT_BYTES + 1, attachmentId: 'X' } })).rejects.toBeInstanceOf(GoogleParseError);
+    await expect(fetchAttachmentBytes(offline, 'm1', { filename: 'sem-id.bin', body: { size: 3 } })).rejects.toBeInstanceOf(GoogleParseError);
   });
 });

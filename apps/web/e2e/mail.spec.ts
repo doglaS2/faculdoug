@@ -184,13 +184,31 @@ describe('Caixa de entrada: aba E-mail', () => {
     expect(await count(`[data-mail-item="${M(2)}"] [data-unread]`)).toBe(1);
   });
 
-  it('anexo listado com "Abra no Gmail para baixar"; e-mail só em HTML com Cc', async () => {
+  it('anexo listado com "Baixar", que baixa o arquivo sem abrir; e-mail só em HTML com Cc', async () => {
     await viewport(1440, 900);
     await connectGoogle();
     await openInbox(`?id=${M(3)}`);
     await wait('[data-mail-attachments]');
     expect(await text('[data-mail-attachments]')).toContain('documentos.pdf');
-    expect(await text('[data-mail-attachments]')).toContain('Abra no Gmail para baixar');
+    expect(await text('[data-mail-attachments]')).toContain('O arquivo é baixado sem ser aberto no app.');
+    expect(await attr('[data-mail-attachment-download="0"]', 'aria-label')).toBe('Baixar documentos.pdf');
+    // clicar baixa pelo app (mock conta 1 attachments.get) e não mostra erro
+    await click('[data-mail-attachment-download="0"]');
+    const t0 = Date.now();
+    let calls = 0;
+    while (Date.now() - t0 < 8000) {
+      calls = ((await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { gmailAttachmentCalls: number } }).counters.gmailAttachmentCalls;
+      if (calls > 0) break;
+      await sleep(200);
+    }
+    expect(calls).toBe(1);
+    expect(await evalJs<string>('document.body.innerText')).not.toContain('Não consegui baixar o anexo');
+    // a rota entrega o arquivo como download, nunca para exibir
+    const dl = await fetch(`http://127.0.0.1:4317/api/mail/messages/${M(3)}/attachments/0`, { headers: { 'X-Faculdoug': '1' } });
+    expect(dl.status).toBe(200);
+    expect(dl.headers.get('content-type')).toBe('application/octet-stream');
+    expect(dl.headers.get('content-disposition')).toContain('attachment; filename="documentos.pdf"');
+    expect(await dl.text()).toContain('%PDF-1.4');
     expect(await text('[data-mail-body-text]')).toContain('Faltam documentos no seu cadastro.');
     expect(await attr('[data-mail-open-gmail]', 'href')).toBe(`https://mail.google.com/mail/?authuser=aluno.teste%40unipampa.edu.br#inbox/${M(3)}`);
     expect(await attr('[data-mail-open-gmail]', 'target')).toBe('_blank');

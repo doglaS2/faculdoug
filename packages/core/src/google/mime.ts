@@ -327,3 +327,37 @@ export function replyQuote(original: { date: string; fromName: string; text: str
     .map((l) => `> ${l}`);
   return `\n\nEm ${formatTz(new Date(original.date), 'dd/MM/yyyy HH:mm')}, ${original.fromName} escreveu:\n${quoted.join('\n')}`;
 }
+
+// ---------- Anexos (download, emenda da auditoria G2–G4) ----------
+
+/**
+ * Partes de anexo de `format=full`, na mesma ordem de `parseMessageBody(...).attachments`: o índice `n` da rota
+ * de download aponta para a mesma parte que a tela lista.
+ */
+export function attachmentParts(payload: GmailPart): GmailPart[] {
+  const out: GmailPart[] = [];
+  const walk = (p: GmailPart) => {
+    if (p.filename) {
+      out.push(p);
+      return;
+    }
+    if ((p.mimeType ?? '').toLowerCase().startsWith('multipart/')) for (const c of p.parts ?? []) walk(c);
+  };
+  walk(payload);
+  return out;
+}
+
+/**
+ * `Content-Disposition` de download: o nome vem do e-mail (dado de terceiros), então saem caracteres de controle,
+ * aspas, barras e `\`; o nome ASCII troca o resto por `_`, e `filename*` leva o nome completo em UTF-8.
+ */
+export function attachmentDisposition(filename: string): string {
+  const clean =
+    filename
+      .replace(/[\u0000-\u001f\u007f"\\/]/g, '_')
+      .trim()
+      .slice(0, 200) || 'anexo';
+  const ascii = clean.replace(/[^\x20-\x7e]/g, '_');
+  const encoded = encodeURIComponent(clean).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}

@@ -1,5 +1,5 @@
 // G2.3: rotas da caixa de entrada (design §7.2.1, §7.3 e §10 da change add-google-workspace-integration).
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setMeta, type MailDetail, type MailListResponse, type MailRule } from '@faculdoug/core';
@@ -148,6 +148,29 @@ describe('GET /api/mail/messages/:id', () => {
     const cols = await ctx.db.all<{ name: string }>("SELECT name FROM pragma_table_info('mail_messages')");
     expect(cols.map((c) => c.name)).not.toContain('body');
     expect(JSON.stringify(await ctx.db.all('SELECT * FROM mail_messages'))).not.toContain('Veja o anexo');
+  });
+
+  it('download de anexo: bytes do Gmail como arquivo, nunca exibido; 404 para anexo ou mensagem inexistente; nada gravado', async () => {
+    await connect();
+    const res = await req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/octet-stream');
+    expect(res.headers.get('content-disposition')).toBe(`attachment; filename="documentos.pdf"; filename*=UTF-8''documentos.pdf`);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(new TextDecoder().decode(await res.arrayBuffer())).toBe(['%PDF-1.4', '% documento fictício do mock', '%%EOF', ''].join('\n'));
+    expect(mock.state.counters.gmailAttachmentCalls).toBe(1);
+    expect((await req(`/api/mail/messages/${M(3)}/attachments/1`, { headers: API })).status).toBe(404);
+    expect((await req(`/api/mail/messages/${M(3)}/attachments/-1`, { headers: API })).status).toBe(404);
+    expect((await req(`/api/mail/messages/${M(1)}/attachments/0`, { headers: API })).status).toBe(404);
+    expect((await req('/api/mail/messages/desconhecida/attachments/0', { headers: API })).status).toBe(404);
+    expect(JSON.stringify(await ctx.db.all('SELECT * FROM mail_messages'))).not.toContain('documento fictício');
+    expect(logs.join('\n')).not.toContain('documento fictício');
+    expect(readdirSync(dataDir, { withFileTypes: true }).some((f) => f.isFile() && readFileSync(join(dataDir, f.name)).includes('documento fict'))).toBe(false);
+  });
+
+  it('download de anexo sem o escopo email: 409 feature_unavailable', async () => {
+    expect((await req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API })).status).toBe(409);
   });
 
   it('mensagem só com HTML e cc da mensagem 8; charset iso-8859-1 da 5', async () => {

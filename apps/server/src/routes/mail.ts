@@ -1,4 +1,7 @@
 import {
+  attachmentDisposition,
+  attachmentParts,
+  fetchAttachmentBytes,
   fetchMailFull,
   getMailMessage,
   GoogleApiError,
@@ -96,6 +99,33 @@ export function mailRoutes(ctx: AppContext) {
         return c.json<MailDetail>(toMailDetail(base, parseMessageBody(full.payload), email));
       } catch (err) {
         return unreachable(c, err, 'mail_read_failed');
+      }
+    })
+    .get('/api/mail/messages/:id/attachments/:n', async (c) => {
+      // Download de anexo (emenda da auditoria G2–G4): sempre como arquivo, nunca exibido; nada é gravado.
+      if (!ctx.google.hasFeature('email')) return c.json({ error: 'feature_unavailable' }, 409);
+      const n = Number(c.req.param('n'));
+      const base = await mailSummaryById(ctx.db, c.req.param('id'));
+      if (!base || !Number.isInteger(n) || n < 0) return c.json({ error: 'not_found' }, 404);
+      const client = ctx.google.apiClient();
+      if (!client) return c.json({ error: 'google_unreachable' }, 502);
+      try {
+        const full = await fetchMailFull(client, base.id);
+        const part = attachmentParts(full.payload)[n];
+        if (!part) return c.json({ error: 'not_found' }, 404);
+        const bytes = await fetchAttachmentBytes(client, base.id, part);
+        return new Response(bytes, {
+          status: 200,
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-disposition': attachmentDisposition(part.filename ?? ''),
+            'content-length': String(bytes.length),
+            'x-content-type-options': 'nosniff',
+            'cache-control': 'no-store',
+          },
+        });
+      } catch (err) {
+        return unreachable(c, err, 'mail_attachment_failed');
       }
     })
     .post('/api/mail/messages/:id/read', async (c) => {

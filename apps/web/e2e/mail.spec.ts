@@ -1,6 +1,6 @@
 // G2.4: Caixa de entrada, aba E-mail (design §12.1, §12.2 e §12.4 da change add-google-workspace-integration).
 import { describe, expect, it } from 'vitest';
-import { ab, attr, axe, click, count, evalJs, fill, MOCK_URL, open, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
+import { attr, axe, click, count, evalJs, fill, MOCK_URL, open, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
 import { connectGoogle, googleSyncNow, mockScenario } from './support/fixture';
 
 const M = (n: number) => `18f00000000000${n.toString(16).padStart(2, '0')}`;
@@ -207,8 +207,10 @@ describe('Caixa de entrada: aba E-mail', () => {
     expect(await text(`[data-mail-item="${M(8)}"] [data-mail-badge]`)).toBe('Outros');
     await click('[data-mail-classify]');
     await wait('[data-mail-classify-dialog]');
-    await ab(['select', '[data-mail-classify-category]', 'professores']);
-    await ab(['select', '[data-mail-classify-course]', '103']);
+    await click('[data-mail-classify-category]');
+    await click('[data-mail-classify-dialog] [role="listbox"] [data-option="professores"]');
+    await click('[data-mail-classify-course]');
+    await click('[data-mail-classify-dialog] [role="listbox"] [data-option="103"]');
     await axe();
     await click('[data-mail-classify-save]');
     const start = Date.now();
@@ -250,8 +252,16 @@ describe('Caixa de entrada: aba E-mail', () => {
       await wait('[data-mail-toolbar]');
       await click('[data-mail-rules-open]');
       await wait('[data-mail-rules] [data-mail-rule="0"]');
+      // seletor com o visual de Configurações, não o <select> nativo
+      expect(await count('[data-mail-rules] select')).toBe(0);
+      await click('[data-mail-rule="0"] [data-mail-rule-category]');
+      await wait('[data-mail-rule="0"] .glass-select-menu.open [data-option="secretaria"]');
+      const menuBg = await evalJs<string>("getComputedStyle(document.querySelector('[data-mail-rule=\"0\"] .glass-select-menu.open')).backgroundColor");
+      expect(menuBg).not.toBe('rgba(0, 0, 0, 0)');
       await sleep(400);
       await shot(`google-caixa-regras-${t}.png`);
+      await click('[data-mail-rule="0"] [data-option="secretaria"]');
+      expect(await text('[data-mail-rule="0"] [data-mail-rule-category]')).toBe('Secretaria/Institucional');
     }
   });
 

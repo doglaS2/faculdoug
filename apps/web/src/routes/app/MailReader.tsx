@@ -3,6 +3,7 @@ import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { ArrowLeft, ArrowUpRight, ImageIcon, Paperclip, Reply, ReplyAll, Sun, Tag } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { GlassSelect } from '@/components/app/GlassSelect';
 import { HtmlDialog, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { getMailRules, putMailRules } from '@/lib/api';
 import { CATEGORY_LABEL, formatSize, mailFullDate, rulesWithSender } from '@/lib/mail';
@@ -215,40 +216,29 @@ function ClassifyDialog({ open, onOpenChange, email, name }: { open: boolean; on
           Os e-mails de {name} ({email}) vão para a categoria escolhida.
         </HtmlDialogDescription>
       </div>
-      <label className="block space-y-1.5 text-[13px] font-medium" style={{ color: 'var(--text)' }}>
+      <div className="block space-y-1.5 text-[13px] font-medium" style={{ color: 'var(--text)' }}>
         Categoria
-        <select
-          data-mail-classify-category
+        <GlassSelect
           value={category}
-          onChange={(e) => setCategory(e.target.value as MailCategory)}
-          className="focus-ring block h-10 w-full rounded-[10px] px-3 text-[14px]"
-          style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-        >
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {CATEGORY_LABEL[c]}
-            </option>
-          ))}
-        </select>
-      </label>
+          label="Categoria"
+          className="block"
+          triggerProps={{ 'data-mail-classify-category': '' }}
+          options={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
+          onChange={setCategory}
+        />
+      </div>
       {category === 'professores' ? (
-        <label className="block space-y-1.5 text-[13px] font-medium" style={{ color: 'var(--text)' }}>
+        <div className="block space-y-1.5 text-[13px] font-medium" style={{ color: 'var(--text)' }}>
           Cadeira (opcional)
-          <select
-            data-mail-classify-course
+          <GlassSelect<number | ''>
             value={courseId ?? ''}
-            onChange={(e) => setCourseId(e.target.value === '' ? null : Number(e.target.value))}
-            className="focus-ring block h-10 w-full rounded-[10px] px-3 text-[14px]"
-            style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-          >
-            <option value="">Sem cadeira</option>
-            {options.map((c) => (
-              <option key={c.id} value={c.moodleCourseId!}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            label="Cadeira (opcional)"
+            className="block"
+            triggerProps={{ 'data-mail-classify-course': '' }}
+            options={[{ value: '', label: 'Sem cadeira' }, ...options.map((c) => ({ value: c.moodleCourseId!, label: c.name }))]}
+            onChange={(v) => setCourseId(v === '' ? null : v)}
+          />
+        </div>
       ) : null}
       {error ? (
         <p role="alert" className="text-[13px] font-medium" style={{ color: 'var(--text)' }}>

@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { GlassSelect } from '@/components/app/GlassSelect';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { putMailRules } from '@/lib/api';
 import { CATEGORY_LABEL, moveRule, RULE_FIELD_LABEL, ruleIsValid, type RuleDraft } from '@/lib/mail';
@@ -13,7 +14,7 @@ import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 
 const FIELDS = Object.keys(RULE_FIELD_LABEL) as MailRule['field'][];
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as MailCategory[];
-const SELECT = 'focus-ring h-9 min-w-0 rounded-[10px] px-2 text-[13px]';
+const SELECT = 'focus-ring h-9 min-w-0 rounded-[10px] px-3 text-[13px]';
 const FIELD_STYLE = { backgroundColor: 'var(--surface-2)', color: 'var(--text)' } as const;
 const ICON_BTN = 'focus-ring inline-flex h-8 w-8 items-center justify-center rounded-[8px] disabled:opacity-40';
 
@@ -94,21 +95,14 @@ export function RulesSheet({ open, onOpenChange }: { open: boolean; onOpenChange
                   </button>
                 </div>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <select
-                  data-mail-rule-field
-                  aria-label={`Campo da regra ${i + 1}`}
+              <div className="grid gap-2">
+                <GlassSelect
                   value={r.field}
-                  onChange={(e) => update(i, { field: e.target.value as MailRule['field'] })}
-                  className={SELECT}
-                  style={{ ...FIELD_STYLE, backgroundColor: 'var(--surface)' }}
-                >
-                  {FIELDS.map((f) => (
-                    <option key={f} value={f}>
-                      {RULE_FIELD_LABEL[f]}
-                    </option>
-                  ))}
-                </select>
+                  label={`Campo da regra ${i + 1}`}
+                  triggerProps={{ 'data-mail-rule-field': '' }}
+                  options={FIELDS.map((f) => ({ value: f, label: RULE_FIELD_LABEL[f] }))}
+                  onChange={(v) => update(i, { field: v })}
+                />
                 {r.field === 'subject_mentions_course' ? (
                   <span className="flex h-9 items-center px-2 text-[12px]" style={{ color: 'var(--text-muted)' }}>
                     Usa as cadeiras do semestre atual
@@ -126,36 +120,21 @@ export function RulesSheet({ open, onOpenChange }: { open: boolean; onOpenChange
                     style={{ ...FIELD_STYLE, backgroundColor: 'var(--surface)' }}
                   />
                 )}
-                <select
-                  data-mail-rule-category
-                  aria-label={`Categoria da regra ${i + 1}`}
+                <GlassSelect
                   value={r.category}
-                  onChange={(e) => update(i, { category: e.target.value as MailCategory })}
-                  className={SELECT}
-                  style={{ ...FIELD_STYLE, backgroundColor: 'var(--surface)' }}
-                >
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {CATEGORY_LABEL[c]}
-                    </option>
-                  ))}
-                </select>
+                  label={`Categoria da regra ${i + 1}`}
+                  triggerProps={{ 'data-mail-rule-category': '' }}
+                  options={CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
+                  onChange={(v) => update(i, { category: v })}
+                />
                 {r.category === 'professores' && r.field !== 'subject_mentions_course' ? (
-                  <select
-                    data-mail-rule-course
-                    aria-label={`Cadeira da regra ${i + 1}`}
+                  <GlassSelect<number | ''>
                     value={r.courseId ?? ''}
-                    onChange={(e) => update(i, { courseId: e.target.value === '' ? null : Number(e.target.value) })}
-                    className={SELECT}
-                    style={{ ...FIELD_STYLE, backgroundColor: 'var(--surface)' }}
-                  >
-                    <option value="">Sem cadeira</option>
-                    {options.map((c) => (
-                      <option key={c.id} value={c.moodleCourseId!}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                    label={`Cadeira da regra ${i + 1}`}
+                    triggerProps={{ 'data-mail-rule-course': '' }}
+                    options={[{ value: '', label: 'Sem cadeira' }, ...options.map((c) => ({ value: c.moodleCourseId!, label: c.name }))]}
+                    onChange={(v) => update(i, { courseId: v === '' ? null : v })}
+                  />
                 ) : null}
               </div>
             </li>

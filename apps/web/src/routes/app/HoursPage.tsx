@@ -317,7 +317,8 @@ export default function HoursPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <CccgList components={academic.data?.components ?? []} />
         <div className="space-y-6">
-          <AcgGroups groups={data?.groups ?? []} />
+          {/* Sem /api/hours ainda, nada de "0 / 36 h" falso. */}
+          {data ? <AcgGroups groups={data.groups} /> : null}
           <AcgHowTo />
         </div>
       </div>

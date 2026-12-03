@@ -44,7 +44,7 @@
   - Covers: `chat-people :: Conversation Name From Members` (os três scenarios), `chat-people :: Profile Photos Cache :: Foto gravada`, `:: Foto padrão e pessoa inexistente`, `:: Foto recusada`, `:: People API desligada` (parte do core)
   - Touch: `packages/core/src/google/people.ts` (novo), `google/sync.ts` (design §6, §12)
   - Verify: `people.test.ts` contra o mock com todos os itens de design §13; `google-sync.test.ts` (`pessoas` só roda com `chat`; falha de `pessoas` não desfaz o Chat; `api_disabled:pessoas`)
-- [ ] G5.6 API `avatar`.
+- [x] G5.6 API `avatar`.
   - Covers: `chat-people :: Profile Photos Cache :: Foto gravada` (pela API)
   - Touch: `packages/core/src/api-types.ts`, `google/chat.ts` (`chatSpacesQuery`) (design §7)
   - Verify: `chat-routes.test.ts` (`avatar` da DM com foto, `null` na DM antiga, no grupo e no espaço; contagens com 4 espaços)

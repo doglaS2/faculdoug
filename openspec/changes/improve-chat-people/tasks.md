@@ -36,7 +36,7 @@
   - Covers: `chat-people :: Profile Photos Cache :: Apagar dados`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/chat-spaces.ts`, um repositório novo para participantes e pessoas, `db/repositories/google-events.ts` (`deleteGoogleData`) (design §3)
   - Verify: `migrations.test.ts` aplica M1–M10 sem perder linhas, e um grupo com nome gravado antes da M10 fica com `api_display_name` igual ao nome; teste do repositório para `upsertChatSpaces` gravando `api_display_name`; teste de `deleteGoogleData` apagando `google_people` e, por cascata, `chat_space_members`
-- [ ] G5.4 Primeira busca sem janela e nome da conversa.
+- [x] G5.4 Primeira busca sem janela e nome da conversa.
   - Covers: `chat-people :: Chat First Fetch Without Time Window :: DM antiga com prévia`, `:: Espaço conhecido sem cursor`
   - Touch: `packages/core/src/google/chat.ts` (design §4, §5)
   - Verify: `chat.test.ts` (primeira busca sem `filter`; espaço conhecido com cursor nulo buscado sem notificação; `conversationName` nos quatro passos, com ordem `pt-BR` e o aluno excluído; `refresh=1` usando `api_display_name`); os testes existentes de Chat e `google-sync.test.ts` ajustados conforme design §13

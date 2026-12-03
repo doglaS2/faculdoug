@@ -93,7 +93,7 @@ describe('GET /api/chat/spaces', () => {
       ['dm-colega', 'DIRECT_MESSAGE', 'Colega Fictício', 0],
       ['grupo-es', 'GROUP_CHAT', 'Trabalho de ES', 0],
       ['monitoria-calc', 'SPACE', 'Monitoria de Cálculo', 0],
-      ['dm-antiga', 'DIRECT_MESSAGE', 'Conversa', 0],
+      ['dm-antiga', 'DIRECT_MESSAGE', 'Colega Dois', 0],
     ]);
     expect(body[0]!.lastMessage).toMatchObject({ senderName: 'Colega Fictício', text: 'Fechado, te vejo na biblioteca.' });
     // mensagem nova de outra pessoa depois da primeira sincronização conta como não vista

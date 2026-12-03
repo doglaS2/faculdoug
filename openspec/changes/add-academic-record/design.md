@@ -436,7 +436,14 @@ Fixtures fictícios no layout real, com aluno, matrícula e docentes inventados:
 | Nome real dos grupos de ACG | Palavras-chave e "Outros grupos"; ajuste por emenda quando a primeira ACG entrar |
 | Relatório lento | Timeout normal do cliente e erro parcial |
 
-## 15. Etapa e entrega
+## 15. Emenda R1.10 (auditoria de 03/12/2026)
+
+Dois arquivos fora de §3 passam a fazer parte da change:
+
+- `apps/web/src/lib/queries.ts`: `DATA_KEYS` ganha `['academic']`, para que a Grade e as Horas recarreguem quando uma sincronização termina, como as outras telas.
+- `apps/web/e2e/smoke.spec.ts`: o padrão da pasta de screenshots passa a aceitar a etapa `r1`. O regex vira `fase-(?:\d+|[gr]\d+)` nas duas linhas, e o comentário cita a etapa R1 desta change.
+
+## 16. Etapa e entrega
 
 - Etapa única **R1**, na branch `academic-record`, criada a partir de `main` **depois do merge de G2–G4**.
 - Gate com `FACULDOUG_PHASE=r1`, relatório em `docs/phase-reports/academic-record.md` e screenshots em `docs/phase-reports/fase-r1/`.

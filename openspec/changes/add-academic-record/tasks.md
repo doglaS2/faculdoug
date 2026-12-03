@@ -59,7 +59,7 @@
   - Covers: `Curriculum Grid Status` e `Graduation Progress On Hours Screen` (dados novos sem sair da tela); gate da etapa
   - Touch: `apps/web/src/lib/queries.ts`, `apps/web/e2e/smoke.spec.ts` (design §15)
   - Verify: `smoke.spec.ts` verde com `FACULDOUG_PHASE=r1`; teste que confere que `DATA_KEYS` contém `['academic']`, ou um E2E em que a Grade passa a mostrar a situação depois do fim de uma sincronização sem trocar de tela
-- [ ] R1.G Gate e relatório.
+- [x] R1.G Gate e relatório.
   - Verify: gate completo verde com `FACULDOUG_PHASE=r1`; relatório com os elementos fora do `.html` da Grade (design §8.1)
 - [ ] R1.A Verificação real (auditor, depois do gate).
   - Verify: sync contra a conta do aprovador; a Grade mostra as reprovações reais em vermelho; Horas mostra os totais reais e as CCCGs; o card "Horas complementares" do Início sem o grupo falso

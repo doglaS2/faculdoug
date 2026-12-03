@@ -1,10 +1,10 @@
 # R1: Histórico acadêmico na Grade e nas Horas
 
-Change `add-academic-record`, etapa única R1, na branch `academic-record`. Fingerprint aprovado: `sha256:6d4731e7ff13a37f5e5082a09c792e9292f8f13c741ba5fef1a7caf28466d735`. Recalculei antes de começar e antes do push, e nas duas vezes ele bateu (método normalizado: CRLF vira LF e `[x]` vira `[ ]` no `tasks.md`).
+Change `add-academic-record`, etapa única R1, na branch `academic-record`. Fingerprint aprovado: `sha256:6d4731e7ff13a37f5e5082a09c792e9292f8f13c741ba5fef1a7caf28466d735`. O fingerprint aprovado original bateu antes de começar (método normalizado: CRLF vira LF e `[x]` vira `[ ]` no `tasks.md`).
 
 Todo acesso ao GURI foi contra o mock. Os fixtures novos são inventados: aluno "ALUNO TESTE", matrícula `0000000000`, CPF `000.000.000-00`, "DOCENTE FICTÍCIO", códigos `AL9001`/`AL9002`/`90001`–`90004` e médias. Não abri o app real (porta 4318), não usei o chaveiro nem o diretório de dados dele e não rodei `pnpm smoke:live`. Não entrou nenhuma dependência nova: `package.json` e `pnpm-lock.yaml` ficaram como estavam. R1.A (verificação real) ficou para o auditor.
 
-**Base da branch.** O pedido era criar a branch a partir de `main`, mas em 02/12/2026 a spec aprovada ainda não estava lá: ela só existe no PR #22 (`spec-academic-record`, aberto). `origin/spec-academic-record` é `main` (`b7521e9`, já com o merge de G2–G4) mais o commit da spec, `8c7d8b4`. Criei `academic-record` a partir dele. Por isso a branch carrega `8c7d8b4` como primeiro commit. Quando o PR #22 entrar em `main`, esse commit vira um no-op.
+**Base da branch.** Criei a branch a partir de `origin/spec-academic-record`, porque a spec só estava no PR #22. Depois que o PR #22 entrou em `main` (`5524a2f`, já com a emenda R1.10), fiz rebase em `origin/main` sem conflito, e o commit da spec saiu do diff. Fingerprint da emenda: `sha256:41c045352ea6e97ba1f7f127ee5d524d62d303d5406b98f7e690175c891087be`. Ele bateu depois do rebase e antes do push.
 
 Cada fatia passou por um auditor fresco dos 4 pilares (Elegância, Solidez, Eficiência e Segurança):
 
@@ -16,6 +16,7 @@ Cada fatia passou por um auditor fresco dos 4 pilares (Elegância, Solidez, Efic
 | S4: R1.8 | PASS, 1 MEDIUM (residual) e 2 LOW | LOW do axe dos selos aplicado em `6044a4e` |
 | S5: R1.9 | PASS, 3 LOW | LOW do "0 / 36 h" falso aplicado em `5a345f4` |
 | Final: diff completo | PASS, 1 LOW novo (`pctOf` com exigida 0 dá 100%, caso que o design não define) | — |
+| R1.10 (emenda) | PASS, sem finding | — |
 
 ## Tasks
 
@@ -30,6 +31,7 @@ Cada fatia passou por um auditor fresco dos 4 pilares (Elegância, Solidez, Efic
 | R1.7 `GET /api/academic` | `b1e9fc8` | `apps/server/src/routes/academic-routes.test.ts:119` (vazio antes do sync), `:123` (proteções de `/api/*`), `:128` (`status` de `lm`/`md`/`lf`/`ap`, `courseSemester` de AL9001 = 6), `:189` |
 | R1.8 Grade | `c70ec99`, `9ea1c79` (prettier), `6044a4e` (axe dos selos) | `apps/web/e2e/academic.spec.ts:20`, `:48`, `:82` (500 na rota), `:115` (axe nos dois temas e screenshots) |
 | R1.9 Horas | `6044a4e`, `5a345f4` | `apps/web/e2e/academic.spec.ts:143`, `:171`, `:191`, `:211`, `:227`, `:242`; `apps/web/e2e/hours.spec.ts` continua verde |
+| R1.10 Emenda: recarga depois do sync e pasta `fase-r1` no smoke | `d7ead1f` | `apps/web/src/lib/queries.test.ts:25` (`DATA_KEYS` contém `['academic']`; falhava antes da mudança); `apps/web/e2e/smoke.spec.ts` verde com `FACULDOUG_PHASE=r1` (seção Gate) |
 | R1.G Gate e relatório | este relatório | seção Gate |
 
 ## Elementos fora do `.html` da Grade (design §8.1)
@@ -70,7 +72,7 @@ Cada fatia passou por um auditor fresco dos 4 pilares (Elegância, Solidez, Efic
 
 ## Residuais conhecidos
 
-- **Atualização depois do sync.** `['academic']` não está em `DATA_KEYS` de `apps/web/src/lib/queries.ts`, porque esse arquivo não está entre os que o design nomeia. Com o `staleTime` global de 30 s, quem está na Grade ou nas Horas quando uma sincronização termina continua vendo a situação anterior até sair e voltar. Pela mesma razão, a query fica escrita inline nas duas telas. Seria uma linha numa emenda (S4, MEDIUM; S5, LOW).
+- **500 simulado no E2E.** O caso "rota falhando" da Grade (`academic.spec.ts:82`) troca `window.fetch` na página, porque o agent-browser não devolve status HTTP. O 500 é real do ponto de vista do front (`request()` vê `res.ok = false`), mas não passa pelo servidor. A query `['academic']` continua inline nas duas telas (S5, LOW).
 - **Histórico com dado estranho.** Uma tentativa com período sem ano ou com C.H. não numérica é descartada em silêncio, sem `ParseError` (S2, LOW). O design só manda descartar a tentativa sem a linha de período.
 - **Integralização com total vazio.** Um total com "vencida" vazia ou não numérica derruba a Integralização com `ParseError` (fail-fast). Na sondagem, todas as linhas eram numéricas (S2, LOW).
 - **Redirect validado só pelo texto.** O prefixo do `redirect` é conferido só pela string. Um 3xx no GET do relatório ainda é seguido pelo fetch-client, como em toda página do GURI. O cookie só vai para o host dono dele (S2, LOW).
@@ -78,38 +80,26 @@ Cada fatia passou por um auditor fresco dos 4 pilares (Elegância, Solidez, Efic
 - **Exigida zero.** Em `HoursPage.tsx`, `pctOf` devolve 100 quando a exigida é 0 ou menor, caso que o design não define (revisor final, LOW).
 - **Sombra no hover.** O anel inline da caixa reprovada substitui a sombra de hover da caixa (S4, LOW, aceito).
 
-## Gate (`FACULDOUG_PHASE=r1`, uma execução)
+## Emenda R1.10 (auditoria de 03/12/2026)
 
-Rodei uma vez a cadeia completa, de 22:34 a 23:40 de 02/12/2026, com `FACULDOUG_PHASE=r1`:
+A primeira execução do gate (02/12/2026) parou em `apps/web/e2e/smoke.spec.ts:24-25`. O regex só aceitava as pastas `fase-<n>` e `fase-g<n>`, e o `FACULDOUG_PHASE=r1` grava em `fase-r1`. Registrei o PARKED e parei. A emenda R1.10 (design §15, PR #22) resolveu isso e um segundo ponto:
+
+- o regex passa a ser `fase-(?:\d+|[gr]\d+)`;
+- `['academic']` entra em `DATA_KEYS` (o residual MEDIUM do S4). Assim a Grade e as Horas recarregam quando uma sincronização termina, sem trocar de tela.
+
+## Gate (`FACULDOUG_PHASE=r1`, uma execução depois da emenda)
+
+Rodei a cadeia completa uma vez, de 16:49 a 17:55 de 03/12/2026, com `FACULDOUG_PHASE=r1`, depois do rebase e do commit `d7ead1f`:
 
 | Passo | Resultado |
 |---|---|
 | `pnpm lint` | verde |
 | `pnpm typecheck` | verde |
-| `pnpm test` | verde (62 arquivos, 842 testes) |
+| `pnpm test` | verde (62 arquivos, 843 testes) |
 | `pnpm build` | verde |
 | `pnpm --filter @faculdoug/web check:chunks` | verde |
-| `pnpm e2e` | **vermelho**: 24 arquivos verdes, 1 vermelho (169 de 170 testes) |
-| `pnpm check:secrets` | a cadeia parou antes dele; rodado à parte, saiu com 0 |
-
-PARKED: R1.G — `apps/web/e2e/smoke.spec.ts > smoke E2E > snap grava smoke-{light,dark}.png da página servida em /`
-
-```
-AssertionError: expected [ …(2) ] to deeply equal [ Array(2) ]
-- Expected
-+ Received
-  [
--   StringMatching /docs\/phase-reports\/fase-(?:\d+|g\d+)\/smoke-light\.png$/,
--   StringMatching /docs\/phase-reports\/fase-(?:\d+|g\d+)\/smoke-dark\.png$/,
-+   "C:/faculdoug/docs/phase-reports/fase-r1/smoke-light.png",
-+   "C:/faculdoug/docs/phase-reports/fase-r1/smoke-dark.png",
-  ]
- ❯ apps/web/e2e/smoke.spec.ts:22:53
-```
-
-**Causa.** O smoke do E2E só aceita pasta de screenshots `fase-<número>` (MVP) ou `fase-g<número>` (change Google). O `FACULDOUG_PHASE=r1` que esta change prescreve gera `fase-r1`, e o regex de `smoke.spec.ts:24-25` recusa esse nome. Fora isso, o código desta etapa passou em todo o resto da suíte E2E.
-
-**Correção proposta**, que depende da decisão do aprovador porque `smoke.spec.ts` não está entre os arquivos do design: acrescentar `r\d+` ao regex, que fica `fase-(?:\d+|[gr]\d+)`, e rodar o gate de novo. Não fiz o push.
+| `pnpm e2e` | verde (25 arquivos, 170 testes, `smoke.spec.ts` incluído) |
+| `pnpm check:secrets` | verde |
 
 ## Screenshots
 

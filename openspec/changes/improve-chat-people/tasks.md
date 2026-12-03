@@ -40,7 +40,7 @@
   - Covers: `chat-people :: Chat First Fetch Without Time Window :: DM antiga com prévia`, `:: Espaço conhecido sem cursor`
   - Touch: `packages/core/src/google/chat.ts` (design §4, §5)
   - Verify: `chat.test.ts` (primeira busca sem `filter`; espaço conhecido com cursor nulo buscado sem notificação; `conversationName` nos quatro passos, com ordem `pt-BR` e o aluno excluído; `refresh=1` usando `api_display_name`); os testes existentes de Chat e `google-sync.test.ts` ajustados conforme design §13
-- [ ] G5.5 Sincronização `pessoas`: participantes e fotos.
+- [x] G5.5 Sincronização `pessoas`: participantes e fotos.
   - Covers: `chat-people :: Conversation Name From Members` (os três scenarios), `chat-people :: Profile Photos Cache :: Foto gravada`, `:: Foto padrão e pessoa inexistente`, `:: Foto recusada`, `:: People API desligada` (parte do core)
   - Touch: `packages/core/src/google/people.ts` (novo), `google/sync.ts` (design §6, §12)
   - Verify: `people.test.ts` contra o mock com todos os itens de design §13; `google-sync.test.ts` (`pessoas` só roda com `chat`; falha de `pessoas` não desfaz o Chat; `api_disabled:pessoas`)

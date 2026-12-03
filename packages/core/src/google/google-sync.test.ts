@@ -257,12 +257,54 @@ describe('runGoogleSync com o Chat (G4)', () => {
   });
 });
 
+describe('runGoogleSync com pessoas (G5)', () => {
+  const peopleOrMembers = () => mock.state.google.requests.filter((r) => r.startsWith('/google/people/') || r.includes('/members'));
+
+  it('pessoas só roda com chat: sem chat, nenhuma chamada a participantes nem à People API', async () => {
+    await setMeta(db, 'google_sub', '100000000000000000001');
+    const r = await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['agenda', 'pessoas'] });
+    expect(r).toMatchObject({ ok: true, errorCode: null });
+    expect(peopleOrMembers()).toEqual([]);
+    expect(await count('chat_space_members')).toBe(0);
+  });
+
+  it('pessoas não concedida: o Chat sincroniza e o nome vem dos remetentes, sem chamadas de pessoas', async () => {
+    await setMeta(db, 'google_sub', '100000000000000000001');
+    await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['chat'] });
+    expect(peopleOrMembers()).toEqual([]);
+    expect(await db.get("SELECT display_name FROM chat_spaces WHERE name = 'spaces/dm-antiga'")).toEqual({ display_name: 'Colega Dois' });
+  });
+
+  it('com chat e pessoas: participantes e fotos gravados, execução ok', async () => {
+    await setMeta(db, 'google_sub', '100000000000000000001');
+    const r = await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['chat', 'pessoas'] });
+    expect(r).toMatchObject({ ok: true, errorCode: null });
+    expect(await count('chat_space_members')).toBe(4);
+    expect(await count('google_people')).toBe(2);
+  });
+
+  it('google-people-disabled: api_disabled:pessoas, sem desfazer o que o Chat gravou', async () => {
+    await setMeta(db, 'google_sub', '100000000000000000001');
+    await scenario('google-people-disabled');
+    const r = await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['agenda', 'email', 'chat', 'pessoas'] });
+    expect(r).toMatchObject({ ok: false, errorCode: 'api_disabled:pessoas', reconnectRequired: false });
+    expect(await lastFinishedSyncRun(db, 'google')).toMatchObject({ ok: 0, error_code: 'api_disabled:pessoas' });
+    expect(await count('chat_spaces')).toBe(4);
+    expect(await count('chat_messages')).toBe(10);
+    expect(await count('google_events')).toBe(4);
+    expect(await count('chat_space_members')).toBe(4);
+    expect(await count('google_people')).toBe(0);
+  });
+});
+
 describe('googleErrorCode', () => {
   it('traduz cada erro de design §16', () => {
     expect(googleErrorCode(new HttpTransportError('timeout', 't'), 'agenda')).toBe('network');
     expect(googleErrorCode(new GoogleApiError('rate_limited', 429), 'agenda')).toBe('google_rate_limited');
     expect(googleErrorCode(new GoogleApiError('scope_missing', 403), 'email')).toBe('scope_missing:email');
     expect(googleErrorCode(new GoogleApiError('api_disabled', 403), 'chat')).toBe('api_disabled:chat');
+    expect(googleErrorCode(new GoogleApiError('api_disabled', 403), 'pessoas')).toBe('api_disabled:pessoas');
+    expect(googleErrorCode(new GoogleParseError('pessoas'), 'pessoas')).toBe('parse_google_pessoas');
     expect(googleErrorCode(new GoogleApiError('server_error', 503), 'agenda')).toBe('network');
     expect(googleErrorCode(new GoogleApiError('unexpected_status', 404), 'agenda')).toBe('parse_google_agenda');
     expect(googleErrorCode(new GoogleParseError('agenda'), 'agenda')).toBe('parse_google_agenda');

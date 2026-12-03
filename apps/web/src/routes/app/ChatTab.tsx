@@ -14,6 +14,31 @@ import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 
 const TYPE_ICON = { DIRECT_MESSAGE: User, GROUP_CHAT: Users, SPACE: Hash } as const;
 
+/** Primeira letra do primeiro nome, em maiúscula (improve-chat-people §8). */
+const initialOf = (name: string) => (name.trim().charAt(0) || '?').toLocaleUpperCase('pt-BR');
+
+/**
+ * Foto ou inicial da outra pessoa da DM (improve-chat-people §8): a foto é decorativa (`alt=""`), porque o nome já
+ * está escrito ao lado. DM chamada "Conversa", grupo e espaço devolvem `null` (fica o ícone de hoje).
+ */
+function DmAvatar({ space, size }: { space: ChatSpace; size: 36 | 24 }) {
+  if (space.type !== 'DIRECT_MESSAGE') return null;
+  const box = size === 36 ? 'h-9 w-9' : 'h-6 w-6';
+  if (space.avatar) return <img data-chat-avatar src={space.avatar} alt="" width={size} height={size} className={`${box} shrink-0 rounded-full object-cover`} />;
+  if (space.displayName === 'Conversa') return null;
+  const initial = initialOf(space.displayName);
+  return (
+    <span
+      data-chat-avatar-initial={initial}
+      aria-hidden
+      className={`${box} inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${size === 36 ? 'text-[14px]' : 'text-[11px]'}`}
+      style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+    >
+      {initial}
+    </span>
+  );
+}
+
 export default function ChatTab() {
   const { data: status } = useGoogleStatus();
   const [params, setParams] = useSearchParams();
@@ -97,9 +122,11 @@ function SpaceItem({ s, selected, onOpen }: { s: ChatSpace; selected: boolean; o
       className="focus-ring flex w-full items-start gap-3 px-4 py-3 text-left"
       style={{ backgroundColor: selected ? 'var(--surface-2)' : 'transparent', color: 'var(--text)' }}
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>
-        <Icon className="h-4 w-4" aria-hidden />
-      </span>
+      {DmAvatar({ space: s, size: 36 }) ?? (
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>
+          <Icon className="h-4 w-4" aria-hidden />
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
           <span data-chat-space-name className={`truncate text-[14px] ${s.unseenCount > 0 ? 'font-bold' : 'font-semibold'}`}>
@@ -206,7 +233,7 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
           <ArrowLeft className="h-4 w-4" aria-hidden />
           Voltar
         </button>
-        <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-2)' }} aria-hidden />
+        {DmAvatar({ space, size: 24 }) ?? <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-2)' }} aria-hidden />}
         <h2 data-chat-thread-name className="truncate text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
           {space.displayName}
         </h2>

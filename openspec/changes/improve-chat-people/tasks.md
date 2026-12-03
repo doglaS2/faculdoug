@@ -48,7 +48,7 @@
   - Covers: `chat-people :: Profile Photos Cache :: Foto gravada` (pela API)
   - Touch: `packages/core/src/api-types.ts`, `google/chat.ts` (`chatSpacesQuery`) (design §7)
   - Verify: `chat-routes.test.ts` (`avatar` da DM com foto, `null` na DM antiga, no grupo e no espaço; contagens com 4 espaços)
-- [ ] G5.7 Aba Chat e Configurações.
+- [x] G5.7 Aba Chat e Configurações.
   - Covers: `chat-people :: Chat Avatars On Screen :: Foto na lista`, `:: Inicial sem foto`, `chat-people :: Chat People Feature :: Conexão anterior à G5`, `chat-people :: Profile Photos Cache :: People API desligada` (texto)
   - Touch: `apps/web/src/routes/app/ChatTab.tsx`, `apps/web/src/lib/google.ts`, `apps/web/src/components/app/settings/GoogleSection.tsx` (design §1, §8)
   - Verify: `chat.spec.ts` (design §13, com axe e screenshots dos dois temas); `google-account.spec.ts` com `google-no-people-scope`; `mail.spec.ts:310` ajustado; teste unitário de `apiDisabledText('api_disabled:pessoas')`

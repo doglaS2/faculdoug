@@ -217,6 +217,39 @@ describe('Conta Google em Configurações', () => {
     expect(await googleEventsCount()).toBe(0);
   });
 
+  it('G5: conexão anterior à G5 (google-no-people-scope) pede reconexão para os nomes e fotos; a aba Chat continua listando', async () => {
+    await viewport(1440, 900);
+    await mockScenario('google-no-people-scope');
+    await connectGoogle();
+    const s = await getGoogleStatus();
+    expect(s.grantedFeatures).toEqual(['agenda', 'email', 'chat']);
+    expect(s.missingFeatures).toEqual(['pessoas']);
+    await openSettings();
+    await wait('[data-google-missing]');
+    expect(await text('[data-google-missing]')).toContain('Há funcionalidades novas. Reconecte para liberar: Nomes e fotos no Chat.');
+    expect(await text('[data-google-missing] [data-google-reconnect]')).toBe('Reconectar');
+    await axe({ include: SECTION });
+    await snap('google-configuracoes-pessoas', { settleMs: 800 });
+    // sem pessoas, nenhuma chamada a participantes nem à People API; a aba Chat lista as quatro conversas
+    const state = (await (await fetch(`${MOCK_URL}/__state`)).json()) as { googleRequests: string[] };
+    expect(state.googleRequests.some((r) => r.includes('/members') || r.startsWith('/google/people/'))).toBe(false);
+    await open('/app/caixa/chat');
+    await wait('[data-chat-list]');
+    await wait('[data-chat-space="dm-antiga"]');
+    expect(await count('[data-chat-space]')).toBe(4);
+    expect(await text('[data-chat-space="dm-antiga"] [data-chat-space-name]')).toBe('Colega Dois');
+    expect(await count('[data-chat-scope]')).toBe(0);
+  });
+
+  it('G5: google-people-disabled mostra o aviso da API People do passo 3 do README', async () => {
+    await viewport(1440, 900);
+    await mockScenario('google-people-disabled');
+    await connectGoogle();
+    await openSettings();
+    await wait('[data-google-notice="api-disabled"]');
+    expect(await text('[data-google-notice="api-disabled"]')).toBe('A API People não está ativada no seu projeto. Veja o passo 3 do README.');
+  });
+
   it('axe com contraste na seção, axe da tela e screenshots nos dois temas', async () => {
     await viewport(1440, 900);
     await connectGoogle();

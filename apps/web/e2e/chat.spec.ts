@@ -1,6 +1,6 @@
 // G4.4: aba Chat da Caixa de entrada (design §12.1 e §12.5 da change add-google-workspace-integration).
 import { describe, expect, it } from 'vitest';
-import { ab, axe, click, count, evalJs, fill, MOCK_URL, open, press, snap, text, theme, viewport, wait } from './support/ab';
+import { ab, attr, axe, click, count, evalJs, fill, MOCK_URL, open, press, snap, text, theme, viewport, wait } from './support/ab';
 import { connectGoogle, googleSyncNow, mockScenario } from './support/fixture';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -25,18 +25,61 @@ async function openChat(query = ''): Promise<void> {
 const threadText = () => evalJs<string>("document.querySelector('[data-chat-thread]')?.innerText ?? ''");
 
 describe('Caixa de entrada: aba Chat', () => {
-  it('3 conversas por última atividade; a DM aparece como "Colega Fictício"; abas E-mail e Chat', async () => {
+  it('4 conversas por última atividade, com a DM antiga por último; a DM aparece como "Colega Fictício"; abas E-mail e Chat', async () => {
     await viewport(1440, 900);
     await theme('light');
     await connectGoogle();
     await openChat();
-    expect(await spaceIds()).toEqual(['dm-colega', 'grupo-es', 'monitoria-calc']);
+    expect(await spaceIds()).toEqual(['dm-colega', 'grupo-es', 'monitoria-calc', 'dm-antiga']);
     expect(await text('[data-chat-space="dm-colega"] [data-chat-space-name]')).toBe('Colega Fictício');
     expect(await text('[data-chat-space="grupo-es"] [data-chat-space-name]')).toBe('Trabalho de ES');
     expect(await text('[data-chat-space="monitoria-calc"] [data-chat-space-name]')).toBe('Monitoria de Cálculo');
     expect(await evalJs<string[]>("[...document.querySelectorAll('[role=tab]')].map(e => e.textContent.trim())")).toEqual(['E-mail', 'Chat']);
     expect(await evalJs<string | null>("document.querySelector('[data-inbox-tab=chat]').getAttribute('aria-selected')")).toBe('true');
     await axe();
+  });
+
+  it('G5: foto na DM do Colega Fictício, inicial "C" na DM antiga (lista e cabeçalho), grupos e espaços com o ícone; axe e screenshots', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    await connectGoogle();
+    await openChat();
+    expect(await attr('[data-chat-space="dm-colega"] img[data-chat-avatar]', 'src')).toMatch(/^data:image\/png;base64,/);
+    expect(await attr('[data-chat-space="dm-colega"] img[data-chat-avatar]', 'alt')).toBe('');
+    expect(await count('[data-chat-space="dm-colega"] [data-chat-avatar-initial]')).toBe(0);
+    expect(await text('[data-chat-space="dm-antiga"] [data-chat-space-name]')).toBe('Colega Dois');
+    expect(await attr('[data-chat-space="dm-antiga"] [data-chat-avatar-initial]', 'data-chat-avatar-initial')).toBe('C');
+    expect(await text('[data-chat-space="dm-antiga"] [data-chat-avatar-initial]')).toBe('C');
+    expect(await count('[data-chat-space="dm-antiga"] img[data-chat-avatar]')).toBe(0);
+    expect(await evalJs<string>("document.querySelector('[data-chat-space=\"dm-antiga\"]').innerText")).toContain('Colega Dois: Mandei o relatório por e-mail.');
+    for (const id of ['grupo-es', 'monitoria-calc']) {
+      expect(await count(`[data-chat-space="${id}"] [data-chat-avatar], [data-chat-space="${id}"] [data-chat-avatar-initial]`)).toBe(0);
+    }
+    const box = await evalJs<{ w: number; h: number; radius: string }>(
+      "(() => { const e = document.querySelector('[data-chat-space=\"dm-colega\"] img[data-chat-avatar]'); const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, radius: getComputedStyle(e).borderRadius }; })()",
+    );
+    expect(box.w).toBe(36);
+    expect(box.h).toBe(36);
+    expect(box.radius).not.toBe('0px');
+    await axe();
+    await click('[data-chat-space="dm-antiga"]');
+    await wait('[data-chat-thread="dm-antiga"] [data-chat-message]');
+    expect(await attr('[data-chat-thread="dm-antiga"] header [data-chat-avatar-initial]', 'data-chat-avatar-initial')).toBe('C');
+    expect(await evalJs<number>("document.querySelector('[data-chat-thread=\"dm-antiga\"] header [data-chat-avatar-initial]').getBoundingClientRect().width")).toBe(24);
+    expect(await threadText()).toContain('Mandei o relatório por e-mail.');
+    await axe();
+    await click('[data-chat-space="dm-colega"]');
+    await wait('[data-chat-thread="dm-colega"] header img[data-chat-avatar]');
+    expect(await attr('[data-chat-thread="dm-colega"] header img[data-chat-avatar]', 'src')).toMatch(/^data:image\/png;base64,/);
+    await open('/app/caixa/chat?space=dm-antiga');
+    await wait('[data-chat-thread="dm-antiga"] header [data-chat-avatar-initial]');
+    await snap('google-caixa-chat-pessoas');
+    for (const t of ['light', 'dark'] as const) {
+      await theme(t);
+      await open('/app/caixa/chat?space=dm-antiga');
+      await wait('[data-chat-thread="dm-antiga"] header [data-chat-avatar-initial]');
+      await axe();
+    }
   });
 
   it('mensagens próprias à direita, agrupadas por dia, e <b>oi</b> mostrado como texto; links em nova aba', async () => {

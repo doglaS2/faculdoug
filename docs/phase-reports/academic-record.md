@@ -112,3 +112,14 @@ Ficam em `docs/phase-reports/fase-r1/`. Os da etapa são `grade-situacao-{light,
   - as Horas mostram os totais reais (ACG 360/0, ACEE 60/60, CCCG 480/60, obrigatórias 1920/1440, TCC 240/0, estágio 240/0, ACEV 300/195 na sondagem) e as CCCGs;
   - o card "Horas complementares" do Início não tem mais o grupo falso.
 - Conferir o texto real das linhas de seção da Integralização contra os prefixos de §4.2, e as linhas "Código / Atividade" e "Período" do Histórico.
+
+## Verificação real (R1.A, auditoria de 03/12/2026)
+
+Rodei o código da branch na porta 4318 com o chaveiro e o diretório de dados do app real. O aprovador fez o login, e a sincronização do GURI terminou com `ok: true`, sem `errorCode`. A M9 foi aplicada ao banco real. O código do main (M1–M8) continua abrindo esse banco, porque o laço de migrations só avança.
+
+- `GET /api/academic`: 36 componentes (23 concluídos, 3 em curso, 4 reprovados, 6 não cursados) e os 7 totais iguais aos da sondagem. Os prefixos de seção de §4.2 e as linhas do Histórico casaram com o texto real. Nenhum componente ficou sem seção, e as 2 CCCGs vieram com `kind` `cccg`.
+- Grade: as 33 caixas obrigatórias ganharam `data-status`. As 4 reprovações reais aparecem em vermelho, com o selo "Reprovada". O inspetor mostra a tentativa com período, situação do GURI e média. As caixas CCCG ficaram sem situação.
+- Horas: "Pra se formar" mostra os totais reais e o total que falta (1560 / 3300 h). A lista CCCG mostra a cadeira em curso com "6º semestre · 2026/2" e a de inverno com "Período Letivo Especial - Inverno/2026". O quadro "ACG por grupo" mostra os quatro grupos com 0 h.
+- Início: o card "Horas complementares" mostra só o grupo "ACEE - Unipampa Cidadã" (60 h). O grupo falso sumiu, e `/api/hours` devolve 1 grupo e 1 solicitação.
+
+Os screenshots da conta real não entraram no repositório, porque têm dados pessoais.

@@ -51,7 +51,7 @@
   - Covers: `Curriculum Grid Status :: Reprovação visível`, `:: Detalhe no inspetor`, `:: Volta ao normal ao refazer`, `:: Sem dados acadêmicos`
   - Touch: `apps/web/src/lib/api.ts`, `routes/app/grade/curriculo-engenharia-de-software.ts`, `routes/app/grade/GradePage.tsx` (design §8.1)
   - Verify: `academic.spec.ts`, parte da Grade (design §12), com axe e screenshots dos dois temas
-- [ ] R1.9 Horas: quadros novos.
+- [x] R1.9 Horas: quadros novos.
   - Covers: `Graduation Progress On Hours Screen :: Quadro com os totais do mock`, `:: ACG por grupo`, `:: Como pedir ACG`, `:: CCCG em curso`, `:: Antes da primeira leitura`
   - Touch: `apps/web/src/routes/app/HoursPage.tsx` (design §8.2)
   - Verify: `academic.spec.ts`, parte das Horas (design §12), com axe e screenshots dos dois temas; `hours.spec.ts` existente continua verde

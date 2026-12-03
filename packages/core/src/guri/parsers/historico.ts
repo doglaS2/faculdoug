@@ -56,6 +56,7 @@ export function parseHistorico(html: string): GuriAcademicAttempt[] {
     }
   }
 
-  if (attempts.length === 0 && !$.root().text().includes('Histórico Escolar')) throw new ParseError('historico');
+  if (attempts.length === 0 && !$.root().text().includes('Histórico Escolar'))
+    throw new ParseError('historico');
   return attempts;
 }

@@ -31,11 +31,20 @@ const STATUS_LABEL: Record<AcademicStatus, string> = {
 /** `--danger-soft` não existe no escopo da Grade: cai numa mistura do `--danger` com a superfície. */
 const DANGER_SOFT = 'var(--danger-soft, color-mix(in srgb, var(--danger) 14%, var(--surface-2)))';
 
-const formatGrade = (grade: number | null) => (grade === null ? 'Sem média' : `Média ${grade.toFixed(2).replace('.', ',')}`);
+const formatGrade = (grade: number | null) =>
+  grade === null ? 'Sem média' : `Média ${grade.toFixed(2).replace('.', ',')}`;
 
 function StatusMark({ status }: { status: AcademicStatus | undefined }) {
   if (status === 'concluida') {
-    return <Check data-status-mark role="img" aria-label="Concluída" className="h-3.5 w-3.5" style={{ color: 'var(--success)' }} />;
+    return (
+      <Check
+        data-status-mark
+        role="img"
+        aria-label="Concluída"
+        className="h-3.5 w-3.5"
+        style={{ color: 'var(--success)' }}
+      />
+    );
   }
   if (status !== 'reprovada' && status !== 'cursando') return null;
   const reprovada = status === 'reprovada';
@@ -43,7 +52,11 @@ function StatusMark({ status }: { status: AcademicStatus | undefined }) {
     <span
       data-status-mark
       className="rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"
-      style={reprovada ? { backgroundColor: 'var(--danger)', color: 'var(--surface)' } : { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+      style={
+        reprovada
+          ? { backgroundColor: 'var(--danger)', color: 'var(--surface)' }
+          : { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }
+      }
     >
       {STATUS_LABEL[status]}
     </span>
@@ -304,7 +317,13 @@ function drawEdges(
 }
 
 /** Situação e tentativas da cadeira no inspetor (design §8.1 de add-academic-record). */
-function AcademicBlock({ component, hasData }: { component: AcademicComponent | undefined; hasData: boolean }) {
+function AcademicBlock({
+  component,
+  hasData,
+}: {
+  component: AcademicComponent | undefined;
+  hasData: boolean;
+}) {
   if (!hasData) {
     return (
       <p data-academic className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
@@ -530,7 +549,11 @@ export default function GradePage() {
               Bloqueada se reprovar
             </span>
             {hasAcademic ? (
-              <span data-status-legend className="inline-flex items-center gap-3 font-medium" style={{ color: 'var(--text-muted)' }}>
+              <span
+                data-status-legend
+                className="inline-flex items-center gap-3 font-medium"
+                style={{ color: 'var(--text-muted)' }}
+              >
                 <span className="inline-flex items-center gap-1.5">
                   <Check className="h-3 w-3" style={{ color: 'var(--success)' }} aria-hidden="true" />
                   Concluída
@@ -627,7 +650,11 @@ export default function GradePage() {
                         data-course-id={course.id}
                         data-node-state={tag ? tag.text : undefined}
                         data-status={status}
-                        style={failedLook ? { backgroundColor: DANGER_SOFT, boxShadow: '0 0 0 1.6px var(--danger)' } : undefined}
+                        style={
+                          failedLook
+                            ? { backgroundColor: DANGER_SOFT, boxShadow: '0 0 0 1.6px var(--danger)' }
+                            : undefined
+                        }
                         onClick={(e) => {
                           e.stopPropagation();
                           selectCourse(selectedId === course.id ? null : course.id, false);
@@ -768,7 +795,9 @@ export default function GradePage() {
                 <span>Limpar</span>
               </button>
             </div>
-            {selected.code ? <AcademicBlock component={componentByCode.get(selected.code)} hasData={hasAcademic} /> : null}
+            {selected.code ? (
+              <AcademicBlock component={componentByCode.get(selected.code)} hasData={hasAcademic} />
+            ) : null}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
                 <p

@@ -13,7 +13,9 @@ const att = (code: string, situation: string, termYear: number, termPeriod: numb
 
 describe('componentStatus', () => {
   it('"Vencido" dá concluida, mesmo com reprovação anterior', () => {
-    expect(componentStatus({ code: 'X', situation: 'Vencido' }, [att('X', 'Reprovado com nota', 2024, 1)])).toBe('concluida');
+    expect(
+      componentStatus({ code: 'X', situation: 'Vencido' }, [att('X', 'Reprovado com nota', 2024, 1)]),
+    ).toBe('concluida');
   });
 
   it('situação que começa com "Aprovado" dá concluida', () => {
@@ -26,7 +28,10 @@ describe('componentStatus', () => {
   });
 
   it('"Não Vencido" com a última tentativa reprovada dá reprovada', () => {
-    const attempts = [att('AL0325', 'Reprovado por Frequência', 2024, 1), att('OUTRA', 'Aprovado com nota', 2025, 1)];
+    const attempts = [
+      att('AL0325', 'Reprovado por Frequência', 2024, 1),
+      att('OUTRA', 'Aprovado com nota', 2025, 1),
+    ];
     expect(componentStatus({ code: 'AL0325', situation: 'Não Vencido' }, attempts)).toBe('reprovada');
   });
 
@@ -36,14 +41,22 @@ describe('componentStatus', () => {
   });
 
   it('"Não Vencido" sem tentativa dá nao_cursada', () => {
-    expect(componentStatus({ code: 'X', situation: 'Não Vencido' }, [att('Y', 'Reprovado com nota', 2024, 1)])).toBe('nao_cursada');
+    expect(
+      componentStatus({ code: 'X', situation: 'Não Vencido' }, [att('Y', 'Reprovado com nota', 2024, 1)]),
+    ).toBe('nao_cursada');
   });
 
   it('a mais recente segue o período especial entre o 1 e o 2 do mesmo ano', () => {
     // Reprovado no especial de 2025, que vem depois do 2025/1 e antes do 2025/2.
-    const especialDepoisDo1 = [att('X', 'Reprovado com nota', 2025, 0), att('X', 'Aprovado com nota', 2025, 1)];
+    const especialDepoisDo1 = [
+      att('X', 'Reprovado com nota', 2025, 0),
+      att('X', 'Aprovado com nota', 2025, 1),
+    ];
     expect(componentStatus({ code: 'X', situation: 'Não Vencido' }, especialDepoisDo1)).toBe('reprovada');
-    const especialAntesDo2 = [att('X', 'Aprovado com nota', 2025, 2), att('X', 'Reprovado com nota', 2025, 0)];
+    const especialAntesDo2 = [
+      att('X', 'Aprovado com nota', 2025, 2),
+      att('X', 'Reprovado com nota', 2025, 0),
+    ];
     expect(componentStatus({ code: 'X', situation: 'Não Vencido' }, especialAntesDo2)).toBe('nao_cursada');
   });
 });
@@ -60,7 +73,11 @@ describe('compareAttempts', () => {
 });
 
 describe('courseSemester', () => {
-  const history = [att('S', 'Matrícula', 2026, 2), att('P', 'Aprovado com nota', 2026, 0), att('F', 'Aprovado com nota', 2024, 1)];
+  const history = [
+    att('S', 'Matrícula', 2026, 2),
+    att('P', 'Aprovado com nota', 2026, 0),
+    att('F', 'Aprovado com nota', 2024, 1),
+  ];
 
   it('ingresso em 2024/1: 2024/1 dá 1 e 2026/2 dá 6', () => {
     expect(courseSemester(history[2]!, history)).toBe(1);

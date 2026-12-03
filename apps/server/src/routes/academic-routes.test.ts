@@ -2,7 +2,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, MoodleClient, type AcademicRecordResponse } from '@faculdoug/core';
+import {
+  createFetchHttpClient,
+  GuriClient,
+  MoodleClient,
+  type AcademicRecordResponse,
+} from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
@@ -87,8 +92,10 @@ beforeEach(async () => {
   ctx = await createContext({
     config,
     logger: createLogger({ write: () => undefined }),
-    createMoodleClient: () => new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
-    createGuriClient: () => new GuriClient({ baseUrl: config.guriBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
+    createMoodleClient: () =>
+      new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
+    createGuriClient: () =>
+      new GuriClient({ baseUrl: config.guriBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
   });
   app = createApp(ctx);
 });
@@ -99,7 +106,11 @@ afterEach(async () => {
 });
 
 const loginAndSync = async () => {
-  const login = await req('/api/session', { method: 'POST', headers: MUT, body: JSON.stringify({ username: '0000000000', password: 'senha-teste' }) });
+  const login = await req('/api/session', {
+    method: 'POST',
+    headers: MUT,
+    body: JSON.stringify({ username: '0000000000', password: 'senha-teste' }),
+  });
   expect(login.status).toBe(200);
   await ctx.scheduler.idle();
 };
@@ -127,17 +138,51 @@ describe('GET /api/academic', () => {
     expect(byCode.get('AL0323')?.status).toBe('concluida');
     expect(byCode.get('AL0331')?.status).toBe('nao_cursada');
     expect(byCode.get('AL0324')?.attempts).toEqual([
-      { termYear: 2024, termPeriod: 1, termLabel: '2024/1', courseSemester: 1, situation: 'Reprovado com nota', grade: 3.4, ch: 60 },
-      { termYear: 2026, termPeriod: 2, termLabel: '2026/2', courseSemester: 6, situation: 'Matrícula', grade: null, ch: 60 },
+      {
+        termYear: 2024,
+        termPeriod: 1,
+        termLabel: '2024/1',
+        courseSemester: 1,
+        situation: 'Reprovado com nota',
+        grade: 3.4,
+        ch: 60,
+      },
+      {
+        termYear: 2026,
+        termPeriod: 2,
+        termLabel: '2026/2',
+        courseSemester: 6,
+        situation: 'Matrícula',
+        grade: null,
+        ch: 60,
+      },
     ]);
-    expect(byCode.get('AL9001')).toMatchObject({ kind: 'cccg', status: 'cursando', termLabel: '2. Semestre/2026', idealSem: null });
+    expect(byCode.get('AL9001')).toMatchObject({
+      kind: 'cccg',
+      status: 'cursando',
+      termLabel: '2. Semestre/2026',
+      idealSem: null,
+    });
     expect(byCode.get('AL9001')?.attempts.map((a) => a.courseSemester)).toEqual([6]);
     expect(byCode.get('AL9002')?.attempts).toEqual([
-      { termYear: 2026, termPeriod: 0, termLabel: 'Período especial 2026', courseSemester: null, situation: 'Aprovado com nota', grade: 9, ch: 60 },
+      {
+        termYear: 2026,
+        termPeriod: 0,
+        termLabel: 'Período especial 2026',
+        courseSemester: null,
+        situation: 'Aprovado com nota',
+        grade: 9,
+        ch: 60,
+      },
     ]);
     expect(byCode.get('AL0331')?.attempts).toEqual([]);
     expect(r.components.map((c) => c.code).slice(0, 3)).toEqual(['AL9001', 'AL9002', 'AL0324']);
-    expect(r.totals.find((t) => t.key === 'acg')).toEqual({ key: 'acg', label: 'Atividades Complementares de Graduação', required: 360, completed: 20 });
+    expect(r.totals.find((t) => t.key === 'acg')).toEqual({
+      key: 'acg',
+      label: 'Atividades Complementares de Graduação',
+      required: 360,
+      completed: 20,
+    });
     expect(r.totals).toHaveLength(8);
   });
 

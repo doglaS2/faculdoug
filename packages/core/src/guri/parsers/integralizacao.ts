@@ -1,6 +1,12 @@
 import { normalizeName } from '../../domain/text';
 import { ParseError } from '../../errors';
-import type { AcademicKind, AcademicTotalKey, GuriAcademicComponent, GuriAcademicTotal, GuriIntegralizacao } from '../types';
+import type {
+  AcademicKind,
+  AcademicTotalKey,
+  GuriAcademicComponent,
+  GuriAcademicTotal,
+  GuriIntegralizacao,
+} from '../types';
 import { cleanText, decimalIn, load } from './util';
 
 const KINDS: readonly [string, AcademicKind][] = [

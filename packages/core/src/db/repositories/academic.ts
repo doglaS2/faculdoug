@@ -1,7 +1,12 @@
 // Tabelas da M9 (design.md §5 de add-academic-record): retrato da Integralização (componentes e
 // totais) e do Histórico Escolar (tentativas). Cada relatório substitui o seu retrato numa transação.
 import type { DbTx } from '../adapter';
-import type { AcademicKind, AcademicTotalKey, GuriAcademicAttempt, GuriIntegralizacao } from '../../guri/types';
+import type {
+  AcademicKind,
+  AcademicTotalKey,
+  GuriAcademicAttempt,
+  GuriIntegralizacao,
+} from '../../guri/types';
 import { getMeta, setMeta } from './meta';
 
 type Exec = Pick<DbTx, 'all' | 'get' | 'run'>;
@@ -45,7 +50,11 @@ export const ACADEMIC_ATTEMPTS_SYNCED_AT = 'academic_attempts_synced_at';
  * Substitui componentes e totais pela Integralização. Código repetido: vale a primeira ocorrência
  * (`INSERT OR IGNORE` na ordem do relatório). `now` em segundos.
  */
-export async function replaceAcademicComponents(db: Exec, integ: GuriIntegralizacao, now: number): Promise<void> {
+export async function replaceAcademicComponents(
+  db: Exec,
+  integ: GuriIntegralizacao,
+  now: number,
+): Promise<void> {
   await db.run('DELETE FROM academic_components');
   await db.run('DELETE FROM academic_totals');
   for (const [i, c] of integ.components.entries()) {
@@ -56,19 +65,20 @@ export async function replaceAcademicComponents(db: Exec, integ: GuriIntegraliza
     );
   }
   for (const [i, t] of integ.totals.entries()) {
-    await db.run('INSERT INTO academic_totals (position, key, label, required, completed) VALUES (?, ?, ?, ?, ?)', [
-      i,
-      t.key,
-      t.label,
-      t.required,
-      t.completed,
-    ]);
+    await db.run(
+      'INSERT INTO academic_totals (position, key, label, required, completed) VALUES (?, ?, ?, ?, ?)',
+      [i, t.key, t.label, t.required, t.completed],
+    );
   }
   await setMeta(db, ACADEMIC_COMPONENTS_SYNCED_AT, String(now));
 }
 
 /** Substitui as tentativas pelo Histórico Escolar. `now` em segundos. */
-export async function replaceAcademicAttempts(db: Exec, attempts: GuriAcademicAttempt[], now: number): Promise<void> {
+export async function replaceAcademicAttempts(
+  db: Exec,
+  attempts: GuriAcademicAttempt[],
+  now: number,
+): Promise<void> {
   await db.run('DELETE FROM academic_attempts');
   for (const [i, a] of attempts.entries()) {
     await db.run(
@@ -94,6 +104,9 @@ export function listAcademicTotals(db: Exec): Promise<AcademicTotalRow[]> {
 
 /** Menor dos dois carimbos (segundos); `null` se algum relatório nunca foi gravado. */
 export async function academicSyncedAt(db: Exec): Promise<number | null> {
-  const [c, a] = await Promise.all([getMeta(db, ACADEMIC_COMPONENTS_SYNCED_AT), getMeta(db, ACADEMIC_ATTEMPTS_SYNCED_AT)]);
+  const [c, a] = await Promise.all([
+    getMeta(db, ACADEMIC_COMPONENTS_SYNCED_AT),
+    getMeta(db, ACADEMIC_ATTEMPTS_SYNCED_AT),
+  ]);
   return c === null || a === null ? null : Math.min(Number(c), Number(a));
 }

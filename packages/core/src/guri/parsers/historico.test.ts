@@ -58,13 +58,24 @@ describe('parseHistorico', () => {
   it('linhas Tipo CH e de seção entre as duas partes são ignoradas; média vazia vira null', () => {
     const html = `<h3>Histórico Escolar</h3>${attempt('X1', 'Aprovado com nota', '2025/2', '', '<tr><td colspan="4">2º Semestre de 2025</td></tr><tr><td>Tipo CH</td><td>Teórica</td></tr>')}`;
     expect(parseHistorico(html)).toEqual([
-      { code: 'X1', name: 'CADEIRA X1', situation: 'Aprovado com nota', termYear: 2025, termPeriod: 2, credits: 4, ch: 60, grade: null },
+      {
+        code: 'X1',
+        name: 'CADEIRA X1',
+        situation: 'Aprovado com nota',
+        termYear: 2025,
+        termPeriod: 2,
+        credits: 4,
+        ch: 60,
+        grade: null,
+      },
     ]);
   });
 
   it('tentativa sem a linha de período é descartada', () => {
     const broken = `<h3>Histórico Escolar</h3><table><tr><td>Código</td><td>Atividade</td><td>Situação</td></tr><tr><td>X0</td><td>CADEIRA X0</td><td>Matrícula</td></tr></table>`;
-    expect(parseHistorico(broken + attempt('X2', 'Matrícula', '2026/2', '-')).map((a) => a.code)).toEqual(['X2']);
+    expect(parseHistorico(broken + attempt('X2', 'Matrícula', '2026/2', '-')).map((a) => a.code)).toEqual([
+      'X2',
+    ]);
   });
 
   it('com o título e sem tentativas: lista vazia (calouro); sem título e sem tentativas: ParseError', () => {

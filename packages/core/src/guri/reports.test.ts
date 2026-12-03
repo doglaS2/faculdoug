@@ -29,7 +29,12 @@ const scenario = (name: string) =>
   });
 
 /** Cliente HTTP real que registra cada requisição e deixa o teste mexer antes do envio ou na resposta. */
-function recording(hooks: { before?: (req: HttpRequest) => void; after?: (req: HttpRequest, res: HttpResponse) => HttpResponse } = {}) {
+function recording(
+  hooks: {
+    before?: (req: HttpRequest) => void;
+    after?: (req: HttpRequest, res: HttpResponse) => HttpResponse;
+  } = {},
+) {
   const inner = createFetchHttpClient({ userAgent: 'test' });
   const requests: HttpRequest[] = [];
   const http: HttpClient = {
@@ -50,8 +55,10 @@ async function loggedClient(http: HttpClient) {
   return g;
 }
 
-const isReportPost = (r: HttpRequest) => r.method === 'POST' && r.url.endsWith('pta/relatorios/geraRelatorio');
-const isReportGet = (r: HttpRequest) => r.method === 'GET' && r.url.includes('pta/relatorios/visualizaRelatorio/');
+const isReportPost = (r: HttpRequest) =>
+  r.method === 'POST' && r.url.endsWith('pta/relatorios/geraRelatorio');
+const isReportGet = (r: HttpRequest) =>
+  r.method === 'GET' && r.url.includes('pta/relatorios/visualizaRelatorio/');
 
 describe('fetchGuriReport (contra o mock)', () => {
   it('multipart com hdnRelatorio, e chkIntegral[] 1, 2 e 3 só no relatório 5; devolve o HTML do redirect', async () => {
@@ -101,7 +108,10 @@ describe('fetchGuriReport (contra o mock)', () => {
   });
 
   it('sem credencial, a sessão expirada vira SessionExpired', async () => {
-    const g = new GuriClient({ baseUrl: `${mock.url}/guri`, http: createFetchHttpClient({ userAgent: 'test' }) });
+    const g = new GuriClient({
+      baseUrl: `${mock.url}/guri`,
+      http: createFetchHttpClient({ userAgent: 'test' }),
+    });
     await expect(fetchGuriReport(g, 5)).rejects.toBeInstanceOf(SessionExpired);
   });
 
@@ -111,7 +121,8 @@ describe('fetchGuriReport (contra o mock)', () => {
       ['{"ocorrencia":"Erro"}', 4, 'historico'],
     ] as const) {
       const { http, requests } = recording({
-        after: (req, res) => (isReportPost(req) ? { ...res, text: () => body, bytes: new TextEncoder().encode(body) } : res),
+        after: (req, res) =>
+          isReportPost(req) ? { ...res, text: () => body, bytes: new TextEncoder().encode(body) } : res,
       });
       const g = await loggedClient(http);
       const err = await fetchGuriReport(g, n).catch((e: unknown) => e);

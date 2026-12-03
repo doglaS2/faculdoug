@@ -1,24 +1,37 @@
 import type { AcademicAttempt, AcademicRecordResponse } from '../api-types';
-import { academicSyncedAt, listAcademicAttempts, listAcademicComponents, listAcademicTotals } from '../db/repositories/academic';
-import { compareAttempts, componentStatus, courseSemester, type StatusAttempt } from '../domain/academic-status';
+import {
+  academicSyncedAt,
+  listAcademicAttempts,
+  listAcademicComponents,
+  listAcademicTotals,
+} from '../db/repositories/academic';
+import {
+  compareAttempts,
+  componentStatus,
+  courseSemester,
+  type StatusAttempt,
+} from '../domain/academic-status';
 import type { Reader } from './common';
 
-const termLabel = (year: number, period: number) => (period === 0 ? `Período especial ${year}` : `${year}/${period}`);
+const termLabel = (year: number, period: number) =>
+  period === 0 ? `Período especial ${year}` : `${year}/${period}`;
 
 /**
  * `GET /api/academic` (design.md §7 de add-academic-record). Componentes na ordem da Integralização,
  * com a situação derivada no core e as tentativas do código; tentativa sem componente fica de fora.
  */
 export async function academicQuery(db: Reader): Promise<AcademicRecordResponse> {
-  const attempts = (await listAcademicAttempts(db)).map((a): StatusAttempt & Pick<AcademicAttempt, 'grade' | 'ch'> => ({
-    code: a.code,
-    situation: a.situation,
-    termYear: a.term_year,
-    termPeriod: a.term_period,
-    position: a.position,
-    grade: a.grade,
-    ch: a.ch,
-  }));
+  const attempts = (await listAcademicAttempts(db)).map(
+    (a): StatusAttempt & Pick<AcademicAttempt, 'grade' | 'ch'> => ({
+      code: a.code,
+      situation: a.situation,
+      termYear: a.term_year,
+      termPeriod: a.term_period,
+      position: a.position,
+      grade: a.grade,
+      ch: a.ch,
+    }),
+  );
   const byCode = new Map<string, AcademicAttempt[]>();
   for (const a of [...attempts].sort(compareAttempts)) {
     const list = byCode.get(a.code) ?? [];
@@ -46,6 +59,11 @@ export async function academicQuery(db: Reader): Promise<AcademicRecordResponse>
       idealSem: c.ideal_sem,
       attempts: byCode.get(c.code) ?? [],
     })),
-    totals: (await listAcademicTotals(db)).map((t) => ({ key: t.key, label: t.label, required: t.required, completed: t.completed })),
+    totals: (await listAcademicTotals(db)).map((t) => ({
+      key: t.key,
+      label: t.label,
+      required: t.required,
+      completed: t.completed,
+    })),
   };
 }

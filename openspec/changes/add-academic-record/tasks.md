@@ -47,7 +47,7 @@
   - Covers: `Derived Component Status` (pela API)
   - Touch: `packages/core/src/queries/academic.ts`, `src/api-types.ts`, `apps/server/src/routes/academic.ts`, registro no app (design §7)
   - Verify: `academic-routes.test.ts` (vazio antes do sync; depois do sync, `status` de `lm`/`md`/`lf`/`ap` e `courseSemester` de AL9001 = 6)
-- [ ] R1.8 Grade com situação e inspetor.
+- [x] R1.8 Grade com situação e inspetor.
   - Covers: `Curriculum Grid Status :: Reprovação visível`, `:: Detalhe no inspetor`, `:: Volta ao normal ao refazer`, `:: Sem dados acadêmicos`
   - Touch: `apps/web/src/lib/api.ts`, `routes/app/grade/curriculo-engenharia-de-software.ts`, `routes/app/grade/GradePage.tsx` (design §8.1)
   - Verify: `academic.spec.ts`, parte da Grade (design §12), com axe e screenshots dos dois temas

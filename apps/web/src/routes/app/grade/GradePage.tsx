@@ -1,5 +1,8 @@
-import { AlertTriangle, ArrowLeftCircle, Layers, MousePointerClick, X } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { AcademicComponent } from '@faculdoug/core';
+import { useQuery } from '@tanstack/react-query';
+import { AlertTriangle, ArrowLeftCircle, Check, Layers, MousePointerClick, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { getAcademic } from '@/lib/api';
 import {
   AREAS,
   byId,
@@ -16,6 +19,36 @@ import {
 // (com o título e a dica da topbar) fica no AppShell.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
+
+// Situação real de cada cadeira, de GET /api/academic (design §8.1 de add-academic-record). Fora do .html da Grade.
+type AcademicStatus = AcademicComponent['status'];
+const STATUS_LABEL: Record<AcademicStatus, string> = {
+  concluida: 'Concluída',
+  cursando: 'Cursando',
+  reprovada: 'Reprovada',
+  nao_cursada: 'Não cursada',
+};
+/** `--danger-soft` não existe no escopo da Grade: cai numa mistura do `--danger` com a superfície. */
+const DANGER_SOFT = 'var(--danger-soft, color-mix(in srgb, var(--danger) 14%, var(--surface-2)))';
+
+const formatGrade = (grade: number | null) => (grade === null ? 'Sem média' : `Média ${grade.toFixed(2).replace('.', ',')}`);
+
+function StatusMark({ status }: { status: AcademicStatus | undefined }) {
+  if (status === 'concluida') {
+    return <Check data-status-mark role="img" aria-label="Concluída" className="h-3.5 w-3.5" style={{ color: 'var(--success)' }} />;
+  }
+  if (status !== 'reprovada' && status !== 'cursando') return null;
+  const reprovada = status === 'reprovada';
+  return (
+    <span
+      data-status-mark
+      className="rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"
+      style={reprovada ? { backgroundColor: 'var(--danger)', color: 'var(--surface)' } : { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+    >
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}
 const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 interface Box {
@@ -270,6 +303,45 @@ function drawEdges(
   }
 }
 
+/** Situação e tentativas da cadeira no inspetor (design §8.1 de add-academic-record). */
+function AcademicBlock({ component, hasData }: { component: AcademicComponent | undefined; hasData: boolean }) {
+  if (!hasData) {
+    return (
+      <p data-academic className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
+        Sincronize o GURI para ver a situação desta cadeira.
+      </p>
+    );
+  }
+  const status = component?.status ?? 'nao_cursada';
+  const attempts = component?.attempts ?? [];
+  const pill =
+    status === 'reprovada'
+      ? { backgroundColor: DANGER_SOFT, color: 'var(--danger)' }
+      : status === 'nao_cursada'
+        ? { backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }
+        : { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' };
+  return (
+    <div data-academic data-academic-status={status} className="flex flex-wrap items-start gap-3">
+      <span className="rounded-[999px] px-2.5 py-0.5 text-[11px] font-semibold" style={pill}>
+        {STATUS_LABEL[status]}
+      </span>
+      {attempts.length === 0 ? (
+        <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
+          Nenhuma tentativa no histórico.
+        </p>
+      ) : (
+        <ul className="space-y-1 text-[13px]">
+          {attempts.map((a, i) => (
+            <li key={i} data-academic-attempt>
+              {a.termLabel} · {a.situation} · {formatGrade(a.grade)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Grade curricular de Engenharia de Software (design.md §13.4 item 11). */
 export default function GradePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -280,6 +352,13 @@ export default function GradePage() {
   const svgRef = useRef<SVGSVGElement>(null);
   const nodeEls = useRef(new Map<string, HTMLButtonElement>());
   const { ancestors, descendants } = getChain(selectedId);
+  // Carregando ou com erro, a Grade funciona como antes, sem marca de situação.
+  const academic = useQuery({ queryKey: ['academic'], queryFn: getAcademic });
+  const componentByCode = useMemo(
+    () => new Map((academic.data?.components ?? []).map((c) => [c.code, c])),
+    [academic.data],
+  );
+  const hasAcademic = componentByCode.size > 0;
 
   const selectCourse = useCallback((id: string | null, scrollIntoView: boolean) => {
     setSelectedId(id);
@@ -450,6 +529,22 @@ export default function GradePage() {
               <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--block-line)' }} />
               Bloqueada se reprovar
             </span>
+            {hasAcademic ? (
+              <span data-status-legend className="inline-flex items-center gap-3 font-medium" style={{ color: 'var(--text-muted)' }}>
+                <span className="inline-flex items-center gap-1.5">
+                  <Check className="h-3 w-3" style={{ color: 'var(--success)' }} aria-hidden="true" />
+                  Concluída
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--accent-2)' }} />
+                  Cursando
+                </span>
+                <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--danger)' }}>
+                  <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--danger)' }} />
+                  Reprovada
+                </span>
+              </span>
+            ) : null}
           </div>
           <button
             id="toggle-all-lines"
@@ -518,6 +613,9 @@ export default function GradePage() {
                         : isBlocked
                           ? { text: 'Bloqueada', bg: 'var(--block-pill-bg)', color: 'var(--block-text)' }
                           : null;
+                    const status = course.code ? componentByCode.get(course.code)?.status : undefined;
+                    // A seleção do simulador tem prioridade visual sobre a reprovação.
+                    const failedLook = status === 'reprovada' && !isSelected && !isPrereq && !isBlocked;
                     return (
                       <button
                         key={course.id}
@@ -528,6 +626,8 @@ export default function GradePage() {
                         type="button"
                         data-course-id={course.id}
                         data-node-state={tag ? tag.text : undefined}
+                        data-status={status}
+                        style={failedLook ? { backgroundColor: DANGER_SOFT, boxShadow: '0 0 0 1.6px var(--danger)' } : undefined}
                         onClick={(e) => {
                           e.stopPropagation();
                           selectCourse(selectedId === course.id ? null : course.id, false);
@@ -541,10 +641,13 @@ export default function GradePage() {
                         }
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span
-                            className="h-2.5 w-2.5 rounded-[999px]"
-                            style={{ backgroundColor: AREAS[course.area].color }}
-                          />
+                          <span className="flex items-center gap-1.5">
+                            <span
+                              className="h-2.5 w-2.5 rounded-[999px]"
+                              style={{ backgroundColor: AREAS[course.area].color }}
+                            />
+                            <StatusMark status={status} />
+                          </span>
                           {tag ? (
                             <span
                               data-node-tag
@@ -665,6 +768,7 @@ export default function GradePage() {
                 <span>Limpar</span>
               </button>
             </div>
+            {selected.code ? <AcademicBlock component={componentByCode.get(selected.code)} hasData={hasAcademic} /> : null}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
                 <p

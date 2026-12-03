@@ -8,7 +8,7 @@ import { runMigrations } from '../db/migrations';
 import { googlePerson, listChatSpaceMembers } from '../db/repositories/chat-people';
 import { setMeta } from '../db/repositories/meta';
 import { createFetchHttpClient } from '../http/fetch-client';
-import type { HttpClient, HttpRequest } from '../http/types';
+import { HttpTransportError, type HttpClient, type HttpRequest } from '../http/types';
 import { SyncAborted } from '../sync/moodle-sync';
 import { syncChat } from './chat';
 import { GoogleClient, singleGoogleHttp, type GoogleHttp } from './client';
@@ -126,6 +126,43 @@ describe('participantes (§6.1)', () => {
     await expect(syncChatMembers(db, client, ac.signal)).rejects.toBeInstanceOf(SyncAborted);
     expect(memberCalls()).toEqual([]);
   });
+
+  it.each([
+    ['lista que não é array', '{"memberships":{}}'],
+    ['membership nula', '{"memberships":[null]}'],
+    ['membro sem name', '{"memberships":[{"member":{"displayName":"X","type":"HUMAN"}}]}'],
+  ])('formato inesperado (%s) vira GoogleParseError pessoas', async (_what, body) => {
+    const inner = createFetchHttpClient({ userAgent: 'test' });
+    const chat: HttpClient = {
+      send: async (req) => {
+        const res = await inner.send(req);
+        if (!req.url.includes('/members')) return res;
+        return { ...res, bytes: new TextEncoder().encode(body), text: () => body };
+      },
+      clearCookies: () => inner.clearCookies(),
+    };
+    const client = await googleClient({ chat });
+    await syncChat(db, client, NOW);
+    await expect(syncChatMembers(db, client)).rejects.toThrow('parse_google_pessoas');
+  });
+
+  it('abort depois do primeiro espaço: SyncAborted, e só um espaço fica lido', async () => {
+    const ac = new AbortController();
+    const inner = createFetchHttpClient({ userAgent: 'test' });
+    const chat: HttpClient = {
+      send: async (req) => {
+        const res = await inner.send(req);
+        if (req.url.includes('/members')) ac.abort();
+        return res;
+      },
+      clearCookies: () => inner.clearCookies(),
+    };
+    const client = await googleClient({ chat });
+    await syncChat(db, client, NOW);
+    await expect(syncChatMembers(db, client, ac.signal)).rejects.toBeInstanceOf(SyncAborted);
+    expect(memberCalls()).toHaveLength(1);
+    expect(await db.get('SELECT COUNT(*) AS n FROM chat_spaces WHERE members_synced_at IS NOT NULL')).toEqual({ n: 0 });
+  });
 });
 
 describe('fotos (§6.2)', () => {
@@ -168,21 +205,22 @@ describe('fotos (§6.2)', () => {
     ]);
   });
 
-  it('foto real recusada na validação deixa a pessoa como none, sem falhar', async () => {
-    // a People API do mock passa a apontar a foto do colega para a resposta de 32 KB + 1
+  it.each(['grande', 'html', 'redireciona'])('foto real recusada na validação (%s) deixa a pessoa como none, sem falhar', async (file) => {
+    // a People API do mock passa a apontar a foto do colega para a resposta recusada
     const inner = createFetchHttpClient({ userAgent: 'test' });
     const people: HttpClient = {
       send: async (req) => {
         const res = await inner.send(req);
-        const body = res.text().replace('colega=s200', 'grande=s200');
+        const body = res.text().replace('colega=s200', `${file}=s200`);
         const bytes = new TextEncoder().encode(body);
         return { ...res, bytes, text: () => body };
       },
       clearCookies: () => inner.clearCookies(),
     };
     const client = await googleClient({ people });
-    await fetchPeoplePhotos(db, client, recordingPhotos(), [COLEGA.name], NOW);
+    await fetchPeoplePhotos(db, client, recordingPhotos(), [COLEGA.name, COLEGA_DOIS.name], NOW);
     expect(await googlePerson(db, COLEGA.name)).toEqual({ user_id: COLEGA.name, photo_status: 'none', photo_data_url: null, fetched_at: NOW });
+    expect(await googlePerson(db, COLEGA_DOIS.name)).toMatchObject({ photo_status: 'default' });
     expect(mock.state.counters.photoCalls).toBe(1);
   });
 
@@ -228,6 +266,23 @@ describe('fotos (§6.2)', () => {
     ac.abort();
     await expect(fetchPeoplePhotos(db, client, recordingPhotos(), [COLEGA.name], NOW, ac.signal)).rejects.toBeInstanceOf(SyncAborted);
     expect(peopleCalls()).toEqual([]);
+  });
+
+  it('abort depois da primeira pessoa: SyncAborted, a primeira fica gravada e a segunda não é consultada', async () => {
+    const ac = new AbortController();
+    const inner = createFetchHttpClient({ userAgent: 'test' });
+    const people: HttpClient = {
+      send: async (req) => {
+        const res = await inner.send(req);
+        ac.abort();
+        return res;
+      },
+      clearCookies: () => inner.clearCookies(),
+    };
+    const client = await googleClient({ people });
+    await expect(fetchPeoplePhotos(db, client, recordingPhotos(), [UNKNOWN, COLEGA_DOIS.name], NOW, ac.signal)).rejects.toBeInstanceOf(SyncAborted);
+    expect(peopleCalls()).toHaveLength(1);
+    expect(await googlePerson(db, COLEGA_DOIS.name)).toBeUndefined();
   });
 });
 
@@ -305,6 +360,24 @@ describe('download da foto (§6.3)', () => {
     expect(photos.sent.every((r) => r.redirect === 'error')).toBe(true);
     expect(mock.state.counters.photoCalls).toBe(3);
     expect(mock.state.google.photoAuth).toEqual([null, null, null]);
+  });
+
+  it('redireciona: o cliente lança unexpected_redirect e nunca pede exemplo.org', async () => {
+    const inner = createFetchHttpClient({ userAgent: 'test' });
+    const errors: unknown[] = [];
+    const photos: HttpClient = {
+      send: (req) =>
+        inner.send(req).catch((e: unknown) => {
+          errors.push(e);
+          throw e;
+        }),
+      clearCookies: () => inner.clearCookies(),
+    };
+    expect(await downloadPhoto(photos, endpoints, `${mock.url}/google/photos/redireciona=s200`)).toBeNull();
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toBeInstanceOf(HttpTransportError);
+    expect((errors[0] as HttpTransportError).kind).toBe('unexpected_redirect');
+    expect(mock.state.counters.photoCalls).toBe(1);
   });
 
   it('404 e erro de rede também viram recusa, sem lançar', async () => {

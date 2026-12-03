@@ -15,7 +15,7 @@ import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 const TYPE_ICON = { DIRECT_MESSAGE: User, GROUP_CHAT: Users, SPACE: Hash } as const;
 
 /** Primeira letra do primeiro nome, em maiúscula (improve-chat-people §8). */
-const initialOf = (name: string) => (name.trim().charAt(0) || '?').toLocaleUpperCase('pt-BR');
+const initialOf = (name: string) => (Array.from(name.trim())[0] ?? '?').toLocaleUpperCase('pt-BR');
 
 /**
  * Foto ou inicial da outra pessoa da DM (improve-chat-people §8): a foto é decorativa (`alt=""`), porque o nome já

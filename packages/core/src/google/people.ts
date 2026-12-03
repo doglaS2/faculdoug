@@ -44,7 +44,8 @@ async function fetchMembers(client: GoogleClient, spaceName: string, signal?: Ab
       throw err;
     }
     if (res.memberships !== undefined && !Array.isArray(res.memberships)) throw new GoogleParseError('pessoas');
-    for (const m of (res.memberships ?? []) as ApiMembership[]) {
+    for (const m of (res.memberships ?? []) as (ApiMembership | null)[]) {
+      if (m === null || typeof m !== 'object') throw new GoogleParseError('pessoas');
       if (m.member === undefined) continue; // membro de grupo do Google Groups, sem pessoa
       if (!nonEmpty(m.member.name)) throw new GoogleParseError('pessoas');
       if (m.member.type !== 'HUMAN') continue; // app ou bot

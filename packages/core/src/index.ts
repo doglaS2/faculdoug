@@ -43,6 +43,7 @@ export * from './db/repositories/mail-rules';
 export * from './db/repositories/mail-messages';
 export * from './db/repositories/chat-spaces';
 export * from './db/repositories/chat-messages';
+export * from './db/repositories/chat-people';
 export * from './google/errors';
 export * from './google/classify';
 export * from './google/mime';

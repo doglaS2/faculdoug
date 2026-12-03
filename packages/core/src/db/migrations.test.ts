@@ -9,12 +9,12 @@ import { academicSyncedAt, listAcademicComponents, listAcademicTotals, replaceAc
 import { getMeta, setMeta } from './repositories/meta';
 
 describe('migrations', () => {
-  it('aplica M1 a M9 e grava schema_version = 9', async () => {
+  it('aplica M1 a M10 e grava schema_version = 10', async () => {
     const db = openNodeDb(':memory:');
     expect(await getSchemaVersion(db)).toBe(0);
-    expect(await runMigrations(db)).toBe(9);
-    expect(MIGRATIONS).toHaveLength(9);
-    expect(await getMeta(db, 'schema_version')).toBe('9');
+    expect(await runMigrations(db)).toBe(10);
+    expect(MIGRATIONS).toHaveLength(10);
+    expect(await getMeta(db, 'schema_version')).toBe('10');
     const tables = await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name");
     expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['meta', 'sync_runs', 'courses', 'sections', 'activities', 'deadlines', 'assignment_status', 'notifications', 'guri_classes', 'guri_attendance', 'course_links', 'hour_groups', 'hour_requests', 'notes']));
     db.close();
@@ -24,7 +24,7 @@ describe('migrations', () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db);
     await db.run("INSERT INTO sync_runs (source, started_at) VALUES ('moodle', 1)");
-    expect(await runMigrations(db)).toBe(9);
+    expect(await runMigrations(db)).toBe(10);
     expect(await db.all('SELECT * FROM sync_runs')).toHaveLength(1);
     db.close();
   });
@@ -34,16 +34,16 @@ describe('migrations', () => {
     await runMigrations(db);
     const extra = [...MIGRATIONS, 'CREATE TABLE x (a INTEGER);\nCREATE TABLE x (a INTEGER);'];
     await expect(runMigrations(db, extra)).rejects.toThrow();
-    expect(await getSchemaVersion(db)).toBe(9);
+    expect(await getSchemaVersion(db)).toBe(10);
     expect(await db.get("SELECT name FROM sqlite_master WHERE name = 'x'")).toBeUndefined();
     db.close();
   });
 
-  it('M1 sozinha num banco da Fase 0 é atualizada até M9 sem perder dados', async () => {
+  it('M1 sozinha num banco da Fase 0 é atualizada até M10 sem perder dados', async () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db, MIGRATIONS.slice(0, 1));
     await db.run("INSERT INTO meta (key, value) VALUES ('username', '0000000000')");
-    expect(await runMigrations(db)).toBe(9);
+    expect(await runMigrations(db)).toBe(10);
     expect(await getMeta(db, 'username')).toBe('0000000000');
     db.close();
   });
@@ -73,17 +73,17 @@ describe('migrations', () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db, MIGRATIONS.slice(0, 3));
     await db.run("INSERT INTO meta (key, value) VALUES ('username', '0000000000')");
-    expect(await runMigrations(db)).toBe(9);
+    expect(await runMigrations(db)).toBe(10);
     expect(await getMeta(db, 'username')).toBe('0000000000');
     expect(await db.all('SELECT * FROM notes')).toEqual([]);
     db.close();
   });
-  it('banco da Fase 3 (M4) com post-its sobe para M9 com done = 0 em todos', async () => {
+  it('banco da Fase 3 (M4) com post-its sobe para M10 com done = 0 em todos', async () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db, MIGRATIONS.slice(0, 4));
     for (const text of ['a', 'b'])
       await db.run("INSERT INTO notes (text, color, x, y, z, created_at, updated_at) VALUES (?, 'amarelo', 0, 0, 1, 1, 1)", [text]);
-    expect(await runMigrations(db)).toBe(9);
+    expect(await runMigrations(db)).toBe(10);
     expect(await db.all('SELECT text, done FROM notes ORDER BY id')).toEqual([
       { text: 'a', done: 0 },
       { text: 'b', done: 0 },
@@ -101,7 +101,7 @@ describe('M6 (G1, conta Google)', () => {
     await db.run("INSERT INTO sync_runs (source, started_at) VALUES ('moodle', 50)");
     await db.run('DELETE FROM sync_runs WHERE id = 2');
     const before = await db.all('SELECT * FROM sync_runs ORDER BY id');
-    expect(await runMigrations(db)).toBe(9);
+    expect(await runMigrations(db)).toBe(10);
     expect(await db.all('SELECT * FROM sync_runs ORDER BY id')).toEqual(before);
     await db.run("INSERT INTO sync_runs (source, started_at) VALUES ('google', 60)");
     // AUTOINCREMENT continua depois do maior id copiado
@@ -127,6 +127,47 @@ describe('M6 (G1, conta Google)', () => {
   });
 });
 
+describe('M10 (improve-chat-people)', () => {
+  it('banco M9 com conversas sobe para M10 sem perder linhas; grupos e espaços com nome ganham api_display_name, DMs e "Conversa" ficam vazias', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db, MIGRATIONS.slice(0, 9));
+    const space = (name: string, type: string, display: string) =>
+      db.run('INSERT INTO chat_spaces (name, space_type, display_name, last_active_at, first_synced_at) VALUES (?, ?, ?, 50, 1)', [name, type, display]);
+    await space('spaces/dm', 'DIRECT_MESSAGE', 'Colega Fictício');
+    await space('spaces/grupo', 'GROUP_CHAT', 'Trabalho de ES');
+    await space('spaces/grupo-sem-nome', 'GROUP_CHAT', 'Conversa');
+    await space('spaces/espaco', 'SPACE', 'Monitoria de Cálculo');
+    await db.run("INSERT INTO chat_messages (name, space_name, sender_id, sender_name, text, create_time) VALUES ('spaces/dm/messages/1', 'spaces/dm', 'users/2', 'Colega Fictício', 'oi', 10)");
+    await db.run("INSERT INTO meta (key, value) VALUES ('google_sub', '100000000000000000001')");
+    expect(await runMigrations(db)).toBe(10);
+    expect(await db.all('SELECT name, display_name, api_display_name, members_synced_at FROM chat_spaces ORDER BY name')).toEqual([
+      { name: 'spaces/dm', display_name: 'Colega Fictício', api_display_name: '', members_synced_at: null },
+      { name: 'spaces/espaco', display_name: 'Monitoria de Cálculo', api_display_name: 'Monitoria de Cálculo', members_synced_at: null },
+      { name: 'spaces/grupo', display_name: 'Trabalho de ES', api_display_name: 'Trabalho de ES', members_synced_at: null },
+      { name: 'spaces/grupo-sem-nome', display_name: 'Conversa', api_display_name: '', members_synced_at: null },
+    ]);
+    expect(await db.all('SELECT name FROM chat_messages')).toEqual([{ name: 'spaces/dm/messages/1' }]);
+    expect(await getMeta(db, 'google_sub')).toBe('100000000000000000001');
+    db.close();
+  });
+
+  it('cria chat_space_members (cascata a partir de chat_spaces) e google_people com o CHECK de photo_status', async () => {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db);
+    await db.run("INSERT INTO chat_spaces (name, space_type, display_name, first_synced_at) VALUES ('spaces/dm', 'DIRECT_MESSAGE', 'Conversa', 1)");
+    await db.run("INSERT INTO chat_space_members (space_name, user_id, display_name) VALUES ('spaces/dm', 'users/2', 'Colega Dois')");
+    await expect(db.run("INSERT INTO chat_space_members (space_name, user_id, display_name) VALUES ('spaces/dm', 'users/2', 'Repetido')")).rejects.toThrow();
+    await expect(db.run("INSERT INTO chat_space_members (space_name, user_id, display_name) VALUES ('spaces/nao-existe', 'users/2', 'X')")).rejects.toThrow();
+    await db.run("DELETE FROM chat_spaces WHERE name = 'spaces/dm'");
+    expect(await db.all('SELECT * FROM chat_space_members')).toEqual([]);
+    const person = (status: string) => db.run('INSERT INTO google_people (user_id, photo_status, fetched_at) VALUES (?, ?, 1)', [`users/${status}`, status]);
+    for (const st of ['photo', 'default', 'none', 'not_found']) await person(st);
+    await expect(person('outro')).rejects.toThrow();
+    expect(await db.get("SELECT photo_data_url FROM google_people WHERE user_id = 'users/none'")).toEqual({ photo_data_url: null });
+    db.close();
+  });
+});
+
 describe('M9 (add-academic-record)', () => {
   it('banco M8 com dados sobe para M9 sem perder linhas, e cria as três tabelas com o CHECK de kind', async () => {
     const db = openNodeDb(':memory:');
@@ -134,7 +175,7 @@ describe('M9 (add-academic-record)', () => {
     await db.run("INSERT INTO meta (key, value) VALUES ('username', '0000000000')");
     await db.run("INSERT INTO hour_groups (grupo, periodo, ch_solicitada, ch_aprovada) VALUES ('ACEE', '2026/1', 60, 60)");
     await db.run("INSERT INTO sync_runs (source, started_at) VALUES ('guri', 1)");
-    expect(await runMigrations(db)).toBe(9);
+    expect(await runMigrations(db)).toBe(10);
     expect(await getMeta(db, 'username')).toBe('0000000000');
     expect(await db.all('SELECT grupo FROM hour_groups')).toEqual([{ grupo: 'ACEE' }]);
     expect(await db.all('SELECT source FROM sync_runs')).toEqual([{ source: 'guri' }]);

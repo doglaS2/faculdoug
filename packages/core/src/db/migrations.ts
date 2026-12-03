@@ -46,6 +46,12 @@ CREATE INDEX idx_chat_messages_space_time ON chat_messages(space_name, create_ti
   `CREATE TABLE academic_components (code TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('cccg','obrigatoria','estagio','tcc','acee','outro')), ch INTEGER NOT NULL, situation TEXT NOT NULL, term_label TEXT, ideal_sem INTEGER, position INTEGER NOT NULL);
 CREATE TABLE academic_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL, name TEXT NOT NULL, situation TEXT NOT NULL, term_year INTEGER NOT NULL, term_period INTEGER NOT NULL, credits INTEGER, ch INTEGER NOT NULL, grade REAL, position INTEGER NOT NULL);
 CREATE TABLE academic_totals (position INTEGER PRIMARY KEY, key TEXT, label TEXT NOT NULL, required INTEGER NOT NULL, completed INTEGER NOT NULL);`,
+  // M10 (change improve-chat-people, design §3)
+  `ALTER TABLE chat_spaces ADD COLUMN api_display_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE chat_spaces ADD COLUMN members_synced_at INTEGER;
+CREATE TABLE chat_space_members (space_name TEXT NOT NULL REFERENCES chat_spaces(name) ON DELETE CASCADE, user_id TEXT NOT NULL, display_name TEXT NOT NULL, PRIMARY KEY (space_name, user_id));
+CREATE TABLE google_people (user_id TEXT PRIMARY KEY, photo_status TEXT NOT NULL CHECK (photo_status IN ('photo','default','none','not_found')), photo_data_url TEXT, fetched_at INTEGER NOT NULL);
+UPDATE chat_spaces SET api_display_name = display_name WHERE space_type <> 'DIRECT_MESSAGE' AND display_name <> 'Conversa';`,
 ];
 
 function splitStatements(sql: string): string[] {

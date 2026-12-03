@@ -32,7 +32,7 @@
   - Covers: `chat-people :: Chat People Feature :: Conexão anterior à G5` (parte do core)
   - Touch: `packages/core/src/google/oauth.ts`, `google/client.ts`, `google/sync.ts` (`RunGoogleSyncOptions.photos`), `http/types.ts`, `http/fetch-client.ts`, `apps/server/src/google/account.ts` (design §1, §2)
   - Verify: `oauth.test.ts` (escopos pedidos, `grantedFeatures` e `missingFeatures` com os escopos antigos, `googleEndpoints` com e sem base incluindo `people`; linhas existentes ajustadas conforme design §13); `fetch-client.test.ts` (`redirect: 'error'`); `google-routes.test.ts:196` ajustado
-- [ ] G5.3 Migration M10 e repositórios.
+- [x] G5.3 Migration M10 e repositórios.
   - Covers: `chat-people :: Profile Photos Cache :: Apagar dados`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/chat-spaces.ts`, um repositório novo para participantes e pessoas, `db/repositories/google-events.ts` (`deleteGoogleData`) (design §3)
   - Verify: `migrations.test.ts` aplica M1–M10 sem perder linhas, e um grupo com nome gravado antes da M10 fica com `api_display_name` igual ao nome; teste do repositório para `upsertChatSpaces` gravando `api_display_name`; teste de `deleteGoogleData` apagando `google_people` e, por cascata, `chat_space_members`

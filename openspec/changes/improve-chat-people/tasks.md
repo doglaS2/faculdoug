@@ -52,7 +52,7 @@
   - Covers: `chat-people :: Chat Avatars On Screen :: Foto na lista`, `:: Inicial sem foto`, `chat-people :: Chat People Feature :: Conexão anterior à G5`, `chat-people :: Profile Photos Cache :: People API desligada` (texto)
   - Touch: `apps/web/src/routes/app/ChatTab.tsx`, `apps/web/src/lib/google.ts`, `apps/web/src/components/app/settings/GoogleSection.tsx` (design §1, §8)
   - Verify: `chat.spec.ts` (design §13, com axe e screenshots dos dois temas); `google-account.spec.ts` com `google-no-people-scope`; `mail.spec.ts:310` ajustado; teste unitário de `apiDisabledText('api_disabled:pessoas')`
-- [ ] G5.8 README.
+- [x] G5.8 README.
   - Covers: operação (passo 3)
   - Touch: `README.md` (design §10)
   - Verify: o passo 3 lista as quatro APIs e a nota de reconexão existe

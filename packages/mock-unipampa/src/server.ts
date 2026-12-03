@@ -33,9 +33,20 @@ import {
   NARROW_SCOPES,
   normalizeScope,
   OTHER_ACCOUNT,
+  PEOPLE_SCOPES,
+  personResource,
+  photoResponse,
   unsignedIdToken,
 } from './google-data';
-import { currentSpaces, listMessages, messageResource as chatMessageResource, SELF_USER, spaceResource } from './chat-data';
+import {
+  currentSpaces,
+  listMessages,
+  membershipResource,
+  messageResource as chatMessageResource,
+  SELF_USER,
+  spaceMembers,
+  spaceResource,
+} from './chat-data';
 import { inboxMails, isUnread, messageResource, MOCK_ATTACHMENTS, parseSentRaw } from './gmail-data';
 import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml, isGuriReport, reportHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
@@ -352,7 +363,10 @@ export function createMockApp(state: MockState = createState()) {
       if (challenge !== entry.challenge || str('client_id') !== entry.clientId || str('redirect_uri') !== entry.redirectUri) return invalidGrant();
       const account = state.google.otherAccountNext ? OTHER_ACCOUNT : MOCK_ACCOUNT;
       state.google.otherAccountNext = false;
-      const scopes = state.google.narrowScope ? [...NARROW_SCOPES] : entry.scopes.map(normalizeScope);
+      let scopes = state.google.narrowScope ? [...NARROW_SCOPES] : entry.scopes.map(normalizeScope);
+      // google-no-people-scope (G5): uma conexão anterior à G5, sem os escopos de `pessoas`.
+      if (state.google.noPeopleScopeNext) scopes = scopes.filter((s) => !(PEOPLE_SCOPES as readonly string[]).includes(s));
+      state.google.noPeopleScopeNext = false;
       const refresh = `mock-refresh-${token()}`;
       const access = `mock-access-${token()}`;
       state.google.refreshTokens.set(refresh, { clientId: entry.clientId, scopes, sub: account.sub });
@@ -385,7 +399,7 @@ export function createMockApp(state: MockState = createState()) {
   });
 
   // Toda rota de API: Bearer emitido pelo mock, registro da chamada e o cenário google-rate-limit.
-  for (const service of ['calendar', 'gmail', 'chat']) {
+  for (const service of ['calendar', 'gmail', 'chat', 'people']) {
     app.use(`/google/${service}/*`, async (c, next) => {
       const url = new URL(c.req.url);
       state.google.requests.push(url.pathname + url.search);
@@ -401,6 +415,19 @@ export function createMockApp(state: MockState = createState()) {
         // google-gmail-down: a conexão cai sem resposta (erro de rede para o cliente).
         (c.env as { incoming: IncomingMessage }).incoming.socket.destroy();
         return c.body(null, 503);
+      }
+      if (service === 'people' && state.google.peopleDisabled) {
+        return c.json(
+          {
+            error: {
+              code: 403,
+              message: 'People API has not been used in project 000000000000 before or it is disabled.',
+              status: 'PERMISSION_DENIED',
+              details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'SERVICE_DISABLED', domain: 'googleapis.com' }],
+            },
+          },
+          403,
+        );
       }
       if (service === 'gmail' && state.google.gmailDisabled) {
         return c.json(
@@ -465,6 +492,36 @@ export function createMockApp(state: MockState = createState()) {
     });
     if (!res) return c.json({ error: { code: 400, message: 'Invalid filter', status: 'INVALID_ARGUMENT' } }, 400);
     return c.json(res);
+  });
+
+  // Participantes (G5, design §9): paginação por pageSize/pageToken como a lista de espaços; 404 sem o espaço.
+  app.get('/google/chat/v1/spaces/:id/members', (c) => {
+    const s = chatSpace(c.req.param('id'));
+    if (!s) return c.json({ error: { code: 404, message: 'Not found', status: 'NOT_FOUND' } }, 404);
+    const all = spaceMembers(s).map((m) => membershipResource(s, m));
+    const offset = Number(c.req.query('pageToken') ?? '0') || 0;
+    const size = Math.min(Math.max(Number(c.req.query('pageSize') ?? '100') || 100, 1), 1000);
+    const page = all.slice(offset, offset + size);
+    return c.json(offset + size < all.length ? { memberships: page, nextPageToken: String(offset + size) } : { memberships: page });
+  });
+
+  // People API (G5): `people.get` com `personFields=photos`.
+  app.get('/google/people/v1/people/:id', (c) => {
+    if (!(c.req.query('personFields') ?? '').split(',').includes('photos')) {
+      return c.json({ error: { code: 400, message: 'personFields mask is required.', status: 'INVALID_ARGUMENT' } }, 400);
+    }
+    const r = personResource(`${origin(c)}/google`, c.req.param('id'));
+    return c.json(r.body, r.status);
+  });
+
+  // Fotos (G5): fora do middleware de Bearer; cada GET registra o `authorization` recebido.
+  app.get('/google/photos/:file', (c) => {
+    state.counters.photoCalls++;
+    state.google.photoAuth.push(c.req.header('authorization') ?? null);
+    const r = photoResponse(c.req.param('file'));
+    if (r.status === 302) return c.redirect(r.location, 302);
+    if (r.status === 404) return c.body(null, 404);
+    return c.body(r.body, 200, { 'content-type': r.type });
   });
 
   app.post('/google/chat/v1/spaces/:id/messages', async (c) => {

@@ -266,3 +266,66 @@ export async function connectMockGoogle(
   const t = (await res.json()) as { refresh_token: string; access_token: string; scope: string; id_token: string };
   return { refreshToken: t.refresh_token, accessToken: t.access_token, scopes: t.scope.split(' '), idToken: t.id_token };
 }
+
+// ---------- People API e fotos (G5, change improve-chat-people, design §9) ----------
+
+/** Escopos da funcionalidade `pessoas`, que o cenário `google-no-people-scope` tira da troca. */
+export const PEOPLE_SCOPES = [
+  'https://www.googleapis.com/auth/chat.memberships.readonly',
+  'https://www.googleapis.com/auth/directory.readonly',
+] as const;
+
+/** Id que a People API do mock responde com 403 sem `reason` (fora de qualquer espaço). */
+export const PEOPLE_FORBIDDEN_ID = '200000000000000000005';
+
+/**
+ * PNG fictício de 2×2 px com quatro cores fixas, gerado no código (bytes constantes, sem pessoa real).
+ * É a "foto" do Colega Fictício.
+ */
+export const MOCK_PHOTO_PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x02,
+  0x00, 0x00, 0x00, 0x02, 0x08, 0x02, 0x00, 0x00, 0x00, 0xfd, 0xd4, 0x9a, 0x73, 0x00, 0x00, 0x00, 0x16, 0x49, 0x44, 0x41,
+  0x54, 0x78, 0x9c, 0x63, 0xc8, 0x8d, 0x3d, 0x7e, 0xc3, 0xbe, 0x9d, 0xe1, 0x86, 0x7d, 0x7b, 0x6e, 0xec, 0x71, 0x00, 0x2c,
+  0x8e, 0x06, 0x5f, 0x84, 0x4e, 0xff, 0x25, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+]);
+
+/** Teto do download da foto no app (design §6.3): `grande` passa dele por 1 byte. */
+export const PHOTO_MAX_BYTES = 32 * 1024;
+
+/**
+ * `people.get` com `personFields=photos`: o Colega Fictício tem foto real, o Colega Dois tem a foto padrão,
+ * `PEOPLE_FORBIDDEN_ID` é 403 sem razão e qualquer outro id (inclusive `users/200000000000000000004`) é 404.
+ */
+export function personResource(
+  googleBase: string,
+  id: string,
+): { status: 200; body: Record<string, unknown> } | { status: 403 | 404; body: Record<string, unknown> } {
+  if (id === '200000000000000000001') {
+    return {
+      status: 200,
+      body: { resourceName: `people/${id}`, etag: 'mock-etag-1', photos: [{ metadata: { primary: true, source: { type: 'PROFILE', id } }, url: `${googleBase}/photos/colega=s200` }] },
+    };
+  }
+  if (id === '200000000000000000002') {
+    return {
+      status: 200,
+      body: { resourceName: `people/${id}`, etag: 'mock-etag-2', photos: [{ metadata: { primary: true, source: { type: 'PROFILE', id } }, url: `${googleBase}/photos/padrao=s100`, default: true }] },
+    };
+  }
+  if (id === PEOPLE_FORBIDDEN_ID) {
+    return { status: 403, body: { error: { code: 403, message: 'The caller does not have permission', status: 'PERMISSION_DENIED' } } };
+  }
+  return { status: 404, body: { error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } } };
+}
+
+/** Resposta de `GET /google/photos/:file`, pela parte de `:file` antes do primeiro `=`. */
+export function photoResponse(
+  file: string,
+): { status: 200; type: string; body: Uint8Array<ArrayBuffer> } | { status: 302; location: string } | { status: 404 } {
+  const name = file.split('=')[0];
+  if (name === 'colega') return { status: 200, type: 'image/png', body: MOCK_PHOTO_PNG };
+  if (name === 'grande') return { status: 200, type: 'image/png', body: new Uint8Array(PHOTO_MAX_BYTES + 1) };
+  if (name === 'html') return { status: 200, type: 'text/html', body: new TextEncoder().encode('<p>x</p>') };
+  if (name === 'redireciona') return { status: 302, location: 'https://exemplo.org/x.png' };
+  return { status: 404 };
+}

@@ -1,15 +1,17 @@
 // Google Chat fictício (design §9 da change add-google-workspace-integration): uma DM com "Colega Fictício"
 // (3 mensagens, a última dele), o grupo "Trabalho de ES" (4) e o espaço "Monitoria de Cálculo" (2), mais a
-// mensagem do cenário `google-new-chat`. Só nomes inventados.
+// mensagem do cenário `google-new-chat`. Desde a G5 (change improve-chat-people, design §9), a DM antiga com
+// "Colega Dois" e os participantes de cada espaço. Só nomes inventados.
 import { MOCK_ACCOUNT } from './google-data';
 import type { MockState } from './scenarios';
 
 const MIN_MS = 60 * 1000;
 const HOUR_MS = 60 * MIN_MS;
+const DAY_MS = 24 * HOUR_MS;
 
 export const SELF_USER = `users/${MOCK_ACCOUNT.sub}`;
 export const COLEGA = { name: 'users/200000000000000000001', displayName: 'Colega Fictício' };
-const COLEGA_DOIS = { name: 'users/200000000000000000002', displayName: 'Colega Dois' };
+export const COLEGA_DOIS = { name: 'users/200000000000000000002', displayName: 'Colega Dois' };
 const MONITOR = { name: 'users/200000000000000000003', displayName: 'Monitor Exemplo' };
 /** Remetente que não é membro do espaço: o Chat não devolve `displayName`. */
 const DESCONHECIDO = { name: 'users/200000000000000000004' };
@@ -37,6 +39,10 @@ export interface MockSpace {
 export const DM_SPACE = 'spaces/dm-colega';
 export const GROUP_SPACE = 'spaces/grupo-es';
 export const SPACE_SPACE = 'spaces/monitoria-calc';
+/** DM antiga (G5): a única mensagem tem 60 dias, fora da janela de 30 dias da primeira busca da G4. */
+export const OLD_DM_SPACE = 'spaces/dm-antiga';
+/** Membro que não é pessoa: o app ignora (design §6.1 passo 3). */
+export const BOT_MEMBER = { name: 'users/300000000000000000001', displayName: 'Bot Exemplo', type: 'BOT' as const };
 
 const self = { name: SELF_USER, displayName: 'Aluno Teste', type: 'HUMAN' as const };
 const human = (u: { name: string; displayName?: string }) => ({ ...u, type: 'HUMAN' as const });
@@ -81,6 +87,12 @@ export function baseSpaces(): MockSpace[] {
         msg(SPACE_SPACE, 's2', human(DESCONHECIDO), 'Alguém tem a lista 2?', 48 * HOUR_MS),
       ],
     },
+    {
+      name: OLD_DM_SPACE,
+      spaceType: 'DIRECT_MESSAGE',
+      displayName: '',
+      messages: [msg(OLD_DM_SPACE, 'old1', human(COLEGA_DOIS), 'Mandei o relatório por e-mail.', 60 * DAY_MS)],
+    },
   ];
 }
 
@@ -102,6 +114,34 @@ export function currentSpaces(state: MockState): MockSpace[] {
   }
   for (const c of state.google.chatCreated) spaces.find((s) => s.name === c.space)?.messages.push(c.message);
   return spaces.filter((s) => !state.google.chatHidden.has(s.name));
+}
+
+/** Membro de `spaces.members.list`. */
+export interface MockMember {
+  name: string;
+  displayName: string;
+  type: 'HUMAN' | 'BOT';
+}
+
+/**
+ * Participantes de um espaço (design §9): as DMs têm o aluno e o colega (a antiga, também um bot); grupos
+ * com nome e espaços respondem com o aluno e os remetentes que têm `displayName` (o app não deve chamá-los).
+ */
+export function spaceMembers(s: MockSpace): MockMember[] {
+  const selfMember: MockMember = { name: SELF_USER, displayName: 'Aluno Teste', type: 'HUMAN' };
+  if (s.name === DM_SPACE) return [selfMember, { ...COLEGA, type: 'HUMAN' }];
+  if (s.name === OLD_DM_SPACE) return [selfMember, { ...COLEGA_DOIS, type: 'HUMAN' }, { ...BOT_MEMBER }];
+  const out = [selfMember];
+  for (const m of s.messages) {
+    const displayName = m.sender.displayName;
+    if (displayName && !out.some((x) => x.name === m.sender.name)) out.push({ name: m.sender.name, displayName, type: 'HUMAN' });
+  }
+  return out;
+}
+
+/** Recurso `Membership` da API. */
+export function membershipResource(s: MockSpace, m: MockMember) {
+  return { name: `${s.name}/members/${m.name.slice('users/'.length)}`, state: 'JOINED', member: { name: m.name, displayName: m.displayName, type: m.type } };
 }
 
 /** Recurso `Message` da API. */
@@ -138,7 +178,9 @@ export function listMessages(
     after = Date.parse(m[1]!);
   }
   const desc = (q.orderBy ?? 'createTime asc').trim().toLowerCase() === 'createtime desc';
-  const all = s.messages
+  // google-chat-empty (G5): a DM do colega devolve lista vazia.
+  const source = state.google.chatEmpty && s.name === DM_SPACE ? [] : s.messages;
+  const all = source
     .filter((m) => messageMs(state, m) > after)
     .sort((a, b) => (desc ? messageMs(state, b) - messageMs(state, a) : messageMs(state, a) - messageMs(state, b)));
   const offset = Number(q.pageToken ?? '0') || 0;

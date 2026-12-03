@@ -231,7 +231,7 @@ describe('runGoogleSync com o Chat (G4)', () => {
     const google = await client();
     const first = await runGoogleSync({ db, google, now: NOW, features: ['agenda', 'email', 'chat'] });
     expect(first).toMatchObject({ ok: true, chats: 0 });
-    expect(await count('chat_spaces')).toBe(3);
+    expect(await count('chat_spaces')).toBe(4);
     await scenario('google-new-chat');
     const now2 = NOW + 300;
     // duas mensagens novas do colega na DM e uma no grupo: uma notificação por conversa

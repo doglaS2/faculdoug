@@ -1,7 +1,7 @@
 // G4.2: Chat por espaços com atividade nova (design D10 e §7.4 da change add-google-workspace-integration).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
-import { COLEGA, DM_SPACE, GROUP_SPACE, SELF_USER, SPACE_SPACE, type MockChatMessage } from '../../../mock-unipampa/src/chat-data';
+import { COLEGA, DM_SPACE, GROUP_SPACE, OLD_DM_SPACE, SELF_USER, SPACE_SPACE, type MockChatMessage } from '../../../mock-unipampa/src/chat-data';
 import { connectMockGoogle, MOCK_ACCOUNT } from '../../../mock-unipampa/src/google-data';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { runMigrations } from '../db/migrations';
@@ -74,7 +74,7 @@ describe('syncChat', () => {
     expect(reqs[0]).toBe('/google/chat/v1/spaces?pageSize=1000');
     const since = new Date((NOW - 30 * 86400) * 1000).toISOString();
     const q = `pageSize=50&orderBy=${encodeURIComponent('createTime desc')}&filter=${encodeURIComponent(`createTime > "${since}"`)}`;
-    expect(listCalls().sort()).toEqual([DM_SPACE, GROUP_SPACE, SPACE_SPACE].map((s) => `/google/chat/v1/${s}/messages?${q}`).sort());
+    expect(listCalls().sort()).toEqual([DM_SPACE, GROUP_SPACE, SPACE_SPACE, OLD_DM_SPACE].map((s) => `/google/chat/v1/${s}/messages?${q}`).sort());
     expect(await count(DM_SPACE)).toBe(3);
     expect(await count(GROUP_SPACE)).toBe(4);
     expect(await count(SPACE_SPACE)).toBe(2);

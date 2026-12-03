@@ -19,7 +19,7 @@
 
 ## G5. Nomes e fotos no Chat (branch `chat-people`)
 
-- [ ] G5.1 Mock: DM antiga, participantes, People API, foto e cenários.
+- [x] G5.1 Mock: DM antiga, participantes, People API, foto e cenários.
   - Covers: base de todos os scenarios
   - Touch: `packages/mock-unipampa/src/chat-data.ts`, `google-data.ts`, `server.ts`, `scenarios.ts` (design §9)
   - Verify: `google-mock.test.ts`:

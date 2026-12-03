@@ -1,8 +1,9 @@
 // Integração da F2.3: core + mock + SQLite em memória (design.md §6.11, GURI). TZ=UTC no processo.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { runMigrations } from '../db/migrations';
+import { listAcademicAttempts, listAcademicComponents, listAcademicTotals } from '../db/repositories/academic';
 import { listAttendance, listCourseLinks, upsertCourseLink, type GuriClassRow } from '../db/repositories/guri';
 import { getMeta, setMeta } from '../db/repositories/meta';
 import type { NotificationRow } from '../db/repositories/notifications';
@@ -93,9 +94,17 @@ describe('syncGuri: primeira sincronização', () => {
     expect(records).toHaveLength(59);
     expect(records[0]).toMatchObject({ seq: 0, date: '2026-08-17', status: 'presente', conteudo: '[Ambos] Apresentação do plano de ensino.' });
 
-    expect(await db.all('SELECT * FROM hour_groups')).toEqual([{ grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', ch_solicitada: 60, ch_aprovada: 60 }]);
+    // Layout real do aproveitamento: a content-row de cada grupo não vira grupo (add-academic-record §9).
+    expect(await db.all('SELECT * FROM hour_groups')).toEqual([
+      { grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', ch_solicitada: 60, ch_aprovada: 60 },
+      { grupo: 'ACG - Grupo I - Atividades de Ensino', periodo: '2026/1', ch_solicitada: 30, ch_aprovada: 20 },
+      { grupo: 'ACG - Grupo II - Atividades de Pesquisa', periodo: '2026/2', ch_solicitada: 0, ch_aprovada: 0 },
+    ]);
     expect(await db.all('SELECT * FROM hour_requests')).toEqual([
-      { codigo: 'A1', titulo: 'Projeto de extensão fictício', carga_solicitada: 60, status: 'Deferido', carga_aprovada: 60 },
+      { codigo: '90001', titulo: 'Unipampa Cidadã', carga_solicitada: 60, status: 'Deferido', carga_aprovada: 60 },
+      { codigo: '90002', titulo: 'Curso online de Git', carga_solicitada: 20, status: 'Deferido', carga_aprovada: 20 },
+      { codigo: '90003', titulo: 'Oficina de testes', carga_solicitada: 10, status: 'Em análise', carga_aprovada: null },
+      { codigo: '90004', titulo: 'Grupo de estudos fictício', carga_solicitada: 8, status: 'Indeferido', carga_aprovada: 0 },
     ]);
 
     // AL9001↔101, AL9002↔102 (pelo nome normalizado), AL9003↔103; AL9999 e "RP VI 2026.2" ficam sem vínculo.
@@ -243,6 +252,89 @@ describe('syncGuri: falha só em meusHorarios', () => {
     expect(await getMeta(db, 'current_term')).toBe('2026-2');
     expect(await guriClass(100101)).toMatchObject({ faltas: 8 });
     expect(await getMeta(db, 'last_guri_sync_at')).toBe(String(NOW));
+  });
+});
+
+describe('syncGuri: histórico acadêmico (add-academic-record §10)', () => {
+  const reportRequests = () => requests.filter((r) => r.includes('/pta/relatorios/'));
+
+  it('grava o retrato da Integralização e do Histórico do mock, com os carimbos em meta', async () => {
+    const r = await sync({ sources: ['guri'] });
+    expect(r.guri).toMatchObject({ ran: true, errorCode: null });
+    const components = await listAcademicComponents(db);
+    expect(components).toHaveLength(36);
+    expect(components[0]).toEqual({
+      code: 'AL9001',
+      name: 'TÓPICOS FICTÍCIOS DE COMPUTAÇÃO',
+      kind: 'cccg',
+      ch: 60,
+      situation: 'Matrícula',
+      term_label: '2. Semestre/2026',
+      ideal_sem: null,
+      position: 0,
+    });
+    expect((await listAcademicTotals(db)).map((t) => [t.key, t.required, t.completed])).toEqual([
+      ['cccg', 480, 60],
+      ['obrigatorias', 1920, 360],
+      ['tcc', 240, 0],
+      ['estagio', 240, 0],
+      ['acg', 360, 20],
+      ['acee', 60, 60],
+      ['acev', 300, 75],
+      [null, 3300, 575],
+    ]);
+    const attempts = await listAcademicAttempts(db);
+    expect(attempts).toHaveLength(11);
+    expect(attempts.find((a) => a.code === 'AL0325')).toMatchObject({ situation: 'Reprovado por Frequência', term_year: 2024, term_period: 1, grade: 0 });
+    expect(await getMeta(db, 'academic_components_synced_at')).toBe(String(NOW));
+    expect(await getMeta(db, 'academic_attempts_synced_at')).toBe(String(NOW));
+    // Integralização antes do Histórico; POST e GET de cada um.
+    expect(reportRequests()).toEqual([
+      'POST /guri/pta/relatorios/geraRelatorio',
+      'GET /guri/pta/relatorios/visualizaRelatorio/5/0000000000/123',
+      'POST /guri/pta/relatorios/geraRelatorio',
+      'GET /guri/pta/relatorios/visualizaRelatorio/4/0000000000/123',
+    ]);
+  });
+
+  it('guri-report-broken: termina com parse_integralizacao, mantém componentes e totais anteriores e regrava as tentativas', async () => {
+    await sync({ sources: ['guri'] });
+    const components = await listAcademicComponents(db);
+    const totals = await listAcademicTotals(db);
+    await db.run('DELETE FROM academic_attempts');
+    await scenario('guri-report-broken');
+    const r = await sync({ sources: ['guri'], now: NOW + 60 });
+    expect(r.guri).toMatchObject({ ran: true, errorCode: 'parse_integralizacao' });
+    expect(await listAcademicComponents(db)).toEqual(components);
+    expect(await listAcademicTotals(db)).toEqual(totals);
+    expect(await listAcademicAttempts(db)).toHaveLength(11);
+    expect(await getMeta(db, 'academic_components_synced_at')).toBe(String(NOW));
+    expect(await getMeta(db, 'academic_attempts_synced_at')).toBe(String(NOW + 60));
+    // O resto da sincronização seguiu.
+    expect(await getMeta(db, 'last_guri_sync_at')).toBe(String(NOW + 60));
+  });
+
+  it('guri-report-bad-redirect: erro de parse do relatório sem nenhum GET no redirect, e nenhum log ou erro com a URL do relatório', async () => {
+    const lines: string[] = [];
+    const spies = (['log', 'info', 'warn', 'error'] as const).map((m) =>
+      vi.spyOn(console, m).mockImplementation((...args: unknown[]) => {
+        lines.push(args.map(String).join(' '));
+      }),
+    );
+    try {
+      await scenario('guri-report-bad-redirect');
+      const r = await sync({ sources: ['guri'] });
+      expect(r.guri).toMatchObject({ ran: true, errorCode: 'parse_integralizacao' });
+      expect(reportRequests()).toEqual(['POST /guri/pta/relatorios/geraRelatorio', 'POST /guri/pta/relatorios/geraRelatorio']);
+      expect(await listAcademicComponents(db)).toEqual([]);
+      expect(await listAcademicAttempts(db)).toEqual([]);
+      const stored = JSON.stringify([await db.all('SELECT * FROM sync_runs'), await notifications(), await db.all('SELECT * FROM meta')]);
+      expect(stored).not.toContain('visualizaRelatorio');
+      expect(JSON.stringify(r)).not.toContain('visualizaRelatorio');
+      expect(lines.join('\n')).not.toContain('visualizaRelatorio');
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
   });
 });
 

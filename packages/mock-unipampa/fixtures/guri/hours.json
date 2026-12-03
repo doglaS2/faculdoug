@@ -1,4 +1,56 @@
 {
-  "groups": [{ "grupo": "ACEE - Unipampa Cidadã", "chSolicitada": "60h", "chAprovada": "60h", "periodo": "2026/1" }],
-  "requests": [{ "codigo": "A1", "titulo": "Projeto de extensão fictício", "cargaSolicitada": "60h", "status": "Deferido", "cargaAprovada": "60h" }]
+  "groups": [
+    {
+      "grupo": "ACEE - Unipampa Cidadã",
+      "chSolicitada": "60h",
+      "chAprovada": "60h",
+      "periodo": "2026/1",
+      "requests": [
+        {
+          "codigo": "90001",
+          "titulo": "Unipampa Cidadã",
+          "cargaSolicitada": "60h",
+          "status": "Deferido",
+          "cargaAprovada": "60h"
+        }
+      ]
+    },
+    {
+      "grupo": "ACG - Grupo I - Atividades de Ensino",
+      "chSolicitada": "30h",
+      "chAprovada": "20h",
+      "periodo": "2026/1",
+      "requests": [
+        {
+          "codigo": "90002",
+          "titulo": "Curso online de Git",
+          "cargaSolicitada": "20h",
+          "status": "Deferido",
+          "cargaAprovada": "20h"
+        },
+        {
+          "codigo": "90003",
+          "titulo": "Oficina de testes",
+          "cargaSolicitada": "10h",
+          "status": "Em análise",
+          "cargaAprovada": ""
+        }
+      ]
+    },
+    {
+      "grupo": "ACG - Grupo II - Atividades de Pesquisa",
+      "chSolicitada": "0h",
+      "chAprovada": "0h",
+      "periodo": "2026/2",
+      "requests": [
+        {
+          "codigo": "90004",
+          "titulo": "Grupo de estudos fictício",
+          "cargaSolicitada": "8h",
+          "status": "Indeferido",
+          "cargaAprovada": "0h"
+        }
+      ]
+    }
+  ]
 }

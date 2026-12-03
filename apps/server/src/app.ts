@@ -10,6 +10,7 @@ import { coursesRoutes } from './routes/courses';
 import { dashboardRoutes } from './routes/dashboard';
 import { notificationsRoutes } from './routes/notifications';
 import { hoursRoutes } from './routes/hours';
+import { academicRoutes } from './routes/academic';
 import { linksRoutes } from './routes/links';
 import { notesRoutes } from './routes/notes';
 import { assignmentsRoutes } from './routes/assignments';
@@ -34,6 +35,7 @@ export function createApp(ctx: AppContext): Hono {
   app.route('/', notificationsRoutes(ctx));
   app.route('/', settingsRoutes(ctx));
   app.route('/', hoursRoutes(ctx));
+  app.route('/', academicRoutes(ctx));
   app.route('/', linksRoutes(ctx));
   app.route('/', notesRoutes(ctx));
   app.route('/', assignmentsRoutes(ctx));

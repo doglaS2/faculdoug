@@ -14,6 +14,8 @@ export const AREAS: Record<AreaId, { label: string; short: string; color: string
 
 export interface CurriculumCourse {
   id: string;
+  /** Código do componente no GURI (design §8.1 de add-academic-record); as caixas CCCG não têm. */
+  code?: string;
   name: string;
   sem: number;
   area: AreaId;
@@ -22,51 +24,51 @@ export interface CurriculumCourse {
 
 export const COURSES: CurriculumCourse[] = [
   // 1º Semestre (Ímpar)
-  { id: 'lm', name: 'Lógica Matemática', sem: 1, area: 'math', prereqs: [] },
-  { id: 'md', name: 'Matemática Discreta', sem: 1, area: 'math', prereqs: [] },
-  { id: 'ap', name: 'Algoritmos e Programação', sem: 1, area: 'comp', prereqs: [] },
-  { id: 'rp1', name: 'Resolução de Problemas I', sem: 1, area: 'es', prereqs: [] },
+  { id: 'lm', code: 'AL0324', name: 'Lógica Matemática', sem: 1, area: 'math', prereqs: [] },
+  { id: 'md', code: 'AL0325', name: 'Matemática Discreta', sem: 1, area: 'math', prereqs: [] },
+  { id: 'ap', code: 'AL0323', name: 'Algoritmos e Programação', sem: 1, area: 'comp', prereqs: [] },
+  { id: 'rp1', code: 'AL0326', name: 'Resolução de Problemas I', sem: 1, area: 'es', prereqs: [] },
   // 2º Semestre (Par)
-  { id: 'bd', name: 'Banco de Dados', sem: 2, area: 'comp', prereqs: [] },
-  { id: 'poo', name: 'Programação Orientada a Objetos', sem: 2, area: 'comp', prereqs: ['ap'] },
-  { id: 'rp2', name: 'Resolução de Problemas II', sem: 2, area: 'es', prereqs: [] },
-  { id: 'ihc', name: 'Interação Humano-Computador', sem: 2, area: 'es', prereqs: [] },
-  { id: 'cs', name: 'Computação e Sociedade', sem: 2, area: 'prof', prereqs: [] },
+  { id: 'bd', code: 'AL0327', name: 'Banco de Dados', sem: 2, area: 'comp', prereqs: [] },
+  { id: 'poo', code: 'AL0330', name: 'Programação Orientada a Objetos', sem: 2, area: 'comp', prereqs: ['ap'] },
+  { id: 'rp2', code: 'AL0331', name: 'Resolução de Problemas II', sem: 2, area: 'es', prereqs: [] },
+  { id: 'ihc', code: 'AL0329', name: 'Interação Humano-Computador', sem: 2, area: 'es', prereqs: [] },
+  { id: 'cs', code: 'AL0328', name: 'Computação e Sociedade', sem: 2, area: 'prof', prereqs: [] },
   // 3º Semestre (Ímpar)
-  { id: 'aoc', name: 'Arquitetura e Organização de Computadores', sem: 3, area: 'comp', prereqs: [] },
-  { id: 'ed', name: 'Estruturas de Dados', sem: 3, area: 'comp', prereqs: ['poo'] },
-  { id: 'lf', name: 'Linguagens Formais', sem: 3, area: 'comp', prereqs: [] },
-  { id: 'aps', name: 'Análise e Projeto de Software', sem: 3, area: 'es', prereqs: ['poo'] },
-  { id: 'rp3', name: 'Resolução de Problemas III', sem: 3, area: 'es', prereqs: ['rp1'] },
-  { id: 'ic', name: 'Inovação e Criatividade', sem: 3, area: 'prof', prereqs: [] },
+  { id: 'aoc', code: 'AL0333', name: 'Arquitetura e Organização de Computadores', sem: 3, area: 'comp', prereqs: [] },
+  { id: 'ed', code: 'AL0334', name: 'Estruturas de Dados', sem: 3, area: 'comp', prereqs: ['poo'] },
+  { id: 'lf', code: 'AL0336', name: 'Linguagens Formais', sem: 3, area: 'comp', prereqs: [] },
+  { id: 'aps', code: 'AL0332', name: 'Análise e Projeto de Software', sem: 3, area: 'es', prereqs: ['poo'] },
+  { id: 'rp3', code: 'AL0337', name: 'Resolução de Problemas III', sem: 3, area: 'es', prereqs: ['rp1'] },
+  { id: 'ic', code: 'AL0335', name: 'Inovação e Criatividade', sem: 3, area: 'prof', prereqs: [] },
   // 4º Semestre (Par)
-  { id: 'pe', name: 'Probabilidade e Estatística', sem: 4, area: 'math', prereqs: [] },
-  { id: 'apa', name: 'Análise e Projeto de Algoritmo', sem: 4, area: 'comp', prereqs: ['ed'] },
-  { id: 'so', name: 'Sistemas Operacionais', sem: 4, area: 'comp', prereqs: [] },
-  { id: 'pqs', name: 'Processo e Qualidade de Software', sem: 4, area: 'es', prereqs: [] },
-  { id: 'rp4', name: 'Resolução de Problemas IV', sem: 4, area: 'es', prereqs: ['rp2', 'aps'] },
-  { id: 'vv', name: 'Verificação e Validação', sem: 4, area: 'es', prereqs: [] },
+  { id: 'pe', code: 'AL0022', name: 'Probabilidade e Estatística', sem: 4, area: 'math', prereqs: [] },
+  { id: 'apa', code: 'AL0338', name: 'Análise e Projeto de Algoritmo', sem: 4, area: 'comp', prereqs: ['ed'] },
+  { id: 'so', code: 'AL0341', name: 'Sistemas Operacionais', sem: 4, area: 'comp', prereqs: [] },
+  { id: 'pqs', code: 'AL0340', name: 'Processo e Qualidade de Software', sem: 4, area: 'es', prereqs: [] },
+  { id: 'rp4', code: 'AL0343', name: 'Resolução de Problemas IV', sem: 4, area: 'es', prereqs: ['rp2', 'aps'] },
+  { id: 'vv', code: 'AL0342', name: 'Verificação e Validação', sem: 4, area: 'es', prereqs: [] },
   // 5º Semestre (Ímpar)
-  { id: 'rc', name: 'Redes de Computadores', sem: 5, area: 'comp', prereqs: [] },
-  { id: 'ma', name: 'Medição e Análise', sem: 5, area: 'es', prereqs: [] },
-  { id: 'rp5', name: 'Resolução de Problemas V', sem: 5, area: 'es', prereqs: ['rp1', 'rp2', 'poo', 'aps'] },
-  { id: 'ae', name: 'Administração e Empreendedorismo', sem: 5, area: 'prof', prereqs: [] },
+  { id: 'rc', code: 'AL0344', name: 'Redes de Computadores', sem: 5, area: 'comp', prereqs: [] },
+  { id: 'ma', code: 'AL0345', name: 'Medição e Análise', sem: 5, area: 'es', prereqs: [] },
+  { id: 'rp5', code: 'AL0346', name: 'Resolução de Problemas V', sem: 5, area: 'es', prereqs: ['rp1', 'rp2', 'poo', 'aps'] },
+  { id: 'ae', code: 'AL0104', name: 'Administração e Empreendedorismo', sem: 5, area: 'prof', prereqs: [] },
   { id: 'cccg5', name: 'CCCGs', sem: 5, area: 'undef', prereqs: [] },
   // 6º Semestre (Par)
-  { id: 'mpa', name: 'Metodologia da Pesquisa Acadêmica', sem: 6, area: 'es', prereqs: [] },
-  { id: 'rp6', name: 'Resolução de Problemas VI', sem: 6, area: 'es', prereqs: ['rp1', 'rp2', 'poo', 'aps'] },
+  { id: 'mpa', code: 'AL0339', name: 'Metodologia da Pesquisa Acadêmica', sem: 6, area: 'es', prereqs: [] },
+  { id: 'rp6', code: 'AL0347', name: 'Resolução de Problemas VI', sem: 6, area: 'es', prereqs: ['rp1', 'rp2', 'poo', 'aps'] },
   { id: 'cccg6', name: 'CCCGs', sem: 6, area: 'undef', prereqs: [] },
   // 7º Semestre (Ímpar)
-  { id: 'ee', name: 'Engenharia Econômica', sem: 7, area: 'prof', prereqs: [] },
-  { id: 'el', name: 'Ética e Legislação', sem: 7, area: 'prof', prereqs: [] },
-  { id: 'tcc1', name: 'Trabalho de Conclusão de Curso I', sem: 7, area: 'es', prereqs: [] },
+  { id: 'ee', code: 'AL0125', name: 'Engenharia Econômica', sem: 7, area: 'prof', prereqs: [] },
+  { id: 'el', code: 'AL0348', name: 'Ética e Legislação', sem: 7, area: 'prof', prereqs: [] },
+  { id: 'tcc1', code: 'AL0350', name: 'Trabalho de Conclusão de Curso I', sem: 7, area: 'es', prereqs: [] },
   { id: 'cccg7', name: 'CCCGs', sem: 7, area: 'undef', prereqs: [] },
   // 8º Semestre (Par)
-  { id: 'tc', name: 'Teoria da Computação', sem: 8, area: 'comp', prereqs: ['md'] },
-  { id: 'tcc2', name: 'Trabalho de Conclusão de Curso II', sem: 8, area: 'es', prereqs: ['tcc1'] },
+  { id: 'tc', code: 'AL0349', name: 'Teoria da Computação', sem: 8, area: 'comp', prereqs: ['md'] },
+  { id: 'tcc2', code: 'AL0351', name: 'Trabalho de Conclusão de Curso II', sem: 8, area: 'es', prereqs: ['tcc1'] },
   { id: 'cccg8', name: 'CCCGs', sem: 8, area: 'undef', prereqs: [] },
   // 9º Semestre (Ímpar)
-  { id: 'eo', name: 'Estágio Obrigatório', sem: 9, area: 'prof', prereqs: [] },
+  { id: 'eo', code: 'AL0352', name: 'Estágio Obrigatório', sem: 9, area: 'prof', prereqs: [] },
 ];
 
 export const byId = new Map(COURSES.map((c) => [c.id, c]));

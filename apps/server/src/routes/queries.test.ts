@@ -482,8 +482,17 @@ describe('GET /api/hours', () => {
   it('grupos e solicitações do GURI, com as metas', async () => {
     await req('/api/settings', { method: 'PUT', headers: MUT, body: JSON.stringify({ hourTargets: { 'ACEE - Unipampa Cidadã': 120 } }) });
     expect(await getJson('/api/hours', HoursResponse)).toEqual({
-      groups: [{ grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', chSolicitada: 60, chAprovada: 60 }],
-      requests: [{ codigo: 'A1', titulo: 'Projeto de extensão fictício', cargaSolicitada: 60, status: 'Deferido', cargaAprovada: 60 }],
+      groups: [
+        { grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', chSolicitada: 60, chAprovada: 60 },
+        { grupo: 'ACG - Grupo I - Atividades de Ensino', periodo: '2026/1', chSolicitada: 30, chAprovada: 20 },
+        { grupo: 'ACG - Grupo II - Atividades de Pesquisa', periodo: '2026/2', chSolicitada: 0, chAprovada: 0 },
+      ],
+      requests: [
+        { codigo: '90001', titulo: 'Unipampa Cidadã', cargaSolicitada: 60, status: 'Deferido', cargaAprovada: 60 },
+        { codigo: '90002', titulo: 'Curso online de Git', cargaSolicitada: 20, status: 'Deferido', cargaAprovada: 20 },
+        { codigo: '90003', titulo: 'Oficina de testes', cargaSolicitada: 10, status: 'Em análise', cargaAprovada: null },
+        { codigo: '90004', titulo: 'Grupo de estudos fictício', cargaSolicitada: 8, status: 'Indeferido', cargaAprovada: 0 },
+      ],
       targets: { 'ACEE - Unipampa Cidadã': 120 },
     });
   });

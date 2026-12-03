@@ -61,3 +61,44 @@ export interface GuriHours {
   groups: GuriHourGroup[];
   requests: GuriHourRequest[];
 }
+
+export type AcademicKind = 'cccg' | 'obrigatoria' | 'estagio' | 'tcc' | 'acee' | 'outro';
+export type AcademicTotalKey = 'acg' | 'acee' | 'cccg' | 'obrigatorias' | 'tcc' | 'estagio' | 'acev';
+
+/** Linha de componente da Integralização (design.md §4.2 de add-academic-record). */
+export interface GuriAcademicComponent {
+  code: string;
+  name: string;
+  kind: AcademicKind;
+  ch: number;
+  /** Texto da coluna Situação, como o GURI escreve ("Vencido", "Não Vencido", "Matrícula"). */
+  situation: string;
+  /** Período/Ano ("2. Semestre/2026"); `null` para "Não Consta". */
+  termLabel: string | null;
+  idealSem: number | null;
+}
+
+/** Linha do quadro "Estrutura Curricular": carga exigida e vencida. `key` nula = rótulo não reconhecido. */
+export interface GuriAcademicTotal {
+  key: AcademicTotalKey | null;
+  label: string;
+  required: number;
+  completed: number;
+}
+
+export interface GuriIntegralizacao {
+  components: GuriAcademicComponent[];
+  totals: GuriAcademicTotal[];
+}
+
+/** Tentativa do Histórico Escolar (design.md §4.3). `termPeriod` 0 = período especial. */
+export interface GuriAcademicAttempt {
+  code: string;
+  name: string;
+  situation: string;
+  termYear: number;
+  termPeriod: number;
+  credits: number | null;
+  ch: number;
+  grade: number | null;
+}

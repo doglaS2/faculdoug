@@ -104,7 +104,7 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
       'guri.classes.current=4',
       'guri.diary.parsed=4',
       'guri.diary.count_mismatch=0',
-      'guri.hours.groups=1',
+      'guri.hours.groups=3',
       'links.auto=3',
       'links.pending=1',
     ]);
@@ -155,7 +155,7 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     });
     expect(lines).toContain('guri.login=ok');
     expect(lines).toContain('guri.term.found=true');
-    expect(lines).toContain('guri.hours.groups=1');
+    expect(lines).toContain('guri.hours.groups=3');
     expect(lines.some((l) => l.startsWith('guri.classes.') || l.startsWith('guri.diary.') || l.startsWith('links.'))).toBe(false);
     expect(code).toBe(1);
   });

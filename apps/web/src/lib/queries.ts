@@ -43,9 +43,10 @@ export const queryKeys = {
 
 /**
  * Chaves dos dados que mudam depois de uma sincronização. `mail` entra porque o fim da sincronização do Moodle
- * reclassifica os e-mails (design §7.3).
+ * reclassifica os e-mails (design §7.3). `academic` entra para a Grade e as Horas recarregarem o histórico do
+ * GURI sem trocar de tela (R1.10 de add-academic-record).
  */
-export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links'], ['notes'], ['mail']] as const;
+export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links'], ['notes'], ['mail'], ['academic']] as const;
 
 export const useSession = () => useQuery({ queryKey: queryKeys.session, queryFn: getSession });
 

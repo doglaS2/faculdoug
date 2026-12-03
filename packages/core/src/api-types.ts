@@ -348,3 +348,44 @@ export interface SubmitForGradingFormResponse {
 export interface SubmissionResult {
   status: AssignmentStatus;
 }
+
+// ---------- GET /api/academic (design.md §7 de add-academic-record) ----------
+export interface AcademicAttempt {
+  termYear: number;
+  /** 0 = período especial. */
+  termPeriod: number;
+  /** `"2024/1"`; período especial: `"Período especial 2026"`. */
+  termLabel: string;
+  courseSemester: number | null;
+  /** Texto do GURI. */
+  situation: string;
+  grade: number | null;
+  ch: number;
+}
+export interface AcademicComponent {
+  code: string;
+  name: string;
+  kind: 'cccg' | 'obrigatoria' | 'estagio' | 'tcc' | 'acee' | 'outro';
+  ch: number;
+  /** Texto da Integralização. */
+  situation: string;
+  status: 'concluida' | 'cursando' | 'reprovada' | 'nao_cursada';
+  /** "2. Semestre/2026", "Período Letivo Especial - Inverno/2026". */
+  termLabel: string | null;
+  idealSem: number | null;
+  /** Tentativas do código, da mais antiga para a mais nova. */
+  attempts: AcademicAttempt[];
+}
+export interface AcademicTotal {
+  key: 'acg' | 'acee' | 'cccg' | 'obrigatorias' | 'tcc' | 'estagio' | 'acev' | null;
+  label: string;
+  required: number;
+  completed: number;
+}
+export interface AcademicRecordResponse {
+  /** Menor dos dois carimbos de meta (segundos); `null` se falta algum. */
+  syncedAt: number | null;
+  /** Na ordem do relatório. */
+  components: AcademicComponent[];
+  totals: AcademicTotal[];
+}

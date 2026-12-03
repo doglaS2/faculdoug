@@ -1,7 +1,7 @@
 import { AuthError, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { withThrottle } from '../http/throttle';
-import type { HttpClient } from '../http/types';
+import type { HttpClient, HttpRequest } from '../http/types';
 import type { GuriPage } from './types';
 
 export const GURI_DEFAULT_BASE_URL = 'https://guri.unipampa.edu.br/';
@@ -58,20 +58,38 @@ export class GuriClient {
     throw new AuthError('invalid_credentials');
   }
 
-  private async fetchPage(path: string): Promise<GuriPage> {
-    const res = await this.http.send({ method: 'GET', url: this.url(path) });
+  private async fetch(req: HttpRequest): Promise<GuriPage> {
+    const res = await this.http.send(req);
     return { url: res.url, html: res.text('iso-8859-1') };
   }
 
-  /** GET de uma página; sessão expirada faz re-login uma vez e repete a chamada uma vez. */
-  async page(path: string): Promise<GuriPage> {
-    const first = await this.fetchPage(path);
+  /** Sessão expirada faz re-login uma vez e repete a chamada uma vez; sem credencial, `SessionExpired`. */
+  private async withRelogin(request: () => HttpRequest): Promise<GuriPage> {
+    const first = await this.fetch(request());
     if (!isGuriSessionExpired(first)) return first;
     if (!this.credential) throw new SessionExpired();
     await this.login(this.credential.username, this.credential.password);
-    const second = await this.fetchPage(path);
+    const second = await this.fetch(request());
     if (isGuriSessionExpired(second)) throw new SessionExpired();
     return second;
+  }
+
+  /** GET de uma página do GURI, com a regra de re-login. */
+  page(path: string): Promise<GuriPage> {
+    return this.withRelogin(() => ({ method: 'GET', url: this.url(path) }));
+  }
+
+  /**
+   * POST AJAX de formulário multipart, com a regra de re-login. O corpo vem da fábrica `form`, recriado
+   * a cada tentativa (design.md §4.1 de add-academic-record).
+   */
+  postForm(path: string, form: () => FormData): Promise<GuriPage> {
+    return this.withRelogin(() => ({ method: 'POST', url: this.url(path), headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: form() }));
+  }
+
+  /** GET numa URL absoluta, com a regra de re-login. Só para URL já validada pelo chamador. */
+  pageAt(url: string): Promise<GuriPage> {
+    return this.withRelogin(() => ({ method: 'GET', url }));
   }
 
   /** Há login feito nesta instância? O cookie `PHPSESSID` é reaproveitado entre sincronizações. */

@@ -20,9 +20,10 @@ describe('smoke E2E', () => {
     await open('/');
     const files = await snap('smoke');
     expect(files.map((f) => f.replace(/\\/g, '/'))).toEqual([
-      // fase do MVP (`5`) ou etapa da change Google (`g1`, design §18 de add-google-workspace-integration)
-      expect.stringMatching(/docs\/phase-reports\/fase-(?:\d+|g\d+)\/smoke-light\.png$/),
-      expect.stringMatching(/docs\/phase-reports\/fase-(?:\d+|g\d+)\/smoke-dark\.png$/),
+      // fase do MVP (`5`), etapa da change Google (`g1`, design §18 de add-google-workspace-integration) ou etapa R1
+      // de add-academic-record (`r1`, design §15)
+      expect.stringMatching(/docs\/phase-reports\/fase-(?:\d+|[gr]\d+)\/smoke-light\.png$/),
+      expect.stringMatching(/docs\/phase-reports\/fase-(?:\d+|[gr]\d+)\/smoke-dark\.png$/),
     ]);
     for (const f of files) {
       expect(existsSync(f)).toBe(true);

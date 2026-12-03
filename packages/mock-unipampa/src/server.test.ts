@@ -213,6 +213,68 @@ describe('mock GURI: páginas da Fase 2', () => {
   });
 });
 
+describe('mock GURI: relatórios (add-academic-record)', () => {
+  const geraRelatorio = (n: number) => {
+    const form = new FormData();
+    form.append('hdnRelatorio', String(n));
+    if (n === 5) for (const v of ['1', '2', '3']) form.append('chkIntegral[]', v);
+    return http.send({
+      method: 'POST',
+      url: `${mock.url}/guri/pta/relatorios/geraRelatorio`,
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      body: form,
+    });
+  };
+
+  it('POST geraRelatorio devolve o JSON com o redirect para 4 e 5, e o GET serve o relatório em ISO-8859-1', async () => {
+    await guriLogin('0000000000', 'senha-teste');
+    for (const [n, title] of [
+      [4, 'Histórico Escolar'],
+      [5, 'Integralização Curricular'],
+    ] as const) {
+      const res = await geraRelatorio(n);
+      expect(res.headers['content-type']).toContain('ISO-8859-1');
+      const body = JSON.parse(res.text('iso-8859-1')) as { ocorrencia: string; redirect: string };
+      expect(body).toEqual({
+        ocorrencia: 'Redirecionando',
+        redirect: `${mock.url}/guri/pta/relatorios/visualizaRelatorio/${n}/0000000000/123`,
+      });
+      const page = await http.send({ method: 'GET', url: body.redirect });
+      expect(page.headers['content-type']).toContain('ISO-8859-1');
+      // "ç" de "Integralização"/"Histórico" sai em ISO-8859-1 (0xE7/0xF3), não em UTF-8.
+      expect([...page.bytes].some((b) => b === 0xe7 || b === 0xf3)).toBe(true);
+      expect(page.text('iso-8859-1')).toContain(title);
+    }
+    expect(mock.state.guri.reportPosts).toEqual([
+      { multipart: true, hdnRelatorio: '4', chkIntegral: [] },
+      { multipart: true, hdnRelatorio: '5', chkIntegral: ['1', '2', '3'] },
+    ]);
+  });
+
+  it('as duas rotas exigem a sessão do GURI', async () => {
+    const post = await geraRelatorio(5);
+    expect(new URL(post.url).pathname).toBe('/guri/ptl/sistema/mensagemNaoLogado/normal');
+    const get = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/relatorios/visualizaRelatorio/5/0000000000/123` });
+    expect(new URL(get.url).pathname).toBe('/guri/ptl/sistema/mensagemNaoLogado/normal');
+  });
+
+  it('guri-report-broken tira o #data_table2 e guri-report-bad-redirect manda para outro host; __reset zera os dois', async () => {
+    await guriLogin('0000000000', 'senha-teste');
+    const integ = async () => (await http.send({ method: 'GET', url: `${mock.url}/guri/pta/relatorios/visualizaRelatorio/5/0000000000/123` })).text('iso-8859-1');
+    const redirect = async () => (JSON.parse((await geraRelatorio(4)).text('iso-8859-1')) as { redirect: string }).redirect;
+    expect(await integ()).toContain('id="data_table2"');
+    await scenario('guri-report-broken');
+    expect(await integ()).not.toContain('id="data_table2"');
+    await scenario('guri-report-bad-redirect');
+    expect(new URL(await redirect()).host).toBe('outro-host.invalid');
+    await http.send({ method: 'POST', url: `${mock.url}/__reset` });
+    await guriLogin('0000000000', 'senha-teste');
+    expect(await integ()).toContain('id="data_table2"');
+    expect(new URL(await redirect()).origin).toBe(mock.url);
+    expect(mock.state.guri.reportPosts).toHaveLength(1);
+  });
+});
+
 describe('controle', () => {
   it('serve o axe-core em /__axe.js', async () => {
     const res = await http.send({ method: 'GET', url: `${mock.url}/__axe.js` });

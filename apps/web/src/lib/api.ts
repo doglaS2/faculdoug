@@ -1,6 +1,7 @@
 // ÚNICO ponto de acesso a dados do front (design.md §8.2). Toda chamada leva `X-Faculdoug: 1`.
 // Na Fase 6, com VITE_RUNTIME=mobile, este módulo passa a reexportar api.mobile.ts.
 import type {
+  AcademicRecordResponse,
   CalendarResponse,
   ChatMessage,
   ChatSpace,
@@ -85,6 +86,8 @@ export const getSettings = () => request<Settings>('GET', '/api/settings');
 export const putSettings = (input: Partial<Settings>) => request<Settings>('PUT', '/api/settings', input);
 
 export const getHours = () => request<HoursResponse>('GET', '/api/hours');
+
+export const getAcademic = () => request<AcademicRecordResponse>('GET', '/api/academic');
 
 export const getLinks = () => request<LinksResponse>('GET', '/api/links');
 

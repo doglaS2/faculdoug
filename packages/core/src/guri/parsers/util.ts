@@ -10,3 +10,9 @@ export function intIn(s: string): number | null {
   const m = /\d+/.exec(s);
   return m ? Number(m[0]) : null;
 }
+
+/** Número decimal do texto inteiro, com ponto ou vírgula (`"60.00"`, `"60,00"`, `"3.40"`); `null` se não for. */
+export function decimalIn(s: string): number | null {
+  const t = s.trim().replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null;
+}

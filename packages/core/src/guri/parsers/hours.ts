@@ -5,8 +5,11 @@ import { cleanText, intIn, load, type CheerioAPI } from './util';
 type Table = ReturnType<CheerioAPI>;
 
 /**
- * Linhas de dados (com `td`) da tabela cujo cabeçalho contém `header`. Só contam `th` e `tr` da
- * própria tabela (`closest('table')`), para uma tabela de layout externa não casar no lugar dela.
+ * Linhas de dados das tabelas cujo cabeçalho próprio contém `header`, concatenadas na ordem do
+ * documento; `null` se nenhuma tabela casar. Só contam `th` e `tr` da própria tabela
+ * (`closest('table')`), para uma tabela de layout externa não casar no lugar dela. Linha com tabela
+ * aninhada não é dado: no GURI real, a `tr.content-row` da tabela de grupos carrega a tabela de
+ * solicitações daquele grupo (design.md §9 de add-academic-record).
  */
 function tableRows($: CheerioAPI, header: string): string[][] | null {
   const own = (t: Table, sel: string) =>
@@ -14,19 +17,21 @@ function tableRows($: CheerioAPI, header: string): string[][] | null {
       .find(sel)
       .toArray()
       .filter((el) => $(el).closest('table').get(0) === t.get(0));
-  const table = $('table')
+  const tables = $('table')
     .toArray()
     .map((t) => $(t) as Table)
-    .find((t) => own(t, 'th').some((th) => cleanText($(th).text()) === header));
-  if (!table) return null;
-  return own(table, 'tr')
-    .filter((tr) => $(tr).children('td').length > 0)
-    .map((tr) =>
-      $(tr)
-        .children('td')
-        .toArray()
-        .map((td) => cleanText($(td).text())),
-    );
+    .filter((t) => own(t, 'th').some((th) => cleanText($(th).text()) === header));
+  if (tables.length === 0) return null;
+  return tables.flatMap((table) =>
+    own(table, 'tr')
+      .filter((tr) => $(tr).children('td').length > 0 && $(tr).find('table').length === 0)
+      .map((tr) =>
+        $(tr)
+          .children('td')
+          .toArray()
+          .map((td) => cleanText($(td).text())),
+      ),
+  );
 }
 
 /** Horas ACG/ACEE de `/pta/aproveitamento` (design.md §6.7). */

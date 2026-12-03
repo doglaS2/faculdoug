@@ -37,7 +37,7 @@ import {
 } from './google-data';
 import { currentSpaces, listMessages, messageResource as chatMessageResource, SELF_USER, spaceResource } from './chat-data';
 import { inboxMails, isUnread, messageResource, MOCK_ATTACHMENTS, parseSentRaw } from './gmail-data';
-import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml } from './guri-data';
+import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml, isGuriReport, reportHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
 const fixturesDir = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -297,6 +297,29 @@ export function createMockApp(state: MockState = createState()) {
     return html === null ? latin1(c, '<h3>Plano não encontrado</h3>', 404) : latin1(c, html);
   });
   app.get('/guri/pta/aproveitamento', (c) => latin1(c, hoursHtml()));
+
+  // Relatórios (design §11 de add-academic-record): o POST só devolve o JSON com o redirect.
+  app.post('/guri/pta/relatorios/geraRelatorio', async (c) => {
+    const form = await c.req.parseBody({ all: true });
+    const field = (v: unknown) => (Array.isArray(v) ? v : v === undefined ? [] : [v]).map(String);
+    state.guri.reportPosts.push({
+      multipart: (c.req.header('content-type') ?? '').startsWith('multipart/form-data'),
+      hdnRelatorio: field(form.hdnRelatorio).join(','),
+      chkIntegral: field(form['chkIntegral[]']),
+    });
+    const n = Number(form.hdnRelatorio);
+    if (!isGuriReport(n)) return latin1(c, '<h3>Relatório inválido</h3>', 404);
+    const base = state.scenario === 'guri-report-bad-redirect' ? 'https://outro-host.invalid/guri/' : guriBase(c);
+    const redirect = `${base}pta/relatorios/visualizaRelatorio/${n}/${TEST_STUDENT.username}/123`;
+    return c.body(new Uint8Array(Buffer.from(JSON.stringify({ ocorrencia: 'Redirecionando', redirect }), 'latin1')), 200, {
+      'content-type': 'application/json; charset=ISO-8859-1',
+    });
+  });
+  app.get('/guri/pta/relatorios/visualizaRelatorio/:n/:m/:x', (c) => {
+    const n = Number(c.req.param('n'));
+    if (!isGuriReport(n)) return latin1(c, '<h3>Relatório inválido</h3>', 404);
+    return latin1(c, reportHtml(n, state.scenario === 'guri-report-broken'));
+  });
 
   // ---------- Google (design §9 da change add-google-workspace-integration) ----------
   app.get('/google/oauth/auth', (c) => {

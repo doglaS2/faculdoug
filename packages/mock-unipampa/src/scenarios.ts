@@ -36,6 +36,9 @@ export const SCENARIOS = [
   'google-gmail-down',
   // etapa G4
   'google-new-chat',
+  // add-academic-record (design §11): Integralização sem #data_table2 e redirect para outro host.
+  'guri-report-broken',
+  'guri-report-bad-redirect',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -81,6 +84,8 @@ export interface MockState {
     extraFaltas: Map<number, number>;
     /** Gancho só dos testes de integração: troca o HTML de `meusHorarios`. */
     currentTermOverride: string | null;
+    /** Cada POST em `geraRelatorio`, com o tipo do corpo e os campos lidos (add-academic-record §11). */
+    reportPosts: { multipart: boolean; hdnRelatorio: string; chkIntegral: string[] }[];
   };
   /**
    * Entrega (Fase 4): arquivos e status salvos por cmid (sobrepõem a fixture) e áreas de rascunho
@@ -203,7 +208,7 @@ export function createState(): MockState {
     guriExpireNextPage: false,
     slow: false,
     moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set() },
-    guri: { extraFaltas: new Map(), currentTermOverride: null },
+    guri: { extraFaltas: new Map(), currentTermOverride: null, reportPosts: [] },
     submission: { files: new Map(), status: new Map(), drafts: new Map() },
     google: createGoogleState(),
     counters: {

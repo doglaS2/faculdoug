@@ -6,7 +6,7 @@ import { setMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
 import { finishSyncRun, startSyncRun } from '../db/repositories/sync-runs';
 import { googleSyncErrorNotification } from '../domain/notification-rules';
-import { HttpTransportError } from '../http/types';
+import { HttpTransportError, type HttpClient } from '../http/types';
 import { SyncAborted } from '../sync/moodle-sync';
 import { listMailIds } from '../db/repositories/mail-messages';
 import { fetchAgendaSnapshot, saveAgendaSnapshot } from './calendar';
@@ -26,6 +26,8 @@ export interface RunGoogleSyncOptions {
   now: number;
   /** Funcionalidades implementadas e concedidas; as outras não sincronizam. */
   features: readonly GoogleFeature[];
+  /** Cliente só do download das fotos (improve-chat-people §2): sem `GoogleClient`, sem token. */
+  photos: HttpClient;
   signal?: AbortSignal;
 }
 

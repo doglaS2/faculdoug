@@ -28,7 +28,7 @@
     - `GET /google/photos/:file` (`colega`, `grande`, `html`, `redireciona`), com `photoCalls` e `photoAuth`;
     - `google-people-disabled`, `google-chat-empty` e `google-no-people-scope` aplicados e zerados por `__reset`;
     - os testes existentes do mock continuam verdes, com as contagens de espaços ajustadas para 4
-- [ ] G5.2 Funcionalidade `pessoas`, endpoints e HTTP.
+- [x] G5.2 Funcionalidade `pessoas`, endpoints e HTTP.
   - Covers: `chat-people :: Chat People Feature :: Conexão anterior à G5` (parte do core)
   - Touch: `packages/core/src/google/oauth.ts`, `google/client.ts`, `google/sync.ts` (`RunGoogleSyncOptions.photos`), `http/types.ts`, `http/fetch-client.ts`, `apps/server/src/google/account.ts` (design §1, §2)
   - Verify: `oauth.test.ts` (escopos pedidos, `grantedFeatures` e `missingFeatures` com os escopos antigos, `googleEndpoints` com e sem base incluindo `people`; linhas existentes ajustadas conforme design §13); `fetch-client.test.ts` (`redirect: 'error'`); `google-routes.test.ts:196` ajustado

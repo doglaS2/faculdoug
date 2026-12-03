@@ -4,6 +4,11 @@ export interface HttpRequest {
   headers?: Record<string, string>;
   body?: string | URLSearchParams | FormData;
   timeoutMs?: number;
+  /**
+   * `'follow'` (padrão) segue os redirects como sempre; `'error'` lança `HttpTransportError('unexpected_redirect')`
+   * em qualquer status de redirect com `location`, sem segui-lo (download da foto, improve-chat-people §2).
+   */
+  redirect?: 'follow' | 'error';
 }
 
 export interface HttpResponse {

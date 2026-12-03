@@ -12,9 +12,13 @@ export const GOOGLE_FEATURES = {
     'https://www.googleapis.com/auth/chat.messages.readonly',
     'https://www.googleapis.com/auth/chat.messages.create',
   ], // G4
+  pessoas: [
+    'https://www.googleapis.com/auth/chat.memberships.readonly',
+    'https://www.googleapis.com/auth/directory.readonly',
+  ], // G5
 } as const;
 export type GoogleFeature = keyof typeof GOOGLE_FEATURES;
-export const IMPLEMENTED_FEATURES: GoogleFeature[] = ['agenda', 'email', 'chat']; // cada etapa acrescenta a sua
+export const IMPLEMENTED_FEATURES: GoogleFeature[] = ['agenda', 'email', 'chat', 'pessoas']; // cada etapa acrescenta a sua
 export const BASE_SCOPES = ['openid', 'email'];
 
 const FEATURE_ORDER = Object.keys(GOOGLE_FEATURES) as GoogleFeature[];
@@ -47,6 +51,7 @@ export interface GoogleEndpoints {
   calendar: string;
   gmail: string;
   chat: string;
+  people: string;
 }
 
 /** Endpoints reais, ou `${base}/<serviço>/...` quando `GOOGLE_BASE_URL` está definida (design §5.7). */
@@ -59,6 +64,7 @@ export function googleEndpoints(baseUrl?: string): GoogleEndpoints {
       calendar: 'https://www.googleapis.com/calendar/v3',
       gmail: 'https://gmail.googleapis.com/gmail/v1',
       chat: 'https://chat.googleapis.com/v1',
+      people: 'https://people.googleapis.com/v1',
     };
   }
   const b = baseUrl.replace(/\/+$/, '');
@@ -69,6 +75,7 @@ export function googleEndpoints(baseUrl?: string): GoogleEndpoints {
     calendar: `${b}/calendar/v3`,
     gmail: `${b}/gmail/v1`,
     chat: `${b}/chat/v1`,
+    people: `${b}/people/v1`,
   };
 }
 

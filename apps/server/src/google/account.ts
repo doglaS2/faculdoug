@@ -139,7 +139,14 @@ export class GoogleAccount {
     const token = this.store.token.load();
     if (!secret || !token || this.problem) return;
     const features = grantedFeatures(token.scopes).filter((f) => IMPLEMENTED_FEATURES.includes(f));
-    const r = await runGoogleSync({ db: this.host.db, google: this.googleClient(secret, token), now: Math.floor(Date.now() / 1000), features, signal });
+    const r = await runGoogleSync({
+      db: this.host.db,
+      google: this.googleClient(secret, token),
+      photos: this.http.photos,
+      now: Math.floor(Date.now() / 1000),
+      features,
+      signal,
+    });
     if (r.aborted) return;
     if (r.reconnectRequired) this.problem = 'reconnect_required';
     this.host.logger.info({ event: 'google_sync_finished', outcome: r.errorCode ?? 'ok', invites: r.invites }, 'sincronização Google terminada');

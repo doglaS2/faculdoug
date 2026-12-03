@@ -7,17 +7,22 @@ import { SyncAborted } from '../sync/moodle-sync';
 import { GoogleApiError, GoogleAuthError } from './errors';
 import { refreshAccessToken, type ClientCredentials, type GoogleEndpoints } from './oauth';
 
-export type GoogleService = 'calendar' | 'gmail' | 'chat';
+export type GoogleService = 'calendar' | 'gmail' | 'chat' | 'people';
 
-/** Um HttpClient por serviço (throttle por host) e um para o OAuth. */
+/**
+ * Um HttpClient por serviço (throttle por host), um para o OAuth e um para o download das fotos (G5).
+ * `photos` é chamado direto pelo `send`, sem o `GoogleClient`: o token nunca vai para o host da foto.
+ */
 export interface GoogleHttp {
   oauth: HttpClient;
   calendar: HttpClient;
   gmail: HttpClient;
   chat: HttpClient;
+  people: HttpClient;
+  photos: HttpClient;
 }
 
-const THROTTLE_MS: Record<GoogleService, number> = { gmail: 250, calendar: 100, chat: 100 };
+const THROTTLE_MS: Record<GoogleService | 'photos', number> = { gmail: 250, calendar: 100, chat: 100, people: 100, photos: 100 };
 
 /** HttpClient do core com timeout de 30 s, envolvido em `withThrottle` por serviço (design §5.8). */
 export function createGoogleHttp(userAgent: string): GoogleHttp {
@@ -27,12 +32,14 @@ export function createGoogleHttp(userAgent: string): GoogleHttp {
     calendar: withThrottle(base(), { minIntervalMs: THROTTLE_MS.calendar }),
     gmail: withThrottle(base(), { minIntervalMs: THROTTLE_MS.gmail }),
     chat: withThrottle(base(), { minIntervalMs: THROTTLE_MS.chat }),
+    people: withThrottle(base(), { minIntervalMs: THROTTLE_MS.people }),
+    photos: withThrottle(base(), { minIntervalMs: THROTTLE_MS.photos }),
   };
 }
 
 /** O mesmo HttpClient para tudo (testes). */
 export function singleGoogleHttp(http: HttpClient): GoogleHttp {
-  return { oauth: http, calendar: http, gmail: http, chat: http };
+  return { oauth: http, calendar: http, gmail: http, chat: http, people: http, photos: http };
 }
 
 const SCOPE_REASONS = new Set(['insufficientPermissions', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT']);

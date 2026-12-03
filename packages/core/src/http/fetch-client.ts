@@ -59,6 +59,9 @@ export function createFetchHttpClient({ userAgent, timeoutMs = 20000 }: FetchHtt
         return makeResponse(res.status, url, res.headers, bytes);
       }
       await res.body?.cancel();
+      if (req.redirect === 'error') {
+        throw new HttpTransportError('unexpected_redirect', `${res.status} recusado (redirect: 'error')`);
+      }
       if (redirects >= MAX_REDIRECTS) {
         throw new HttpTransportError('too_many_redirects', `mais de ${MAX_REDIRECTS} redirects`);
       }

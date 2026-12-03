@@ -48,11 +48,14 @@ async function client(http: HttpClient = createFetchHttpClient({ userAgent: 'tes
   });
 }
 
+/** Cliente do download das fotos (o mesmo tipo que o `singleGoogleHttp` usa nos testes). */
+const photos = createFetchHttpClient({ userAgent: 'test' });
+
 const count = async (sql: string) => (await db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${sql}`))!.n;
 
 describe('runGoogleSync', () => {
   it('agenda concedida: grava uma linha google ok, o retrato e last_google_sync_at', async () => {
-    const r = await runGoogleSync({ db, google: await client(), now: NOW, features: ['agenda'] });
+    const r = await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['agenda'] });
     expect(r).toEqual({ aborted: false, ok: true, errorCode: null, reconnectRequired: false, invites: 0, mails: 0, chats: 0 });
     expect(await lastFinishedSyncRun(db, 'google')).toMatchObject({ source: 'google', ok: 1, error_code: null, started_at: NOW });
     expect(await count('sync_runs')).toBe(1);
@@ -61,7 +64,7 @@ describe('runGoogleSync', () => {
   });
 
   it('sem a agenda concedida não chama a API da Agenda', async () => {
-    const r = await runGoogleSync({ db, google: await client(), now: NOW, features: [] });
+    const r = await runGoogleSync({ db, photos, google: await client(), now: NOW, features: [] });
     expect(r.ok).toBe(true);
     expect(mock.state.google.requests).toEqual([]);
     expect(await count('google_events')).toBe(0);
@@ -69,20 +72,20 @@ describe('runGoogleSync', () => {
 
   it('convite novo na segunda execução conta em invites', async () => {
     const google = await client();
-    await runGoogleSync({ db, google, now: NOW, features: ['agenda'] });
+    await runGoogleSync({ db, photos, google, now: NOW, features: ['agenda'] });
     await scenario('google-new-invite');
-    expect((await runGoogleSync({ db, google, now: NOW + 300, features: ['agenda'] })).invites).toBe(1);
+    expect((await runGoogleSync({ db, photos, google, now: NOW + 300, features: ['agenda'] })).invites).toBe(1);
   });
 
   it('google-revoked: pausa com reconnect_required, sync_error uma vez no dia e dados mantidos', async () => {
     const google = await client();
-    await runGoogleSync({ db, google, now: NOW, features: ['agenda'] });
+    await runGoogleSync({ db, photos, google, now: NOW, features: ['agenda'] });
     await scenario('google-revoked');
-    const r = await runGoogleSync({ db, google, now: NOW + 300, features: ['agenda'] });
+    const r = await runGoogleSync({ db, photos, google, now: NOW + 300, features: ['agenda'] });
     expect(r).toMatchObject({ ok: false, errorCode: 'reconnect_required', reconnectRequired: true });
     expect(await getMeta(db, 'google_auth_problem')).toBe('reconnect_required');
     expect(await lastFinishedSyncRun(db, 'google')).toMatchObject({ ok: 0, error_code: 'reconnect_required' });
-    await runGoogleSync({ db, google, now: NOW + 600, features: ['agenda'] });
+    await runGoogleSync({ db, photos, google, now: NOW + 600, features: ['agenda'] });
     const n = await db.all<{ title: string; body: string; url: string; dedupe_key: string }>("SELECT title, body, url, dedupe_key FROM notifications WHERE kind = 'sync_error'");
     expect(n).toHaveLength(1);
     expect(n[0]).toMatchObject({ title: 'Sua conta Google desconectou', body: 'Conecte de novo em Configurações.', url: '/app/configuracoes' });
@@ -94,15 +97,15 @@ describe('runGoogleSync', () => {
   it('google-rate-limit: as novas tentativas resolvem e a execução fica ok', async () => {
     const google = await client();
     await scenario('google-rate-limit');
-    expect((await runGoogleSync({ db, google, now: NOW, features: ['agenda'] })).ok).toBe(true);
+    expect((await runGoogleSync({ db, photos, google, now: NOW, features: ['agenda'] })).ok).toBe(true);
   });
 
   it('erro de rede: ok = 0, error_code network, retrato anterior mantido', async () => {
     const google = await client();
-    await runGoogleSync({ db, google, now: NOW, features: ['agenda'] });
+    await runGoogleSync({ db, photos, google, now: NOW, features: ['agenda'] });
     await mock.close();
     try {
-      const r = await runGoogleSync({ db, google, now: NOW + 300, features: ['agenda'] });
+      const r = await runGoogleSync({ db, photos, google, now: NOW + 300, features: ['agenda'] });
       expect(r).toMatchObject({ ok: false, errorCode: 'network', reconnectRequired: false });
       expect(await count('google_events')).toBe(4);
     } finally {
@@ -113,7 +116,7 @@ describe('runGoogleSync', () => {
   it('abortado: para sem terminar a linha de sync_runs', async () => {
     const ac = new AbortController();
     ac.abort();
-    const r = await runGoogleSync({ db, google: await client(), now: NOW, features: ['agenda'], signal: ac.signal });
+    const r = await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['agenda'], signal: ac.signal });
     expect(r.aborted).toBe(true);
     expect(await lastFinishedSyncRun(db, 'google')).toBeUndefined();
     expect(await lastSyncRun(db, 'google')).toMatchObject({ finished_at: null });
@@ -121,9 +124,9 @@ describe('runGoogleSync', () => {
 
   it('resposta fora do formato: parse_google_agenda e nada gravado', async () => {
     const google = await client();
-    await runGoogleSync({ db, google, now: NOW, features: ['agenda'] });
+    await runGoogleSync({ db, photos, google, now: NOW, features: ['agenda'] });
     mock.state.google.extraEvents.push({ calendarId: 'grupo-estudos@group.calendar.google.com', event: { status: 'confirmed', start: { dateTime: new Date((NOW + 3600) * 1000).toISOString() }, end: { dateTime: new Date((NOW + 7200) * 1000).toISOString() } } as never });
-    const r = await runGoogleSync({ db, google, now: NOW + 300, features: ['agenda'] });
+    const r = await runGoogleSync({ db, photos, google, now: NOW + 300, features: ['agenda'] });
     expect(r).toMatchObject({ ok: false, errorCode: 'parse_google_agenda' });
     expect(await count('google_events')).toBe(4);
   });
@@ -142,7 +145,7 @@ describe('runGoogleSync com o e-mail (G2)', () => {
 
   it('agenda e e-mail na mesma execução: uma linha ok, 9 e-mails e nenhuma mail_new na primeira vez', async () => {
     await seedCourses();
-    const r = await runGoogleSync({ db, google: await client(), now: NOW, features: ['agenda', 'email'] });
+    const r = await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['agenda', 'email'] });
     expect(r).toMatchObject({ ok: true, errorCode: null, mails: 0 });
     expect(await count('mail_messages')).toBe(9);
     expect(await count('google_events')).toBe(4);
@@ -153,22 +156,22 @@ describe('runGoogleSync com o e-mail (G2)', () => {
   it('mail_new só da segunda sincronização, só Professores e Coordenação, abrindo a mensagem no app', async () => {
     await seedCourses();
     const google = await client();
-    await runGoogleSync({ db, google, now: NOW, features: ['email'] });
+    await runGoogleSync({ db, photos, google, now: NOW, features: ['email'] });
     await scenario('google-new-mail');
-    const r = await runGoogleSync({ db, google, now: NOW + 300, features: ['email'] });
+    const r = await runGoogleSync({ db, photos, google, now: NOW + 300, features: ['email'] });
     expect(r.mails).toBe(1);
     expect(await mailNotifications()).toEqual([
       { title: 'E-mail de Prof. Ana Exemplo', body: '[447001] Aula extra', url: `/app/caixa/email?id=${NEW_MAIL.id}`, dedupe_key: `mail:${NEW_MAIL.id}` },
     ]);
     // a terceira execução não repete
-    expect((await runGoogleSync({ db, google, now: NOW + 600, features: ['email'] })).mails).toBe(0);
+    expect((await runGoogleSync({ db, photos, google, now: NOW + 600, features: ['email'] })).mails).toBe(0);
   });
 
   it('nova não lida de Secretaria ou Outros não notifica; já lida também não', async () => {
     const google = await client();
-    await runGoogleSync({ db, google, now: NOW, features: ['email'] });
+    await runGoogleSync({ db, photos, google, now: NOW, features: ['email'] });
     await db.run('DELETE FROM mail_messages'); // as 9 voltam como novas, sem a primeira vez
-    await runGoogleSync({ db, google, now: NOW + 300, features: ['email'] });
+    await runGoogleSync({ db, photos, google, now: NOW + 300, features: ['email'] });
     // sem cadeiras: a 1 e a 9 caem em Outros; a 2 (coordenacao, não lida) é a única que notifica
     expect((await mailNotifications()).map((n) => n.title)).toEqual(['E-mail de Coordenação de Engenharia de Software']);
   });
@@ -199,10 +202,10 @@ describe('runGoogleSync com o e-mail (G2)', () => {
 
   it('google-gmail-down: a Agenda atualiza, os e-mails ficam e a execução fecha com ok = 0 e network', async () => {
     const google = await client();
-    await runGoogleSync({ db, google, now: NOW, features: ['agenda', 'email'] });
+    await runGoogleSync({ db, photos, google, now: NOW, features: ['agenda', 'email'] });
     await db.run('DELETE FROM google_events');
     await scenario('google-gmail-down');
-    const r = await runGoogleSync({ db, google, now: NOW + 300, features: ['agenda', 'email'] });
+    const r = await runGoogleSync({ db, photos, google, now: NOW + 300, features: ['agenda', 'email'] });
     expect(r).toMatchObject({ ok: false, errorCode: 'network', reconnectRequired: false });
     expect(await count('google_events')).toBe(4);
     expect(await count('mail_messages')).toBe(9);
@@ -213,14 +216,14 @@ describe('runGoogleSync com o e-mail (G2)', () => {
   it('google-api-disabled: api_disabled:email, só o e-mail para', async () => {
     const google = await client();
     await scenario('google-api-disabled');
-    const r = await runGoogleSync({ db, google, now: NOW, features: ['agenda', 'email'] });
+    const r = await runGoogleSync({ db, photos, google, now: NOW, features: ['agenda', 'email'] });
     expect(r).toMatchObject({ ok: false, errorCode: 'api_disabled:email' });
     expect(await count('google_events')).toBe(4);
     expect(await count('mail_messages')).toBe(0);
   });
 
   it('sem o e-mail concedido não chama a API do Gmail', async () => {
-    await runGoogleSync({ db, google: await client(), now: NOW, features: ['agenda'] });
+    await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['agenda'] });
     expect(mock.state.google.requests.some((r) => r.startsWith('/google/gmail/'))).toBe(false);
   });
 });
@@ -229,7 +232,7 @@ describe('runGoogleSync com o Chat (G4)', () => {
   it('uma chat_message por conversa e por execução, nunca na primeira busca', async () => {
     await setMeta(db, 'google_sub', '100000000000000000001');
     const google = await client();
-    const first = await runGoogleSync({ db, google, now: NOW, features: ['agenda', 'email', 'chat'] });
+    const first = await runGoogleSync({ db, photos, google, now: NOW, features: ['agenda', 'email', 'chat'] });
     expect(first).toMatchObject({ ok: true, chats: 0 });
     expect(await count('chat_spaces')).toBe(4);
     await scenario('google-new-chat');
@@ -238,18 +241,18 @@ describe('runGoogleSync com o Chat (G4)', () => {
     for (const [space, id] of [['spaces/dm-colega', 'x1'], ['spaces/grupo-es', 'x2']] as const) {
       mock.state.google.chatCreated.push({ space, message: { name: `${space}/messages/${id}`, sender: { name: 'users/200000000000000000001', displayName: 'Colega Fictício', type: 'HUMAN' }, text: id, createdAtMs: Date.now() + 2000, thread: { name: 't' } } });
     }
-    const second = await runGoogleSync({ db, google, now: now2, features: ['agenda', 'email', 'chat'] });
+    const second = await runGoogleSync({ db, photos, google, now: now2, features: ['agenda', 'email', 'chat'] });
     expect(second.chats).toBe(2);
     const n = await db.all<{ dedupe_key: string; body: string }>("SELECT dedupe_key, body FROM notifications WHERE kind = 'chat_message' ORDER BY dedupe_key");
     expect(n).toEqual([
       { dedupe_key: 'chat:spaces/dm-colega/messages/x1', body: '2 mensagens novas em Colega Fictício' },
       { dedupe_key: 'chat:spaces/grupo-es/messages/x2', body: 'x2' },
     ]);
-    expect((await runGoogleSync({ db, google, now: now2 + 300, features: ['agenda', 'email', 'chat'] })).chats).toBe(0);
+    expect((await runGoogleSync({ db, photos, google, now: now2 + 300, features: ['agenda', 'email', 'chat'] })).chats).toBe(0);
   });
 
   it('sem o chat concedido não chama a API do Chat', async () => {
-    await runGoogleSync({ db, google: await client(), now: NOW, features: ['agenda', 'email'] });
+    await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['agenda', 'email'] });
     expect(mock.state.google.requests.some((r) => r.startsWith('/google/chat/'))).toBe(false);
   });
 });

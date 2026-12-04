@@ -1,7 +1,8 @@
 // Entradas Google no chaveiro do sistema (design §5.1, §5.6 da change add-google-workspace-integration):
 // `faculdoug`/`google-client` com {clientId, clientSecret} e `faculdoug`/`google-token` com
-// {refreshToken, scopes, email, sub}. Mesma política do MVP §7.3: sem chaveiro, o modo é `memory`.
-// Nada disso vai para arquivo, SQLite, log ou variável de ambiente.
+// {refreshToken, scopes, email, sub}. No modo `file` (change add-vps-hosting), as mesmas entradas ficam no cofre
+// cifrado `<dataDir>/credentials/<nome>.enc`. Mesma política do MVP §7.3: sem chaveiro (ou com o cofre ilegível), o
+// modo é `memory`. Nada disso vai para arquivo em texto puro, SQLite, log ou variável de ambiente.
 import { Entry } from '@napi-rs/keyring';
 import type { Config } from '../config';
 import type { KeyringEntry } from '../credentials';

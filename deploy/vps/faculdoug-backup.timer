@@ -1,0 +1,10 @@
+# Backup diário às 04:00 UTC. Persistent=true roda o backup perdido quando a VM estava desligada.
+[Unit]
+Description=FaculDoug: backup diário do banco
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

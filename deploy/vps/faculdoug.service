@@ -1,0 +1,25 @@
+# FaculDoug numa VPS (opcional). Veja "Rodar numa VPS (opcional)" no README.
+# Os valores da sua rede (FACULDOUG_PUBLIC_ORIGIN, MOODLE_PROXY_URL) ficam em /etc/faculdoug/env, fora do repositório.
+[Unit]
+Description=FaculDoug
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=faculdoug-app
+WorkingDirectory=/opt/faculdoug/apps/server
+ExecStart=/usr/bin/node --import tsx src/main.ts
+Environment=NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_CREDENTIALS=file FACULDOUG_CREDENTIALS_KEY_FILE=%d/faculdoug-key
+EnvironmentFile=-/etc/faculdoug/env
+LoadCredential=faculdoug-key:/etc/faculdoug/credentials.key
+StateDirectory=faculdoug
+StateDirectoryMode=0700
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=700M
+
+[Install]
+WantedBy=multi-user.target

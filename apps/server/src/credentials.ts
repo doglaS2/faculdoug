@@ -17,8 +17,9 @@ export type EntryFactory = () => KeyringEntry;
 export const defaultEntryFactory: EntryFactory = () => new Entry('faculdoug', 'unipampa');
 
 /**
- * Credencial no chaveiro do SO (`faculdoug`/`unipampa`). Se o chaveiro falhar ao ler ou gravar,
- * passa ao modo `memory` e informa `keyring: 'unavailable'`. A senha nunca vai para arquivo,
+ * Credencial no chaveiro do SO (`faculdoug`/`unipampa`) ou, no modo `file` (change add-vps-hosting), no cofre
+ * cifrado `<dataDir>/credentials/unipampa.enc`, pelos mesmos caminhos. Se o chaveiro ou o cofre falhar ao ler ou
+ * gravar, passa ao modo `memory` e informa `keyring: 'unavailable'`. A senha nunca vai para arquivo em texto puro,
  * banco, log ou variável de ambiente.
  */
 export class CredentialStore {

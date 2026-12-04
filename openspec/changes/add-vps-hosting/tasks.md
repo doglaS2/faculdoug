@@ -44,7 +44,7 @@
   - Covers: `remote-hosting :: Daily Database Backup`
   - Touch: `apps/server/src/backup.ts` (novo) (design §7)
   - Verify: `backup.test.ts` (cópia legível, gravação em WAL durante a cópia, `.tmp` antigo, substituição no mesmo dia, poda para 7, `0600` no POSIX)
-- [ ] V1.7 Arquivos de implantação e README.
+- [x] V1.7 Arquivos de implantação e README.
   - Covers: `remote-hosting :: Optional VPS Documentation`
   - Touch: `deploy/vps/faculdoug.service`, `faculdoug-backup.service`, `faculdoug-backup.timer`, `update.sh`, `README.md` (design §8, §9)
   - Touch extra: os comentários de `apps/server/src/credentials.ts` e `google/credentials.ts` (design §9)

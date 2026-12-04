@@ -125,7 +125,9 @@ entradas Google do chaveiro (`google-client` e `google-token`).
 
 A matrícula e a senha ficam **só no chaveiro do sistema operacional** (Gerenciador de Credenciais
 no Windows; Secret Service, como o GNOME Keyring, no Linux), com o serviço `faculdoug` e a conta
-`unipampa`. A senha nunca é gravada em arquivo, no banco, em log ou em variável de ambiente.
+`unipampa`. Com `FACULDOUG_CREDENTIALS=file` (o modo da VPS, veja "Rodar numa VPS (opcional)"), elas
+ficam só num arquivo cifrado com AES-256-GCM, com a chave guardada fora do diretório de dados. A senha
+nunca é gravada em texto puro, no banco, em log ou em variável de ambiente.
 
 A conta Google usa mais duas entradas no mesmo serviço `faculdoug`: `google-client` (ID e segredo do
 seu cliente OAuth) e `google-token` (o token de atualização da sua conta). O token de acesso fica só
@@ -139,6 +141,136 @@ nesse caso, é desconectada quando o faculdoug fecha.
 **Risco residual:** a API local exige os headers `X-Faculdoug` e `Origin`, o que barra páginas
 abertas no navegador, mas não outro programa rodando no mesmo computador. Use o faculdoug num
 computador de uso pessoal; numa máquina compartilhada, outro usuário local poderia consultar a API.
+Na VPS, qualquer dispositivo da sua rede Tailscale acessa o app, que não tem login próprio.
+
+## Rodar numa VPS (opcional)
+
+Esta parte é **opcional**. Sem VPS, o faculdoug roda no seu computador exatamente como descrito acima.
+A VPS serve para abrir o app pelo celular e por outro computador sem deixar nada ligado em casa. Eu uso a
+Azure for Students, que não pede cartão, mas serve qualquer VM Linux com 1 GB de RAM e 2 GB de swap.
+
+**O app não tem login próprio.** Na VPS, quem está na sua rede Tailscale acessa tudo: suas notas,
+sua frequência, seus e-mails e o envio de trabalhos. A rede Tailscale é a única fronteira de acesso.
+Não compartilhe essa máquina com outras pessoas na sua rede Tailscale.
+
+O app continua escutando só em `127.0.0.1`. Quem publica o endereço `https://` dentro da sua rede
+Tailscale é o `tailscale serve`, com certificado válido. Nenhuma porta do app fica aberta na internet.
+
+### Passo a passo
+
+1. Crie a VM (Ubuntu) e libere **só o SSH** no firewall do provedor. Crie 2 GB de swap, porque o
+   `pnpm build` precisa de memória:
+
+   ```bash
+   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   ```
+
+2. Instale o Node 24, o pnpm (`sudo corepack enable`) e o Tailscale
+   (`curl -fsSL https://tailscale.com/install.sh | sh`).
+3. Configure o `tailscaled` em modo userspace. Em `/etc/default/tailscaled`, deixe a linha `FLAGS` assim
+   e reinicie o serviço:
+
+   ```bash
+   FLAGS="--tun=userspace-networking --socks5-server=127.0.0.1:1055 --outbound-http-proxy-listen=127.0.0.1:1056"
+   ```
+
+   ```bash
+   sudo systemctl restart tailscaled && sudo tailscale up
+   ```
+
+4. No painel do Tailscale, em DNS, ative **MagicDNS** e **HTTPS Certificates**.
+5. Publique o app na sua rede Tailscale:
+
+   ```bash
+   sudo tailscale serve --bg --https=443 http://127.0.0.1:4317
+   ```
+
+   O endereço fica `https://<máquina>.<sua-rede>.ts.net`, por exemplo `https://faculdoug.exemplo.ts.net`.
+6. Crie o usuário do serviço, o código em `/opt/faculdoug`, a chave do cofre e o arquivo de ambiente:
+
+   ```bash
+   sudo useradd --system --no-create-home --shell /usr/sbin/nologin faculdoug-app
+   sudo mkdir /opt/faculdoug && sudo chown "$USER" /opt/faculdoug
+   git clone <endereço do repositório> /opt/faculdoug
+   cd /opt/faculdoug && pnpm install --frozen-lockfile && pnpm build
+   sudo install -d -m 0755 /etc/faculdoug
+   openssl rand -hex 32 | sudo tee /etc/faculdoug/credentials.key > /dev/null
+   sudo chmod 0600 /etc/faculdoug/credentials.key
+   ```
+
+   Em `/etc/faculdoug/env`, coloque o endereço do passo 5:
+
+   ```bash
+   FACULDOUG_PUBLIC_ORIGIN=https://faculdoug.exemplo.ts.net
+   ```
+
+   A chave fica fora do diretório de dados, com dono `root` e modo `0600`. O serviço só a lê pelo
+   diretório de credenciais do systemd (`LoadCredential`). Com ela, a senha da Unipampa e a conta Google
+   ficam num arquivo cifrado, e não no chaveiro, que a VM não tem.
+7. Instale as unidades e ative o serviço e o backup diário:
+
+   ```bash
+   sudo cp deploy/vps/faculdoug.service deploy/vps/faculdoug-backup.service deploy/vps/faculdoug-backup.timer /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now faculdoug faculdoug-backup.timer
+   ```
+
+Abra o endereço do passo 5 no celular ou no computador, com o Tailscale ligado, e entre com a sua
+matrícula e a sua senha.
+
+### Moodle bloqueado na VPS
+
+Se o Moodle responder 403 a partir da VM (o firewall da universidade pode bloquear o IP do provedor),
+use um celular como exit node do Tailscale e mande só o tráfego do Moodle pelo proxy do `tailscaled`.
+No celular, ative "Run as exit node" no app do Tailscale e aprove no painel. Na VM:
+
+```bash
+sudo tailscale set --exit-node=<nome do celular na sua rede>
+```
+
+Em `/etc/faculdoug/env`, acrescente a linha abaixo e reinicie com `sudo systemctl restart faculdoug`:
+
+```bash
+MOODLE_PROXY_URL=http://127.0.0.1:1056
+```
+
+Só o Moodle passa pelo celular. O GURI e o Google seguem direto pela VM. O Moodle só sincroniza com o
+celular ligado e online; sem ele, a sincronização do Moodle falha e tenta de novo na rodada seguinte.
+
+### Conta Google na VPS
+
+Siga a seção "Conta Google" normalmente. Ao conectar, o Google tenta abrir uma página em
+`http://127.0.0.1:<porta>/?code=...`, que não carrega no seu aparelho. Copie o endereço inteiro dessa
+página, cole em "Endereço da página", em Configurações, e clique em "Concluir conexão". Você tem
+5 minutos depois de clicar em Conectar.
+
+### Atualizar e backups
+
+Para atualizar, rode `bash /opt/faculdoug/deploy/vps/update.sh` com o seu usuário, não como root. Ele
+baixa a versão nova, instala, gera o build e só no fim reinicia o serviço. Se algo falhar no meio, a
+versão anterior continua rodando.
+
+O backup roda todo dia às 04:00 UTC e guarda os 7 mais recentes em `/var/lib/faculdoug-backup`, com
+modo `0600`. Para gerar um na hora: `sudo systemctl start faculdoug-backup`. O backup do banco não
+contém a senha nem os tokens do Google, que ficam no cofre cifrado.
+
+### Levar os dados do computador para a VPS
+
+1. Feche o faculdoug no computador.
+2. Copie o `faculdoug.db` do diretório de dados (veja "Onde ficam os seus dados") para a VM e instale
+   no lugar do banco do serviço:
+
+   ```bash
+   sudo systemctl stop faculdoug
+   sudo install -o faculdoug-app -g faculdoug-app -m 0600 faculdoug.db /var/lib/faculdoug/faculdoug.db
+   sudo systemctl start faculdoug
+   ```
+
+3. Abra o endereço da VPS e entre de novo com a matrícula e a senha. Envie o JSON do cliente Google e
+   conecte colando o endereço, como na seção acima: a senha e a conta Google não vão junto com o banco.
+4. Confira que tudo sincroniza pela VPS e só então apague o faculdoug do computador: a pasta do
+   repositório, o diretório de dados e as entradas `faculdoug` do chaveiro do sistema.
 
 ## Desenvolvimento
 

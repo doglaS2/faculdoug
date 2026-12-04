@@ -22,7 +22,7 @@
   - Touch: `deploy/vps/auto-deploy.ts` (novo), `scripts/auto-deploy.test.ts` (novo) (design §2)
   - Restrições: tipos sempre com `import type`; `execFileSync` com `stdio: 'inherit'` para a saída do `pnpm` ir ao journal sem estourar `maxBuffer`; nenhum literal de remoto SSH (`usuário@host`) no arquivo, nem em comentário, porque o guard de `scripts/deploy.test.ts:88-97` recusa qualquer coisa com cara de e-mail em `deploy/vps/` (no parser, escape o ponto: `/^git@github\.com:/`)
   - Verify: `scripts/auto-deploy.test.ts` com os casos do design §7, incluindo o carregamento com `node` puro
-- [ ] D1.2 Unidades systemd.
+- [x] D1.2 Unidades systemd.
   - Covers: `vps-auto-deploy :: Pull-Based Deploy Of Main` (intervalo e usuário)
   - Touch: `deploy/vps/faculdoug-deploy.service`, `deploy/vps/faculdoug-deploy.timer` (novos), `scripts/deploy.test.ts` (design §3)
   - Verify: `scripts/deploy.test.ts` confere as diretivas do design §3

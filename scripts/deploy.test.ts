@@ -68,6 +68,47 @@ describe('deploy/vps: unidades systemd', () => {
   });
 });
 
+// D1.2 (change add-vps-auto-deploy, design §3): a unidade e o timer da atualização automática.
+describe('deploy/vps: atualização automática', () => {
+  const deployUnit = read('faculdoug-deploy.service');
+  const timerUnit = read('faculdoug-deploy.timer');
+  const service = directives(deployUnit);
+  const deployTimer = directives(timerUnit);
+  const all = (d: Map<string, string[]>) => Object.fromEntries([...d].map(([k, v]) => [k, v.join('\n')]));
+
+  it('faculdoug-deploy.service tem exatamente as diretivas do design §3', () => {
+    expect(all(service)).toEqual({
+      Description: 'FaculDoug: atualização automática a partir da main',
+      Type: 'oneshot',
+      User: 'faculdoug',
+      WorkingDirectory: '/opt/faculdoug',
+      ExecStart: '/usr/bin/node /opt/faculdoug/deploy/vps/auto-deploy.ts',
+      StateDirectory: 'faculdoug-deploy',
+      StateDirectoryMode: '0700',
+      TimeoutStartSec: '60min',
+    });
+  });
+
+  it('o serviço não tem PATH próprio, ProtectHome nem NoNewPrivileges, e só o timer o ativa', () => {
+    for (const key of ['Environment', 'ProtectHome', 'NoNewPrivileges', 'WantedBy']) expect(service.has(key), key).toBe(false);
+    expect(deployUnit.indexOf('[Unit]')).toBeLessThan(deployUnit.indexOf('Description='));
+    expect(deployUnit.indexOf('Description=')).toBeLessThan(deployUnit.indexOf('[Service]'));
+    expect(deployUnit.indexOf('[Service]')).toBeLessThan(deployUnit.indexOf('Type='));
+    expect(deployUnit).not.toMatch(/^\[Install\]$/m);
+  });
+
+  it('faculdoug-deploy.timer: 5 min depois do boot e do fim da rodada anterior, ativado por timers.target', () => {
+    expect(all(deployTimer)).toEqual({
+      Description: 'FaculDoug: confere a main a cada 5 minutos',
+      OnBootSec: '5min',
+      OnUnitInactiveSec: '5min',
+      WantedBy: 'timers.target',
+    });
+    expect(timerUnit.indexOf('[Timer]')).toBeLessThan(timerUnit.indexOf('OnBootSec='));
+    expect(timerUnit.indexOf('[Install]')).toBeLessThan(timerUnit.indexOf('WantedBy='));
+  });
+});
+
 describe('deploy/vps: update.sh', () => {
   const script = read('update.sh');
   const steps = script.split('\n').filter((l) => l.trim() !== '' && !l.trim().startsWith('#'));

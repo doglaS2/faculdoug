@@ -1,0 +1,15 @@
+# Atualização automática da VPS a partir da main. Veja "Atualização automática" em docs/guia-de-configuracao.md.
+# Roda como o administrador dono de /opt/faculdoug, o mesmo do update.sh: ele tem a deploy key em ~/.ssh e sudo para o
+# restart, por isso a unidade não tem ProtectHome nem NoNewPrivileges. O faculdoug-deploy.timer dispara a cada 5 min.
+[Unit]
+Description=FaculDoug: atualização automática a partir da main
+
+[Service]
+Type=oneshot
+User=faculdoug
+WorkingDirectory=/opt/faculdoug
+ExecStart=/usr/bin/node /opt/faculdoug/deploy/vps/auto-deploy.ts
+StateDirectory=faculdoug-deploy
+StateDirectoryMode=0700
+# Pior caso, com implantação e volta completas: cerca de 43 min. Se o systemd matar a rodada, o próximo ciclo volta.
+TimeoutStartSec=60min

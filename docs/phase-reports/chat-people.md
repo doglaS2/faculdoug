@@ -240,3 +240,64 @@ A G5.A (verificação real), com o aprovador presente:
    - nenhum screenshot real entra no repositório.
 
 Também vale observar o residual LOW-4 (403 em participantes de algum espaço real).
+
+```
+ README.md                                          |   5 +-
+ apps/server/src/google/account.ts                  |   9 +-
+ apps/server/src/routes/chat-routes.test.ts         |  29 +-
+ apps/server/src/routes/google-routes.test.ts       |   4 +-
+ apps/web/e2e/chat.spec.ts                          |  49 ++-
+ apps/web/e2e/google-account.spec.ts                |  33 ++
+ apps/web/e2e/mail.spec.ts                          |   4 +-
+ apps/web/e2e/support/fixture.ts                    |   2 +
+ .../src/components/app/settings/GoogleSection.tsx  |   4 +-
+ apps/web/src/lib/google.test.ts                    |  10 +
+ apps/web/src/lib/google.ts                         |  13 +-
+ apps/web/src/routes/app/ChatTab.tsx                |  35 +-
+ docs/phase-reports/chat-people.md                  | 242 +++++++++++++
+ .../fase-g5/google-caixa-chat-dark.png             | Bin 0 -> 134688 bytes
+ .../fase-g5/google-caixa-chat-light.png            | Bin 0 -> 112724 bytes
+ .../fase-g5/google-caixa-chat-mobile-dark.png      | Bin 0 -> 27388 bytes
+ .../fase-g5/google-caixa-chat-mobile-light.png     | Bin 0 -> 27454 bytes
+ .../fase-g5/google-caixa-chat-pessoas-dark.png     | Bin 0 -> 123166 bytes
+ .../fase-g5/google-caixa-chat-pessoas-light.png    | Bin 0 -> 101848 bytes
+ .../fase-g5/google-configuracoes-390-dark.png      | Bin 0 -> 62288 bytes
+ .../fase-g5/google-configuracoes-390-light.png     | Bin 0 -> 57353 bytes
+ .../fase-g5/google-configuracoes-dark.png          | Bin 0 -> 143316 bytes
+ .../fase-g5/google-configuracoes-light.png         | Bin 0 -> 123129 bytes
+ .../fase-g5/google-configuracoes-pessoas-dark.png  | Bin 0 -> 146014 bytes
+ .../fase-g5/google-configuracoes-pessoas-light.png | Bin 0 -> 125991 bytes
+ .../google-configuracoes-reconectar-dark.png       | Bin 0 -> 133588 bytes
+ .../google-configuracoes-reconectar-light.png      | Bin 0 -> 115825 bytes
+ .../google-configuracoes-sem-cliente-dark.png      | Bin 0 -> 145001 bytes
+ .../google-configuracoes-sem-cliente-light.png     | Bin 0 -> 124377 bytes
+ openspec/changes/improve-chat-people/tasks.md      |  18 +-
+ packages/core/src/api-types.ts                     |   5 +
+ packages/core/src/db/migrations.test.ts            |  67 +++-
+ packages/core/src/db/migrations.ts                 |   6 +
+ .../core/src/db/repositories/chat-people.test.ts   | 125 +++++++
+ packages/core/src/db/repositories/chat-people.ts   |  77 ++++
+ packages/core/src/db/repositories/chat-spaces.ts   |  14 +-
+ packages/core/src/db/repositories/google-events.ts |   2 +
+ packages/core/src/google/chat.test.ts              | 107 +++++-
+ packages/core/src/google/chat.ts                   |  87 +++--
+ packages/core/src/google/client.ts                 |  15 +-
+ packages/core/src/google/google-sync.test.ts       | 101 ++++--
+ packages/core/src/google/oauth.test.ts             |  37 +-
+ packages/core/src/google/oauth.ts                  |   9 +-
+ packages/core/src/google/people.test.ts            | 401 +++++++++++++++++++++
+ packages/core/src/google/people.ts                 | 171 +++++++++
+ packages/core/src/google/sync.ts                   |  20 +-
+ packages/core/src/http/fetch-client.test.ts        |  33 ++
+ packages/core/src/http/fetch-client.ts             |   3 +
+ packages/core/src/http/types.ts                    |   5 +
+ packages/core/src/index.ts                         |   1 +
+ packages/mock-unipampa/src/chat-data.ts            |  48 ++-
+ packages/mock-unipampa/src/google-data.ts          |  63 ++++
+ packages/mock-unipampa/src/google-mock.test.ts     | 142 ++++++++
+ packages/mock-unipampa/src/scenarios.ts            |  28 ++
+ packages/mock-unipampa/src/server.ts               |  63 +++-
+ scripts/readme.test.ts                             |  21 ++
+ scripts/smoke-google.test.ts                       |   2 +-
+ 57 files changed, 1960 insertions(+), 150 deletions(-)
+```

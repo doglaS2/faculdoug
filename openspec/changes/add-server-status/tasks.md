@@ -29,7 +29,7 @@
   - Covers: `server-status :: Server Section In Settings` (os três scenarios)
   - Touch: `apps/web/src/lib/api.ts`, `lib/queries.ts`, `lib/server-status.ts` (novo), `components/app/settings/ServerSection.tsx` (novo), `routes/app/SettingsPage.tsx`, `apps/web/e2e/support/global-setup.ts`, `apps/web/e2e/server-status.spec.ts` (novo) (design §5, §10)
   - Verify: `lib/server-status.test.ts` e `FACULDOUG_PHASE=s1 pnpm e2e server-status`
-- [ ] S1.4 Unidades, auto-deploy e guia.
+- [x] S1.4 Unidades, auto-deploy e guia.
   - Covers: `server-status :: Readable Deploy State` (`Arquivo legível`, `Pasta legível`), `server-status :: Server Status Documentation :: Parágrafo presente`
   - Touch: `deploy/vps/faculdoug.service`, `deploy/vps/faculdoug-deploy.service`, `deploy/vps/auto-deploy.ts`, `scripts/deploy.test.ts`, `scripts/auto-deploy.test.ts`, `docs/guia-de-configuracao.md`, `scripts/guia.test.ts` (design §1, §6, §7)
   - Verify: `pnpm vitest run scripts/deploy.test.ts scripts/auto-deploy.test.ts scripts/guia.test.ts`; em `scripts/deploy.test.ts`, a asserção de `StateDirectoryMode` `0700` da unidade de deploy passa a `0755`

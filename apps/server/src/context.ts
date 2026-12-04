@@ -19,6 +19,7 @@ import type { Logger } from 'pino';
 import { userAgent, type Config } from './config';
 import { CredentialStore, type EntryFactory } from './credentials';
 import { openNodeDb, type NodeDb } from './db-node';
+import { fileEntryFactory } from './file-vault';
 import { GoogleAccount, type GoogleAccountOptions } from './google/account';
 import type { GoogleEntryFactory } from './google/credentials';
 import { proxiedFetch } from './moodle-proxy';
@@ -141,7 +142,9 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
   const { config, logger, entryFactory } = opts;
   const db = await openDatabase(config.dataDir);
   const createMoodleClient = opts.createMoodleClient ?? defaultMoodleFactory(config);
-  const credentials = new CredentialStore(config.credentials, entryFactory);
+  // Modo `file` (design §5 da change add-vps-hosting): as três entradas no cofre em `<dataDir>/credentials`.
+  const vault = config.credentials === 'file' ? fileEntryFactory({ dir: join(config.dataDir, 'credentials'), keyFile: config.credentialsKeyFile ?? '' }) : null;
+  const credentials = new CredentialStore(config.credentials, entryFactory ?? (vault ? () => vault('unipampa') : undefined));
   const ctx = {
     config,
     logger,
@@ -160,7 +163,7 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
       logger.error({ err: { name: (err as Error).name, message: (err as Error).message } }, 'erro na sincronização'),
   });
   ctx.syncGate = ctx.scheduler;
-  ctx.google = new GoogleAccount({ config, host: ctx, entryFactory: opts.googleEntryFactory, ...opts.google });
+  ctx.google = new GoogleAccount({ config, host: ctx, entryFactory: opts.googleEntryFactory ?? vault ?? undefined, ...opts.google });
   await ctx.google.loadProblem();
   return ctx;
 }

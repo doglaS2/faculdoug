@@ -27,7 +27,7 @@
   - Covers: `remote-hosting :: Moodle-Only Proxy` (os três scenarios)
   - Touch: `packages/core/src/http/fetch-client.ts`, `apps/server/src/moodle-proxy.ts` (novo), `context.ts`, `apps/server/package.json`, `pnpm-lock.yaml` (design §4)
   - Verify: `fetch-client.test.ts` (opção `fetch` usada também nos redirects); `moodle-proxy.test.ts` (proxy de teste com `CONNECT` contado recebe o Moodle e não o GURI; `submitFile` com `FormData` chega inteiro ao mock; um `ProxyAgent` por contexto; sem configuração, nada passa; proxy fora do ar dá `network` e `moodle_proxy_error` sem a URL); `pnpm install --frozen-lockfile` passa
-- [ ] V1.3 Cofre em arquivo.
+- [x] V1.3 Cofre em arquivo.
   - Covers: `remote-hosting :: Encrypted File Credential Vault` (os três scenarios)
   - Touch: `apps/server/src/file-vault.ts` (novo), `credentials.ts`, `google/credentials.ts`, `context.ts`, `google/account.ts` (design §5)
   - Verify: `file-vault.test.ts` com todos os itens de design §12; teste de `createContext` reiniciado no modo `file`; "Sair e apagar dados" e apagar dados Google removem os três arquivos

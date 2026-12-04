@@ -108,10 +108,12 @@ describe('Google Agenda no Início', () => {
     await wait('[data-day-tile]');
     const tomorrow = dayKey(1);
     const keys = await evalJs<string[]>("[...document.querySelectorAll('[data-day-tile]')].map(e => e.getAttribute('data-day-tile'))");
-    // No fim de semana o Início mostra a semana seguinte; amanhã só não aparece na sexta.
-    const target = keys.includes(tomorrow) ? tomorrow : keys.find((k) => k > tomorrow)!;
+    // No fim de semana o Início mostra a semana seguinte; amanhã só não aparece na sexta. Na sexta, nenhum
+    // dia da semana mostrada vem depois de amanhã, então o teste usa a própria sexta, que pode estar vazia.
+    const target = keys.includes(tomorrow) ? tomorrow : (keys.find((k) => k > tomorrow) ?? keys.at(-1)!);
+    const ready = target === tomorrow ? `[data-day-agenda="${target}"] [data-agenda-item]` : `[data-day-agenda="${target}"]`;
     await click(`[data-day-tile="${target}"]`);
-    await wait(`[data-day-agenda="${target}"] [data-agenda-item]`);
+    await wait(ready);
     if (target === tomorrow) {
       const first = '[data-day-agenda] [data-agenda-item]:first-child';
       expect(await attr(first, 'data-agenda-item')).toMatch(/\|reuniao-pet$/);
@@ -127,7 +129,7 @@ describe('Google Agenda no Início', () => {
       await reload();
       await wait('[data-day-tile]');
       await click(`[data-day-tile="${target}"]`);
-      await wait(`[data-day-agenda="${target}"] [data-agenda-item]`);
+      await wait(ready);
       await axe({ skipContrast: true });
       if ((await count('[data-agenda-item^="e"]')) > 0) await axe({ include: '[data-agenda-item^="e"]' });
       await shot(`google-inicio-${t}.png`);

@@ -1,6 +1,6 @@
 // globalSetup do Vitest E2E: sobe o mock e o servidor em modo mock (design.md §10 e §10.1).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { APP_URL, MOCK_URL, REPO_ROOT } from './ab';
@@ -47,6 +47,22 @@ export function assertMockGoogle(base: string | undefined): void {
   }
 }
 
+/**
+ * Estado do servidor do E2E (design §10 da change add-server-status): um `state.json` `ok` e um backup de hoje numa
+ * pasta temporária. Sem vigia (`FACULDOUG_SERVER_WATCH=off`) e sem `FACULDOUG_SYSTEMD_UNIT` (o E2E não roda sob
+ * systemd), nenhum aviso entra no banco compartilhado.
+ */
+export function createServerStatusFixture(dir: string, now: Date = new Date()): { deployState: string; backupDir: string } {
+  const deployDir = join(dir, 'deploy');
+  const backupDir = join(dir, 'backup');
+  mkdirSync(deployDir, { recursive: true });
+  mkdirSync(backupDir, { recursive: true });
+  const deployState = join(deployDir, 'state.json');
+  writeFileSync(deployState, JSON.stringify({ failedSha: null, step: null, at: now.toISOString(), inProgress: null }));
+  writeFileSync(join(backupDir, `faculdoug-${now.toISOString().slice(0, 10)}.db`), '');
+  return { deployState, backupDir };
+}
+
 export default async function setup() {
   assertMockGoogle(E2E_GOOGLE_BASE_URL);
   if (await responds(`${MOCK_URL}/__state`)) throw new Error('Porta 4400 já ocupada: encerre o mock antes do E2E.');
@@ -55,11 +71,14 @@ export default async function setup() {
   }
 
   const dataDir = mkdtempSync(join(tmpdir(), 'faculdoug-e2e-'));
+  const serverDir = mkdtempSync(join(tmpdir(), 'faculdoug-e2e-server-'));
+  const serverStatus = createServerStatusFixture(serverDir);
   const webDist = webDistForE2E();
   const children: ChildProcess[] = [];
   const teardown = () => {
     for (const c of children) killTree(c);
     rmSync(dataDir, { recursive: true, force: true });
+    rmSync(serverDir, { recursive: true, force: true });
   };
 
   try {
@@ -88,6 +107,9 @@ export default async function setup() {
           GOOGLE_BASE_URL: E2E_GOOGLE_BASE_URL,
           // Origem pública para a suíte inteira (design §12 da change add-vps-hosting); o navegador segue em 127.0.0.1.
           FACULDOUG_PUBLIC_ORIGIN: E2E_PUBLIC_ORIGIN,
+          FACULDOUG_DEPLOY_STATE: serverStatus.deployState,
+          FACULDOUG_BACKUP_DIR: serverStatus.backupDir,
+          FACULDOUG_SERVER_WATCH: 'off',
           NODE_ENV: 'production',
         },
       }),

@@ -19,6 +19,7 @@ import type {
   Note,
   NoteInput,
   Notification,
+  ServerStatus,
   SessionCreated,
   SessionResponse,
   Settings,
@@ -80,6 +81,9 @@ export const getNotifications = (unread: boolean) =>
 
 export const markNotificationsRead = (target: number[] | 'all') =>
   request<void>('POST', '/api/notifications/read', target === 'all' ? { all: true } : { ids: target });
+
+/** Estado do servidor na VPS (change add-server-status); no modo local, `{ enabled: false }`. */
+export const getServerStatus = () => request<ServerStatus>('GET', '/api/server/status');
 
 export const getSettings = () => request<Settings>('GET', '/api/settings');
 

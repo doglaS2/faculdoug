@@ -16,6 +16,7 @@ import {
   getNotes,
   type MailListFilters,
   getNotifications,
+  getServerStatus,
   getSession,
   getSettings,
   getSyncStatus,
@@ -34,6 +35,7 @@ export const queryKeys = {
   settings: ['settings'] as const,
   notes: ['notes'] as const,
   googleStatus: ['google-status'] as const,
+  serverStatus: ['server-status'] as const,
   mailMessages: (f: MailListFilters) => ['mail', 'messages', f] as const,
   mailMessage: (id: string) => ['mail', 'message', id] as const,
   mailRules: ['mail', 'rules'] as const,
@@ -129,6 +131,9 @@ export const useGoogleStatus = () =>
       return Date.now() - connectingSince < CONNECT_POLL_MAX_MS ? 2000 : 60_000;
     },
   });
+
+/** Estado do servidor na VPS (design §5 da change add-server-status), a cada 60 s. */
+export const useServerStatus = () => useQuery({ queryKey: queryKeys.serverStatus, queryFn: getServerStatus, refetchInterval: 60_000 });
 
 export const useNotes = () => useQuery({ queryKey: queryKeys.notes, queryFn: getNotes });
 

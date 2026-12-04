@@ -25,7 +25,7 @@
   - Covers: `server-status :: Server Alerts In Notifications` (os sete scenarios)
   - Touch: `packages/core/src/domain/notification-rules.ts`, `apps/server/src/server-status.ts`, `apps/server/src/context.ts`, `apps/server/src/main.ts`, `apps/web/src/routes/app/NotificationsPage.tsx` (design §4)
   - Verify: `notification-rules.test.ts` (novo), o teste de `checkServerAlerts` e o do vigia (design §10)
-- [ ] S1.3 Seção "Servidor".
+- [x] S1.3 Seção "Servidor".
   - Covers: `server-status :: Server Section In Settings` (os três scenarios)
   - Touch: `apps/web/src/lib/api.ts`, `lib/queries.ts`, `lib/server-status.ts` (novo), `components/app/settings/ServerSection.tsx` (novo), `routes/app/SettingsPage.tsx`, `apps/web/e2e/support/global-setup.ts`, `apps/web/e2e/server-status.spec.ts` (novo) (design §5, §10)
   - Verify: `lib/server-status.test.ts` e `FACULDOUG_PHASE=s1 pnpm e2e server-status`

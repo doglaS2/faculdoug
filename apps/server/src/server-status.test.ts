@@ -1,7 +1,16 @@
 // S1.1 (change add-server-status, design §2 e §10): a leitura do estado do servidor, com dependências falsas.
-import type { ServerStatus } from '@faculdoug/core';
-import { describe, expect, it, vi } from 'vitest';
-import { isServerStatusActive, readServerStatus, type ServerStatusConfig, type ServerStatusDeps } from './server-status';
+import { countNotifications, runMigrations, type ServerStatus } from '@faculdoug/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openNodeDb } from './db-node';
+import {
+  checkServerAlerts,
+  createServerWatch,
+  isServerStatusActive,
+  readServerStatus,
+  serverWatchActive,
+  type ServerStatusConfig,
+  type ServerStatusDeps,
+} from './server-status';
 
 const SHA = 'a'.repeat(40);
 const SHA256 = 'b'.repeat(64);
@@ -289,5 +298,181 @@ describe('contrato (design §2.5)', () => {
     const json = JSON.stringify(status);
     expect(json).not.toMatch(/deploy\/state|\/backup|\/dados|EACCES|permission/);
     expect(status).toEqual({ enabled: true, deploy: { state: 'unknown', failedSha: null, step: null, at: null }, backup: { lastAt: null, stale: true }, resources: null, app: null });
+  });
+});
+
+// ---------- S1.2: avisos no sino (design §4) ----------
+
+describe('checkServerAlerts', () => {
+  const FAILED: ServerStatus = {
+    enabled: true,
+    deploy: { state: 'failed', failedSha: SHA, step: 'build', at: '2026-12-04T14:00:00.000Z' },
+    backup: { lastAt: null, stale: true },
+    resources: null,
+    app: null,
+  };
+
+  async function memoryDb() {
+    const db = openNodeDb(':memory:');
+    await runMigrations(db);
+    return db;
+  }
+
+  it('dois ciclos com o mesmo failedSha geram uma notificação de deploy; o backup atrasado gera uma por dia', async () => {
+    const db = await memoryDb();
+    const day1 = Date.parse('2026-12-04T15:00:00Z') / 1000;
+    expect(await checkServerAlerts(db, FAILED, day1)).toBe(2);
+    expect(await checkServerAlerts(db, FAILED, day1 + 300)).toBe(0);
+    // Dia seguinte em São Paulo: o deploy do mesmo commit não repete, o backup avisa de novo.
+    expect(await checkServerAlerts(db, FAILED, day1 + 86_400)).toBe(1);
+    const rows = await db.all<{ kind: string; title: string; dedupe_key: string; url: string; course_id: number | null }>(
+      'SELECT kind, title, dedupe_key, url, course_id FROM notifications ORDER BY id',
+    );
+    expect(rows).toEqual([
+      { kind: 'server_alert', title: 'Atualização automática falhou', dedupe_key: `deploy:${SHA}`, url: '/app/configuracoes', course_id: null },
+      { kind: 'server_alert', title: 'Backup do banco atrasado', dedupe_key: 'backup:2026-12-04', url: '/app/configuracoes', course_id: null },
+      { kind: 'server_alert', title: 'Backup do banco atrasado', dedupe_key: 'backup:2026-12-05', url: '/app/configuracoes', course_id: null },
+    ]);
+    db.close();
+  });
+
+  it('modo local: nada é gravado', async () => {
+    const db = await memoryDb();
+    expect(await checkServerAlerts(db, { enabled: false }, Date.parse('2026-12-04T15:00:00Z') / 1000)).toBe(0);
+    expect(await countNotifications(db)).toBe(0);
+    db.close();
+  });
+});
+
+describe('vigia (createServerWatch)', () => {
+  const INTERVAL = 5 * 60_000;
+
+  function logger() {
+    const lines: unknown[][] = [];
+    return { lines, log: { error: (...args: unknown[]) => void lines.push(args) } };
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('estado inativo: start() não cria timer nem roda checagem', () => {
+    const check = vi.fn(() => Promise.resolve());
+    const watch = createServerWatch({ active: false, check, logger: logger().log });
+    watch.start();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('serverWatchActive: só com o estado ativo e serverWatch ligado', () => {
+    const base = { dataDir: '/dados', deployStateFile: null, backupDir: null, systemdUnit: null, serverWatch: true };
+    expect(serverWatchActive(base)).toBe(false);
+    expect(serverWatchActive({ ...base, backupDir: '/backup' })).toBe(true);
+    // FACULDOUG_SERVER_WATCH=off: nenhum timer, mesmo com o estado ativo.
+    expect(serverWatchActive({ ...base, backupDir: '/backup', serverWatch: false })).toBe(false);
+    const check = vi.fn(() => Promise.resolve());
+    createServerWatch({ active: serverWatchActive({ ...base, backupDir: '/backup', serverWatch: false }), check, logger: logger().log }).start();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(check).not.toHaveBeenCalled();
+  });
+
+  it('ativo: a primeira checagem roda na inicialização e as seguintes a cada 5 minutos', async () => {
+    const check = vi.fn(() => Promise.resolve());
+    const watch = createServerWatch({ active: true, check, logger: logger().log });
+    watch.start();
+    expect(check).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(INTERVAL - 1);
+    expect(check).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(check).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(INTERVAL);
+    expect(check).toHaveBeenCalledTimes(3);
+    await watch.stop();
+  });
+
+  it('uma checagem que lança não derruba o processo, loga só server_watch_error com o nome do erro, e a seguinte roda', async () => {
+    const { lines, log } = logger();
+    const check = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(Object.assign(new Error('EACCES: permission denied, open /var/lib/faculdoug-deploy/state.json'), { name: 'Error' }))
+      .mockResolvedValue(undefined);
+    const watch = createServerWatch({ active: true, check, logger: log });
+    watch.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toEqual([{ event: 'server_watch_error', error: 'Error' }, 'server_watch_error']);
+    expect(JSON.stringify(lines)).not.toMatch(/faculdoug-deploy|state\.json|EACCES|permission/);
+    await vi.advanceTimersByTimeAsync(INTERVAL);
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(lines).toHaveLength(1);
+    await watch.stop();
+  });
+
+  it('um valor lançado que não é Error loga o nome genérico', async () => {
+    const { lines, log } = logger();
+    // O caso testado é justamente uma rejeição que não é Error.
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+    const watch = createServerWatch({ active: true, check: () => Promise.reject('texto /caminho'), logger: log });
+    watch.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(lines[0]).toEqual([{ event: 'server_watch_error', error: 'Error' }, 'server_watch_error']);
+    await watch.stop();
+  });
+
+  it('duas checagens não se sobrepõem', async () => {
+    let release!: () => void;
+    const check = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    const watch = createServerWatch({ active: true, check, logger: logger().log });
+    watch.start();
+    await vi.advanceTimersByTimeAsync(2 * INTERVAL);
+    expect(check).toHaveBeenCalledTimes(1);
+    release();
+    await vi.advanceTimersByTimeAsync(INTERVAL);
+    expect(check).toHaveBeenCalledTimes(2);
+    release();
+    await watch.stop();
+  });
+
+  it('stop() limpa os timers e espera a checagem em curso', async () => {
+    let release!: () => void;
+    let done = false;
+    const check = vi.fn(() => new Promise<void>((resolve) => (release = resolve)).then(() => void (done = true)));
+    const watch = createServerWatch({ active: true, check, logger: logger().log });
+    watch.start();
+    expect(vi.getTimerCount()).toBe(1);
+    const stopped = watch.stop();
+    expect(vi.getTimerCount()).toBe(0);
+    release();
+    await stopped;
+    expect(done).toBe(true);
+    await vi.advanceTimersByTimeAsync(3 * INTERVAL);
+    expect(check).toHaveBeenCalledTimes(1);
+  });
+
+  it('start() repetido não cria um segundo timer', async () => {
+    const watch = createServerWatch({ active: true, check: () => Promise.resolve(), logger: logger().log });
+    watch.start();
+    watch.start();
+    expect(vi.getTimerCount()).toBe(1);
+    await watch.stop();
+  });
+});
+
+describe('vigia: check que lança de forma síncrona', () => {
+  it('vira server_watch_error, sem estourar no start()', async () => {
+    const lines: unknown[][] = [];
+    const watch = createServerWatch({
+      active: true,
+      check: () => {
+        throw new TypeError('síncrono');
+      },
+      logger: { error: (...args: unknown[]) => void lines.push(args) },
+    });
+    expect(() => watch.start()).not.toThrow();
+    await watch.stop();
+    expect(lines).toEqual([[{ event: 'server_watch_error', error: 'TypeError' }, 'server_watch_error']]);
   });
 });

@@ -21,7 +21,7 @@
   - Covers: `server-status :: Server Status Endpoint` (os oito scenarios)
   - Touch: `packages/core/src/api-types.ts`, `packages/core/src/domain/bytes.ts` (novo), `apps/web/src/lib/submission.ts`, `apps/server/src/config.ts`, `apps/server/src/server-status.ts` (novo), `apps/server/src/routes/server.ts` (novo), `apps/server/src/app.ts` (design §1 a §3)
   - Verify: `server-status.test.ts`, `config.test.ts`, `bytes.test.ts` e o teste da rota (design §10)
-- [ ] S1.2 Avisos no sino.
+- [x] S1.2 Avisos no sino.
   - Covers: `server-status :: Server Alerts In Notifications` (os sete scenarios)
   - Touch: `packages/core/src/domain/notification-rules.ts`, `apps/server/src/server-status.ts`, `apps/server/src/context.ts`, `apps/server/src/main.ts`, `apps/web/src/routes/app/NotificationsPage.tsx` (design §4)
   - Verify: `notification-rules.test.ts` (novo), o teste de `checkServerAlerts` e o do vigia (design §10)

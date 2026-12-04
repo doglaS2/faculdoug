@@ -2,7 +2,7 @@ import type { Notification } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { AlertCircle, AlertTriangle, Bell, CalendarDays, Check, CheckCheck, CheckCircle2, FilePlus2, Mail, MessageCircle, type LucideIcon } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Bell, CalendarDays, Check, CheckCheck, CheckCircle2, FilePlus2, Mail, MessageCircle, ServerCrash, type LucideIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useOpenNotification } from '@/components/app/useOpenNotification';
@@ -15,7 +15,7 @@ import { useNotifications } from '@/lib/queries';
 // API só marca como lida (§13.4 item 10).
 
 interface KindStyle {
-  source: 'Moodle' | 'GURI' | 'Google';
+  source: 'Moodle' | 'GURI' | 'Google' | 'Servidor';
   Icon: LucideIcon;
   tone: string;
 }
@@ -42,6 +42,9 @@ export function kindStyle(n: Pick<Notification, 'kind' | 'title'>): KindStyle {
       return { source: 'Google', Icon: Mail, tone: 'var(--accent-2)' };
     case 'chat_message':
       return { source: 'Google', Icon: MessageCircle, tone: 'var(--accent-2)' };
+    // Avisos da VPS (design §4 da change add-server-status).
+    case 'server_alert':
+      return { source: 'Servidor', Icon: ServerCrash, tone: 'var(--warning)' };
     case 'sync_error':
       return {
         source: n.title.includes('Google') ? 'Google' : n.title.includes('GURI') ? 'GURI' : 'Moodle',

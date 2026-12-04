@@ -6,7 +6,8 @@ import { readdir, readFile, stat, statfs } from 'node:fs/promises';
 import { cpus, freemem, loadavg, totalmem } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { ServerStatus } from '@faculdoug/core';
+import { insertNotification, serverAlertNotifications, type DbAdapter, type ServerStatus } from '@faculdoug/core';
+import type { Logger } from 'pino';
 import type { Config } from './config';
 
 export type ServerStatusConfig = Pick<Config, 'dataDir' | 'deployStateFile' | 'backupDir' | 'systemdUnit'>;
@@ -140,4 +141,67 @@ export async function readServerStatus(config: ServerStatusConfig, deps: ServerS
     config.systemdUnit !== null ? readApp(config.systemdUnit, deps) : null,
   ]);
   return { enabled: true, deploy, backup, resources, app };
+}
+
+// ---------- Avisos no sino (design §4) ----------
+
+/** Insere os avisos `server_alert` do estado numa única transação; a chave repetida é ignorada. Devolve quantos entraram. */
+export function checkServerAlerts(db: DbAdapter, status: ServerStatus, now: number): Promise<number> {
+  const notifications = serverAlertNotifications(status, now);
+  if (notifications.length === 0) return Promise.resolve(0);
+  return db.transaction(async (tx) => {
+    let created = 0;
+    for (const n of notifications) if (await insertNotification(tx, n)) created++;
+    return created;
+  });
+}
+
+/** O vigia só liga com o estado ativo e sem `FACULDOUG_SERVER_WATCH=off`. */
+export function serverWatchActive(config: ServerStatusConfig & Pick<Config, 'serverWatch'>): boolean {
+  return config.serverWatch && isServerStatusActive(config);
+}
+
+export const SERVER_WATCH_INTERVAL_MS = 5 * 60_000;
+
+export interface ServerWatch {
+  start(): void;
+  /** Limpa o timer e espera a checagem em curso. */
+  stop(): Promise<void>;
+}
+
+/**
+ * Vigia dos avisos: uma checagem na inicialização e outra a cada 5 minutos, uma por vez. Um erro só vira a linha
+ * `server_watch_error` com o nome do erro, sem caminho nem mensagem do sistema, e o ciclo seguinte roda.
+ */
+export function createServerWatch(opts: {
+  active: boolean;
+  check: () => Promise<void>;
+  logger: Pick<Logger, 'error'>;
+  intervalMs?: number;
+}): ServerWatch {
+  let timer: ReturnType<typeof setInterval> | null = null;
+  let running: Promise<void> | null = null;
+  const tick = () => {
+    if (running) return;
+    // O executor roda o check na hora; até um check que lança de forma síncrona vira rejeição tratada.
+    running = new Promise<void>((resolve) => resolve(opts.check()))
+      .catch((err: unknown) => {
+        opts.logger.error({ event: 'server_watch_error', error: err instanceof Error ? err.name : 'Error' }, 'server_watch_error');
+      })
+      .finally(() => {
+        running = null;
+      });
+  };
+  return {
+    start() {
+      if (!opts.active || timer !== null) return;
+      timer = setInterval(tick, opts.intervalMs ?? SERVER_WATCH_INTERVAL_MS);
+      tick();
+    },
+    async stop() {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      await running;
+    },
+  };
 }

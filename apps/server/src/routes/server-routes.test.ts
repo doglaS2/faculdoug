@@ -1,14 +1,16 @@
 // S1.1 (change add-server-status, design §3 e §10): GET /api/server/status com pastas temporárias, no padrão de app.test.ts.
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { Writable } from 'node:stream';
 import { join } from 'node:path';
 import { countNotifications, type ServerStatus } from '@faculdoug/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../app';
 import { loadConfig, REPO_ROOT, type Config } from '../config';
-import { createContext, type AppContext } from '../context';
+import { createContext, wipeData, type AppContext } from '../context';
 import type { KeyringEntry } from '../credentials';
 import { createLogger } from '../security';
+import { nodeServerStatusDeps, type ServerStatusDeps } from '../server-status';
 
 const PORT = 4317;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -28,7 +30,7 @@ function fakeEntries(): (name: string) => KeyringEntry {
   });
 }
 
-async function build(over: Partial<Config> = {}) {
+async function build(over: Partial<Config> = {}, opts: { onLog?: (line: string) => void; serverStatusDeps?: ServerStatusDeps } = {}) {
   const config: Config = {
     ...loadConfig({}),
     port: PORT,
@@ -37,7 +39,21 @@ async function build(over: Partial<Config> = {}) {
     webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank'),
     ...over,
   };
-  ctx = await createContext({ config, logger: createLogger(), googleEntryFactory: fakeEntries(), syncRunner: () => Promise.resolve() });
+  const logger = createLogger(
+    new Writable({
+      write(chunk: Buffer, _enc, cb) {
+        opts.onLog?.(chunk.toString('utf8'));
+        cb();
+      },
+    }),
+  );
+  ctx = await createContext({
+    config,
+    logger,
+    googleEntryFactory: fakeEntries(),
+    syncRunner: () => Promise.resolve(),
+    serverStatusDeps: opts.serverStatusDeps,
+  });
   app = createApp(ctx);
 }
 
@@ -114,5 +130,63 @@ describe('GET /api/server/status', () => {
     const { text, body } = await status();
     expect(body).toMatchObject({ enabled: true, deploy: { state: 'unknown', failedSha: null, step: null, at: null }, backup: { lastAt: null, stale: true } });
     expect(text).not.toMatch(/ENOENT|SyntaxError|nao-existe/);
+  });
+});
+
+// S1.2 (design §4): o vigia do contexto grava o aviso; a rota, não.
+describe('vigia do contexto', () => {
+  it('com o estado ativo, a checagem da inicialização grava um aviso de deploy, uma vez só', async () => {
+    writeFileSync(join(root, 'state.json'), JSON.stringify({ failedSha: SHA, step: 'health', at: '2026-12-04T14:00:00.000Z', inProgress: null }));
+    await build({ deployStateFile: join(root, 'state.json') });
+    expect(await countNotifications(ctx.db)).toBe(0);
+    ctx.serverWatch.start();
+    await ctx.serverWatch.stop();
+    ctx.serverWatch.start();
+    await ctx.serverWatch.stop();
+    const rows = await ctx.db.all<{ kind: string; dedupe_key: string }>('SELECT kind, dedupe_key FROM notifications');
+    expect(rows).toEqual([{ kind: 'server_alert', dedupe_key: `deploy:${SHA}` }]);
+  });
+
+  it('com FACULDOUG_SERVER_WATCH=off, start() não grava nada', async () => {
+    writeFileSync(join(root, 'state.json'), JSON.stringify({ failedSha: SHA, step: 'health', at: '2026-12-04T14:00:00.000Z', inProgress: null }));
+    await build({ deployStateFile: join(root, 'state.json'), serverWatch: false });
+    ctx.serverWatch.start();
+    await ctx.serverWatch.stop();
+    expect(await countNotifications(ctx.db)).toBe(0);
+  });
+
+  it('uma checagem durante DELETE /api/session pula o ciclo no banco que está fechando, sem erro no log', async () => {
+    writeFileSync(join(root, 'state.json'), JSON.stringify({ failedSha: SHA, step: 'health', at: '2026-12-04T14:00:00.000Z', inProgress: null }));
+    const lines: string[] = [];
+    // A leitura do state.json da checagem só termina quando o DELETE já marcou o banco e vai fechá-lo.
+    let releaseRead!: () => void;
+    const readGate = new Promise<void>((resolve) => (releaseRead = resolve));
+    const real = nodeServerStatusDeps(Date.now());
+    let gated = true;
+    const serverStatusDeps: ServerStatusDeps = {
+      ...real,
+      readFile: async (path) => {
+        if (gated) await readGate;
+        return real.readFile(path);
+      },
+    };
+    await build({ deployStateFile: join(root, 'state.json') }, { onLog: (line) => lines.push(line), serverStatusDeps });
+    const oldDb = ctx.db;
+    const transaction = vi.spyOn(oldDb, 'transaction');
+    const closeQueued = oldDb.closeQueued.bind(oldDb);
+    oldDb.closeQueued = async () => {
+      releaseRead();
+      await ctx.serverWatch.stop();
+      return closeQueued();
+    };
+    ctx.serverWatch.start();
+    await wipeData(ctx);
+    expect(transaction).not.toHaveBeenCalled();
+    expect(lines.join('\n')).not.toContain('server_watch_error');
+    // O banco reaberto recebe o aviso na próxima checagem.
+    gated = false;
+    ctx.serverWatch.start();
+    await ctx.serverWatch.stop();
+    expect(await countNotifications(ctx.db)).toBe(1);
   });
 });

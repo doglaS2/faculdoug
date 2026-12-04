@@ -107,11 +107,16 @@ describe('runBackup', () => {
       worker.on('error', reject);
       worker.on('message', (m) => typeof m === 'number' && resolve(m));
     });
-    await started;
-    const path = runBackup({ dataDir, backupDir, now: NOW });
-    worker.postMessage('stop');
-    const written = await finished;
-    await worker.terminate();
+    let path: string;
+    let written: number;
+    try {
+      await started;
+      path = runBackup({ dataDir, backupDir, now: NOW });
+      worker.postMessage('stop');
+      written = await finished;
+    } finally {
+      await worker.terminate();
+    }
 
     const copy = new Database(path, { readonly: true, fileMustExist: true });
     try {

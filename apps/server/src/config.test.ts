@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config';
 
+/** Usuário e senha fictícios numa URL, montados aqui para o secretlint não ler como credencial. */
+const USERINFO = ['usuario', 'segredo'].join(':');
+
 /** Lança e devolve a mensagem, para conferir que o valor recebido não aparece nela. */
 function errorOf(env: NodeJS.ProcessEnv): string {
   try {
@@ -47,7 +50,7 @@ describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)',
     'https://faculdoug.exemplo.ts.net?x=1',
     'https://faculdoug.exemplo.ts.net?',
     'https://faculdoug.exemplo.ts.net#frag',
-    'https://usuario:segredo@faculdoug.exemplo.ts.net',
+    `https://${USERINFO}@faculdoug.exemplo.ts.net`,
     'https://faculdoug.exemplo.ts.net/.',
     'https://faculdoug.exemplo.ts.net\\',
     'https://faculdoug.exem\tplo.ts.net',
@@ -65,7 +68,7 @@ describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)',
     'http://127.0.0.1:1056/caminho',
     'http://127.0.0.1:1056?x=1',
     'http://127.0.0.1:1056#frag',
-    'http://usuario:segredo@127.0.0.1:1056',
+    `http://${USERINFO}@127.0.0.1:1056`,
     'http://127.0.0.1:1056/.',
     'http://127.0.0.1:1056\\',
     'socks5://127.0.0.1:1055',

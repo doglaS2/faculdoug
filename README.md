@@ -166,8 +166,18 @@ Tailscale é o `tailscale serve`, com certificado válido. Nenhuma porta do app 
    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
    ```
 
-2. Instale o Node 24, o pnpm (`sudo corepack enable`) e o Tailscale
-   (`curl -fsSL https://tailscale.com/install.sh | sh`).
+2. Instale o Node 24 (pelo repositório da NodeSource), o pnpm e o Tailscale. As unidades do systemd
+   chamam `/usr/bin/node`, então o Node precisa estar ali, e não no nvm (o serviço não enxerga a sua
+   pasta pessoal):
+
+   ```bash
+   curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash -
+   sudo apt-get install -y nodejs
+   /usr/bin/node -v
+   sudo corepack enable
+   curl -fsSL https://tailscale.com/install.sh | sh
+   ```
+
 3. Configure o `tailscaled` em modo userspace. Em `/etc/default/tailscaled`, deixe a linha `FLAGS` assim
    e reinicie o serviço:
 
@@ -195,14 +205,13 @@ Tailscale é o `tailscale serve`, com certificado válido. Nenhuma porta do app 
    git clone <endereço do repositório> /opt/faculdoug
    cd /opt/faculdoug && pnpm install --frozen-lockfile && pnpm build
    sudo install -d -m 0755 /etc/faculdoug
-   openssl rand -hex 32 | sudo tee /etc/faculdoug/credentials.key > /dev/null
-   sudo chmod 0600 /etc/faculdoug/credentials.key
+   sudo sh -c 'umask 077 && openssl rand -hex 32 > /etc/faculdoug/credentials.key'
    ```
 
-   Em `/etc/faculdoug/env`, coloque o endereço do passo 5:
+   Grave em `/etc/faculdoug/env` o endereço do passo 5:
 
    ```bash
-   FACULDOUG_PUBLIC_ORIGIN=https://faculdoug.exemplo.ts.net
+   echo 'FACULDOUG_PUBLIC_ORIGIN=https://faculdoug.exemplo.ts.net' | sudo tee /etc/faculdoug/env > /dev/null
    ```
 
    A chave fica fora do diretório de dados, com dono `root` e modo `0600`. O serviço só a lê pelo
@@ -229,10 +238,11 @@ No celular, ative "Run as exit node" no app do Tailscale e aprove no painel. Na 
 sudo tailscale set --exit-node=<nome do celular na sua rede>
 ```
 
-Em `/etc/faculdoug/env`, acrescente a linha abaixo e reinicie com `sudo systemctl restart faculdoug`:
+Acrescente o proxy em `/etc/faculdoug/env` e reinicie o serviço:
 
 ```bash
-MOODLE_PROXY_URL=http://127.0.0.1:1056
+echo 'MOODLE_PROXY_URL=http://127.0.0.1:1056' | sudo tee -a /etc/faculdoug/env > /dev/null
+sudo systemctl restart faculdoug
 ```
 
 Só o Moodle passa pelo celular. O GURI e o Google seguem direto pela VM. O Moodle só sincroniza com o
@@ -257,12 +267,15 @@ contém a senha nem os tokens do Google, que ficam no cofre cifrado.
 
 ### Levar os dados do computador para a VPS
 
-1. Feche o faculdoug no computador.
+1. Feche o faculdoug no computador. Ao fechar, o banco grava o que estava no WAL: daí em diante só o
+   `faculdoug.db` importa.
 2. Copie o `faculdoug.db` do diretório de dados (veja "Onde ficam os seus dados") para a VM e instale
    no lugar do banco do serviço:
 
    ```bash
    sudo systemctl stop faculdoug
+   # Restos de WAL do banco anterior não podem ser aplicados ao banco novo.
+   sudo rm -f /var/lib/faculdoug/faculdoug.db-wal /var/lib/faculdoug/faculdoug.db-shm
    sudo install -o faculdoug-app -g faculdoug-app -m 0600 faculdoug.db /var/lib/faculdoug/faculdoug.db
    sudo systemctl start faculdoug
    ```

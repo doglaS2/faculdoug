@@ -30,7 +30,7 @@ As telas acima usam dados fictícios.
 Você precisa do [Node.js 24](https://nodejs.org/) e do [pnpm 10](https://pnpm.io/).
 
 ```bash
-git clone https://github.com/doglaS2/faculdoug.git
+git clone --branch main https://github.com/doglaS2/faculdoug.git
 cd faculdoug
 pnpm install
 pnpm build
@@ -43,6 +43,8 @@ O [guia de configuração](docs/guia-de-configuracao.md) explica todo o resto: o
 a sua senha, como conectar a conta Google, como rodar numa VPS e como desenvolver e testar.
 
 ## Contribuindo
+
+A `main` é a versão estável. O desenvolvimento acontece na `dev`: abra o seu PR para a `dev`.
 
 Issues e pull requests são bem-vindos. Antes de abrir um PR, rode `pnpm lint`, `pnpm typecheck` e
 `pnpm test`. Os testes nunca acessam o Moodle, o GURI ou o Google reais: tudo roda contra um servidor

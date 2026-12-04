@@ -24,3 +24,19 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm check:secrets
+
+  # Na main só entra PR vindo da dev deste repositório. Em PR para outras branches, o job passa sem checar nada.
+  source-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR para a main precisa vir da dev
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "PR para a main só pode vir da branch dev deste repositório. Abra o PR para a dev."
+            exit 1
+          fi
+      - run: echo "ok"

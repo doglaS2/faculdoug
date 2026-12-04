@@ -238,6 +238,27 @@ export interface GoogleStatus {
   lastRun: SyncRun | null;
 }
 
+/** Estado da atualização automática da VPS (design §2.1 da change add-server-status). */
+export type DeployState = 'ok' | 'deploying' | 'failed' | 'unknown';
+
+/** `GET /api/server/status` (design §2.5 da change add-server-status). Bytes em número; datas em ISO. */
+export type ServerStatus =
+  | { enabled: false }
+  | {
+      enabled: true;
+      deploy: { state: DeployState; failedSha: string | null; step: string | null; at: string | null } | null;
+      backup: { lastAt: string | null; stale: boolean } | null;
+      resources: {
+        cpuPercent: number;
+        cores: number;
+        memUsed: number;
+        memTotal: number;
+        diskUsed: number;
+        diskTotal: number;
+      } | null;
+      app: { restarts: number; startedAt: string } | null;
+    };
+
 /** Evento do Google Agenda no Calendário (design §10). */
 export interface GoogleEvent {
   id: string;

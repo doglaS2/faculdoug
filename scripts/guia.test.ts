@@ -96,3 +96,18 @@ describe('README: resumo com link para o guia', () => {
     expect(shortReadme).toContain('**Não é um sistema oficial da Unipampa.**');
   });
 });
+
+// S1.4 (change add-server-status, design §7): o parágrafo da seção "Servidor" na subseção "Atualização automática".
+describe('Guia: seção Servidor', () => {
+  const start = readme.indexOf('## Rodar numa VPS (opcional)');
+  const vps = readme.slice(start, readme.indexOf('\n## ', start + 1));
+  const auto = flat(vps.slice(vps.indexOf('### Atualização automática')));
+
+  it('cita a seção Servidor, o aviso no sino, o disco e o reinício automático', () => {
+    expect(auto).toContain('Configurações mostra a seção **Servidor**');
+    expect(auto).toContain(
+      'O sino avisa quando uma atualização falha, o backup atrasa, o disco passa de 90% ou o app reinicia sozinho.',
+    );
+    expect(auto).toContain('`FACULDOUG_DEPLOY_STATE`, `FACULDOUG_BACKUP_DIR` e `FACULDOUG_SYSTEMD_UNIT`');
+  });
+});

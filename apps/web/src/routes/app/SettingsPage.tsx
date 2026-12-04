@@ -26,6 +26,7 @@ import {
   HtmlAlertTitle,
 } from '@/components/app/HtmlDialog';
 import { GoogleSection } from '@/components/app/settings/GoogleSection';
+import { ServerSection } from '@/components/app/settings/ServerSection';
 import { ApiError, logout, putLink, putSettings, startSync } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
 import { queryKeys, useCourses, useHours, useLinks, useSession, useSyncStatus } from '@/lib/queries';
@@ -646,6 +647,7 @@ export default function SettingsPage() {
         <SyncSection />
       </div>
       <GoogleSection />
+      <ServerSection />
       <LinksSection />
       <GoalsSection />
     </main>

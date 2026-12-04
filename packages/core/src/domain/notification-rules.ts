@@ -1,6 +1,8 @@
 // Textos exatos das notificações (design.md §6.12) e as chaves de dedupe (§6.11).
+import type { ServerStatus } from '../api-types';
 import type { AuthCode } from '../errors';
 import type { NewNotification } from '../db/repositories/notifications';
+import { formatBytes } from './bytes';
 import { formatTz } from './time';
 
 const MODNAME_LABEL: Record<string, string> = {
@@ -224,4 +226,80 @@ export function calendarInviteNotification(
     dedupe_key: `inv:${e.id}`,
     created_at: now,
   };
+}
+
+// ---------- server_alert (design §4 da change add-server-status) ----------
+
+type EnabledServerStatus = Extract<ServerStatus, { enabled: true }>;
+
+const SERVER_ALERT = { kind: 'server_alert', url: '/app/configuracoes', course_id: null } as const;
+/** Dia de `now` (segundos) no fuso de São Paulo, para os avisos que se repetem uma vez por dia. */
+const tzDay = (now: number) => formatTz(now * 1000, 'yyyy-MM-dd');
+const tzWhen = (iso: string) => formatTz(Date.parse(iso), "dd/MM 'às' HH:mm");
+const shortSha = (sha: string) => sha.slice(0, 7);
+
+/** Uma implantação falhou: um aviso por commit. */
+export function deployFailedNotification(d: { failedSha: string; step: string | null }, now: number): NewNotification {
+  const sha = shortSha(d.failedSha);
+  return {
+    ...SERVER_ALERT,
+    title: 'Atualização automática falhou',
+    body:
+      d.step === 'interrupted'
+        ? `A atualização para o commit ${sha} foi interrompida. O servidor tentou voltar para a versão anterior.`
+        : `O commit ${sha} falhou em ${d.step ?? 'um passo desconhecido'}. O servidor tentou voltar para a versão anterior.`,
+    dedupe_key: `deploy:${d.failedSha}`,
+    created_at: now,
+  };
+}
+
+/** O último backup tem mais de 26 h, ou não existe: um aviso por dia. */
+export function backupStaleNotification(lastAt: string | null, now: number): NewNotification {
+  return {
+    ...SERVER_ALERT,
+    title: 'Backup do banco atrasado',
+    body: lastAt === null ? 'Nenhum backup encontrado.' : `O último backup é de ${tzWhen(lastAt)}.`,
+    dedupe_key: `backup:${tzDay(now)}`,
+    created_at: now,
+  };
+}
+
+/** Disco com 90% ou mais: um aviso por dia; abaixo disso, `null`. */
+export function diskFullNotification(r: { diskUsed: number; diskTotal: number }, now: number): NewNotification | null {
+  if (r.diskTotal <= 0 || r.diskUsed / r.diskTotal < 0.9) return null;
+  return {
+    ...SERVER_ALERT,
+    title: 'Disco do servidor quase cheio',
+    body: `O disco está com ${Math.round((r.diskUsed / r.diskTotal) * 100)}% usados (${formatBytes(r.diskUsed)} de ${formatBytes(r.diskTotal)}).`,
+    dedupe_key: `disk:${tzDay(now)}`,
+    created_at: now,
+  };
+}
+
+/** O processo atual nasceu de um reinício automático: um aviso por processo; sem reinício, `null`. */
+export function appRestartNotification(a: { restarts: number; startedAt: string }, now: number): NewNotification | null {
+  if (a.restarts <= 0) return null;
+  const times = a.restarts === 1 ? '1 vez' : `${a.restarts} vezes`;
+  return {
+    ...SERVER_ALERT,
+    title: 'O app reiniciou sozinho',
+    body:
+      `O faculdoug parou e o servidor o reiniciou sozinho às ${tzWhen(a.startedAt)}. ` +
+      `Isso já aconteceu ${times} desde o último início manual. Uma causa comum é falta de memória.`,
+    dedupe_key: `restart:${Math.floor(Date.parse(a.startedAt) / 1000)}`,
+    created_at: now,
+  };
+}
+
+/** Os avisos que o estado do servidor pede agora; a deduplicação fica com a chave de cada um. */
+export function serverAlertNotifications(status: ServerStatus, now: number): NewNotification[] {
+  if (!status.enabled) return [];
+  const s: EnabledServerStatus = status;
+  const out: (NewNotification | null)[] = [
+    s.deploy?.state === 'failed' && s.deploy.failedSha !== null ? deployFailedNotification({ failedSha: s.deploy.failedSha, step: s.deploy.step }, now) : null,
+    s.backup?.stale ? backupStaleNotification(s.backup.lastAt, now) : null,
+    s.resources ? diskFullNotification(s.resources, now) : null,
+    s.app ? appRestartNotification(s.app, now) : null,
+  ];
+  return out.filter((n): n is NewNotification => n !== null);
 }

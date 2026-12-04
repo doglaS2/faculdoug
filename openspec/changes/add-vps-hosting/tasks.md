@@ -19,7 +19,7 @@
 
 ## V1. VPS (branch `vps-hosting`)
 
-- [ ] V1.1 Configuração e origem pública.
+- [x] V1.1 Configuração e origem pública.
   - Covers: `remote-hosting :: Public Origin Over Tailscale` (os quatro scenarios)
   - Touch: `apps/server/src/config.ts`, `security.ts`, `app.ts` (design §2, §3)
   - Verify: `config.test.ts` (variáveis válidas, inválidas sem o valor na mensagem, `file` sem chave); teste do middleware com e sem `publicOrigin` (host, `Origin` em POST, outro host 403)

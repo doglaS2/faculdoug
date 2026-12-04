@@ -4,22 +4,29 @@ import type { Config } from './config';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-export function allowedHosts(port: number): string[] {
-  return [`127.0.0.1:${port}`, `localhost:${port}`];
+type SecurityConfig = Pick<Config, 'port' | 'nodeEnv' | 'publicOrigin'>;
+
+/** Hosts locais de §7.2 e, com `publicOrigin` (design §3 da change add-vps-hosting), o host dessa origem. */
+export function allowedHosts(port: number, publicOrigin: string | null): string[] {
+  const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+  if (publicOrigin !== null) hosts.push(new URL(publicOrigin).host);
+  return hosts;
 }
 
-export function allowedOrigins(config: Pick<Config, 'port' | 'nodeEnv'>): string[] {
+export function allowedOrigins(config: SecurityConfig): string[] {
   const origins = [`http://127.0.0.1:${config.port}`, `http://localhost:${config.port}`];
   if (config.nodeEnv === 'development') origins.push('http://localhost:5173');
+  if (config.publicOrigin !== null) origins.push(config.publicOrigin);
   return origins;
 }
 
 /**
  * Proteções de design.md §7.2: Host local (contra DNS rebinding), `X-Faculdoug: 1` em `/api/*`
- * e `Origin` local obrigatório em requisição mutante. Nenhum header CORS é emitido.
+ * e `Origin` local obrigatório em requisição mutante. Nenhum header CORS é emitido. Com `publicOrigin`, o host e a
+ * origem publicados pelo `tailscale serve` entram nas listas fechadas.
  */
-export function securityMiddleware(config: Pick<Config, 'port' | 'nodeEnv'>): MiddlewareHandler {
-  const hosts = allowedHosts(config.port);
+export function securityMiddleware(config: SecurityConfig): MiddlewareHandler {
+  const hosts = allowedHosts(config.port, config.publicOrigin);
   const origins = allowedOrigins(config);
   return async (c, next) => {
     const forbidden = () => c.json({ error: 'forbidden' }, 403);

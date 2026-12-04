@@ -12,7 +12,7 @@ export interface Config {
   dataDir: string;
   moodleBaseUrl: string;
   guriBaseUrl: string;
-  credentials: 'keyring' | 'memory';
+  credentials: 'keyring' | 'memory' | 'file';
   nodeEnv: 'production' | 'development';
   manualSyncMinIntervalMs: number;
   webDist: string;
@@ -21,23 +21,66 @@ export interface Config {
   googleBaseUrl: string;
   /** Intervalo do agendador Google (design §5.7 da change add-google-workspace-integration). */
   googleSyncIntervalMs: number;
+  /** `FACULDOUG_PUBLIC_ORIGIN`: origem `https://` publicada pelo `tailscale serve`, normalizada (design §2 da change add-vps-hosting). */
+  publicOrigin: string | null;
+  /** `MOODLE_PROXY_URL`: proxy HTTP usado só pelo cliente Moodle (design §4 da change add-vps-hosting). */
+  moodleProxyUrl: string | null;
+  /** `FACULDOUG_CREDENTIALS_KEY_FILE`: arquivo com a chave do cofre em arquivo (design §5 da change add-vps-hosting). */
+  credentialsKeyFile: string | null;
 }
 
+/**
+ * Lê a configuração do ambiente. Lança com uma mensagem fixa quando uma variável da VPS tem valor fora da regra, para o
+ * processo não subir com configuração errada; a mensagem nunca inclui o valor recebido.
+ */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.FACULDOUG_PORT ?? 4317);
+  const credentials = env.FACULDOUG_CREDENTIALS === 'memory' ? 'memory' : env.FACULDOUG_CREDENTIALS === 'file' ? 'file' : 'keyring';
+  const credentialsKeyFile = env.FACULDOUG_CREDENTIALS_KEY_FILE || null;
+  if (credentials === 'file' && credentialsKeyFile === null) throw new Error('FACULDOUG_CREDENTIALS_KEY_FILE ausente');
   return {
     port: Number.isInteger(port) && port > 0 ? port : 4317,
     dataDir: env.FACULDOUG_DATA_DIR || envPaths('faculdoug', { suffix: '' }).data,
     moodleBaseUrl: env.MOODLE_BASE_URL || 'https://moodle.unipampa.edu.br/moodle',
     guriBaseUrl: env.GURI_BASE_URL || 'https://guri.unipampa.edu.br/',
-    credentials: env.FACULDOUG_CREDENTIALS === 'memory' ? 'memory' : 'keyring',
+    credentials,
     nodeEnv: env.NODE_ENV === 'development' ? 'development' : 'production',
     manualSyncMinIntervalMs: Number(env.FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS ?? 60000),
     webDist: env.FACULDOUG_WEB_DIST || `${REPO_ROOT}apps/web/dist`,
     whatsapp: env.FACULDOUG_WHATSAPP === 'fake' ? 'fake' : 'real',
     googleBaseUrl: env.GOOGLE_BASE_URL ?? '',
     googleSyncIntervalMs: positiveInt(env.FACULDOUG_GOOGLE_SYNC_INTERVAL_MS, 300000),
+    publicOrigin: parsePublicOrigin(env.FACULDOUG_PUBLIC_ORIGIN),
+    moodleProxyUrl: parseMoodleProxyUrl(env.MOODLE_PROXY_URL),
+    credentialsKeyFile,
   };
+}
+
+/** Só a origem: sem caminho além de `/`, sem `?`, `#` ou credenciais. */
+function bareUrl(raw: string, protocol: 'https:' | 'http:'): URL | null {
+  if (raw.includes('?') || raw.includes('#')) return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== protocol || url.username !== '' || url.password !== '' || url.pathname !== '/') return null;
+  return url;
+}
+
+function parsePublicOrigin(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const url = bareUrl(raw, 'https:');
+  if (url === null) throw new Error('FACULDOUG_PUBLIC_ORIGIN inválida');
+  return url.origin;
+}
+
+function parseMoodleProxyUrl(raw: string | undefined): string | null {
+  if (!raw) return null;
+  // A porta precisa vir escrita: `new URL` apaga a porta 80 explícita, então a checagem é no texto.
+  if (bareUrl(raw, 'http:') === null || !/^http:\/\/[^/]+:\d+\/?$/i.test(raw)) throw new Error('MOODLE_PROXY_URL inválida');
+  return raw.replace(/\/$/, '');
 }
 
 function positiveInt(raw: string | undefined, fallback: number): number {

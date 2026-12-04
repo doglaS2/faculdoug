@@ -1,4 +1,5 @@
 import { Entry } from '@napi-rs/keyring';
+import type { Config } from './config';
 
 export interface Credential {
   username: string;
@@ -24,15 +25,16 @@ export class CredentialStore {
   private memory: Credential | null = null;
   private entry: KeyringEntry | null;
   private keyringOk: boolean;
-  private readonly configured: 'keyring' | 'memory';
+  private readonly configured: Config['credentials'];
   private readonly factory: EntryFactory;
   /** A leitura inicial do chaveiro funcionou: o chaveiro existe e pode guardar uma credencial. */
   private readOk = false;
 
-  constructor(mode: 'keyring' | 'memory', factory: EntryFactory = defaultEntryFactory) {
+  constructor(mode: Config['credentials'], factory: EntryFactory = defaultEntryFactory) {
     this.configured = mode;
     this.factory = factory;
-    this.keyringOk = mode === 'keyring';
+    // `file` (cofre em arquivo, change add-vps-hosting) segue os mesmos caminhos do chaveiro.
+    this.keyringOk = mode !== 'memory';
     this.entry = null;
     if (this.keyringOk) {
       try {
@@ -77,7 +79,7 @@ export class CredentialStore {
    */
   clear(): void {
     this.memory = null;
-    if (this.configured !== 'keyring') return;
+    if (this.configured === 'memory') return;
     if (this.readOk) {
       (this.entry ?? this.factory()).deletePassword();
       return;

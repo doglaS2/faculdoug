@@ -33,9 +33,9 @@
 
 ## 2. Validação
 
-- [ ] 2.1 `pnpm vitest run scripts/auto-deploy.test.ts scripts/deploy.test.ts scripts/guia.test.ts`.
-- [ ] 2.2 Gate completo das regras de execução.
-- [ ] 2.3 `npx openspec validate add-vps-auto-deploy --strict --no-interactive`.
+- [x] 2.1 `pnpm vitest run scripts/auto-deploy.test.ts scripts/deploy.test.ts scripts/guia.test.ts`.
+- [x] 2.2 Gate completo das regras de execução.
+- [x] 2.3 `npx openspec validate add-vps-auto-deploy --strict --no-interactive`.
 
 ## D1.O Operação (com o aprovador, depois do merge na `main`)
 

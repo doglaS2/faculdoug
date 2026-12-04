@@ -10,9 +10,9 @@ describe('textos da seção Conta Google (design §12.2)', () => {
   });
 
   it('API desligada só com error_code api_disabled:<feature>', () => {
-    expect(apiDisabledText('api_disabled:agenda')).toBe('A API Google Calendar não está ativada no seu projeto. Veja o passo 3 do README.');
-    expect(apiDisabledText('api_disabled:email')).toBe('A API Gmail não está ativada no seu projeto. Veja o passo 3 do README.');
-    expect(apiDisabledText('api_disabled:chat')).toBe('A API Google Chat não está ativada no seu projeto. Veja o passo 3 do README.');
+    expect(apiDisabledText('api_disabled:agenda')).toBe('A API Google Calendar não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.');
+    expect(apiDisabledText('api_disabled:email')).toBe('A API Gmail não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.');
+    expect(apiDisabledText('api_disabled:chat')).toBe('A API Google Chat não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.');
     expect(apiDisabledText('network')).toBeNull();
     expect(apiDisabledText('api_disabled:outra')).toBeNull();
     expect(apiDisabledText(null)).toBeNull();
@@ -24,7 +24,7 @@ describe('textos da seção Conta Google (design §12.2)', () => {
   });
 
   it('G5: People desligada, rótulo de pessoas e o aviso de reconexão de quem conectou antes da G5', () => {
-    expect(apiDisabledText('api_disabled:pessoas')).toBe('A API People não está ativada no seu projeto. Veja o passo 3 do README.');
+    expect(apiDisabledText('api_disabled:pessoas')).toBe('A API People não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.');
     expect(missingFeaturesText(['pessoas'])).toBe('Há funcionalidades novas. Reconecte para liberar: Nomes e fotos no Chat.');
     expect(missingFeaturesText(['email', 'chat', 'pessoas'])).toBe('Há funcionalidades novas. Reconecte para liberar: E-mail, Chat, Nomes e fotos no Chat.');
     expect(featureScopeWarning({ connected: true, missingFeatures: ['pessoas'] }, 'pessoas')).toBe(

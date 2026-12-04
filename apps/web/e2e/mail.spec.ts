@@ -315,13 +315,13 @@ describe('Caixa de entrada: aba E-mail', () => {
     await axe();
   });
 
-  it('google-api-disabled: Configurações mostra o aviso do passo 3 do README', async () => {
+  it('google-api-disabled: Configurações mostra o aviso do passo 3 do guia', async () => {
     await viewport(1440, 900);
     await mockScenario('google-api-disabled');
     await connectGoogle();
     await open('/app/configuracoes');
     await wait('[data-google-notice="api-disabled"]');
-    expect(await text('[data-google-notice="api-disabled"]')).toBe('A API Gmail não está ativada no seu projeto. Veja o passo 3 do README.');
+    expect(await text('[data-google-notice="api-disabled"]')).toBe('A API Gmail não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.');
   });
 
   it('abaixo de 1024 px a leitura abre por cima, com "Voltar"', async () => {

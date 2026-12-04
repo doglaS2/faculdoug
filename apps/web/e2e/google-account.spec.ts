@@ -52,15 +52,15 @@ describe('Conta Google em Configurações', () => {
     await fetch(`${APP_URL}/api/google/connect/cancel`, { method: 'POST', headers: HEADERS });
   });
 
-  it('sem cliente: texto, passo a passo do README e upload do JSON fictício; depois conecta', async () => {
+  it('sem cliente: texto, passo a passo do guia e upload do JSON fictício; depois conecta', async () => {
     await viewport(1440, 900);
     await theme('light');
     await openSettings();
     expect(await attr(`${SECTION} [data-google-state]`, 'data-google-state')).toBe('no-client');
     expect(await text(SECTION)).toContain(
-      'Conecte o e-mail, a agenda e o chat da Unipampa. Primeiro crie seu próprio projeto no Google Cloud seguindo o passo a passo do README (uns 10 minutos).',
+      'Conecte o e-mail, a agenda e o chat da Unipampa. Primeiro crie seu próprio projeto no Google Cloud seguindo o passo a passo do guia de configuração (uns 10 minutos).',
     );
-    expect(await attr('[data-google-guide]', 'href')).toBe('https://github.com/doglaS2/faculdoug#conta-google');
+    expect(await attr('[data-google-guide]', 'href')).toBe('https://github.com/doglaS2/faculdoug/blob/main/docs/guia-de-configuracao.md#conta-google');
     expect(await text('[data-google-load-client]')).toBe('Carregar arquivo do cliente (.json)');
     await snap('google-configuracoes-sem-cliente', { settleMs: 600 });
     await upload('[data-google-client-file]', clientFile());
@@ -241,13 +241,13 @@ describe('Conta Google em Configurações', () => {
     expect(await count('[data-chat-scope]')).toBe(0);
   });
 
-  it('G5: google-people-disabled mostra o aviso da API People do passo 3 do README', async () => {
+  it('G5: google-people-disabled mostra o aviso da API People do passo 3 do guia', async () => {
     await viewport(1440, 900);
     await mockScenario('google-people-disabled');
     await connectGoogle();
     await openSettings();
     await wait('[data-google-notice="api-disabled"]');
-    expect(await text('[data-google-notice="api-disabled"]')).toBe('A API People não está ativada no seu projeto. Veja o passo 3 do README.');
+    expect(await text('[data-google-notice="api-disabled"]')).toBe('A API People não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.');
   });
 
   describe('conexão colando o endereço (design §6 da change add-vps-hosting)', () => {

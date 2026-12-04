@@ -240,7 +240,7 @@ describe('POST /api/google/connect e o listener', () => {
   it('admin_policy_enforced e org_internal mostram o bloqueio da Unipampa; outro erro, a falha genérica', async () => {
     await putClient(CLIENT_JSON);
     for (const [error, text] of [
-      ['admin_policy_enforced', 'A Unipampa bloqueou este app para a sua conta. Veja a seção Conta Google do README.'],
+      ['admin_policy_enforced', 'A Unipampa bloqueou este app para a sua conta. Veja a seção Conta Google do guia de configuração.'],
       ['org_internal', 'A Unipampa bloqueou este app para a sua conta.'],
       ['server_error', 'Não deu para conectar. Feche esta aba e tente de novo em Configurações.'],
     ] as const) {

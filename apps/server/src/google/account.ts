@@ -38,7 +38,7 @@ import { callbackPage, startLoopback, type CallbackParams, type Loopback, type L
 export const CALLBACK_TEXT = {
   ok: 'Conta Google conectada. Pode fechar esta aba e voltar ao FaculDoug.',
   denied: 'Você cancelou a conexão. Pode fechar esta aba.',
-  blocked: 'A Unipampa bloqueou este app para a sua conta. Veja a seção Conta Google do README.',
+  blocked: 'A Unipampa bloqueou este app para a sua conta. Veja a seção Conta Google do guia de configuração.',
   failed: 'Não deu para conectar. Feche esta aba e tente de novo em Configurações.',
 } as const;
 

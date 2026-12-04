@@ -23,7 +23,7 @@ import {
   FEATURE_LABEL,
   missingFeaturesText,
   PASTE_CALLBACK_TEXT,
-  README_GOOGLE_URL,
+  GUIDE_GOOGLE_URL,
   RECONNECT_REQUIRED_TEXT,
   showPasteField,
 } from '@/lib/google';
@@ -378,7 +378,7 @@ export function GoogleSection() {
       ) : (
         <div data-google-state="no-client" className="space-y-4">
           <p className="text-[14px] leading-relaxed" style={{ color: 'var(--text)' }}>
-            Conecte o e-mail, a agenda e o chat da Unipampa. Primeiro crie seu próprio projeto no Google Cloud seguindo o passo a passo do README (uns
+            Conecte o e-mail, a agenda e o chat da Unipampa. Primeiro crie seu próprio projeto no Google Cloud seguindo o passo a passo do guia de configuração (uns
             10 minutos).
           </p>
           <div className="flex flex-wrap items-center gap-4">
@@ -386,7 +386,7 @@ export function GoogleSection() {
               <FileJson className="h-4 w-4" />
               Carregar arquivo do cliente (.json)
             </button>
-            <a href={README_GOOGLE_URL} target="_blank" rel="noopener noreferrer" data-google-guide className={LINK} style={{ color: 'var(--text)' }}>
+            <a href={GUIDE_GOOGLE_URL} target="_blank" rel="noopener noreferrer" data-google-guide className={LINK} style={{ color: 'var(--text)' }}>
               Ver passo a passo
               <ArrowUpRight className="h-4 w-4" />
             </a>

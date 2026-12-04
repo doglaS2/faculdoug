@@ -1,14 +1,17 @@
 // G5.8 (change improve-chat-people, design §10): o passo 3 da seção "Conta Google" lista as quatro APIs, e a nota
-// de reconexão para nomes e fotos no Chat existe.
-import { readFileSync } from 'node:fs';
+// de reconexão para nomes e fotos no Chat existe. Essas seções saíram do README para docs/guia-de-configuracao.md;
+// o README ficou com o resumo, os screenshots e o link para o guia.
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const readme = read('../docs/guia-de-configuracao.md');
+const shortReadme = read('../README.md');
 const section = readme.slice(readme.indexOf('## Conta Google'), readme.indexOf('## Onde ficam os seus dados'));
 /** Texto com quebras de linha e recuo do Markdown juntados num espaço só. */
 const flat = (s: string) => s.replace(/\s+/g, ' ');
 
-describe('README: Conta Google (G5)', () => {
+describe('Guia: Conta Google (G5)', () => {
   it('o passo 3 ativa a Gmail API, a Google Calendar API, a Google Chat API e a Google People API', () => {
     expect(flat(section)).toContain(
       '3. Em "APIs e serviços" → "Biblioteca", ative a **Gmail API**, a **Google Calendar API**, a **Google Chat API** e a **Google People API**.',
@@ -21,7 +24,7 @@ describe('README: Conta Google (G5)', () => {
 });
 
 // V1.7 (change add-vps-hosting, design §9): a seção da VPS, opcional, depois de "Onde fica a sua senha".
-describe('README: Rodar numa VPS (opcional)', () => {
+describe('Guia: Rodar numa VPS (opcional)', () => {
   const start = readme.indexOf('## Rodar numa VPS (opcional)');
   const vps = readme.slice(start, readme.indexOf('\n## ', start + 1));
   const password = readme.slice(readme.indexOf('## Onde fica a sua senha'), start);
@@ -48,5 +51,18 @@ describe('README: Rodar numa VPS (opcional)', () => {
   it('os exemplos usam só o host fictício e 127.0.0.1', () => {
     expect(vps.match(/[\w-]+\.[\w-]+\.ts\.net/g)?.every((h) => h === 'faculdoug.exemplo.ts.net')).toBe(true);
     expect(vps).not.toMatch(/\b(?!127\.0\.0\.1\b)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
+  });
+});
+
+describe('README: resumo com link para o guia', () => {
+  it('aponta para o guia de configuração e mostra screenshots que existem no repositório', () => {
+    expect(shortReadme).toContain('[guia de configuração](docs/guia-de-configuracao.md)');
+    const shots = [...shortReadme.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]!);
+    expect(shots.length).toBeGreaterThanOrEqual(3);
+    for (const shot of shots) expect(existsSync(new URL(`../${shot}`, import.meta.url)), shot).toBe(true);
+  });
+
+  it('o README continua dizendo que o app não é oficial', () => {
+    expect(shortReadme).toContain('**Não é um sistema oficial da Unipampa.**');
   });
 });

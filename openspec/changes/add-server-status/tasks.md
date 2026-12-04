@@ -36,9 +36,9 @@
 
 ## 2. Validação
 
-- [ ] 2.1 Testes focados de S1.1 a S1.4.
-- [ ] 2.2 Gate completo das regras de execução.
-- [ ] 2.3 `npx openspec validate add-server-status --strict --no-interactive`.
+- [x] 2.1 Testes focados de S1.1 a S1.4.
+- [x] 2.2 Gate completo das regras de execução.
+- [x] 2.3 `npx openspec validate add-server-status --strict --no-interactive`.
 
 ## S1.O Operação (com o aprovador, depois do merge na `main` e da implantação automática)
 

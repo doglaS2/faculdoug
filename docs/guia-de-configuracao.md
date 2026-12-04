@@ -281,6 +281,41 @@ contém a senha nem os tokens do Google, que ficam no cofre cifrado.
 4. Confira que tudo sincroniza pela VPS e só então apague o faculdoug do computador: a pasta do
    repositório, o diretório de dados e as entradas `faculdoug` do chaveiro do sistema.
 
+### Atualização automática
+
+A cada 5 minutos, a VM confere a `main`. Quando há um commit novo, ela só o implanta com a CI verde no GitHub,
+confere a saúde do app depois do restart e, se algo falhar, volta sozinha para o commit anterior. Um commit que
+falhou não é tentado de novo até a `main` andar para outro commit.
+
+**Aviso:** com o timer ativo, tudo o que entra na `main` vai para a VPS em até uns 10 minutos.
+
+Para ativar, instale a unidade e o timer, com o seu usuário dono de `/opt/faculdoug`:
+
+```bash
+sudo cp /opt/faculdoug/deploy/vps/faculdoug-deploy.service /opt/faculdoug/deploy/vps/faculdoug-deploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now faculdoug-deploy.timer
+```
+
+Para acompanhar:
+
+```bash
+journalctl -u faculdoug-deploy
+systemctl status faculdoug-deploy
+```
+
+Para forçar uma checagem agora: `sudo systemctl start faculdoug-deploy`. Não rode o `update.sh` com o timer
+ativo: o systemd não deixa duas checagens rodarem juntas, mas o `update.sh` passa por fora dele.
+
+Para tentar de novo um commit que falhou, apague o estado e force uma checagem:
+
+```bash
+sudo rm /var/lib/faculdoug-deploy/state.json
+sudo systemctl start faculdoug-deploy
+```
+
+Mudanças na própria unidade ou no timer não são instaladas sozinhas: repita o `cp` e o `daemon-reload` acima.
+
 ## Desenvolvimento
 
 | Comando | O que faz |

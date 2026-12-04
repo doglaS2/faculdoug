@@ -5,7 +5,7 @@ import { ParseError, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import type { HttpClient, HttpRequest, HttpResponse } from '../http/types';
 import { GuriClient } from './client';
-import { fetchGuriReport } from './reports';
+import { fetchGuriReport, GURI_REPORT_TIMEOUT_MS } from './reports';
 
 let mock: RunningMock;
 const control = createFetchHttpClient({ userAgent: 'test' });
@@ -73,6 +73,16 @@ describe('fetchGuriReport (contra o mock)', () => {
     const post = requests.find(isReportPost)!;
     expect(post.headers).toMatchObject({ 'X-Requested-With': 'XMLHttpRequest' });
     expect(post.body).toBeInstanceOf(FormData);
+  });
+
+  it('o GET do relatório tem prazo próprio de GURI_REPORT_TIMEOUT_MS, porque o GURI leva mais de 45 s para gerar', async () => {
+    const { http, requests } = recording();
+    const g = await loggedClient(http);
+    await fetchGuriReport(g, 5);
+    expect(GURI_REPORT_TIMEOUT_MS).toBe(180_000);
+    expect(requests.find(isReportGet)!.timeoutMs).toBe(GURI_REPORT_TIMEOUT_MS);
+    // O POST que pede o relatório responde rápido e fica no prazo padrão do cliente.
+    expect(requests.find(isReportPost)!.timeoutMs).toBeUndefined();
   });
 
   it('sessão expirada no POST faz re-login uma vez e repete o POST, com o corpo recriado', async () => {

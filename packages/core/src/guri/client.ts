@@ -87,9 +87,12 @@ export class GuriClient {
     return this.withRelogin(() => ({ method: 'POST', url: this.url(path), headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: form() }));
   }
 
-  /** GET numa URL absoluta, com a regra de re-login. Só para URL já validada pelo chamador. */
-  pageAt(url: string): Promise<GuriPage> {
-    return this.withRelogin(() => ({ method: 'GET', url }));
+  /**
+   * GET numa URL absoluta, com a regra de re-login. Só para URL já validada pelo chamador. `timeoutMs`
+   * substitui o prazo padrão do cliente só nesta chamada.
+   */
+  pageAt(url: string, timeoutMs?: number): Promise<GuriPage> {
+    return this.withRelogin(() => (timeoutMs === undefined ? { method: 'GET', url } : { method: 'GET', url, timeoutMs }));
   }
 
   /** Há login feito nesta instância? O cookie `PHPSESSID` é reaproveitado entre sincronizações. */

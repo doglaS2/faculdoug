@@ -71,15 +71,16 @@ function bareUrl(raw: string, protocol: 'https:' | 'http:'): URL | null {
 
 function parsePublicOrigin(raw: string | undefined): string | null {
   if (!raw) return null;
+  // O texto cru também é conferido: `new URL` normaliza `/.`, barra invertida e espaços embutidos.
   const url = bareUrl(raw, 'https:');
-  if (url === null) throw new Error('FACULDOUG_PUBLIC_ORIGIN inválida');
+  if (url === null || !/^https:\/\/[^/\\\s?#@]+\/?$/i.test(raw)) throw new Error('FACULDOUG_PUBLIC_ORIGIN inválida');
   return url.origin;
 }
 
 function parseMoodleProxyUrl(raw: string | undefined): string | null {
   if (!raw) return null;
   // A porta precisa vir escrita: `new URL` apaga a porta 80 explícita, então a checagem é no texto.
-  if (bareUrl(raw, 'http:') === null || !/^http:\/\/[^/]+:\d+\/?$/i.test(raw)) throw new Error('MOODLE_PROXY_URL inválida');
+  if (bareUrl(raw, 'http:') === null || !/^http:\/\/[^/\\\s?#@]+:\d+\/?$/i.test(raw)) throw new Error('MOODLE_PROXY_URL inválida');
   return raw.replace(/\/$/, '');
 }
 

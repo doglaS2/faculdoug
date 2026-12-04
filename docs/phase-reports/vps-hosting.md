@@ -163,3 +163,15 @@ Antes deste commit de relatório: `43 files changed, 2153 insertions(+), 46 dele
 
 - Decidir o PARKED do `google-calendar.spec.ts` e marcar a V1.G.
 - Fazer a V1.O (design §13), com o aprovador presente.
+
+## Auditoria (04/12/2026)
+
+- Fingerprint da change conferido: `sha256:073074b8…5342`, igual ao aprovado.
+- Refiz no clone, em 8ea6cce: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`
+  (72 arquivos verdes) e `pnpm check:secrets`, todos verdes. Não refiz o E2E completo.
+- Revisão adversarial do diff contra o design: nenhum blocker ou major. Os contratos fixos conferem.
+- Desvio não listado acima: `account.ts` passou a trocar o `error` do callback por `callback_error` quando ele foge
+  de `/^[a-z_]{1,64}$/`, também no modo local. Antes, o valor ia cru para `connectError`. Os códigos OAuth padrão
+  cabem na regex, então o efeito prático é nulo. Aceito, porque evita texto arbitrário no status e no log.
+- PARKED da V1.G: a falha de `google-calendar.spec.ts` às sextas já existia em `main` e não depende desta branch.
+  A correção vai num PR separado.

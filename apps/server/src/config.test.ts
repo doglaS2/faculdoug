@@ -96,3 +96,51 @@ describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)',
     expect(config.moodleProxyUrl).toBeNull();
   });
 });
+
+describe('loadConfig: estado do servidor (design §1 da change add-server-status)', () => {
+  it('sem as variáveis novas: deployStateFile, backupDir e systemdUnit são null, e serverWatch é true', () => {
+    const config = loadConfig({});
+    expect(config.deployStateFile).toBeNull();
+    expect(config.backupDir).toBeNull();
+    expect(config.systemdUnit).toBeNull();
+    expect(config.serverWatch).toBe(true);
+  });
+
+  it('as três variáveis definidas', () => {
+    const config = loadConfig({
+      FACULDOUG_DEPLOY_STATE: '/var/lib/faculdoug-deploy/state.json',
+      FACULDOUG_BACKUP_DIR: '/var/lib/faculdoug-backup',
+      FACULDOUG_SYSTEMD_UNIT: 'faculdoug',
+    });
+    expect(config.deployStateFile).toBe('/var/lib/faculdoug-deploy/state.json');
+    expect(config.backupDir).toBe('/var/lib/faculdoug-backup');
+    expect(config.systemdUnit).toBe('faculdoug');
+  });
+
+  it('variável vazia vale como ausente', () => {
+    const config = loadConfig({ FACULDOUG_DEPLOY_STATE: '', FACULDOUG_BACKUP_DIR: '', FACULDOUG_SYSTEMD_UNIT: '' });
+    expect(config.deployStateFile).toBeNull();
+    expect(config.backupDir).toBeNull();
+    expect(config.systemdUnit).toBeNull();
+  });
+
+  it('FACULDOUG_SYSTEMD_UNIT aceita os caracteres de nome de unidade', () => {
+    expect(loadConfig({ FACULDOUG_SYSTEMD_UNIT: 'faculdoug@1.service' }).systemdUnit).toBe('faculdoug@1.service');
+    expect(loadConfig({ FACULDOUG_SYSTEMD_UNIT: 'Faculdoug_app-2' }).systemdUnit).toBe('Faculdoug_app-2');
+  });
+
+  it.each(['faculdoug; rm', '-x', '--help', 'faculdoug unit', 'faculdoug/../x', '.faculdoug', 'faculdoug\n'])(
+    'FACULDOUG_SYSTEMD_UNIT=%j lança sem o valor na mensagem',
+    (value) => {
+      const message = errorOf({ FACULDOUG_SYSTEMD_UNIT: value });
+      expect(message).toBe('FACULDOUG_SYSTEMD_UNIT inválida');
+      expect(message).not.toContain(value.trim());
+    },
+  );
+
+  it('FACULDOUG_SERVER_WATCH=off desliga o vigia; outro valor mantém ligado', () => {
+    expect(loadConfig({ FACULDOUG_SERVER_WATCH: 'off' }).serverWatch).toBe(false);
+    expect(loadConfig({ FACULDOUG_SERVER_WATCH: 'on' }).serverWatch).toBe(true);
+    expect(loadConfig({ FACULDOUG_SERVER_WATCH: '' }).serverWatch).toBe(true);
+  });
+});

@@ -94,14 +94,17 @@ type StateFs = {
   renameSync: (from: string, to: string) => void;
 };
 
-/** Grava num temporário da mesma pasta e troca com rename, para o arquivo nunca ficar pela metade. */
+/**
+ * Grava num temporário da mesma pasta e troca com rename, para o arquivo nunca ficar pela metade. Modo 0644: o app lê o
+ * estado como outro usuário (change add-server-status, design §6); o rename mantém o modo do temporário.
+ */
 export function writeStateFile(
   path: string,
   state: State,
   fs: StateFs = { writeFileSync, renameSync },
 ): void {
   const temp = `${path}.${process.pid}.tmp`;
-  fs.writeFileSync(temp, `${JSON.stringify(state)}\n`, { mode: 0o600 });
+  fs.writeFileSync(temp, `${JSON.stringify(state)}\n`, { mode: 0o644 });
   fs.renameSync(temp, path);
 }
 

@@ -24,6 +24,7 @@ import { GoogleAccount, type GoogleAccountOptions } from './google/account';
 import type { GoogleEntryFactory } from './google/credentials';
 import { proxiedFetch } from './moodle-proxy';
 import { Scheduler, type SyncRunner } from './scheduler';
+import { checkServerAlerts, createServerWatch, nodeServerStatusDeps, readServerStatus, serverWatchActive, type ServerStatusDeps, type ServerWatch } from './server-status';
 
 export type AuthProblem = { moodle: AuthCode | null; guri: AuthCode | null };
 
@@ -46,6 +47,10 @@ export interface AppContext {
   scheduler: Scheduler;
   /** Conta Google (change add-google-workspace-integration), com agendador próprio. */
   google: GoogleAccount;
+  /** Leituras do estado do servidor (change add-server-status), com o `startedAt` deste processo. */
+  serverStatusDeps: ServerStatusDeps;
+  /** Vigia dos avisos do servidor (design §4 da change add-server-status); `main.ts` liga e desliga. */
+  serverWatch: ServerWatch;
   createMoodleClient(): MoodleClient;
 }
 
@@ -89,6 +94,8 @@ export interface ContextOptions {
   googleEntryFactory?: GoogleEntryFactory;
   /** Só para testes: HttpClients, listener e executor da conta Google. */
   google?: Pick<GoogleAccountOptions, 'http' | 'loopback' | 'syncRunner'>;
+  /** Só para testes: leituras falsas do estado do servidor. */
+  serverStatusDeps?: ServerStatusDeps;
 }
 
 /**
@@ -165,7 +172,21 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
   ctx.syncGate = ctx.scheduler;
   ctx.google = new GoogleAccount({ config, host: ctx, entryFactory: opts.googleEntryFactory ?? vault ?? undefined, ...opts.google });
   await ctx.google.loadProblem();
+  // Design §2.4 da change add-server-status: o início do processo é calculado uma vez, e a chave do aviso de reinício não oscila.
+  ctx.serverStatusDeps = opts.serverStatusDeps ?? nodeServerStatusDeps(Date.now() - process.uptime() * 1000);
+  ctx.serverWatch = createServerWatch({ active: serverWatchActive(config), check: () => checkServer(ctx), logger });
   return ctx;
+}
+
+/** Bancos fechados ou em fechamento por `DELETE /api/session`: o vigia pula o ciclo em vez de gravar neles. */
+const retiredDbs = new WeakSet<NodeDb>();
+
+/** Uma checagem do vigia: lê o estado e grava os avisos no banco do momento. */
+async function checkServer(ctx: AppContext): Promise<void> {
+  const status = await readServerStatus(ctx.config, ctx.serverStatusDeps);
+  const db = ctx.db;
+  if (retiredDbs.has(db)) return;
+  await checkServerAlerts(db, status, Math.floor(Date.now() / 1000));
 }
 
 /**
@@ -185,6 +206,7 @@ async function wipeLocked(ctx: AppContext): Promise<void> {
   let closed = false;
   let credentialError: Error | null = null;
   try {
+    retiredDbs.add(ctx.db);
     await ctx.db.closeQueued();
     closed = true;
     deleteDbFiles(ctx.config.dataDir);
@@ -210,6 +232,8 @@ async function wipeLocked(ctx: AppContext): Promise<void> {
     try {
       // Falhou no meio: reabre o banco para o servidor não ficar sem conexão.
       if (closed) ctx.db = await openDatabase(ctx.config.dataDir);
+      // O fechamento nem aconteceu: o banco segue em uso, e o vigia volta a gravar nele.
+      else retiredDbs.delete(ctx.db);
     } finally {
       ctx.syncGate.unlock();
       ctx.google.scheduler.unlock();

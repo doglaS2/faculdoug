@@ -38,7 +38,8 @@ describe('deploy/vps: unidades systemd', () => {
       User: 'faculdoug-app',
       WorkingDirectory: '/opt/faculdoug/apps/server',
       Environment:
-        'NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_CREDENTIALS=file FACULDOUG_CREDENTIALS_KEY_FILE=%d/faculdoug-key',
+        'NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_CREDENTIALS=file FACULDOUG_CREDENTIALS_KEY_FILE=%d/faculdoug-key' +
+        ' FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json FACULDOUG_BACKUP_DIR=/var/lib/faculdoug-backup FACULDOUG_SYSTEMD_UNIT=faculdoug',
       EnvironmentFile: '-/etc/faculdoug/env',
       LoadCredential: 'faculdoug-key:/etc/faculdoug/credentials.key',
       StateDirectory: 'faculdoug',
@@ -49,6 +50,17 @@ describe('deploy/vps: unidades systemd', () => {
       PrivateTmp: 'yes',
       MemoryMax: '700M',
     });
+  });
+
+  // S1.4 (change add-server-status, design §1): as variáveis que ativam a seção Servidor.
+  it('faculdoug.service traz FACULDOUG_DEPLOY_STATE, FACULDOUG_BACKUP_DIR e FACULDOUG_SYSTEMD_UNIT na linha Environment=', () => {
+    const env = (one(app, 'Environment') ?? '').split(' ');
+    expect(env).toContain('FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json');
+    expect(env).toContain('FACULDOUG_BACKUP_DIR=/var/lib/faculdoug-backup');
+    expect(env).toContain('FACULDOUG_SYSTEMD_UNIT=faculdoug');
+    // Uma linha Environment= só, sem FACULDOUG_SERVER_WATCH (o vigia fica ligado na VPS).
+    expect(app.get('Environment')).toHaveLength(1);
+    expect(one(app, 'Environment')).not.toContain('FACULDOUG_SERVER_WATCH');
   });
 
   it('faculdoug-backup.service e o timer têm as diretivas do design §8', () => {
@@ -84,7 +96,8 @@ describe('deploy/vps: atualização automática', () => {
       WorkingDirectory: '/opt/faculdoug',
       ExecStart: '/usr/bin/node /opt/faculdoug/deploy/vps/auto-deploy.ts',
       StateDirectory: 'faculdoug-deploy',
-      StateDirectoryMode: '0700',
+      // S1.4 (change add-server-status, design §6): legível pelo app, que roda como outro usuário.
+      StateDirectoryMode: '0755',
       TimeoutStartSec: '60min',
     });
   });

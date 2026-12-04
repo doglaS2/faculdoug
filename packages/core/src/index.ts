@@ -20,6 +20,7 @@ export * from './domain/attendance';
 export * from './domain/linking';
 export type * from './api-types';
 export * from './domain/text';
+export * from './domain/bytes';
 export * from './domain/time';
 export * from './domain/semester';
 export * from './domain/academic-status';

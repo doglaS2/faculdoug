@@ -9,7 +9,7 @@ Wants=network-online.target
 User=faculdoug-app
 WorkingDirectory=/opt/faculdoug/apps/server
 ExecStart=/usr/bin/node --import tsx src/main.ts
-Environment=NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_CREDENTIALS=file FACULDOUG_CREDENTIALS_KEY_FILE=%d/faculdoug-key
+Environment=NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_CREDENTIALS=file FACULDOUG_CREDENTIALS_KEY_FILE=%d/faculdoug-key FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json FACULDOUG_BACKUP_DIR=/var/lib/faculdoug-backup FACULDOUG_SYSTEMD_UNIT=faculdoug
 EnvironmentFile=-/etc/faculdoug/env
 LoadCredential=faculdoug-key:/etc/faculdoug/credentials.key
 StateDirectory=faculdoug

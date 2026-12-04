@@ -27,6 +27,14 @@ export interface Config {
   moodleProxyUrl: string | null;
   /** `FACULDOUG_CREDENTIALS_KEY_FILE`: arquivo com a chave do cofre em arquivo (design §5 da change add-vps-hosting). */
   credentialsKeyFile: string | null;
+  /** `FACULDOUG_DEPLOY_STATE`: caminho do `state.json` do auto-deploy (design §1 da change add-server-status). */
+  deployStateFile: string | null;
+  /** `FACULDOUG_BACKUP_DIR`: pasta dos backups diários, a mesma variável do `backup.ts`. */
+  backupDir: string | null;
+  /** `FACULDOUG_SYSTEMD_UNIT`: nome da unidade systemd do próprio app, validado. */
+  systemdUnit: string | null;
+  /** `FACULDOUG_SERVER_WATCH=off` desliga o vigia dos avisos do servidor (só o E2E usa). */
+  serverWatch: boolean;
 }
 
 /**
@@ -53,6 +61,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     publicOrigin: parsePublicOrigin(env.FACULDOUG_PUBLIC_ORIGIN),
     moodleProxyUrl: parseMoodleProxyUrl(env.MOODLE_PROXY_URL),
     credentialsKeyFile,
+    deployStateFile: env.FACULDOUG_DEPLOY_STATE || null,
+    backupDir: env.FACULDOUG_BACKUP_DIR || null,
+    systemdUnit: parseSystemdUnit(env.FACULDOUG_SYSTEMD_UNIT),
+    serverWatch: env.FACULDOUG_SERVER_WATCH !== 'off',
   };
 }
 
@@ -82,6 +94,13 @@ function parseMoodleProxyUrl(raw: string | undefined): string | null {
   // A porta precisa vir escrita: `new URL` apaga a porta 80 explícita, então a checagem é no texto.
   if (bareUrl(raw, 'http:') === null || !/^http:\/\/[^/\\\s?#@]+:\d+\/?$/i.test(raw)) throw new Error('MOODLE_PROXY_URL inválida');
   return raw.replace(/\/$/, '');
+}
+
+/** Nome de unidade que nunca começa com `-`, para não virar opção do `systemctl`. */
+function parseSystemdUnit(raw: string | undefined): string | null {
+  if (!raw) return null;
+  if (!/^[A-Za-z0-9][A-Za-z0-9@._-]*$/.test(raw)) throw new Error('FACULDOUG_SYSTEMD_UNIT inválida');
+  return raw;
 }
 
 function positiveInt(raw: string | undefined, fallback: number): number {

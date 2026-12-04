@@ -99,6 +99,7 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
   }
   ctx.scheduler.start();
   ctx.google.scheduler.start();
+  ctx.serverWatch.start();
   print(`faculdoug rodando em ${url}`);
   if (opts.open) open(url);
   const bound = server.address() as { address: string; port: number };
@@ -109,6 +110,7 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
     close: async () => {
       await ctx.scheduler.stop();
       await ctx.google.scheduler.stop();
+      await ctx.serverWatch.stop();
       await ctx.google.cancelConnect();
       await new Promise<void>((resolve) => {
         server.closeAllConnections();

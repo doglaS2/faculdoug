@@ -13,32 +13,32 @@
 
 ## 0. Aprovação
 
-- [ ] 0.1 Obter aprovação explícita do aprovador para `proposal.md`, `design.md`, `tasks.md` e o delta spec, com o fingerprint registrado, antes de qualquer código.
+- [x] 0.1 Obter aprovação explícita do aprovador para `proposal.md`, `design.md`, `tasks.md` e o delta spec, com o fingerprint registrado, antes de qualquer código.
 
 ## S1. Estado do servidor (branch `server-status`)
 
-- [ ] S1.1 Contrato, configuração e leitura.
+- [x] S1.1 Contrato, configuração e leitura.
   - Covers: `server-status :: Server Status Endpoint` (os oito scenarios)
   - Touch: `packages/core/src/api-types.ts`, `packages/core/src/domain/bytes.ts` (novo), `apps/web/src/lib/submission.ts`, `apps/server/src/config.ts`, `apps/server/src/server-status.ts` (novo), `apps/server/src/routes/server.ts` (novo), `apps/server/src/app.ts` (design §1 a §3)
   - Verify: `server-status.test.ts`, `config.test.ts`, `bytes.test.ts` e o teste da rota (design §10)
-- [ ] S1.2 Avisos no sino.
+- [x] S1.2 Avisos no sino.
   - Covers: `server-status :: Server Alerts In Notifications` (os sete scenarios)
   - Touch: `packages/core/src/domain/notification-rules.ts`, `apps/server/src/server-status.ts`, `apps/server/src/context.ts`, `apps/server/src/main.ts`, `apps/web/src/routes/app/NotificationsPage.tsx` (design §4)
   - Verify: `notification-rules.test.ts` (novo), o teste de `checkServerAlerts` e o do vigia (design §10)
-- [ ] S1.3 Seção "Servidor".
+- [x] S1.3 Seção "Servidor".
   - Covers: `server-status :: Server Section In Settings` (os três scenarios)
   - Touch: `apps/web/src/lib/api.ts`, `lib/queries.ts`, `lib/server-status.ts` (novo), `components/app/settings/ServerSection.tsx` (novo), `routes/app/SettingsPage.tsx`, `apps/web/e2e/support/global-setup.ts`, `apps/web/e2e/server-status.spec.ts` (novo) (design §5, §10)
   - Verify: `lib/server-status.test.ts` e `FACULDOUG_PHASE=s1 pnpm e2e server-status`
-- [ ] S1.4 Unidades, auto-deploy e guia.
+- [x] S1.4 Unidades, auto-deploy e guia.
   - Covers: `server-status :: Readable Deploy State` (`Arquivo legível`, `Pasta legível`), `server-status :: Server Status Documentation :: Parágrafo presente`
   - Touch: `deploy/vps/faculdoug.service`, `deploy/vps/faculdoug-deploy.service`, `deploy/vps/auto-deploy.ts`, `scripts/deploy.test.ts`, `scripts/auto-deploy.test.ts`, `docs/guia-de-configuracao.md`, `scripts/guia.test.ts` (design §1, §6, §7)
   - Verify: `pnpm vitest run scripts/deploy.test.ts scripts/auto-deploy.test.ts scripts/guia.test.ts`; em `scripts/deploy.test.ts`, a asserção de `StateDirectoryMode` `0700` da unidade de deploy passa a `0755`
 
 ## 2. Validação
 
-- [ ] 2.1 Testes focados de S1.1 a S1.4.
-- [ ] 2.2 Gate completo das regras de execução.
-- [ ] 2.3 `npx openspec validate add-server-status --strict --no-interactive`.
+- [x] 2.1 Testes focados de S1.1 a S1.4.
+- [x] 2.2 Gate completo das regras de execução.
+- [x] 2.3 `npx openspec validate add-server-status --strict --no-interactive`.
 
 ## S1.O Operação (com o aprovador, depois do merge na `main` e da implantação automática)
 

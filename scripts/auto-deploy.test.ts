@@ -1,7 +1,7 @@
 // D1.1 (change add-vps-auto-deploy, design §2 e §7): o ciclo de atualização automática da VPS, com dependências falsas.
 // Nenhum teste chama o GitHub, o git, o pnpm ou o systemctl reais; o único subprocesso real é o carregamento com node.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -619,6 +619,19 @@ describe('estado em arquivo', () => {
     expect(ops[1]).toBe(`rename ${temp} ${path}`);
     expect(readStateFile(path)).toEqual(state);
     expect(readdirSync(dir)).toEqual(['state.json']);
+  });
+
+  // S1.4 (change add-server-status, design §6): o app, que roda como outro usuário, lê o estado.
+  it('cria o temporário com mode: 0o644', () => {
+    const modes: number[] = [];
+    writeStateFile(join(tmp(), 'state.json'), { failedSha: null, step: null, at: 'a', inProgress: null }, {
+      writeFileSync: (file, data, options) => {
+        modes.push(options.mode);
+        writeFileSync(file, data);
+      },
+      renameSync,
+    });
+    expect(modes).toEqual([0o644]);
   });
 
   it('com o fs real, troca o arquivo inteiro', () => {

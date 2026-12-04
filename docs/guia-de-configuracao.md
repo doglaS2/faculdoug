@@ -314,6 +314,11 @@ sudo rm /var/lib/faculdoug-deploy/state.json
 sudo systemctl start faculdoug-deploy
 ```
 
+Com as variáveis da unidade `faculdoug.service` (`FACULDOUG_DEPLOY_STATE`, `FACULDOUG_BACKUP_DIR` e
+`FACULDOUG_SYSTEMD_UNIT`), Configurações mostra a seção **Servidor**: o estado da atualização automática, o último
+backup, a carga, a RAM, o disco e quantas vezes o app reiniciou sozinho. O sino avisa quando uma atualização falha,
+o backup atrasa, o disco passa de 90% ou o app reinicia sozinho.
+
 Mudanças na própria unidade ou no timer não são instaladas sozinhas: repita o `cp` e o `daemon-reload` acima.
 
 ## Desenvolvimento

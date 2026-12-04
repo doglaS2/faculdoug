@@ -10,6 +10,8 @@ User=faculdoug
 WorkingDirectory=/opt/faculdoug
 ExecStart=/usr/bin/node /opt/faculdoug/deploy/vps/auto-deploy.ts
 StateDirectory=faculdoug-deploy
-StateDirectoryMode=0700
+# 0755 e o state.json em 0644: o app, que roda como faculdoug-app, lê o estado para a seção Servidor. O arquivo só tem
+# hashes de commit, nomes de passo e datas.
+StateDirectoryMode=0755
 # Pior caso, com implantação e volta completas: cerca de 43 min. Se o systemd matar a rodada, o próximo ciclo volta.
 TimeoutStartSec=60min

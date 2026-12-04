@@ -10,6 +10,7 @@ afterEach(async () => {
 });
 
 const ua = userAgentFor('0.0.0-test');
+const urlOf = (input: string | URL | Request) => (typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
 
 describe('createFetchHttpClient', () => {
   it('grava o cookie de um 302 e reenvia no salto seguinte', async () => {
@@ -43,6 +44,35 @@ describe('createFetchHttpClient', () => {
     await client.clearCookies();
     await client.send({ method: 'GET', url: `${srv.base}/y` });
     expect(srv.hits[2]?.cookie).toBeUndefined();
+  });
+
+  it('a opção fetch é usada em todas as requisições, inclusive nos redirects e na repetição', async () => {
+    srv = await startTestServer((req, res) => {
+      if (req.url === '/a') res.writeHead(302, { location: '/b' });
+      else if (req.url === '/b') res.writeHead(307, { location: '/c' });
+      else res.writeHead(200);
+      res.end();
+    });
+    const seen: string[] = [];
+    const counting: typeof fetch = (input, init) => {
+      seen.push(urlOf(input));
+      return fetch(input, init);
+    };
+    const client = createFetchHttpClient({ userAgent: ua, fetch: counting });
+    const res = await client.send({ method: 'GET', url: `${srv.base}/a` });
+    expect(res.status).toBe(200);
+    expect(seen).toEqual([`${srv.base}/a`, `${srv.base}/b`, `${srv.base}/c`]);
+    expect(srv.hits.map((h) => h.url)).toEqual(['/a', '/b', '/c']);
+
+    // A repetição do GET após erro de rede também passa pela opção.
+    seen.length = 0;
+    const failing: typeof fetch = (input) => {
+      seen.push(urlOf(input));
+      return Promise.reject(new TypeError('fetch failed'));
+    };
+    const broken = createFetchHttpClient({ userAgent: ua, fetch: failing });
+    await expect(broken.send({ method: 'GET', url: `${srv.base}/x` })).rejects.toMatchObject({ kind: 'network' });
+    expect(seen).toEqual([`${srv.base}/x`, `${srv.base}/x`]);
   });
 
   it('envia o User-Agent configurado', async () => {

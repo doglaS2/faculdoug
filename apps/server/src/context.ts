@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  createFetchHttpClient,
   createLock,
   GuriClient,
   isAuthCode,
@@ -10,6 +11,7 @@ import {
   runMigrations,
   runSync,
   setMeta,
+  withThrottle,
   type AuthCode,
   type UnipampaSource,
 } from '@faculdoug/core';
@@ -19,6 +21,7 @@ import { CredentialStore, type EntryFactory } from './credentials';
 import { openNodeDb, type NodeDb } from './db-node';
 import { GoogleAccount, type GoogleAccountOptions } from './google/account';
 import type { GoogleEntryFactory } from './google/credentials';
+import { proxiedFetch } from './moodle-proxy';
 import { Scheduler, type SyncRunner } from './scheduler';
 
 export type AuthProblem = { moodle: AuthCode | null; guri: AuthCode | null };
@@ -108,6 +111,10 @@ export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSou
   // Design §7.3 (G2): o fim de cada sincronização do Moodle reclassifica os e-mails guardados, sem rede.
   // O gancho fica aqui, e não no core do Moodle, para o sync do Moodle não depender do e-mail.
   if (result.moodle.ran) await reclassifyAllMail(ctx.db, Math.floor(Date.now() / 1000));
+  // Design §4 da change add-vps-hosting: uma linha por sincronização com falha de rede no Moodle, sem a URL do proxy.
+  if (ctx.config.moodleProxyUrl !== null && result.moodle.errorCode === 'network') {
+    ctx.logger.warn({ event: 'moodle_proxy_error' }, 'Moodle inacessível pelo proxy');
+  }
   if (result.moodle.authCode) ctx.authProblem = { ...ctx.authProblem, moodle: result.moodle.authCode };
   if (result.guri.authCode) ctx.authProblem = { ...ctx.authProblem, guri: result.guri.authCode };
   // design.md §16: count_mismatch vira warning no log, só com a contagem (sem dados pessoais).
@@ -116,11 +123,24 @@ export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSou
   ctx.logger.info({ event: 'sync_finished', moodle: outcome(result.moodle), guri: outcome(result.guri) }, 'sincronização terminada');
 }
 
+/**
+ * Fábrica padrão do cliente Moodle, chamada a cada login. Com `moodleProxyUrl` (design §4 da change add-vps-hosting),
+ * todas as instâncias usam o mesmo `fetch` pelo proxy, criado uma vez por contexto.
+ */
+function defaultMoodleFactory(config: Config): () => MoodleClient {
+  if (config.moodleProxyUrl === null) return () => new MoodleClient({ baseUrl: config.moodleBaseUrl, userAgent: userAgent() });
+  const moodleFetch = proxiedFetch(config.moodleProxyUrl);
+  return () =>
+    new MoodleClient({
+      baseUrl: config.moodleBaseUrl,
+      http: withThrottle(createFetchHttpClient({ userAgent: userAgent(), fetch: moodleFetch }), { minIntervalMs: 400 }),
+    });
+}
+
 export async function createContext(opts: ContextOptions): Promise<AppContext> {
   const { config, logger, entryFactory } = opts;
   const db = await openDatabase(config.dataDir);
-  const createMoodleClient =
-    opts.createMoodleClient ?? (() => new MoodleClient({ baseUrl: config.moodleBaseUrl, userAgent: userAgent() }));
+  const createMoodleClient = opts.createMoodleClient ?? defaultMoodleFactory(config);
   const credentials = new CredentialStore(config.credentials, entryFactory);
   const ctx = {
     config,

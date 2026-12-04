@@ -4,6 +4,8 @@ import { HttpTransportError, type HttpClient, type HttpRequest, type HttpRespons
 export interface FetchHttpClientOptions {
   userAgent: string;
   timeoutMs?: number;
+  /** Implementação de `fetch` usada em toda requisição, inclusive redirects; padrão: o `fetch` global. */
+  fetch?: typeof globalThis.fetch;
 }
 
 const MAX_REDIRECTS = 10;
@@ -32,7 +34,7 @@ function makeResponse(status: number, url: string, headers: Headers, bytes: Uint
   };
 }
 
-export function createFetchHttpClient({ userAgent, timeoutMs = 20000 }: FetchHttpClientOptions): HttpClient {
+export function createFetchHttpClient({ userAgent, timeoutMs = 20000, fetch = globalThis.fetch }: FetchHttpClientOptions): HttpClient {
   let jar = new CookieJar();
 
   async function once(req: HttpRequest): Promise<HttpResponse> {

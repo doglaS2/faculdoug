@@ -23,7 +23,7 @@
   - Covers: `remote-hosting :: Public Origin Over Tailscale` (os quatro scenarios)
   - Touch: `apps/server/src/config.ts`, `security.ts`, `app.ts` (design §2, §3)
   - Verify: `config.test.ts` (variáveis válidas, inválidas sem o valor na mensagem, `file` sem chave); teste do middleware com e sem `publicOrigin` (host, `Origin` em POST, outro host 403)
-- [ ] V1.2 Proxy do Moodle.
+- [x] V1.2 Proxy do Moodle.
   - Covers: `remote-hosting :: Moodle-Only Proxy` (os três scenarios)
   - Touch: `packages/core/src/http/fetch-client.ts`, `apps/server/src/moodle-proxy.ts` (novo), `context.ts`, `apps/server/package.json`, `pnpm-lock.yaml` (design §4)
   - Verify: `fetch-client.test.ts` (opção `fetch` usada também nos redirects); `moodle-proxy.test.ts` (proxy de teste com `CONNECT` contado recebe o Moodle e não o GURI; `submitFile` com `FormData` chega inteiro ao mock; um `ProxyAgent` por contexto; sem configuração, nada passa; proxy fora do ar dá `network` e `moodle_proxy_error` sem a URL); `pnpm install --frozen-lockfile` passa

@@ -26,7 +26,7 @@
   - Covers: `vps-auto-deploy :: Pull-Based Deploy Of Main` (intervalo e usuário)
   - Touch: `deploy/vps/faculdoug-deploy.service`, `deploy/vps/faculdoug-deploy.timer` (novos), `scripts/deploy.test.ts` (design §3)
   - Verify: `scripts/deploy.test.ts` confere as diretivas do design §3
-- [ ] D1.3 Guia.
+- [x] D1.3 Guia.
   - Covers: `vps-auto-deploy :: Auto-Deploy Documentation :: Subseção presente`
   - Touch: `docs/guia-de-configuracao.md`, `scripts/guia.test.ts` (design §4)
   - Verify: `scripts/guia.test.ts`

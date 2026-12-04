@@ -54,6 +54,36 @@ describe('Guia: Rodar numa VPS (opcional)', () => {
   });
 });
 
+// D1.3 (change add-vps-auto-deploy, design §4): a subseção "Atualização automática" no fim da seção da VPS.
+describe('Guia: Atualização automática', () => {
+  const start = readme.indexOf('## Rodar numa VPS (opcional)');
+  const vps = readme.slice(start, readme.indexOf('\n## ', start + 1));
+  const auto = vps.slice(vps.indexOf('### Atualização automática'));
+
+  it('a subseção existe dentro da seção da VPS e é a última dela', () => {
+    expect(vps).toContain('\n### Atualização automática\n');
+    expect(auto.slice(1)).not.toMatch(/\n### /);
+  });
+
+  it('o que faz e o aviso de que a main vai para a VPS', () => {
+    expect(flat(auto)).toContain('A cada 5 minutos, a VM confere a `main`.');
+    expect(flat(auto)).toContain('só o implanta com a CI verde no GitHub');
+    expect(flat(auto)).toContain('volta sozinha para o commit anterior');
+    expect(flat(auto)).toContain('**Aviso:** com o timer ativo, tudo o que entra na `main` vai para a VPS em até uns 10 minutos.');
+  });
+
+  it('ativação, acompanhamento, checagem forçada e como tentar de novo um commit que falhou', () => {
+    expect(auto).toContain('faculdoug-deploy.service');
+    expect(auto).toContain('faculdoug-deploy.timer /etc/systemd/system/');
+    expect(auto).toContain('sudo systemctl daemon-reload');
+    expect(auto).toContain('sudo systemctl enable --now faculdoug-deploy.timer');
+    expect(auto).toContain('journalctl -u faculdoug-deploy');
+    expect(auto).toContain('systemctl status faculdoug-deploy');
+    expect(auto).toContain('sudo systemctl start faculdoug-deploy');
+    expect(auto).toContain('sudo rm /var/lib/faculdoug-deploy/state.json');
+  });
+});
+
 describe('README: resumo com link para o guia', () => {
   it('aponta para o guia de configuração e mostra screenshots que existem no repositório', () => {
     expect(shortReadme).toContain('[guia de configuração](docs/guia-de-configuracao.md)');

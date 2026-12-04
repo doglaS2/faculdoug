@@ -301,3 +301,19 @@ Também vale observar o residual LOW-4 (403 em participantes de algum espaço re
  scripts/smoke-google.test.ts                       |   2 +-
  57 files changed, 1960 insertions(+), 150 deletions(-)
 ```
+
+## Verificação real (G5.A, auditoria de 03/12/2026)
+
+Rodei o código da branch na porta 4318 com o chaveiro e o diretório de dados do app real. A People API já estava ativada no projeto Google Cloud. O aprovador reconectou a conta Google, concedeu os escopos novos e rodou a sincronização. A M10 foi aplicada ao banco real (`schema_version = 10`).
+
+Conferi o banco em modo só leitura:
+
+- `chat_spaces`: 22 DMs, 2 grupos e 11 espaços. Nenhum fica com o nome "Conversa", e nenhum fica sem cursor de mensagens.
+- `chat_space_members`: 49 participantes em 23 conversas. São as 23 conversas sem nome da sondagem.
+- `google_people`: 12 com foto, 11 com a foto padrão do Google e 2 `not_found`. Os números batem com a sondagem. A maior foto gravada tem 20.506 caracteres de data URL, abaixo do teto de 32 KB.
+
+Na aba Chat, o aprovador conferiu que todas as DMs têm o nome da pessoa e a prévia da última mensagem. Quem tem foto aparece com foto. Os outros aparecem com a inicial, e são as mesmas pessoas que também não têm foto no Gmail. Os grupos e espaços continuam com o ícone.
+
+O residual LOW-4 (erro diferente de 404 nos participantes) não aconteceu: as 23 conversas tiveram os participantes gravados.
+
+Os screenshots da conta real não entraram no repositório, porque têm dados pessoais.

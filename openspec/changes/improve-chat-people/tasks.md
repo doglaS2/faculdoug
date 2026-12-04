@@ -58,7 +58,7 @@
   - Verify: o passo 3 lista as quatro APIs e a nota de reconexão existe
 - [x] G5.G Gate e relatório.
   - Verify: gate completo verde com `FACULDOUG_PHASE=g5`; relatório com tasks, desvios, residuais e screenshots
-- [ ] G5.A Verificação real (auditor, depois do gate, com o aprovador presente).
+- [x] G5.A Verificação real (auditor, depois do gate, com o aprovador presente).
   - Verify: People API ativada; reconexão; sincronização; DMs antigas com nome e prévia; pessoas com foto aparecem com foto e as outras com a inicial; nenhuma conversa como "Conversa"; nenhum screenshot real no repositório
 
 ## Cobertura

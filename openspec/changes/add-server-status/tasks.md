@@ -13,11 +13,11 @@
 
 ## 0. Aprovação
 
-- [ ] 0.1 Obter aprovação explícita do aprovador para `proposal.md`, `design.md`, `tasks.md` e o delta spec, com o fingerprint registrado, antes de qualquer código.
+- [x] 0.1 Obter aprovação explícita do aprovador para `proposal.md`, `design.md`, `tasks.md` e o delta spec, com o fingerprint registrado, antes de qualquer código.
 
 ## S1. Estado do servidor (branch `server-status`)
 
-- [ ] S1.1 Contrato, configuração e leitura.
+- [x] S1.1 Contrato, configuração e leitura.
   - Covers: `server-status :: Server Status Endpoint` (os oito scenarios)
   - Touch: `packages/core/src/api-types.ts`, `packages/core/src/domain/bytes.ts` (novo), `apps/web/src/lib/submission.ts`, `apps/server/src/config.ts`, `apps/server/src/server-status.ts` (novo), `apps/server/src/routes/server.ts` (novo), `apps/server/src/app.ts` (design §1 a §3)
   - Verify: `server-status.test.ts`, `config.test.ts`, `bytes.test.ts` e o teste da rota (design §10)

@@ -1,5 +1,5 @@
 // Regras puras do dialog de entrega (design.md §12).
-import type { SubmissionFormResponse } from '@faculdoug/core';
+import { formatBytes, type SubmissionFormResponse } from '@faculdoug/core';
 
 /** Teto do servidor local para o upload (§12): `min(maxBytes, 100 MB)`. */
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -8,13 +8,8 @@ export const uploadLimit = (maxBytes: number) => (maxBytes > 0 ? Math.min(maxByt
 /** Tipo aceito: o nome termina com a extensão, sem diferenciar maiúsculas (filetypes_util.php). */
 const matchesType = (name: string, types: string[]) => types.some((t) => name.toLowerCase().endsWith(t.toLowerCase()));
 
-const num = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ','));
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} bytes`;
-  if (bytes < 1024 * 1024) return `${num(Math.round((bytes / 1024) * 10) / 10)} KB`;
-  return `${num(Math.round((bytes / (1024 * 1024)) * 10) / 10)} MB`;
-}
+// formatBytes mora no core (design §5 da change add-server-status); a reexportação mantém os imports atuais.
+export { formatBytes };
 
 export const acceptedLabel = (types: string[]) => (types.length === 0 ? 'Qualquer tipo de arquivo' : types.join(', '));
 

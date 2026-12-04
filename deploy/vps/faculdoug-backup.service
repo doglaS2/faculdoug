@@ -16,3 +16,5 @@ UMask=0077
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
+# O tsx grava o cache em /tmp, que fica só leitura com ProtectSystem=strict.
+PrivateTmp=yes

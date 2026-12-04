@@ -51,7 +51,7 @@
   - Verify: `readme.test.ts` (seção depois de "Onde fica a sua senha", "opcional", `MOODLE_PROXY_URL`, aviso de que o app não tem login, risco residual com a rede Tailscale); `pnpm check:secrets` cobre `deploy/`; `scripts/deploy.test.ts` lê as duas unidades e confere `StateDirectoryMode=0700` nas duas e `ExecStart` sem `--open`
 - [ ] V1.G Gate e relatório.
   - Verify: gate completo verde com `FACULDOUG_PHASE=v1`; relatório com tasks, desvios, residuais e screenshots
-- [ ] V1.O Operação (auditor, depois do merge, com o aprovador presente).
+- [x] V1.O Operação (auditor, depois do merge, com o aprovador presente).
   - Verify: os passos de design §13. O app abre pelo iPhone e pelo PC em `https://<máquina>.<tailnet>.ts.net`; Moodle, GURI e Google sincronizam pela VPS; o backup manual existe; e só então, com confirmação explícita, o app local, o diretório de dados local e as entradas do chaveiro são removidos
 
 ## Cobertura

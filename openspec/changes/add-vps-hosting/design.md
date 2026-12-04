@@ -136,7 +136,7 @@ Alternativas descartadas:
 - `faculdoug-backup.service` e `faculdoug-backup.timer`:
   - diário às 04:00 UTC, com `Persistent=true`;
   - `WorkingDirectory=/opt/faculdoug/apps/server` e `ExecStart=/usr/bin/node --import tsx src/backup.ts`;
-  - o mesmo usuário, `UMask=0077`, `ProtectSystem=strict`, `ProtectHome=yes`, `NoNewPrivileges=yes`;
+  - o mesmo usuário, `UMask=0077`, `ProtectSystem=strict`, `ProtectHome=yes`, `NoNewPrivileges=yes`, `PrivateTmp=yes` (o `tsx` grava o cache em `/tmp`, que o `ProtectSystem=strict` deixa só leitura);
   - `StateDirectoryMode=0700`, igual ao do app, porque o systemd aplica o modo da unidade que inicia a `/var/lib/faculdoug` também;
   - `StateDirectory=faculdoug faculdoug-backup`: o backup precisa gravar os arquivos `-shm` e `-wal` do banco em WAL, mesmo só lendo, e o systemd cria `/var/lib/faculdoug-backup` com o dono certo;
   - `Environment=FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_BACKUP_DIR=/var/lib/faculdoug-backup`.

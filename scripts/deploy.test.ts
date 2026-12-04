@@ -61,6 +61,7 @@ describe('deploy/vps: unidades systemd', () => {
       NoNewPrivileges: 'yes',
       ProtectSystem: 'strict',
       ProtectHome: 'yes',
+      PrivateTmp: 'yes',
     });
     expect(one(timer, 'OnCalendar')).toBe('*-*-* 04:00:00 UTC');
     expect(one(timer, 'Persistent')).toBe('true');

@@ -1,7 +1,7 @@
 // Textos da seção Conta Google (design §12.2 da change add-google-workspace-integration).
 import type { GoogleFeature, GoogleStatus } from '@faculdoug/core';
 
-export const README_GOOGLE_URL = 'https://github.com/doglaS2/faculdoug#conta-google';
+export const GUIDE_GOOGLE_URL = 'https://github.com/doglaS2/faculdoug/blob/main/docs/guia-de-configuracao.md#conta-google';
 
 export const FEATURE_LABEL: Record<GoogleFeature, string> = { agenda: 'Agenda', email: 'E-mail', chat: 'Chat', pessoas: 'Nomes e fotos no Chat' };
 
@@ -17,7 +17,7 @@ export function connectErrorText(code: string): string {
 /** Aviso de API desligada no projeto do aluno, a partir do último `errorCode` (item 6). */
 export function apiDisabledText(errorCode: string | null | undefined): string | null {
   const m = /^api_disabled:(agenda|email|chat|pessoas)$/.exec(errorCode ?? '');
-  return m ? `A API ${API_NAME[m[1] as GoogleFeature]} não está ativada no seu projeto. Veja o passo 3 do README.` : null;
+  return m ? `A API ${API_NAME[m[1] as GoogleFeature]} não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.` : null;
 }
 
 /** Aviso de funcionalidades novas (item 5): "Há funcionalidades novas. Reconecte para liberar: {lista}." */

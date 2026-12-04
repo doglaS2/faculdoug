@@ -1,4 +1,4 @@
-# FaculDoug numa VPS (opcional). Veja "Rodar numa VPS (opcional)" no README.
+# FaculDoug numa VPS (opcional). Veja "Rodar numa VPS (opcional)" em docs/guia-de-configuracao.md.
 # Os valores da sua rede (FACULDOUG_PUBLIC_ORIGIN, MOODLE_PROXY_URL) ficam em /etc/faculdoug/env, fora do repositório.
 [Unit]
 Description=FaculDoug

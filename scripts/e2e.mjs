@@ -23,7 +23,7 @@ try {
   ok = false;
 }
 if (!ok) {
-  console.error('agent-browser não encontrado no WSL. Veja o README.');
+  console.error('agent-browser não encontrado no WSL. Veja o guia de configuração.');
   process.exit(3);
 }
 

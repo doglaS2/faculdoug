@@ -488,3 +488,156 @@ describe('desconectar e apagar', () => {
     expect((await status()).client).toBe('present');
   });
 });
+
+describe('POST /api/google/connect/callback (design §6 da change add-vps-hosting)', () => {
+  const PUBLIC = 'https://faculdoug.exemplo.ts.net';
+  const paste = (url: unknown) => req('/api/google/connect/callback', { method: 'POST', headers: MUT, body: JSON.stringify({ url }) });
+
+  /** O papel do aluno num aparelho que não é a VM: autoriza no Google (mock) e copia o endereço que não abre. */
+  async function authorize(authUrl: string): Promise<string> {
+    const res = await fetch(authUrl, { redirect: 'manual' });
+    return res.headers.get('location')!;
+  }
+
+  async function rebuildPublic() {
+    await ctx.google.scheduler.stop();
+    await ctx.scheduler.stop();
+    ctx.db.close();
+    await build({ publicOrigin: PUBLIC });
+  }
+
+  it('conecta colando o endereço que o mock gera: 204, e logo depois o status já mostra connected', async () => {
+    await rebuildPublic();
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const pasted = await authorize(authUrl);
+    expect(pasted).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/\?code=mock-code-\d+&state=/);
+    expect((await status()).connectMode).toBe('paste');
+    const res = await paste(pasted);
+    expect(res.status).toBe(204);
+    // Sem esperar nada: a rota só responde depois da troca do código e da adoção do token.
+    expect(await status()).toMatchObject({ connected: true, connecting: false, connectError: null, email: 'aluno.teste@unipampa.edu.br' });
+    expect(mock.state.counters.googleTokenCalls).toBe(1);
+    // O listener fechou: a porta não responde mais.
+    await expect(fetch(`${loopbackOf(authUrl).redirect}/?state=x`)).rejects.toThrow();
+    await ctx.google.scheduler.idle();
+  });
+
+  it('400 invalid_callback_url para outra porta, outro host, https, sem state e sem error e outro caminho, sem encerrar a conexão; depois a URL certa conecta', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const pasted = await authorize(authUrl);
+    const u = new URL(pasted);
+    const otherPort = new URL(pasted);
+    otherPort.port = String(Number(u.port) === 65535 ? 65534 : Number(u.port) + 1);
+    const wrong = [
+      otherPort.toString(),
+      pasted.replace('127.0.0.1', 'outro.exemplo'),
+      pasted.replace('http://', 'https://'),
+      `${u.origin}/?code=${u.searchParams.get('code')}`,
+      `${u.origin}/outro?${u.searchParams.toString()}`,
+      'não é uma url',
+      `ftp://127.0.0.1:${u.port}/?state=x`,
+    ];
+    for (const url of wrong) {
+      const res = await paste(url);
+      expect(res.status, url).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_callback_url' });
+    }
+    expect(mock.state.counters.googleTokenCalls).toBe(0);
+    expect(await status()).toMatchObject({ connecting: true, connected: false });
+    // localhost também é o host do listener.
+    expect((await paste(pasted.replace('127.0.0.1', 'localhost'))).status).toBe(204);
+    expect((await status()).connected).toBe(true);
+    await ctx.google.scheduler.idle();
+  });
+
+  it('409 no_connect_in_progress sem conexão em andamento, mesmo com URL inválida', async () => {
+    const res = await paste('http://127.0.0.1:1/?code=x&state=y');
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'no_connect_in_progress' });
+    expect((await paste('lixo')).status).toBe(409);
+  });
+
+  it('409 depois do uso: colar de novo o mesmo endereço não troca o código outra vez', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const pasted = await authorize(authUrl);
+    expect((await paste(pasted)).status).toBe(204);
+    await ctx.google.scheduler.idle();
+    const calls = mock.state.counters.googleTokenCalls;
+    const again = await paste(pasted);
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: 'no_connect_in_progress' });
+    expect(mock.state.counters.googleTokenCalls).toBe(calls);
+  });
+
+  it('409 depois que o listener HTTP já consumiu o callback', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const pasted = await authorize(authUrl);
+    expect(await (await fetch(pasted)).text()).toContain('Conta Google conectada.');
+    await ctx.google.scheduler.idle();
+    const calls = mock.state.counters.googleTokenCalls;
+    expect((await paste(pasted)).status).toBe(409);
+    expect(mock.state.counters.googleTokenCalls).toBe(calls);
+  });
+
+  it('409 depois do timeout do listener', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const pasted = await authorize(authUrl);
+    timeouts[0]!();
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await paste(pasted)).status).toBe(409);
+  });
+
+  it('state trocado: 204, sem troca de código, e connectError state_mismatch', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const pasted = new URL(await authorize(authUrl));
+    pasted.searchParams.set('state', 'outro');
+    expect((await paste(pasted.toString())).status).toBe(204);
+    expect(mock.state.counters.googleTokenCalls).toBe(0);
+    expect(await status()).toMatchObject({ connected: false, connecting: false, connectError: 'state_mismatch' });
+  });
+
+  it('error=access_denied colado termina com connectError access_denied', async () => {
+    await scenario('google-denied');
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    expect((await paste(await authorize(authUrl))).status).toBe(204);
+    expect(await status()).toMatchObject({ connected: false, connectError: 'access_denied' });
+  });
+
+  it('connectMode: loopback sem publicOrigin, paste com publicOrigin', async () => {
+    expect((await status()).connectMode).toBe('loopback');
+    await rebuildPublic();
+    expect((await status()).connectMode).toBe('paste');
+  });
+
+  it('corpo fora do contrato dá 400 invalid_body', async () => {
+    await putClient(CLIENT_JSON);
+    await connect();
+    for (const body of [{ url: 1 }, { url: 'x', extra: 1 }, { url: `http://127.0.0.1/?state=${'a'.repeat(4000)}` }, {}]) {
+      const res = await req('/api/google/connect/callback', { method: 'POST', headers: MUT, body: JSON.stringify(body) });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_body' });
+    }
+  });
+
+  it('nada da URL colada aparece no log', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const pasted = await authorize(authUrl);
+    const u = new URL(pasted);
+    await paste(`${u.origin}/outro?${u.searchParams.toString()}`);
+    await paste(pasted);
+    await paste(pasted);
+    await ctx.google.scheduler.idle();
+    const all = logs.join('');
+    for (const leak of [u.searchParams.get('code')!, u.searchParams.get('state')!, encodeURIComponent(u.searchParams.get('state')!), `:${u.port}`]) {
+      expect(all).not.toContain(leak);
+    }
+  });
+});

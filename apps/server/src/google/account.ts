@@ -44,6 +44,23 @@ export const CALLBACK_TEXT = {
 
 const BLOCKED_ERRORS = new Set(['admin_policy_enforced', 'org_internal']);
 
+/**
+ * Lê o endereço colado: `http:`, host `127.0.0.1` ou `localhost`, caminho `/`, a porta do listener em andamento e
+ * `state` ou `error` na query. Fora disso, `null`.
+ */
+function callbackParamsFrom(raw: string, port: number): CallbackParams | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'http:' || (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost')) return null;
+  if (url.pathname !== '/' || url.port !== String(port)) return null;
+  const params: CallbackParams = { code: url.searchParams.get('code'), state: url.searchParams.get('state'), error: url.searchParams.get('error') };
+  return params.state === null && params.error === null ? null : params;
+}
+
 /** O que a conta Google precisa do resto do servidor: o banco atual (muda depois de `wipeData`) e o logger. */
 export interface GoogleHost {
   readonly db: DbAdapter;
@@ -51,7 +68,7 @@ export interface GoogleHost {
 }
 
 export interface GoogleAccountOptions {
-  config: Pick<Config, 'credentials' | 'googleBaseUrl' | 'googleSyncIntervalMs'>;
+  config: Pick<Config, 'credentials' | 'googleBaseUrl' | 'googleSyncIntervalMs' | 'publicOrigin'>;
   host: GoogleHost;
   entryFactory?: GoogleEntryFactory;
   /** Só para testes: troca os HttpClients (ex.: sem throttle). */
@@ -197,6 +214,19 @@ export class GoogleAccount {
       });
       return buildAuthUrl(this.endpoints, { clientId: secret.clientId, redirectUri: listener.redirectUri, scopes: requestedScopes(), challenge: pkce.challenge, state });
     });
+  }
+
+  /**
+   * Endereço da página de retorno colado pelo aluno (design §6 da change add-vps-hosting). Sem listener em andamento,
+   * `no_connect` sem olhar a URL; depois as regras de `invalid_url`, que deixam a trava livre para colar de novo; por
+   * último a entrega, que só resolve quando a conexão terminou. A URL nunca vai para log.
+   */
+  async deliverCallback(url: string): Promise<'ok' | 'no_connect' | 'invalid_url'> {
+    const listener = this.connecting;
+    if (listener === null) return 'no_connect';
+    const params = callbackParamsFrom(url, listener.port);
+    if (params === null) return 'invalid_url';
+    return (await listener.deliver(params)) === 'ok' ? 'ok' : 'no_connect';
   }
 
   /** Fecha o listener em andamento, se houver, e invalida o callback em voo. Não toca em token, cliente nem dados. */
@@ -346,6 +376,7 @@ export class GoogleAccount {
       email: token?.email ?? null,
       connecting: this.isConnecting,
       connectError: this.connectError,
+      connectMode: this.opts.config.publicOrigin !== null ? 'paste' : 'loopback',
       problem: this.problem,
       implementedFeatures: [...IMPLEMENTED_FEATURES],
       grantedFeatures: grantedFeatures(scopes),

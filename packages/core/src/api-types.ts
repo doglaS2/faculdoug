@@ -228,6 +228,8 @@ export interface GoogleStatus {
   email: string | null;
   connecting: boolean;
   connectError: string | null;
+  /** `paste` com origem pública (change add-vps-hosting, design §6): a tela mostra o campo para colar o endereço. */
+  connectMode: 'loopback' | 'paste';
   problem: 'reconnect_required' | null;
   implementedFeatures: GoogleFeature[];
   grantedFeatures: GoogleFeature[];

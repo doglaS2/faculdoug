@@ -31,7 +31,7 @@
   - Covers: `remote-hosting :: Encrypted File Credential Vault` (os três scenarios)
   - Touch: `apps/server/src/file-vault.ts` (novo), `credentials.ts`, `google/credentials.ts`, `context.ts`, `google/account.ts` (design §5)
   - Verify: `file-vault.test.ts` com todos os itens de design §12; teste de `createContext` reiniciado no modo `file`; "Sair e apagar dados" e apagar dados Google removem os três arquivos
-- [ ] V1.4 Conexão Google colando o endereço (servidor).
+- [x] V1.4 Conexão Google colando o endereço (servidor).
   - Covers: `remote-hosting :: Google Connect By Pasting The Callback Address` (servidor: os quatro scenarios)
   - Touch: `apps/server/src/google/loopback.ts`, `google/account.ts`, `routes/google.ts`, `packages/core/src/api-types.ts` (design §6)
   - Verify: `loopback.test.ts` (`deliver` nos quatro estados, e só resolve depois do `onCallback`); `google-routes.test.ts` (conecta colando com `connected: true` logo depois do 204; 400 nos quatro formatos errados sem encerrar a conexão; 409 sem conexão e depois do uso; `state_mismatch`; `connectMode` com e sem `publicOrigin`; nada da URL no log)

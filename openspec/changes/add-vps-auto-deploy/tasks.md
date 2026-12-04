@@ -13,11 +13,11 @@
 
 ## 0. Aprovação
 
-- [ ] 0.1 Obter aprovação explícita do aprovador para `proposal.md`, `design.md`, `tasks.md` e o delta spec, com o fingerprint registrado, antes de qualquer código.
+- [x] 0.1 Obter aprovação explícita do aprovador para `proposal.md`, `design.md`, `tasks.md` e o delta spec, com o fingerprint registrado, antes de qualquer código.
 
 ## D1. Atualização automática (branch `vps-auto-deploy`)
 
-- [ ] D1.1 Script `auto-deploy.ts`.
+- [x] D1.1 Script `auto-deploy.ts`.
   - Covers: `vps-auto-deploy :: Pull-Based Deploy Of Main`, `Green CI Gate`, `Health Check And Automatic Rollback` (todos os scenarios)
   - Touch: `deploy/vps/auto-deploy.ts` (novo), `scripts/auto-deploy.test.ts` (novo) (design §2)
   - Restrições: tipos sempre com `import type`; `execFileSync` com `stdio: 'inherit'` para a saída do `pnpm` ir ao journal sem estourar `maxBuffer`; nenhum literal de remoto SSH (`usuário@host`) no arquivo, nem em comentário, porque o guard de `scripts/deploy.test.ts:88-97` recusa qualquer coisa com cara de e-mail em `deploy/vps/` (no parser, escape o ponto: `/^git@github\.com:/`)

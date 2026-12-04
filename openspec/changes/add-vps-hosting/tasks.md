@@ -40,7 +40,7 @@
   - Touch: `apps/web/src/components/app/settings/GoogleSection.tsx`, `apps/web/src/lib/api.ts` (design §6)
   - Touch extra: `apps/web/e2e/support/global-setup.ts` (design §12)
   - Verify: `google-account.spec.ts` com `FACULDOUG_PUBLIC_ORIGIN` definido em `global-setup.ts` (conecta colando; os dois textos de erro), com axe e screenshots dos dois temas; teste unitário de `showPasteField` (`false` em `loopback`)
-- [ ] V1.6 Backup.
+- [x] V1.6 Backup.
   - Covers: `remote-hosting :: Daily Database Backup`
   - Touch: `apps/server/src/backup.ts` (novo) (design §7)
   - Verify: `backup.test.ts` (cópia legível, gravação em WAL durante a cópia, `.tmp` antigo, substituição no mesmo dia, poda para 7, `0600` no POSIX)

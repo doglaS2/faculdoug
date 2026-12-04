@@ -1,12 +1,12 @@
 // Sincronização Google (design §7 da change add-google-workspace-integration): roda as funcionalidades
-// concedidas na ordem agenda, email, chat, grava uma linha em `sync_runs` com source 'google' e pausa
-// tudo em `GoogleAuthError`.
+// concedidas na ordem agenda, email, chat, pessoas (improve-chat-people §6), grava uma linha em `sync_runs` com
+// source 'google' e pausa tudo em `GoogleAuthError`.
 import type { DbAdapter } from '../db/adapter';
 import { setMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
 import { finishSyncRun, startSyncRun } from '../db/repositories/sync-runs';
 import { googleSyncErrorNotification } from '../domain/notification-rules';
-import { HttpTransportError } from '../http/types';
+import { HttpTransportError, type HttpClient } from '../http/types';
 import { SyncAborted } from '../sync/moodle-sync';
 import { listMailIds } from '../db/repositories/mail-messages';
 import { fetchAgendaSnapshot, saveAgendaSnapshot } from './calendar';
@@ -14,6 +14,7 @@ import type { GoogleClient } from './client';
 import { GoogleApiError, GoogleAuthError, GoogleParseError } from './errors';
 import { syncChat } from './chat';
 import { fetchMailSnapshot, saveMailSnapshot } from './gmail';
+import { syncPeople } from './people';
 import type { GoogleFeature } from './oauth';
 
 export const GOOGLE_AUTH_PROBLEM_KEY = 'google_auth_problem';
@@ -26,6 +27,8 @@ export interface RunGoogleSyncOptions {
   now: number;
   /** Funcionalidades implementadas e concedidas; as outras não sincronizam. */
   features: readonly GoogleFeature[];
+  /** Cliente só do download das fotos (improve-chat-people §2): sem `GoogleClient`, sem token. */
+  photos: HttpClient;
   signal?: AbortSignal;
 }
 
@@ -73,9 +76,16 @@ const RUNNERS: Partial<Record<GoogleFeature, FeatureRunner>> = {
     return { mails: await saveMailSnapshot(db, snap, now) };
   },
   chat: async ({ db, google, now, signal }) => ({ chats: await syncChat(db, google, now, signal) }),
+  pessoas: async ({ db, google, photos, now, signal }) => {
+    await syncPeople(db, google, photos, now, signal);
+    return {};
+  },
 };
 
-const ORDER: GoogleFeature[] = ['agenda', 'email', 'chat'];
+const ORDER: GoogleFeature[] = ['agenda', 'email', 'chat', 'pessoas'];
+
+/** `pessoas` lê os espaços que o Chat gravou: só roda com `chat` também concedido (improve-chat-people §1). */
+const runsWith = (feature: GoogleFeature, features: readonly GoogleFeature[]) => features.includes(feature) && (feature !== 'pessoas' || features.includes('chat'));
 
 export async function runGoogleSync(opts: RunGoogleSyncOptions): Promise<RunGoogleSyncResult> {
   const { db, now, signal } = opts;
@@ -83,7 +93,7 @@ export async function runGoogleSync(opts: RunGoogleSyncOptions): Promise<RunGoog
   const runId = await startSyncRun(db, 'google', now);
   for (const feature of ORDER) {
     const run = RUNNERS[feature];
-    if (!run || !opts.features.includes(feature)) continue;
+    if (!run || !runsWith(feature, opts.features)) continue;
     try {
       const r = await run(opts);
       result.invites += r.invites ?? 0;

@@ -108,7 +108,7 @@ describe('smoke:google contra o mock', () => {
     const { code, lines } = await smoke(scopes);
     expect(code).toBe(0);
     expect(lines).toContain('grantedFeatures.chat=true');
-    expect(lines.slice(-6)).toEqual(['spaces=3', 'byType.dm=1', 'byType.group=1', 'byType.space=1', 'messagesSample=9', 'selfIdMatches=true']);
+    expect(lines.slice(-6)).toEqual(['spaces=4', 'byType.dm=2', 'byType.group=1', 'byType.space=1', 'messagesSample=10', 'selfIdMatches=true']);
     for (const line of lines) expect(line).toMatch(/^[A-Za-z.]+=(\d+|true|false|ok|fail)$/);
     const all = lines.join('\n');
     for (const leak of ['Colega', 'Trabalho', 'users/', 'spaces/']) expect(all).not.toContain(leak);

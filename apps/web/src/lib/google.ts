@@ -3,9 +3,9 @@ import type { GoogleFeature, GoogleStatus } from '@faculdoug/core';
 
 export const README_GOOGLE_URL = 'https://github.com/doglaS2/faculdoug#conta-google';
 
-export const FEATURE_LABEL: Record<GoogleFeature, string> = { agenda: 'Agenda', email: 'E-mail', chat: 'Chat' };
+export const FEATURE_LABEL: Record<GoogleFeature, string> = { agenda: 'Agenda', email: 'E-mail', chat: 'Chat', pessoas: 'Nomes e fotos no Chat' };
 
-const API_NAME: Record<GoogleFeature, string> = { agenda: 'Google Calendar', email: 'Gmail', chat: 'Google Chat' };
+const API_NAME: Record<GoogleFeature, string> = { agenda: 'Google Calendar', email: 'Gmail', chat: 'Google Chat', pessoas: 'People' };
 
 /** Mensagem do `connectError` (item 7). */
 export function connectErrorText(code: string): string {
@@ -16,7 +16,7 @@ export function connectErrorText(code: string): string {
 
 /** Aviso de API desligada no projeto do aluno, a partir do último `errorCode` (item 6). */
 export function apiDisabledText(errorCode: string | null | undefined): string | null {
-  const m = /^api_disabled:(agenda|email|chat)$/.exec(errorCode ?? '');
+  const m = /^api_disabled:(agenda|email|chat|pessoas)$/.exec(errorCode ?? '');
   return m ? `A API ${API_NAME[m[1] as GoogleFeature]} não está ativada no seu projeto. Veja o passo 3 do README.` : null;
 }
 
@@ -27,7 +27,12 @@ export const missingFeaturesText = (missing: GoogleFeature[]): string =>
 /** Token revogado ou expirado, com `problem = 'reconnect_required'` (item 5). */
 export const RECONNECT_REQUIRED_TEXT = 'Sua conta Google desconectou. Reconecte para voltar a sincronizar.';
 
-const FEATURE_ARTICLE: Record<GoogleFeature, string> = { agenda: 'a Agenda', email: 'o E-mail', chat: 'o Chat' };
+const FEATURE_ARTICLE: Record<GoogleFeature, string> = {
+  agenda: 'a Agenda',
+  email: 'o E-mail',
+  chat: 'o Chat',
+  pessoas: 'os nomes e as fotos do Chat',
+};
 
 /**
  * Aviso da tela de uma funcionalidade sem escopo (design §5.3): só com a conta conectada e a funcionalidade

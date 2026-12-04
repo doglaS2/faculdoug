@@ -330,6 +330,7 @@ describe('mock Google: Chat (G4)', () => {
       ['spaces/dm-colega', 'DIRECT_MESSAGE', ''],
       ['spaces/grupo-es', 'GROUP_CHAT', 'Trabalho de ES'],
       ['spaces/monitoria-calc', 'SPACE', 'Monitoria de Cálculo'],
+      ['spaces/dm-antiga', 'DIRECT_MESSAGE', ''],
     ]);
     expect(Date.parse(res.spaces[0]!.lastActiveTime)).toBeLessThan(Date.now());
     expect((await chat('spaces', 'outro')).status).toBe(401);
@@ -365,5 +366,146 @@ describe('mock Google: Chat (G4)', () => {
     expect(res.messages[0]).toMatchObject({ text: 'Chegou a nota da prova!', sender: { displayName: 'Colega Fictício' } });
     await fetch(`${mock.url}/__reset`, { method: 'POST' });
     expect(mock.state.google.newChatAt).toBeNull();
+  });
+});
+
+describe('mock Google: participantes, People API e fotos (G5)', () => {
+  const PEOPLE_SCOPES = ['https://www.googleapis.com/auth/chat.memberships.readonly', 'https://www.googleapis.com/auth/directory.readonly'];
+  const get = (path: string, token: string) => fetch(`${G}${path}`, { headers: { authorization: `Bearer ${token}` } });
+  type Members = { memberships: { name: string; member: { name: string; displayName: string; type: string } }[]; nextPageToken?: string };
+
+  it('DM antiga: Colega Dois, sem displayName no espaço, uma mensagem de 60 dias', async () => {
+    const t = await connect();
+    const spaces = (await (await get('/chat/v1/spaces', t.access_token)).json()) as { spaces: { name: string; lastActiveTime: string }[] };
+    const old = spaces.spaces.find((s) => s.name === 'spaces/dm-antiga')!;
+    const msgs = (await (await get(`/chat/v1/spaces/dm-antiga/messages?pageSize=50&orderBy=${encodeURIComponent('createTime desc')}`, t.access_token)).json()) as {
+      messages: { text: string; createTime: string; sender: { displayName: string } }[];
+    };
+    expect(msgs.messages).toHaveLength(1);
+    expect(msgs.messages[0]).toMatchObject({ text: 'Mandei o relatório por e-mail.', sender: { displayName: 'Colega Dois' } });
+    expect(old.lastActiveTime).toBe(msgs.messages[0]!.createTime);
+    const ageDays = (mock.state.google.chatEpoch - Date.parse(old.lastActiveTime)) / 86400000;
+    expect(ageDays).toBeCloseTo(60, 5);
+    // A janela de 30 dias da G4 não a alcança.
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const windowed = (await (await get(`/chat/v1/spaces/dm-antiga/messages?filter=${encodeURIComponent(`createTime > "${since}"`)}`, t.access_token)).json()) as { messages?: unknown[] };
+    expect(windowed.messages).toBeUndefined();
+  });
+
+  it('members: DM do colega, DM antiga com o bot, paginação por pageSize/pageToken e 404 para espaço desconhecido', async () => {
+    const t = await connect();
+    const dm = (await (await get('/chat/v1/spaces/dm-colega/members?pageSize=100', t.access_token)).json()) as Members;
+    expect(dm.memberships.map((m) => [m.member.name, m.member.displayName, m.member.type])).toEqual([
+      ['users/100000000000000000001', 'Aluno Teste', 'HUMAN'],
+      ['users/200000000000000000001', 'Colega Fictício', 'HUMAN'],
+    ]);
+    expect(dm.memberships[1]!.name).toBe('spaces/dm-colega/members/200000000000000000001');
+    expect(dm.nextPageToken).toBeUndefined();
+    const p1 = (await (await get('/chat/v1/spaces/dm-antiga/members?pageSize=2', t.access_token)).json()) as Members;
+    expect(p1.memberships.map((m) => m.member.displayName)).toEqual(['Aluno Teste', 'Colega Dois']);
+    expect(p1.nextPageToken).toBe('2');
+    const p2 = (await (await get('/chat/v1/spaces/dm-antiga/members?pageSize=2&pageToken=2', t.access_token)).json()) as Members;
+    expect(p2.memberships.map((m) => [m.member.displayName, m.member.type])).toEqual([['Bot Exemplo', 'BOT']]);
+    expect(p2.nextPageToken).toBeUndefined();
+    const group = (await (await get('/chat/v1/spaces/grupo-es/members', t.access_token)).json()) as Members;
+    expect(group.memberships.map((m) => m.member.displayName)).toEqual(['Aluno Teste', 'Colega Dois', 'Colega Fictício']);
+    // O remetente sem displayName não é membro de espaço nenhum.
+    const space = (await (await get('/chat/v1/spaces/monitoria-calc/members', t.access_token)).json()) as Members;
+    expect(space.memberships.map((m) => m.member.name)).not.toContain('users/200000000000000000004');
+    expect((await get('/chat/v1/spaces/nao-existe/members', t.access_token)).status).toBe(404);
+    expect((await fetch(`${G}/chat/v1/spaces/dm-colega/members`)).status).toBe(401);
+    expect(mock.state.google.requests).toContain('/google/chat/v1/spaces/dm-antiga/members?pageSize=2&pageToken=2');
+  });
+
+  it('People API: foto real, foto padrão, 403 sem razão e 404; Bearer obrigatório e chamadas registradas', async () => {
+    const t = await connect();
+    const colega = (await (await get('/people/v1/people/200000000000000000001?personFields=photos', t.access_token)).json()) as {
+      photos: { url: string; metadata: { primary: boolean }; default?: boolean }[];
+    };
+    expect(colega.photos[0]).toMatchObject({ url: `${G}/photos/colega=s200`, metadata: { primary: true } });
+    expect(colega.photos[0]!.default).toBeUndefined();
+    const dois = (await (await get('/people/v1/people/200000000000000000002?personFields=photos', t.access_token)).json()) as { photos: { default?: boolean }[] };
+    expect(dois.photos[0]!.default).toBe(true);
+    const forbidden = await get('/people/v1/people/200000000000000000005?personFields=photos', t.access_token);
+    expect(forbidden.status).toBe(403);
+    const fbody = (await forbidden.json()) as { error: { errors?: unknown; details?: unknown } };
+    expect(fbody.error.errors).toBeUndefined();
+    expect(fbody.error.details).toBeUndefined();
+    expect((await get('/people/v1/people/200000000000000000004?personFields=photos', t.access_token)).status).toBe(404);
+    expect((await get('/people/v1/people/200000000000000000001', t.access_token)).status).toBe(400);
+    expect((await fetch(`${G}/people/v1/people/200000000000000000001?personFields=photos`)).status).toBe(401);
+    expect(mock.state.google.requests.filter((r) => r.startsWith('/google/people/v1/people/'))).toEqual([
+      '/google/people/v1/people/200000000000000000001?personFields=photos',
+      '/google/people/v1/people/200000000000000000002?personFields=photos',
+      '/google/people/v1/people/200000000000000000005?personFields=photos',
+      '/google/people/v1/people/200000000000000000004?personFields=photos',
+      '/google/people/v1/people/200000000000000000001',
+      '/google/people/v1/people/200000000000000000001?personFields=photos',
+    ]);
+  });
+
+  it('GET /google/photos/:file: colega, grande, html, redireciona e 404; conta photoCalls e grava photoAuth sem exigir Bearer', async () => {
+    const colega = await fetch(`${G}/photos/colega=s96-c`);
+    expect(colega.status).toBe(200);
+    expect(colega.headers.get('content-type')).toBe('image/png');
+    const png = new Uint8Array(await colega.arrayBuffer());
+    expect([...png.slice(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(png.length).toBe(79);
+    const grande = await fetch(`${G}/photos/grande=s96-c`, { headers: { authorization: 'Bearer x' } });
+    expect(grande.headers.get('content-type')).toBe('image/png');
+    expect((await grande.arrayBuffer()).byteLength).toBe(32 * 1024 + 1);
+    const html = await fetch(`${G}/photos/html`);
+    expect(html.headers.get('content-type')).toMatch(/^text\/html/);
+    expect(await html.text()).toBe('<p>x</p>');
+    const redirect = await fetch(`${G}/photos/redireciona=s96-c`, { redirect: 'manual' });
+    expect(redirect.status).toBe(302);
+    expect(redirect.headers.get('location')).toBe('https://exemplo.org/x.png');
+    expect((await fetch(`${G}/photos/outra=s96-c`)).status).toBe(404);
+    expect(mock.state.counters.photoCalls).toBe(5);
+    expect(mock.state.google.photoAuth).toEqual([null, 'Bearer x', null, null, null]);
+    // Fotos ficam fora do registro de chamadas de API.
+    expect(mock.state.google.requests).toEqual([]);
+  });
+
+  it('google-people-disabled: a People API responde 403 SERVICE_DISABLED; __reset zera', async () => {
+    const t = await connect();
+    await scenario('google-people-disabled');
+    const res = await get('/people/v1/people/200000000000000000001?personFields=photos', t.access_token);
+    expect(res.status).toBe(403);
+    const body = (await res.json()) as { error: { details: { reason: string }[] } };
+    expect(body.error.details[0]!.reason).toBe('SERVICE_DISABLED');
+    expect((await get('/chat/v1/spaces/dm-colega/members', t.access_token)).status).toBe(200);
+    await fetch(`${mock.url}/__reset`, { method: 'POST' });
+    expect(mock.state.google.peopleDisabled).toBe(false);
+  });
+
+  it('google-chat-empty: a DM do colega devolve lista vazia, as outras não; __reset zera', async () => {
+    const t = await connect();
+    await scenario('google-chat-empty');
+    const dm = (await (await get(`/chat/v1/spaces/dm-colega/messages?pageSize=50&orderBy=${encodeURIComponent('createTime desc')}`, t.access_token)).json()) as { messages?: unknown[] };
+    expect(dm.messages).toBeUndefined();
+    const group = (await (await get('/chat/v1/spaces/grupo-es/messages', t.access_token)).json()) as { messages: unknown[] };
+    expect(group.messages).toHaveLength(4);
+    await fetch(`${mock.url}/__reset`, { method: 'POST' });
+    expect(mock.state.google.chatEmpty).toBe(false);
+  });
+
+  it('google-no-people-scope: só a próxima troca devolve os escopos sem os de pessoas; __reset zera', async () => {
+    const exchange = async (scope: string) => {
+      const { verifier, challenge } = pkce();
+      const q = new URLSearchParams({ client_id: CLIENT, redirect_uri: REDIRECT, response_type: 'code', scope, code_challenge: challenge, code_challenge_method: 'S256', state: 's' });
+      const auth = await fetch(`${G}/oauth/auth?${q.toString()}`, { redirect: 'manual' });
+      const code = new URL(auth.headers.get('location')!).searchParams.get('code')!;
+      const res = await tokenCall({ grant_type: 'authorization_code', code, client_id: CLIENT, code_verifier: verifier, redirect_uri: REDIRECT });
+      return ((await res.json()) as { scope: string }).scope.split(' ');
+    };
+    const asked = ['openid', 'email', 'https://www.googleapis.com/auth/chat.spaces.readonly', ...PEOPLE_SCOPES].join(' ');
+    await scenario('google-no-people-scope');
+    expect(mock.state.google.noPeopleScopeNext).toBe(true);
+    expect(await exchange(asked)).toEqual(['openid', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/chat.spaces.readonly']);
+    expect(await exchange(asked)).toEqual(expect.arrayContaining(PEOPLE_SCOPES));
+    await scenario('google-no-people-scope');
+    await fetch(`${mock.url}/__reset`, { method: 'POST' });
+    expect(mock.state.google.noPeopleScopeNext).toBe(false);
   });
 });

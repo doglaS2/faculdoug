@@ -72,6 +72,8 @@ interface GoogleStatusBody {
   connecting: boolean;
   problem: 'reconnect_required' | null;
   lastRun: { startedAt: string; finishedAt: string | null } | null;
+  grantedFeatures: string[];
+  missingFeatures: string[];
 }
 
 export async function getGoogleStatus(): Promise<GoogleStatusBody> {

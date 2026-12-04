@@ -118,6 +118,39 @@ describe('createFetchHttpClient', () => {
     }
   });
 
+  it("redirect: 'error' lança unexpected_redirect num 302 sem seguir; sem a opção, segue como antes", async () => {
+    srv = await startTestServer((req, res) => {
+      if (req.url === '/foto') {
+        res.writeHead(302, { location: '/destino' });
+        res.end();
+      } else res.end('destino');
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    const err = await client.send({ method: 'GET', url: `${srv.base}/foto`, redirect: 'error' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HttpTransportError);
+    expect((err as HttpTransportError).kind).toBe('unexpected_redirect');
+    // não seguiu nem repetiu o GET
+    expect(srv.hits.map((h) => h.url)).toEqual(['/foto']);
+    const followed = await client.send({ method: 'GET', url: `${srv.base}/foto` });
+    expect(followed.status).toBe(200);
+    expect(followed.text()).toBe('destino');
+    const explicit = await client.send({ method: 'GET', url: `${srv.base}/foto`, redirect: 'follow' });
+    expect(explicit.text()).toBe('destino');
+    expect(srv.hits.map((h) => h.url)).toEqual(['/foto', '/foto', '/destino', '/foto', '/destino']);
+  });
+
+  it("redirect: 'error' não afeta resposta sem redirect, nem 3xx sem location", async () => {
+    srv = await startTestServer((req, res) => {
+      if (req.url === '/sem-location') {
+        res.writeHead(302);
+        res.end('x');
+      } else res.end('ok');
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    expect((await client.send({ method: 'GET', url: `${srv.base}/ok`, redirect: 'error' })).text()).toBe('ok');
+    expect((await client.send({ method: 'GET', url: `${srv.base}/sem-location`, redirect: 'error' })).status).toBe(302);
+  });
+
   it('segue no máximo 10 redirects', async () => {
     srv = await startTestServer((req, res) => {
       const n = Number(new URL(req.url ?? '/', 'http://x').searchParams.get('n') ?? '0');

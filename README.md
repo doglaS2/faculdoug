@@ -62,8 +62,8 @@ segredo ou token do Google.
 1. Entre em [console.cloud.google.com](https://console.cloud.google.com) com a conta `@unipampa.edu.br`
    e confira, no seletor de organização, que está em `unipampa.edu.br`.
 2. Crie um projeto (qualquer nome, por exemplo `faculdoug`).
-3. Em "APIs e serviços" → "Biblioteca", ative a **Gmail API**, a **Google Calendar API** e a
-   **Google Chat API**.
+3. Em "APIs e serviços" → "Biblioteca", ative a **Gmail API**, a **Google Calendar API**, a
+   **Google Chat API** e a **Google People API**.
 4. Em "Google Auth Platform" → "Branding", use o nome do app "faculdoug" e o seu próprio e-mail como
    e-mail de suporte. Em "Público", escolha **Interno**.
 5. Em "Clientes" → "Criar cliente", escolha o tipo **App para computador** e baixe o JSON.
@@ -102,6 +102,7 @@ Avisos:
 - Quando uma versão nova do faculdoug trouxer funcionalidades novas do Google, o app avisa em
   Configurações e pede para reconectar. O E-mail e o Chat pedem permissões novas; o envio de e-mail usa a
   mesma permissão da leitura e não pede reconexão.
+- Quem já tinha conectado antes precisa reconectar uma vez para ver nomes e fotos no Chat.
 - Se o Google pedir para conectar de novo (por exemplo, depois de 6 meses sem uso ou se você revogar o
   acesso), o app mostra um aviso no topo e para de sincronizar com o Google até você reconectar.
 

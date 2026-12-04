@@ -19,7 +19,7 @@
 
 ## G5. Nomes e fotos no Chat (branch `chat-people`)
 
-- [ ] G5.1 Mock: DM antiga, participantes, People API, foto e cenários.
+- [x] G5.1 Mock: DM antiga, participantes, People API, foto e cenários.
   - Covers: base de todos os scenarios
   - Touch: `packages/mock-unipampa/src/chat-data.ts`, `google-data.ts`, `server.ts`, `scenarios.ts` (design §9)
   - Verify: `google-mock.test.ts`:
@@ -28,37 +28,37 @@
     - `GET /google/photos/:file` (`colega`, `grande`, `html`, `redireciona`), com `photoCalls` e `photoAuth`;
     - `google-people-disabled`, `google-chat-empty` e `google-no-people-scope` aplicados e zerados por `__reset`;
     - os testes existentes do mock continuam verdes, com as contagens de espaços ajustadas para 4
-- [ ] G5.2 Funcionalidade `pessoas`, endpoints e HTTP.
+- [x] G5.2 Funcionalidade `pessoas`, endpoints e HTTP.
   - Covers: `chat-people :: Chat People Feature :: Conexão anterior à G5` (parte do core)
   - Touch: `packages/core/src/google/oauth.ts`, `google/client.ts`, `google/sync.ts` (`RunGoogleSyncOptions.photos`), `http/types.ts`, `http/fetch-client.ts`, `apps/server/src/google/account.ts` (design §1, §2)
   - Verify: `oauth.test.ts` (escopos pedidos, `grantedFeatures` e `missingFeatures` com os escopos antigos, `googleEndpoints` com e sem base incluindo `people`; linhas existentes ajustadas conforme design §13); `fetch-client.test.ts` (`redirect: 'error'`); `google-routes.test.ts:196` ajustado
-- [ ] G5.3 Migration M10 e repositórios.
+- [x] G5.3 Migration M10 e repositórios.
   - Covers: `chat-people :: Profile Photos Cache :: Apagar dados`
   - Touch: `packages/core/src/db/migrations.ts`, `db/repositories/chat-spaces.ts`, um repositório novo para participantes e pessoas, `db/repositories/google-events.ts` (`deleteGoogleData`) (design §3)
   - Verify: `migrations.test.ts` aplica M1–M10 sem perder linhas, e um grupo com nome gravado antes da M10 fica com `api_display_name` igual ao nome; teste do repositório para `upsertChatSpaces` gravando `api_display_name`; teste de `deleteGoogleData` apagando `google_people` e, por cascata, `chat_space_members`
-- [ ] G5.4 Primeira busca sem janela e nome da conversa.
+- [x] G5.4 Primeira busca sem janela e nome da conversa.
   - Covers: `chat-people :: Chat First Fetch Without Time Window :: DM antiga com prévia`, `:: Espaço conhecido sem cursor`
   - Touch: `packages/core/src/google/chat.ts` (design §4, §5)
   - Verify: `chat.test.ts` (primeira busca sem `filter`; espaço conhecido com cursor nulo buscado sem notificação; `conversationName` nos quatro passos, com ordem `pt-BR` e o aluno excluído; `refresh=1` usando `api_display_name`); os testes existentes de Chat e `google-sync.test.ts` ajustados conforme design §13
-- [ ] G5.5 Sincronização `pessoas`: participantes e fotos.
+- [x] G5.5 Sincronização `pessoas`: participantes e fotos.
   - Covers: `chat-people :: Conversation Name From Members` (os três scenarios), `chat-people :: Profile Photos Cache :: Foto gravada`, `:: Foto padrão e pessoa inexistente`, `:: Foto recusada`, `:: People API desligada` (parte do core)
   - Touch: `packages/core/src/google/people.ts` (novo), `google/sync.ts` (design §6, §12)
   - Verify: `people.test.ts` contra o mock com todos os itens de design §13; `google-sync.test.ts` (`pessoas` só roda com `chat`; falha de `pessoas` não desfaz o Chat; `api_disabled:pessoas`)
-- [ ] G5.6 API `avatar`.
+- [x] G5.6 API `avatar`.
   - Covers: `chat-people :: Profile Photos Cache :: Foto gravada` (pela API)
   - Touch: `packages/core/src/api-types.ts`, `google/chat.ts` (`chatSpacesQuery`) (design §7)
   - Verify: `chat-routes.test.ts` (`avatar` da DM com foto, `null` na DM antiga, no grupo e no espaço; contagens com 4 espaços)
-- [ ] G5.7 Aba Chat e Configurações.
+- [x] G5.7 Aba Chat e Configurações.
   - Covers: `chat-people :: Chat Avatars On Screen :: Foto na lista`, `:: Inicial sem foto`, `chat-people :: Chat People Feature :: Conexão anterior à G5`, `chat-people :: Profile Photos Cache :: People API desligada` (texto)
   - Touch: `apps/web/src/routes/app/ChatTab.tsx`, `apps/web/src/lib/google.ts`, `apps/web/src/components/app/settings/GoogleSection.tsx` (design §1, §8)
   - Verify: `chat.spec.ts` (design §13, com axe e screenshots dos dois temas); `google-account.spec.ts` com `google-no-people-scope`; `mail.spec.ts:310` ajustado; teste unitário de `apiDisabledText('api_disabled:pessoas')`
-- [ ] G5.8 README.
+- [x] G5.8 README.
   - Covers: operação (passo 3)
   - Touch: `README.md` (design §10)
   - Verify: o passo 3 lista as quatro APIs e a nota de reconexão existe
-- [ ] G5.G Gate e relatório.
+- [x] G5.G Gate e relatório.
   - Verify: gate completo verde com `FACULDOUG_PHASE=g5`; relatório com tasks, desvios, residuais e screenshots
-- [ ] G5.A Verificação real (auditor, depois do gate, com o aprovador presente).
+- [x] G5.A Verificação real (auditor, depois do gate, com o aprovador presente).
   - Verify: People API ativada; reconexão; sincronização; DMs antigas com nome e prévia; pessoas com foto aparecem com foto e as outras com a inicial; nenhuma conversa como "Conversa"; nenhum screenshot real no repositório
 
 ## Cobertura

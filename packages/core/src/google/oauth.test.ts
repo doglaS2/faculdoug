@@ -78,9 +78,10 @@ describe('base64url e PKCE', () => {
 });
 
 describe('escopos e funcionalidades', () => {
-  it('G4: agenda, e-mail e chat implementados; o mapa tem as três funcionalidades', () => {
-    expect(IMPLEMENTED_FEATURES).toEqual(['agenda', 'email', 'chat']);
-    expect(Object.keys(GOOGLE_FEATURES)).toEqual(['agenda', 'email', 'chat']);
+  it('G5: agenda, e-mail, chat e pessoas implementados; o mapa tem as quatro funcionalidades', () => {
+    expect(IMPLEMENTED_FEATURES).toEqual(['agenda', 'email', 'chat', 'pessoas']);
+    expect(Object.keys(GOOGLE_FEATURES)).toEqual(['agenda', 'email', 'chat', 'pessoas']);
+    expect(GOOGLE_FEATURES.pessoas).toEqual(['https://www.googleapis.com/auth/chat.memberships.readonly', 'https://www.googleapis.com/auth/directory.readonly']);
     expect(BASE_SCOPES).toEqual(['openid', 'email']);
     expect(requestedScopes()).toEqual([
       'openid',
@@ -90,6 +91,8 @@ describe('escopos e funcionalidades', () => {
       'https://www.googleapis.com/auth/chat.spaces.readonly',
       'https://www.googleapis.com/auth/chat.messages.readonly',
       'https://www.googleapis.com/auth/chat.messages.create',
+      'https://www.googleapis.com/auth/chat.memberships.readonly',
+      'https://www.googleapis.com/auth/directory.readonly',
     ]);
     expect(requestedScopes(['agenda', 'email'])).toEqual([
       'openid',
@@ -103,7 +106,7 @@ describe('escopos e funcionalidades', () => {
     const narrow = ['openid', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/calendar.readonly'];
     expect(grantedFeatures(narrow)).toEqual(['agenda']);
     expect(missingFeatures(narrow, ['agenda', 'email'])).toEqual(['email']);
-    expect(missingFeatures(narrow)).toEqual(['email', 'chat']);
+    expect(missingFeatures(narrow)).toEqual(['email', 'chat', 'pessoas']);
     expect(missingFeatures(narrow, ['agenda'])).toEqual([]);
     const someChat = [...narrow, 'https://www.googleapis.com/auth/chat.spaces.readonly', 'https://www.googleapis.com/auth/chat.messages.readonly'];
     expect(grantedFeatures(someChat)).toEqual(['agenda']);
@@ -114,6 +117,24 @@ describe('escopos e funcionalidades', () => {
     ]);
     expect(grantedFeatures([])).toEqual([]);
     expect(missingFeatures([], ['agenda', 'email'])).toEqual(['agenda', 'email']);
+  });
+
+  it('G5: com só os escopos antigos (conexão anterior à G5), pessoas não é concedida e é a única que falta', () => {
+    const old = [
+      'openid',
+      'https://www.googleapis.com/auth/userinfo.email',
+      'https://www.googleapis.com/auth/calendar.readonly',
+      'https://www.googleapis.com/auth/gmail.modify',
+      'https://www.googleapis.com/auth/chat.spaces.readonly',
+      'https://www.googleapis.com/auth/chat.messages.readonly',
+      'https://www.googleapis.com/auth/chat.messages.create',
+    ];
+    expect(grantedFeatures(old)).toEqual(['agenda', 'email', 'chat']);
+    expect(grantedFeatures(old)).not.toContain('pessoas');
+    expect(missingFeatures(old)).toEqual(['pessoas']);
+    // um só dos dois escopos não basta
+    expect(grantedFeatures([...old, 'https://www.googleapis.com/auth/directory.readonly'])).not.toContain('pessoas');
+    expect(grantedFeatures([...old, ...GOOGLE_FEATURES.pessoas])).toEqual(['agenda', 'email', 'chat', 'pessoas']);
   });
 });
 
@@ -126,6 +147,7 @@ describe('endpoints e URL de autorização', () => {
       calendar: 'https://www.googleapis.com/calendar/v3',
       gmail: 'https://gmail.googleapis.com/gmail/v1',
       chat: 'https://chat.googleapis.com/v1',
+      people: 'https://people.googleapis.com/v1',
     });
     expect(googleEndpoints('http://127.0.0.1:4400/google/')).toEqual({
       auth: 'http://127.0.0.1:4400/google/oauth/auth',
@@ -134,6 +156,7 @@ describe('endpoints e URL de autorização', () => {
       calendar: 'http://127.0.0.1:4400/google/calendar/v3',
       gmail: 'http://127.0.0.1:4400/google/gmail/v1',
       chat: 'http://127.0.0.1:4400/google/chat/v1',
+      people: 'http://127.0.0.1:4400/google/people/v1',
     });
   });
 
@@ -146,7 +169,7 @@ describe('endpoints e URL de autorização', () => {
       client_id: 'x.apps.googleusercontent.com',
       redirect_uri: 'http://127.0.0.1:5555',
       response_type: 'code',
-      scope: 'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.messages.readonly https://www.googleapis.com/auth/chat.messages.create',
+      scope: 'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.messages.readonly https://www.googleapis.com/auth/chat.messages.create https://www.googleapis.com/auth/chat.memberships.readonly https://www.googleapis.com/auth/directory.readonly',
       code_challenge: 'CH',
       code_challenge_method: 'S256',
       state: 'ST',
@@ -164,10 +187,10 @@ describe('troca, refresh e revogação contra o mock', () => {
     expect(t.refreshToken).toMatch(/^mock-refresh-/);
     expect(t.expiresIn).toBe(3600);
     expect(t.scopes.slice(0, 4)).toEqual(['openid', 'https://www.googleapis.com/auth/userinfo.email', 'https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/gmail.modify']);
-    expect(t.scopes).toHaveLength(7);
+    expect(t.scopes).toHaveLength(9);
     expect(t.email).toBe('aluno.teste@unipampa.edu.br');
     expect(t.sub).toBe('100000000000000000001');
-    expect(grantedFeatures(t.scopes)).toEqual(['agenda', 'email', 'chat']);
+    expect(grantedFeatures(t.scopes)).toEqual(['agenda', 'email', 'chat', 'pessoas']);
   });
 
   it('google-narrow-scope: com e-mail implementado (injetado), falta o e-mail', async () => {

@@ -16,6 +16,10 @@ export interface ChatSpaceRow {
   last_synced_create_time: string | null;
   seen_at: number | null;
   first_synced_at: number;
+  /** `displayName` que a lista de espaços devolveu na última sincronização, vazio inclusive (M10). */
+  api_display_name: string;
+  /** `last_active_at` do espaço quando os participantes foram lidos; `null` = nunca lidos (M10). */
+  members_synced_at: number | null;
 }
 
 export function listChatSpaceRows(db: Exec): Promise<ChatSpaceRow[]> {
@@ -29,16 +33,18 @@ export function getChatSpace(db: Exec, name: string): Promise<ChatSpaceRow | und
 /**
  * Passo 1 de design §7.4, na transação do chamador: upsert dos espaços listados (sem mexer nos cursores nem em
  * `seen_at`) e remoção dos que sumiram, com as mensagens indo junto por cascata. `displayName` vazio fica com o
- * nome guardado (DM e grupo sem nome são nomeados pelas mensagens).
+ * nome guardado (DM e grupo sem nome são nomeados pelos participantes ou pelas mensagens). `api_display_name`
+ * guarda o `displayName` como veio, vazio inclusive (improve-chat-people §3).
  */
 export async function upsertChatSpaces(db: Exec, spaces: readonly { name: string; type: ChatSpaceType; displayName: string }[], now: number): Promise<void> {
   const keep = new Set(spaces.map((s) => s.name));
   for (const s of spaces) {
     await db.run(
-      `INSERT INTO chat_spaces (name, space_type, display_name, first_synced_at) VALUES (?, ?, ?, ?)
+      `INSERT INTO chat_spaces (name, space_type, display_name, first_synced_at, api_display_name) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(name) DO UPDATE SET space_type = excluded.space_type,
-         display_name = CASE WHEN ? <> '' THEN excluded.display_name ELSE chat_spaces.display_name END`,
-      [s.name, s.type, s.displayName !== '' ? s.displayName : 'Conversa', now, s.displayName],
+         display_name = CASE WHEN ? <> '' THEN excluded.display_name ELSE chat_spaces.display_name END,
+         api_display_name = excluded.api_display_name`,
+      [s.name, s.type, s.displayName !== '' ? s.displayName : 'Conversa', now, s.displayName, s.displayName],
     );
   }
   for (const { name } of await db.all<{ name: string }>('SELECT name FROM chat_spaces')) {

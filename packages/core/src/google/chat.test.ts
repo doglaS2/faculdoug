@@ -1,7 +1,7 @@
 // G4.2: Chat por espaços com atividade nova (design D10 e §7.4 da change add-google-workspace-integration).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
-import { COLEGA, DM_SPACE, GROUP_SPACE, SELF_USER, SPACE_SPACE, type MockChatMessage } from '../../../mock-unipampa/src/chat-data';
+import { COLEGA, DM_SPACE, GROUP_SPACE, OLD_DM_SPACE, SELF_USER, SPACE_SPACE, type MockChatMessage } from '../../../mock-unipampa/src/chat-data';
 import { connectMockGoogle, MOCK_ACCOUNT } from '../../../mock-unipampa/src/google-data';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { runMigrations } from '../db/migrations';
@@ -68,13 +68,17 @@ function addDmMessages(n: number, startMs = Date.now() + 1000) {
 }
 
 describe('syncChat', () => {
-  it('lista os espaços com pageSize=1000 e, na primeira busca, pede 50 dos últimos 30 dias em ordem decrescente', async () => {
+  it('lista os espaços com pageSize=1000 e, na primeira busca, pede as 50 mais novas em ordem decrescente, sem filter', async () => {
     await syncChat(db, client, NOW);
     const reqs = chatRequests();
     expect(reqs[0]).toBe('/google/chat/v1/spaces?pageSize=1000');
-    const since = new Date((NOW - 30 * 86400) * 1000).toISOString();
-    const q = `pageSize=50&orderBy=${encodeURIComponent('createTime desc')}&filter=${encodeURIComponent(`createTime > "${since}"`)}`;
-    expect(listCalls().sort()).toEqual([DM_SPACE, GROUP_SPACE, SPACE_SPACE].map((s) => `/google/chat/v1/${s}/messages?${q}`).sort());
+    const q = `pageSize=50&orderBy=${encodeURIComponent('createTime desc')}`;
+    expect(listCalls().sort()).toEqual([DM_SPACE, GROUP_SPACE, SPACE_SPACE, OLD_DM_SPACE].map((s) => `/google/chat/v1/${s}/messages?${q}`).sort());
+    for (const call of listCalls()) expect(call).not.toContain('filter');
+    // a DM antiga (60 dias) entra na primeira busca, com nome pelos remetentes e sem notificação
+    expect(await count(OLD_DM_SPACE)).toBe(1);
+    expect((await spaceRow(OLD_DM_SPACE))!).toMatchObject({ display_name: 'Colega Dois', last_synced_create_time: expect.stringMatching(/Z$/) as unknown });
+    expect(await db.all("SELECT * FROM notifications WHERE kind = 'chat_message'")).toEqual([]);
     expect(await count(DM_SPACE)).toBe(3);
     expect(await count(GROUP_SPACE)).toBe(4);
     expect(await count(SPACE_SPACE)).toBe(2);
@@ -97,10 +101,32 @@ describe('syncChat', () => {
   });
 
   it('primeira busca vazia mantém o cursor nulo: a próxima continua sendo a primeira', async () => {
-    mock.state.clockNow = Date.now() - 60 * 86400 * 1000; // as mensagens fixas passam de 30 dias
+    await scenario('google-chat-empty'); // a DM do colega devolve lista vazia
     await syncChat(db, client, NOW);
     expect(await count(DM_SPACE)).toBe(0);
     expect((await spaceRow(DM_SPACE))!.last_synced_create_time).toBeNull();
+  });
+
+  it('espaço conhecido com cursor nulo e lastActiveTime inalterado é buscado de novo, sem filter, e não notifica', async () => {
+    await scenario('google-chat-empty');
+    await syncChat(db, client, NOW);
+    const before = (await spaceRow(DM_SPACE))!;
+    expect(before.last_synced_create_time).toBeNull();
+    mock.state.google.chatEmpty = false; // as mensagens aparecem, sem atividade nova no espaço
+    mock.state.google.requests.length = 0;
+    expect(await syncChat(db, client, NOW + 300)).toBe(0);
+    // só a DM sem cursor é buscada (os outros espaços já têm cursor e não tiveram atividade nova)
+    expect(listCalls()).toEqual([`/google/chat/v1/${DM_SPACE}/messages?pageSize=50&orderBy=${encodeURIComponent('createTime desc')}`]);
+    expect(await count(DM_SPACE)).toBe(3);
+    const after = (await spaceRow(DM_SPACE))!;
+    expect(after.last_active_at).toBe(before.last_active_at);
+    expect(after.last_synced_create_time).toMatch(/Z$/);
+    expect(after.display_name).toBe('Colega Fictício');
+    expect(await db.all("SELECT * FROM notifications WHERE kind = 'chat_message'")).toEqual([]);
+    // a seguinte já é incremental: nada a buscar
+    mock.state.google.requests.length = 0;
+    await syncChat(db, client, NOW + 600);
+    expect(listCalls()).toEqual([]);
   });
 
   it('espaço sem atividade nova não chama messages.list', async () => {
@@ -192,6 +218,23 @@ describe('refreshChatSpace e a consulta da conversa', () => {
     expect(await count(GROUP_SPACE)).toBe(5);
   });
 
+  it('refresh=1 usa api_display_name e os participantes do banco: grupo sem nome na API é renomeado, com nome não', async () => {
+    await syncChat(db, client, NOW);
+    await db.run("UPDATE chat_spaces SET api_display_name = '' WHERE name = ?", [GROUP_SPACE]);
+    await refreshChatSpace(db, client, GROUP_SPACE, NOW + 10);
+    expect((await spaceRow(GROUP_SPACE))!.display_name).toBe('Colega Dois, Colega Fictício');
+    await db.run("INSERT INTO chat_space_members (space_name, user_id, display_name) VALUES (?, ?, 'Zeca'), (?, ?, 'Aluno Teste')", [GROUP_SPACE, 'users/7', GROUP_SPACE, SELF_USER]);
+    await refreshChatSpace(db, client, GROUP_SPACE, NOW + 20);
+    expect((await spaceRow(GROUP_SPACE))!.display_name).toBe('Zeca');
+    await db.run('UPDATE chat_spaces SET api_display_name = ? WHERE name = ?', ['Trabalho de ES', GROUP_SPACE]);
+    await refreshChatSpace(db, client, GROUP_SPACE, NOW + 30);
+    expect((await spaceRow(GROUP_SPACE))!.display_name).toBe('Trabalho de ES');
+    // DM: participantes guardados vencem os remetentes
+    await db.run("INSERT INTO chat_space_members (space_name, user_id, display_name) VALUES (?, ?, 'Colega Renomeado')", [DM_SPACE, COLEGA.name]);
+    await refreshChatSpace(db, client, DM_SPACE, NOW + 30);
+    expect((await spaceRow(DM_SPACE))!.display_name).toBe('Colega Renomeado');
+  });
+
   it('duas atualizações do mesmo espaço em paralelo são serializadas (sem duplicar nem perder o cursor)', async () => {
     await syncChat(db, client, NOW);
     addDmMessages(3);
@@ -204,19 +247,45 @@ describe('refreshChatSpace e a consulta da conversa', () => {
 });
 
 describe('conversationName e toChatMessageInput', () => {
-  it('DM e grupo sem nome: os nomes distintos dos outros remetentes, sem "Alguém"; nenhum: "Conversa"', () => {
-    const senders = [
-      { sender_id: 'users/2', sender_name: 'Ana' },
-      { sender_id: SELF_USER, sender_name: 'Aluno Teste' },
-      { sender_id: 'users/9', sender_name: 'Alguém' },
-      { sender_id: 'users/3', sender_name: 'Bruno' },
-      { sender_id: 'users/2', sender_name: 'Ana' },
-    ];
-    expect(conversationName('DIRECT_MESSAGE', '', senders, SELF_USER)).toBe('Ana, Bruno');
-    expect(conversationName('GROUP_CHAT', '', senders, SELF_USER)).toBe('Ana, Bruno');
-    expect(conversationName('GROUP_CHAT', 'Trabalho', senders, SELF_USER)).toBe('Trabalho');
-    expect(conversationName('SPACE', 'Monitoria', [], SELF_USER)).toBe('Monitoria');
-    expect(conversationName('DIRECT_MESSAGE', '', [{ sender_id: 'users/9', sender_name: 'Alguém' }], SELF_USER)).toBe('Conversa');
+  const senders = [
+    { sender_id: 'users/2', sender_name: 'Ana' },
+    { sender_id: SELF_USER, sender_name: 'Aluno Teste' },
+    { sender_id: 'users/9', sender_name: 'Alguém' },
+    { sender_id: 'users/3', sender_name: 'Bruno' },
+    { sender_id: 'users/2', sender_name: 'Ana' },
+  ];
+  const members = [
+    { user_id: 'users/5', display_name: 'Zé' },
+    { user_id: SELF_USER, display_name: 'Aluno Teste' },
+    { user_id: 'users/6', display_name: 'Érica' },
+    { user_id: 'users/7', display_name: 'ana' },
+    { user_id: 'users/8', display_name: 'Eduardo' },
+    { user_id: 'users/9', display_name: 'Érica' },
+  ];
+
+  it('passo 1: SPACE e GROUP_CHAT com apiDisplayName não vazio (depois de trim) usam esse valor; DM nunca', () => {
+    expect(conversationName('GROUP_CHAT', 'Trabalho', members, senders, SELF_USER)).toBe('Trabalho');
+    expect(conversationName('SPACE', 'Monitoria', [], [], SELF_USER)).toBe('Monitoria');
+    expect(conversationName('GROUP_CHAT', '   ', members, senders, SELF_USER)).toBe('ana, Eduardo, Érica, Zé');
+    expect(conversationName('DIRECT_MESSAGE', 'Nome da API', members, senders, SELF_USER)).toBe('ana, Eduardo, Érica, Zé');
+  });
+
+  it('passo 2: nomes distintos dos participantes, sem o aluno, na ordem pt-BR, unidos por ", "', () => {
+    // ordem por código de caractere seria "Eduardo, Zé, ana, Érica"
+    expect(conversationName('DIRECT_MESSAGE', '', members, senders, SELF_USER)).toBe('ana, Eduardo, Érica, Zé');
+    expect(conversationName('GROUP_CHAT', '', members, senders, SELF_USER)).toBe('ana, Eduardo, Érica, Zé');
+    expect(conversationName('DIRECT_MESSAGE', '', [{ user_id: SELF_USER, display_name: 'Aluno Teste' }, { user_id: 'users/2', display_name: 'Colega Dois' }], senders, SELF_USER)).toBe('Colega Dois');
+  });
+
+  it('passo 3: sem participantes guardados, os remetentes distintos sem o aluno e sem "Alguém"', () => {
+    expect(conversationName('DIRECT_MESSAGE', '', [], senders, SELF_USER)).toBe('Ana, Bruno');
+    expect(conversationName('GROUP_CHAT', '', [], senders, SELF_USER)).toBe('Ana, Bruno');
+  });
+
+  it('passo 4: sem participantes nem remetentes conhecidos, "Conversa"', () => {
+    expect(conversationName('DIRECT_MESSAGE', '', [], [], SELF_USER)).toBe('Conversa');
+    expect(conversationName('DIRECT_MESSAGE', '', [], [{ sender_id: 'users/9', sender_name: 'Alguém' }, { sender_id: SELF_USER, sender_name: 'Aluno Teste' }], SELF_USER)).toBe('Conversa');
+    expect(conversationName('GROUP_CHAT', '', [], [], SELF_USER)).toBe('Conversa');
   });
 
   it('formato inesperado vira GoogleParseError chat', () => {

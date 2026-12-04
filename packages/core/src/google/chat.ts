@@ -1,9 +1,11 @@
-// Google Chat (design D10 e §7.4 da change add-google-workspace-integration): espaços, mensagens só dos espaços
-// com atividade nova (primeira vez: 50 dos últimos 30 dias; depois, incremental por `createTime`), no máximo 500
-// por espaço, nome de DM pelos remetentes e uma notificação por conversa e por execução.
+// Google Chat (design D10 e §7.4 da change add-google-workspace-integration, com §4 e §5 de improve-chat-people):
+// espaços, mensagens dos espaços com atividade nova ou ainda sem cursor (primeira vez: as 50 mais novas, sem
+// janela de data; depois, incremental por `createTime`), no máximo 500 por espaço, nome de DM pelos participantes
+// (ou pelos remetentes) e uma notificação por conversa e por execução.
 import type { ChatMessage, ChatSpace } from '../api-types';
 import { createLock, type DbAdapter, type DbTx } from '../db/adapter';
 import { listChatSenders, trimChatMessages, upsertChatMessages, type ChatMessageInput, type ChatMessageRow } from '../db/repositories/chat-messages';
+import { listChatSpaceMembers } from '../db/repositories/chat-people';
 import { getChatSpace, setChatSpaceCursor, setChatSpaceName, upsertChatSpaces, type ChatSpaceType } from '../db/repositories/chat-spaces';
 import { getMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
@@ -14,8 +16,6 @@ import { GoogleParseError } from './errors';
 
 type Exec = Pick<DbTx, 'all' | 'get' | 'run'>;
 
-/** Janela da primeira busca de um espaço (design §7.4 passo 3). */
-export const FIRST_FETCH_DAYS = 30;
 export const UNKNOWN_SENDER = 'Alguém';
 const SPACE_TYPES = new Set<ChatSpaceType>(['DIRECT_MESSAGE', 'GROUP_CHAT', 'SPACE']);
 
@@ -55,11 +55,22 @@ export function toChatMessageInput(spaceName: string, m: ApiMessage): ChatMessag
 }
 
 /**
- * Nome exibido (design §7.4 passo 2): `SPACE` e `GROUP_CHAT` com nome usam o `displayName`; DM e grupo sem nome
- * usam os nomes distintos dos outros remetentes, sem "Alguém", unidos por ", "; sem nenhum, "Conversa".
+ * Nome exibido (improve-chat-people §5), em ordem:
+ * 1. `SPACE` e `GROUP_CHAT` com `apiDisplayName` não vazio (depois de `trim`) usam esse valor;
+ * 2. nomes distintos dos participantes guardados, exceto `selfId`, em ordem `pt-BR`, unidos por ", ";
+ * 3. sem participantes guardados, os remetentes distintos exceto `selfId`, sem o nome de reserva "Alguém";
+ * 4. sem nenhum, "Conversa".
  */
-export function conversationName(type: ChatSpaceType, displayName: string, senders: readonly { sender_id: string; sender_name: string }[], selfId: string): string {
-  if (type !== 'DIRECT_MESSAGE' && displayName.trim() !== '') return displayName;
+export function conversationName(
+  type: ChatSpaceType,
+  apiDisplayName: string,
+  members: readonly { user_id: string; display_name: string }[],
+  senders: readonly { sender_id: string; sender_name: string }[],
+  selfId: string,
+): string {
+  if (type !== 'DIRECT_MESSAGE' && apiDisplayName.trim() !== '') return apiDisplayName;
+  const fromMembers = [...new Set(members.filter((m) => m.user_id !== selfId).map((m) => m.display_name))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  if (fromMembers.length > 0) return fromMembers.join(', ');
   const names: string[] = [];
   for (const s of senders) if (s.sender_id !== selfId && s.sender_name !== UNKNOWN_SENDER && !names.includes(s.sender_name)) names.push(s.sender_name);
   return names.length > 0 ? names.join(', ') : 'Conversa';
@@ -86,14 +97,16 @@ export async function listChatSpaces(client: GoogleClient, signal?: AbortSignal)
   return out;
 }
 
-/** Mensagens novas de um espaço (passo 3): primeira vez uma página; depois, incremental até esgotar. Só rede. */
-async function fetchNewMessages(client: GoogleClient, spaceName: string, cursor: string | null, now: number, signal?: AbortSignal) {
+/**
+ * Mensagens novas de um espaço (passo 3): primeira vez uma página das 50 mais novas, sem `filter`
+ * (improve-chat-people §4); depois, incremental até esgotar. Só rede.
+ */
+async function fetchNewMessages(client: GoogleClient, spaceName: string, cursor: string | null, signal?: AbortSignal) {
   const first = cursor === null;
   const base: [string, string][] = first
     ? [
         ['pageSize', '50'],
         ['orderBy', 'createTime desc'],
-        ['filter', `createTime > "${new Date((now - FIRST_FETCH_DAYS * 86400) * 1000).toISOString()}"`],
       ]
     : [
         ['pageSize', '200'],
@@ -129,14 +142,13 @@ function withSpaceLock<T>(spaceName: string, fn: () => Promise<T>): Promise<T> {
 const selfIdOf = async (db: Exec) => `users/${(await getMeta(db, 'google_sub')) ?? ''}`;
 
 /**
- * Recalcula o nome de DM e grupo sem nome a partir das mensagens guardadas. `apiDisplayName` `null` (o `refresh=1`,
- * que não lê a lista de espaços) só recalcula a DM: grupo e espaço ficam com o nome guardado até a próxima
- * sincronização, que sabe se o Google deu nome a eles (achado da auditoria G4).
+ * Recalcula o nome da conversa (improve-chat-people §5) com o `api_display_name` e os participantes guardados no
+ * banco. Serve à sincronização, ao `refresh=1` (que não lê a lista de espaços, mas o `api_display_name` diz se o
+ * grupo tem nome) e à leitura de participantes (§6.1 passo 7), na transação do chamador.
  */
-async function refreshName(tx: Exec, spaceName: string, selfId: string, apiDisplayName: string | null): Promise<string> {
+export async function refreshChatSpaceName(tx: Exec, spaceName: string, selfId: string): Promise<string> {
   const row = (await getChatSpace(tx, spaceName))!;
-  const keep = row.space_type !== 'DIRECT_MESSAGE' && (apiDisplayName === null || apiDisplayName !== '');
-  const name = keep ? row.display_name : conversationName(row.space_type, '', await listChatSenders(tx, spaceName), selfId);
+  const name = conversationName(row.space_type, row.api_display_name, await listChatSpaceMembers(tx, spaceName), await listChatSenders(tx, spaceName), selfId);
   if (name !== row.display_name) await setChatSpaceName(tx, spaceName, name);
   return name;
 }
@@ -149,20 +161,19 @@ async function refreshName(tx: Exec, spaceName: string, selfId: string, apiDispl
 async function fetchSpace(
   db: DbAdapter,
   client: GoogleClient,
-  space: { name: string; displayName: string | null; lastActiveAt: number | null },
-  now: number,
+  space: { name: string; lastActiveAt: number | null },
   signal?: AbortSignal,
 ): Promise<{ first: boolean; fresh: ChatMessageInput[]; displayName: string; type: ChatSpaceType } | null> {
   return withSpaceLock(space.name, async () => {
     const row = await getChatSpace(db, space.name);
     if (!row) return null;
-    const fetched = await fetchNewMessages(client, space.name, row.last_synced_create_time, now, signal);
+    const fetched = await fetchNewMessages(client, space.name, row.last_synced_create_time, signal);
     return db.transaction(async (tx) => {
       const selfId = await selfIdOf(tx);
       const inserted = await upsertChatMessages(tx, fetched.messages);
       await setChatSpaceCursor(tx, space.name, { lastSyncedCreateTime: fetched.newest, lastActiveAt: space.lastActiveAt });
       await trimChatMessages(tx, space.name);
-      const displayName = await refreshName(tx, space.name, selfId, space.displayName);
+      const displayName = await refreshChatSpaceName(tx, space.name, selfId);
       const fresh = fetched.messages.filter((m) => inserted.has(m.name) && m.sender_id !== selfId);
       return { first: fetched.first, fresh, displayName, type: row.space_type };
     });
@@ -170,18 +181,23 @@ async function fetchSpace(
 }
 
 /**
- * Sincronização do Chat (passos 1 a 5). Devolve quantas notificações `chat_message` foram criadas.
+ * Sincronização do Chat (passos 1 a 5). Busca os espaços novos, os com `lastActiveTime` maior que o guardado e os
+ * já conhecidos ainda sem cursor (improve-chat-people §4). Devolve quantas notificações `chat_message` foram criadas.
  */
 export async function syncChat(db: DbAdapter, client: GoogleClient, now: number, signal?: AbortSignal): Promise<number> {
   const spaces = await listChatSpaces(client, signal);
-  const before = new Map((await db.all<{ name: string; last_active_at: number | null }>('SELECT name, last_active_at FROM chat_spaces')).map((r) => [r.name, r.last_active_at]));
+  const before = new Map(
+    (await db.all<{ name: string; last_active_at: number | null; last_synced_create_time: string | null }>('SELECT name, last_active_at, last_synced_create_time FROM chat_spaces')).map(
+      (r) => [r.name, r],
+    ),
+  );
   await db.transaction((tx) => upsertChatSpaces(tx, spaces, now));
   let created = 0;
   for (const s of spaces) {
-    const known = before.has(s.name);
-    const stored = before.get(s.name) ?? null;
-    if (known && !(s.lastActiveAt !== null && (stored === null || s.lastActiveAt > stored))) continue;
-    const r = await fetchSpace(db, client, { name: s.name, displayName: s.displayName, lastActiveAt: s.lastActiveAt }, now, signal);
+    const stored = before.get(s.name);
+    const activeAgain = stored !== undefined && s.lastActiveAt !== null && (stored.last_active_at === null || s.lastActiveAt > stored.last_active_at);
+    if (stored !== undefined && stored.last_synced_create_time !== null && !activeAgain) continue;
+    const r = await fetchSpace(db, client, { name: s.name, lastActiveAt: s.lastActiveAt }, signal);
     if (!r || r.first || r.fresh.length === 0 || r.type === 'SPACE') continue;
     const last = r.fresh.reduce((a, b) => (b.create_time > a.create_time || (b.create_time === a.create_time && b.name > a.name) ? b : a));
     if (await insertNotification(db, chatMessageNotification({ last, count: r.fresh.length, displayName: r.displayName, spaceId: s.name.slice('spaces/'.length) }, now))) created++;
@@ -191,12 +207,13 @@ export async function syncChat(db: DbAdapter, client: GoogleClient, now: number,
 
 /** `refresh=1` da conversa aberta (passo 6): só o passo 3 daquele espaço, sem notificação. */
 export async function refreshChatSpace(db: DbAdapter, client: GoogleClient, spaceName: string, now: number, signal?: AbortSignal): Promise<boolean> {
-  return (await fetchSpace(db, client, { name: spaceName, displayName: null, lastActiveAt: null }, now, signal)) !== null;
+  void now;
+  return (await fetchSpace(db, client, { name: spaceName, lastActiveAt: null }, signal)) !== null;
 }
 
 // ---------- leitura para a API (design §10) ----------
 
-/** `GET /api/chat/spaces`: por `lastActiveAt` decrescente, com a última mensagem e as não vistas. */
+/** `GET /api/chat/spaces`: por `lastActiveAt` decrescente, com a última mensagem, as não vistas e o avatar da DM. */
 export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<ChatSpace[]> {
   const selfId = `users/${googleSub}`;
   const rows = await db.all<{
@@ -208,14 +225,19 @@ export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<Chat
     last_sender: string | null;
     last_text: string | null;
     last_time: number | null;
+    avatar: string | null;
   }>(
     `SELECT s.name, s.space_type, s.display_name, s.last_active_at,
        (SELECT COUNT(*) FROM chat_messages m WHERE m.space_name = s.name AND m.sender_id <> ? AND m.create_time > COALESCE(s.seen_at, s.first_synced_at)) AS unseen,
-       l.sender_name AS last_sender, l.text AS last_text, l.create_time AS last_time
+       l.sender_name AS last_sender, l.text AS last_text, l.create_time AS last_time,
+       p.photo_data_url AS avatar
      FROM chat_spaces s
      LEFT JOIN chat_messages l ON l.name = (SELECT name FROM chat_messages WHERE space_name = s.name ORDER BY create_time DESC, name DESC LIMIT 1)
+     LEFT JOIN (SELECT space_name, MIN(user_id) AS other, COUNT(*) AS n FROM chat_space_members WHERE user_id <> ? GROUP BY space_name) o
+       ON o.space_name = s.name AND s.space_type = 'DIRECT_MESSAGE' AND o.n = 1
+     LEFT JOIN google_people p ON p.user_id = o.other AND p.photo_status = 'photo'
      ORDER BY COALESCE(s.last_active_at, 0) DESC, s.name`,
-    [selfId],
+    [selfId, selfId],
   );
   return rows.map((r) => ({
     id: r.name.slice('spaces/'.length),
@@ -224,6 +246,7 @@ export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<Chat
     lastActiveAt: r.last_active_at === null ? null : unixToIso(r.last_active_at),
     lastMessage: r.last_time === null ? null : { senderName: r.last_sender ?? UNKNOWN_SENDER, text: r.last_text ?? '', createdAt: unixToIso(r.last_time) },
     unseenCount: r.unseen,
+    avatar: r.avatar ?? null,
   }));
 }
 

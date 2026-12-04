@@ -314,6 +314,11 @@ export interface ChatSpace {
   lastActiveAt: ISO | null;
   lastMessage: { senderName: string; text: string; createdAt: ISO } | null;
   unseenCount: number;
+  /**
+   * Foto da outra pessoa da DM, como data URL (improve-chat-people §7): só DM com um único participante guardado
+   * além do aluno e com `photo_status = 'photo'`. Grupo, espaço, DM sem participantes ou sem foto: `null`.
+   */
+  avatar: string | null;
 }
 
 export interface ChatMessage {

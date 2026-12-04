@@ -36,6 +36,10 @@ export const SCENARIOS = [
   'google-gmail-down',
   // etapa G4
   'google-new-chat',
+  // etapa G5 (change improve-chat-people, design §9)
+  'google-people-disabled',
+  'google-chat-empty',
+  'google-no-people-scope',
   // add-academic-record (design §11): Integralização sem #data_table2 e redirect para outro host.
   'guri-report-broken',
   'guri-report-bad-redirect',
@@ -117,6 +121,8 @@ export interface MockState {
     gmailSendCalls: number;
     gmailAttachmentCalls: number;
     chatCreateCalls: number;
+    /** Todo GET em /google/photos/* (G5). */
+    photoCalls: number;
   };
 }
 
@@ -163,6 +169,14 @@ export interface MockGoogleState {
   chatRequests: Map<string, string>;
   /** Envios de `messages.send`, na ordem. */
   sent: { raw: string; threadId: string | null; id: string }[];
+  /** `google-people-disabled` (G5): a People API responde 403 `SERVICE_DISABLED`. */
+  peopleDisabled: boolean;
+  /** `google-chat-empty` (G5): `spaces/dm-colega/messages` devolve lista vazia. */
+  chatEmpty: boolean;
+  /** `google-no-people-scope` (G5): só a próxima troca de código devolve os escopos sem os de `pessoas`. */
+  noPeopleScopeNext: boolean;
+  /** Cabeçalho `authorization` de cada GET em /google/photos/*, ou `null` sem ele (G5). */
+  photoAuth: (string | null)[];
 }
 
 function createGoogleState(): MockGoogleState {
@@ -191,6 +205,10 @@ function createGoogleState(): MockGoogleState {
     chatEpoch: Date.now(),
     chatRequests: new Map(),
     sent: [],
+    peopleDisabled: false,
+    chatEmpty: false,
+    noPeopleScopeNext: false,
+    photoAuth: [],
   };
 }
 
@@ -227,6 +245,7 @@ export function createState(): MockState {
       gmailSendCalls: 0,
       gmailAttachmentCalls: 0,
       chatCreateCalls: 0,
+      photoCalls: 0,
     },
   };
 }
@@ -308,6 +327,15 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'google-new-chat':
       state.google.newChatAt = state.clockNow ?? Date.now();
+      break;
+    case 'google-people-disabled':
+      state.google.peopleDisabled = true;
+      break;
+    case 'google-chat-empty':
+      state.google.chatEmpty = true;
+      break;
+    case 'google-no-people-scope':
+      state.google.noPeopleScopeNext = true;
       break;
     default:
       break;

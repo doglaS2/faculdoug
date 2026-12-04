@@ -77,6 +77,31 @@ afterEach(async () => {
 });
 
 describe('GET /api/chat/spaces', () => {
+  it('avatar (G5): a foto da DM do Colega Fictício; null na DM antiga (foto padrão), no grupo e no espaço; o download foi sem Authorization', async () => {
+    await connect();
+    const { status, body } = await spaces();
+    expect(status).toBe(200);
+    expect(body).toHaveLength(4);
+    const by = (id: string) => body.find((s) => s.id === id)!;
+    expect(by('dm-colega').avatar).toMatch(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/);
+    expect(by('dm-antiga')).toMatchObject({ displayName: 'Colega Dois', avatar: null });
+    expect(by('grupo-es').avatar).toBeNull();
+    expect(by('monitoria-calc').avatar).toBeNull();
+    expect(mock.state.google.photoAuth).toEqual([null]);
+    // a URL da foto não vai para o log
+    expect(logs.join('')).not.toContain('/google/photos/');
+  });
+
+  it('avatar (G5): DM sem participantes guardados, ou com mais de uma outra pessoa, fica null', async () => {
+    await connect();
+    await ctx.db.run("DELETE FROM chat_space_members WHERE space_name = 'spaces/dm-colega'");
+    expect((await spaces()).body.find((s) => s.id === 'dm-colega')!.avatar).toBeNull();
+    await ctx.db.run("INSERT INTO chat_space_members (space_name, user_id, display_name) VALUES ('spaces/dm-colega', 'users/200000000000000000001', 'Colega Fictício'), ('spaces/dm-colega', 'users/200000000000000000002', 'Colega Dois')");
+    expect((await spaces()).body.find((s) => s.id === 'dm-colega')!.avatar).toBeNull();
+    await ctx.db.run("DELETE FROM chat_space_members WHERE user_id = 'users/200000000000000000002' AND space_name = 'spaces/dm-colega'");
+    expect((await spaces()).body.find((s) => s.id === 'dm-colega')!.avatar).toMatch(/^data:image\/png;base64,/);
+  });
+
   it('sem conta, ou sem o escopo do chat: 409 feature_unavailable', async () => {
     expect(await spaces()).toEqual({ status: 409, body: { error: 'feature_unavailable' } });
     await scenario('google-narrow-scope');
@@ -85,7 +110,7 @@ describe('GET /api/chat/spaces', () => {
     expect(mock.state.google.requests.some((r) => r.startsWith('/google/chat/'))).toBe(false);
   });
 
-  it('as três conversas por última atividade, com nome, última mensagem e unseenCount', async () => {
+  it('as quatro conversas por última atividade, com nome, última mensagem e unseenCount', async () => {
     await connect();
     const { status, body } = await spaces();
     expect(status).toBe(200);
@@ -93,8 +118,10 @@ describe('GET /api/chat/spaces', () => {
       ['dm-colega', 'DIRECT_MESSAGE', 'Colega Fictício', 0],
       ['grupo-es', 'GROUP_CHAT', 'Trabalho de ES', 0],
       ['monitoria-calc', 'SPACE', 'Monitoria de Cálculo', 0],
+      ['dm-antiga', 'DIRECT_MESSAGE', 'Colega Dois', 0],
     ]);
     expect(body[0]!.lastMessage).toMatchObject({ senderName: 'Colega Fictício', text: 'Fechado, te vejo na biblioteca.' });
+    expect(body[3]!.lastMessage).toMatchObject({ senderName: 'Colega Dois', text: 'Mandei o relatório por e-mail.' });
     // mensagem nova de outra pessoa depois da primeira sincronização conta como não vista
     const tick = () => new Promise((r) => setTimeout(r, 1100)); // timestamps em segundos
     await tick();

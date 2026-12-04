@@ -14,12 +14,22 @@ describe('textos da seção Conta Google (design §12.2)', () => {
     expect(apiDisabledText('api_disabled:email')).toBe('A API Gmail não está ativada no seu projeto. Veja o passo 3 do README.');
     expect(apiDisabledText('api_disabled:chat')).toBe('A API Google Chat não está ativada no seu projeto. Veja o passo 3 do README.');
     expect(apiDisabledText('network')).toBeNull();
+    expect(apiDisabledText('api_disabled:outra')).toBeNull();
     expect(apiDisabledText(null)).toBeNull();
   });
 
   it('funcionalidades novas', () => {
     expect(missingFeaturesText(['email'])).toBe('Há funcionalidades novas. Reconecte para liberar: E-mail.');
     expect(missingFeaturesText(['email', 'chat'])).toBe('Há funcionalidades novas. Reconecte para liberar: E-mail, Chat.');
+  });
+
+  it('G5: People desligada, rótulo de pessoas e o aviso de reconexão de quem conectou antes da G5', () => {
+    expect(apiDisabledText('api_disabled:pessoas')).toBe('A API People não está ativada no seu projeto. Veja o passo 3 do README.');
+    expect(missingFeaturesText(['pessoas'])).toBe('Há funcionalidades novas. Reconecte para liberar: Nomes e fotos no Chat.');
+    expect(missingFeaturesText(['email', 'chat', 'pessoas'])).toBe('Há funcionalidades novas. Reconecte para liberar: E-mail, Chat, Nomes e fotos no Chat.');
+    expect(featureScopeWarning({ connected: true, missingFeatures: ['pessoas'] }, 'pessoas')).toBe(
+      'Reconecte sua conta Google em Configurações para liberar os nomes e as fotos do Chat.',
+    );
   });
 });
 

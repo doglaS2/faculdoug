@@ -2,7 +2,7 @@ import type { GoogleStatus } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { AlertTriangle, ArrowUpRight, CalendarDays, Check, FileJson, KeyRound, Loader2, MessageCircle, Mail, RefreshCw, Unplug } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CalendarDays, Check, FileJson, KeyRound, Loader2, MessageCircle, Mail, RefreshCw, Unplug, UserRound } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { HtmlAlertAction, HtmlAlertCancel, HtmlAlertDescription, HtmlAlertDialog, HtmlAlertTitle } from '@/components/app/HtmlDialog';
@@ -22,7 +22,7 @@ import { safeHttpUrl } from '@/lib/url';
 // Seção "Conta Google" de Configurações (design §12.2 da change add-google-workspace-integration), com o padrão
 // visual das outras seções (glass-surface, títulos e botões iguais).
 
-const FEATURE_ICON = { agenda: CalendarDays, email: Mail, chat: MessageCircle } as const;
+const FEATURE_ICON = { agenda: CalendarDays, email: Mail, chat: MessageCircle, pessoas: UserRound } as const;
 
 const BTN = 'focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-opacity hover:opacity-85';
 const BTN_PRIMARY = 'focus-ring inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90';

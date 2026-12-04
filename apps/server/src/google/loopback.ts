@@ -29,6 +29,12 @@ export interface Loopback {
   close(): Promise<void>;
   /** Resolve quando o listener fecha, por callback, timeout ou `close()`. */
   closed: Promise<void>;
+  /**
+   * Entrega um callback colado (design §6 da change add-vps-hosting), com a mesma trava do listener HTTP e o mesmo
+   * `onCallback`. Já consumido ou fechado: `'consumed'`, sem chamar nada. Senão espera o `onCallback` terminar, fecha o
+   * listener e devolve `'ok'`. Quem chama garante `state !== null || error !== null`.
+   */
+  deliver(params: CallbackParams): Promise<'ok' | 'consumed'>;
 }
 
 const defaultSchedule = (fn: () => void, ms: number) => {
@@ -91,6 +97,20 @@ export async function startLoopback(opts: LoopbackOptions): Promise<Loopback> {
     if (consumed) return;
     void close().then(() => opts.onTimeout());
   }, opts.timeoutMs ?? LOOPBACK_TIMEOUT_MS);
+  async function deliver(params: CallbackParams): Promise<'ok' | 'consumed'> {
+    if (consumed || isClosed) return 'consumed';
+    consumed = true;
+    cancelTimeout();
+    try {
+      await opts.onCallback(params);
+    } catch {
+      // Como no caminho HTTP (que responde 500): o resultado da conexão é lido em `GET /api/google/status`.
+    } finally {
+      await close();
+    }
+    return 'ok';
+  }
+
   const { port } = server.address() as AddressInfo;
-  return { port, redirectUri: `http://127.0.0.1:${port}`, close, closed };
+  return { port, redirectUri: `http://127.0.0.1:${port}`, close, closed, deliver };
 }

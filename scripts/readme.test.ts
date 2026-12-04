@@ -19,3 +19,34 @@ describe('README: Conta Google (G5)', () => {
     expect(flat(section)).toContain('Quem já tinha conectado antes precisa reconectar uma vez para ver nomes e fotos no Chat.');
   });
 });
+
+// V1.7 (change add-vps-hosting, design §9): a seção da VPS, opcional, depois de "Onde fica a sua senha".
+describe('README: Rodar numa VPS (opcional)', () => {
+  const start = readme.indexOf('## Rodar numa VPS (opcional)');
+  const vps = readme.slice(start, readme.indexOf('\n## ', start + 1));
+  const password = readme.slice(readme.indexOf('## Onde fica a sua senha'), start);
+
+  it('a seção existe logo depois de "Onde fica a sua senha"', () => {
+    expect(start).toBeGreaterThan(readme.indexOf('## Onde fica a sua senha'));
+    expect(readme.indexOf('## Onde fica a sua senha')).toBeGreaterThan(-1);
+    expect(readme.slice(readme.indexOf('## Onde fica a sua senha') + 1, start)).not.toMatch(/\n## /);
+  });
+
+  it('diz que é opcional, cita MOODLE_PROXY_URL e avisa que o app não tem login', () => {
+    expect(flat(vps)).toContain('Esta parte é **opcional**.');
+    expect(vps).toContain('MOODLE_PROXY_URL=http://127.0.0.1:1056');
+    expect(flat(vps)).toContain('**O app não tem login próprio.** Na VPS, quem está na sua rede Tailscale acessa tudo');
+    expect(flat(vps)).toContain('A rede Tailscale é a única fronteira de acesso.');
+  });
+
+  it('o risco residual cita a rede Tailscale, e a senha pode ficar num arquivo cifrado, nunca em texto puro', () => {
+    expect(flat(password)).toContain('Na VPS, qualquer dispositivo da sua rede Tailscale acessa o app, que não tem login próprio.');
+    expect(flat(password)).toContain('Com `FACULDOUG_CREDENTIALS=file`');
+    expect(flat(password)).toContain('nunca é gravada em texto puro, no banco, em log ou em variável de ambiente.');
+  });
+
+  it('os exemplos usam só o host fictício e 127.0.0.1', () => {
+    expect(vps.match(/[\w-]+\.[\w-]+\.ts\.net/g)?.every((h) => h === 'faculdoug.exemplo.ts.net')).toBe(true);
+    expect(vps).not.toMatch(/\b(?!127\.0\.0\.1\b)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
+  });
+});

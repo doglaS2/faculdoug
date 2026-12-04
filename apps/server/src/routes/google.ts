@@ -5,6 +5,7 @@ import type { AppContext } from '../context';
 import { parseClientJson } from '../google/credentials';
 
 const ClientBody = z.object({ json: z.string().min(1).max(20000) }).strict();
+const CallbackBody = z.object({ url: z.string().max(4000) }).strict();
 
 /** Rotas da conta Google (design §5 e §10 da change add-google-workspace-integration). */
 export function googleRoutes(ctx: AppContext) {
@@ -27,6 +28,15 @@ export function googleRoutes(ctx: AppContext) {
       const authUrl = await ctx.google.connect();
       if (authUrl === null) return c.json({ error: 'client_missing' }, 409);
       return c.json({ authUrl });
+    })
+    // Design §6 da change add-vps-hosting: o endereço colado nunca vai para log nem para o banco.
+    .post('/api/google/connect/callback', async (c) => {
+      const parsed = CallbackBody.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
+      const result = await ctx.google.deliverCallback(parsed.data.url);
+      if (result === 'invalid_url') return c.json({ error: 'invalid_callback_url' }, 400);
+      if (result === 'no_connect') return c.json({ error: 'no_connect_in_progress' }, 409);
+      return c.body(null, 204);
     })
     .post('/api/google/connect/cancel', async (c) => {
       await ctx.google.cancelConnect();

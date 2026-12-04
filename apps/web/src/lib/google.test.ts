@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiDisabledText, connectErrorText, featureScopeWarning, inboxDefaultTab, missingFeaturesText, RECONNECT_REQUIRED_TEXT } from './google';
+import { apiDisabledText, callbackErrorText, connectErrorText, featureScopeWarning, inboxDefaultTab, missingFeaturesText, PASTE_CALLBACK_TEXT, RECONNECT_REQUIRED_TEXT, showPasteField } from './google';
 
 describe('textos da seção Conta Google (design §12.2)', () => {
   it('connectError', () => {
@@ -61,5 +61,23 @@ describe('inboxDefaultTab', () => {
     expect(inboxDefaultTab({ grantedFeatures: ['agenda', 'chat'] })).toBe('/app/caixa/chat');
     expect(inboxDefaultTab({ grantedFeatures: [] })).toBe('/app/caixa/email');
     expect(inboxDefaultTab(undefined)).toBe('/app/caixa/email');
+  });
+});
+
+describe('conexão Google colando o endereço (design §6 da change add-vps-hosting)', () => {
+  it('showPasteField: só no modo paste e enquanto connecting', () => {
+    expect(showPasteField({ connectMode: 'loopback', connecting: true })).toBe(false);
+    expect(showPasteField({ connectMode: 'loopback', connecting: false })).toBe(false);
+    expect(showPasteField({ connectMode: 'paste', connecting: false })).toBe(false);
+    expect(showPasteField({ connectMode: 'paste', connecting: true })).toBe(true);
+    expect(showPasteField(undefined)).toBe(false);
+  });
+
+  it('textos da tela', () => {
+    expect(PASTE_CALLBACK_TEXT).toBe('Depois de autorizar, o Google abre uma página que não carrega. Copie o endereço dessa página e cole aqui.');
+    expect(callbackErrorText('invalid_callback_url')).toBe('Esse endereço não é o da página de retorno. Copie o endereço inteiro, que começa com http://127.0.0.1.');
+    expect(callbackErrorText('no_connect_in_progress')).toBe('A conexão expirou. Clique em Conectar de novo.');
+    expect(callbackErrorText('outro')).toBe('Não deu para concluir a conexão. Tente de novo.');
+    expect(callbackErrorText(null)).toBe('Não deu para concluir a conexão. Tente de novo.');
   });
 });

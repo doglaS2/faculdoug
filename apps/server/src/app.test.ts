@@ -157,6 +157,58 @@ describe('segurança da API', () => {
     }
   });
 
+  describe('origem pública (design §3 da change add-vps-hosting)', () => {
+    const PUBLIC = 'https://faculdoug.exemplo.ts.net';
+    const publicNote = () =>
+      req('/api/notes', {
+        method: 'POST',
+        headers: { 'X-Faculdoug': '1', Host: 'faculdoug.exemplo.ts.net', Origin: PUBLIC, 'content-type': 'application/json' },
+        body: JSON.stringify({ text: 'nota', color: 'amarelo', x: 10, y: 10 }),
+      });
+    const rebuildWithPublicOrigin = async () => {
+      await ctx.scheduler.stop();
+      ctx.db.close();
+      await build({ publicOrigin: PUBLIC });
+    };
+
+    it('com publicOrigin, o host público passa, e o Origin público passa em POST', async () => {
+      await rebuildWithPublicOrigin();
+      const res = await publicNote();
+      expect(res.status).toBe(200);
+      expect((await req('/api/notes', { headers: { 'X-Faculdoug': '1', Host: 'faculdoug.exemplo.ts.net' } })).status).toBe(200);
+    });
+
+    it('com publicOrigin, os hosts e origens locais continuam aceitos', async () => {
+      await rebuildWithPublicOrigin();
+      expect((await req('/api/health', { headers: API })).status).toBe(200);
+      expect((await req('/api/notes', { method: 'POST', headers: MUT, body: JSON.stringify({ text: 'n', color: 'rosa', x: 0, y: 0 }) })).status).toBe(200);
+    });
+
+    it('com publicOrigin, outro host continua 403, e outro Origin em POST também', async () => {
+      await rebuildWithPublicOrigin();
+      expect((await req('/api/health', { headers: { 'X-Faculdoug': '1', Host: 'outro.exemplo.ts.net' } })).status).toBe(403);
+      const evil = await req('/api/notes', {
+        method: 'POST',
+        headers: { 'X-Faculdoug': '1', Host: 'faculdoug.exemplo.ts.net', Origin: 'https://outro.exemplo.ts.net', 'content-type': 'application/json' },
+        body: JSON.stringify({ text: 'nota', color: 'amarelo', x: 10, y: 10 }),
+      });
+      expect(evil.status).toBe(403);
+      // A origem pública em http não é a publicada.
+      const http = await req('/api/notes', {
+        method: 'POST',
+        headers: { 'X-Faculdoug': '1', Host: 'faculdoug.exemplo.ts.net', Origin: 'http://faculdoug.exemplo.ts.net', 'content-type': 'application/json' },
+        body: JSON.stringify({ text: 'nota', color: 'amarelo', x: 10, y: 10 }),
+      });
+      expect(http.status).toBe(403);
+    });
+
+    it('sem publicOrigin, o host público dá 403, e o Origin público em POST também', async () => {
+      expect((await req('/api/health', { headers: { 'X-Faculdoug': '1', Host: 'faculdoug.exemplo.ts.net' } })).status).toBe(403);
+      expect((await publicNote()).status).toBe(403);
+      expect((await req('/api/notes', { method: 'POST', headers: { ...MUT, Origin: PUBLIC }, body: JSON.stringify({ text: 'n', color: 'rosa', x: 0, y: 0 }) })).status).toBe(403);
+    });
+  });
+
   it('corpo inválido responde 400 invalid_body', async () => {
     const bad = await req('/api/session', { method: 'POST', headers: MUT, body: JSON.stringify({ username: 'abc', password: '' }) });
     expect(bad.status).toBe(400);

@@ -1,8 +1,10 @@
 // Entradas Google no chaveiro do sistema (design §5.1, §5.6 da change add-google-workspace-integration):
 // `faculdoug`/`google-client` com {clientId, clientSecret} e `faculdoug`/`google-token` com
-// {refreshToken, scopes, email, sub}. Mesma política do MVP §7.3: sem chaveiro, o modo é `memory`.
-// Nada disso vai para arquivo, SQLite, log ou variável de ambiente.
+// {refreshToken, scopes, email, sub}. No modo `file` (change add-vps-hosting), as mesmas entradas ficam no cofre
+// cifrado `<dataDir>/credentials/<nome>.enc`. Mesma política do MVP §7.3: sem chaveiro (ou com o cofre ilegível), o
+// modo é `memory`. Nada disso vai para arquivo em texto puro, SQLite, log ou variável de ambiente.
 import { Entry } from '@napi-rs/keyring';
+import type { Config } from '../config';
 import type { KeyringEntry } from '../credentials';
 
 export type GoogleEntryName = 'google-client' | 'google-token';
@@ -33,11 +35,12 @@ class KeyringSlot<T> {
   private readOk = false;
 
   constructor(
-    private readonly mode: 'keyring' | 'memory',
+    private readonly mode: Config['credentials'],
     private readonly make: () => KeyringEntry,
     parse: (raw: unknown) => T | null,
   ) {
-    this.ok = mode === 'keyring';
+    // `file` (cofre em arquivo, change add-vps-hosting) segue os mesmos caminhos do chaveiro.
+    this.ok = mode !== 'memory';
     if (!this.ok) return;
     try {
       this.entry = make();
@@ -71,7 +74,7 @@ class KeyringSlot<T> {
 
   clear(): void {
     this.memory = null;
-    if (this.mode !== 'keyring') return;
+    if (this.mode === 'memory') return;
     if (this.readOk) {
       (this.entry ?? this.make()).deletePassword();
       return;
@@ -110,7 +113,7 @@ export class GoogleCredentialStore {
   readonly client: KeyringSlot<GoogleClientSecret>;
   readonly token: KeyringSlot<GoogleTokenRecord>;
 
-  constructor(mode: 'keyring' | 'memory', factory: GoogleEntryFactory = defaultGoogleEntryFactory) {
+  constructor(mode: Config['credentials'], factory: GoogleEntryFactory = defaultGoogleEntryFactory) {
     this.client = new KeyringSlot(mode, () => factory('google-client'), parseClient);
     this.token = new KeyringSlot(mode, () => factory('google-token'), parseToken);
   }

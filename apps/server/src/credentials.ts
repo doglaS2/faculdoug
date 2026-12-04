@@ -1,4 +1,5 @@
 import { Entry } from '@napi-rs/keyring';
+import type { Config } from './config';
 
 export interface Credential {
   username: string;
@@ -16,23 +17,25 @@ export type EntryFactory = () => KeyringEntry;
 export const defaultEntryFactory: EntryFactory = () => new Entry('faculdoug', 'unipampa');
 
 /**
- * Credencial no chaveiro do SO (`faculdoug`/`unipampa`). Se o chaveiro falhar ao ler ou gravar,
- * passa ao modo `memory` e informa `keyring: 'unavailable'`. A senha nunca vai para arquivo,
+ * Credencial no chaveiro do SO (`faculdoug`/`unipampa`) ou, no modo `file` (change add-vps-hosting), no cofre
+ * cifrado `<dataDir>/credentials/unipampa.enc`, pelos mesmos caminhos. Se o chaveiro ou o cofre falhar ao ler ou
+ * gravar, passa ao modo `memory` e informa `keyring: 'unavailable'`. A senha nunca vai para arquivo em texto puro,
  * banco, log ou variável de ambiente.
  */
 export class CredentialStore {
   private memory: Credential | null = null;
   private entry: KeyringEntry | null;
   private keyringOk: boolean;
-  private readonly configured: 'keyring' | 'memory';
+  private readonly configured: Config['credentials'];
   private readonly factory: EntryFactory;
   /** A leitura inicial do chaveiro funcionou: o chaveiro existe e pode guardar uma credencial. */
   private readOk = false;
 
-  constructor(mode: 'keyring' | 'memory', factory: EntryFactory = defaultEntryFactory) {
+  constructor(mode: Config['credentials'], factory: EntryFactory = defaultEntryFactory) {
     this.configured = mode;
     this.factory = factory;
-    this.keyringOk = mode === 'keyring';
+    // `file` (cofre em arquivo, change add-vps-hosting) segue os mesmos caminhos do chaveiro.
+    this.keyringOk = mode !== 'memory';
     this.entry = null;
     if (this.keyringOk) {
       try {
@@ -77,7 +80,7 @@ export class CredentialStore {
    */
   clear(): void {
     this.memory = null;
-    if (this.configured !== 'keyring') return;
+    if (this.configured === 'memory') return;
     if (this.readOk) {
       (this.entry ?? this.factory()).deletePassword();
       return;

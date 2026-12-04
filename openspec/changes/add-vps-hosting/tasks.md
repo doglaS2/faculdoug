@@ -19,32 +19,32 @@
 
 ## V1. VPS (branch `vps-hosting`)
 
-- [ ] V1.1 Configuração e origem pública.
+- [x] V1.1 Configuração e origem pública.
   - Covers: `remote-hosting :: Public Origin Over Tailscale` (os quatro scenarios)
   - Touch: `apps/server/src/config.ts`, `security.ts`, `app.ts` (design §2, §3)
   - Verify: `config.test.ts` (variáveis válidas, inválidas sem o valor na mensagem, `file` sem chave); teste do middleware com e sem `publicOrigin` (host, `Origin` em POST, outro host 403)
-- [ ] V1.2 Proxy do Moodle.
+- [x] V1.2 Proxy do Moodle.
   - Covers: `remote-hosting :: Moodle-Only Proxy` (os três scenarios)
   - Touch: `packages/core/src/http/fetch-client.ts`, `apps/server/src/moodle-proxy.ts` (novo), `context.ts`, `apps/server/package.json`, `pnpm-lock.yaml` (design §4)
   - Verify: `fetch-client.test.ts` (opção `fetch` usada também nos redirects); `moodle-proxy.test.ts` (proxy de teste com `CONNECT` contado recebe o Moodle e não o GURI; `submitFile` com `FormData` chega inteiro ao mock; um `ProxyAgent` por contexto; sem configuração, nada passa; proxy fora do ar dá `network` e `moodle_proxy_error` sem a URL); `pnpm install --frozen-lockfile` passa
-- [ ] V1.3 Cofre em arquivo.
+- [x] V1.3 Cofre em arquivo.
   - Covers: `remote-hosting :: Encrypted File Credential Vault` (os três scenarios)
   - Touch: `apps/server/src/file-vault.ts` (novo), `credentials.ts`, `google/credentials.ts`, `context.ts`, `google/account.ts` (design §5)
   - Verify: `file-vault.test.ts` com todos os itens de design §12; teste de `createContext` reiniciado no modo `file`; "Sair e apagar dados" e apagar dados Google removem os três arquivos
-- [ ] V1.4 Conexão Google colando o endereço (servidor).
+- [x] V1.4 Conexão Google colando o endereço (servidor).
   - Covers: `remote-hosting :: Google Connect By Pasting The Callback Address` (servidor: os quatro scenarios)
   - Touch: `apps/server/src/google/loopback.ts`, `google/account.ts`, `routes/google.ts`, `packages/core/src/api-types.ts` (design §6)
   - Verify: `loopback.test.ts` (`deliver` nos quatro estados, e só resolve depois do `onCallback`); `google-routes.test.ts` (conecta colando com `connected: true` logo depois do 204; 400 nos quatro formatos errados sem encerrar a conexão; 409 sem conexão e depois do uso; `state_mismatch`; `connectMode` com e sem `publicOrigin`; nada da URL no log)
-- [ ] V1.5 Conexão Google colando o endereço (tela).
+- [x] V1.5 Conexão Google colando o endereço (tela).
   - Covers: `remote-hosting :: Google Connect By Pasting The Callback Address` (tela)
   - Touch: `apps/web/src/components/app/settings/GoogleSection.tsx`, `apps/web/src/lib/api.ts` (design §6)
   - Touch extra: `apps/web/e2e/support/global-setup.ts` (design §12)
   - Verify: `google-account.spec.ts` com `FACULDOUG_PUBLIC_ORIGIN` definido em `global-setup.ts` (conecta colando; os dois textos de erro), com axe e screenshots dos dois temas; teste unitário de `showPasteField` (`false` em `loopback`)
-- [ ] V1.6 Backup.
+- [x] V1.6 Backup.
   - Covers: `remote-hosting :: Daily Database Backup`
   - Touch: `apps/server/src/backup.ts` (novo) (design §7)
   - Verify: `backup.test.ts` (cópia legível, gravação em WAL durante a cópia, `.tmp` antigo, substituição no mesmo dia, poda para 7, `0600` no POSIX)
-- [ ] V1.7 Arquivos de implantação e README.
+- [x] V1.7 Arquivos de implantação e README.
   - Covers: `remote-hosting :: Optional VPS Documentation`
   - Touch: `deploy/vps/faculdoug.service`, `faculdoug-backup.service`, `faculdoug-backup.timer`, `update.sh`, `README.md` (design §8, §9)
   - Touch extra: os comentários de `apps/server/src/credentials.ts` e `google/credentials.ts` (design §9)

@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { loadConfig } from './config';
+
+/** Usuário e senha fictícios numa URL, montados aqui para o secretlint não ler como credencial. */
+const USERINFO = ['usuario', 'segredo'].join(':');
+
+/** Lança e devolve a mensagem, para conferir que o valor recebido não aparece nela. */
+function errorOf(env: NodeJS.ProcessEnv): string {
+  try {
+    loadConfig(env);
+  } catch (err) {
+    return (err as Error).message;
+  }
+  throw new Error('loadConfig não lançou');
+}
+
+describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)', () => {
+  it('sem as variáveis novas: publicOrigin, moodleProxyUrl e credentialsKeyFile são null, e credentials segue keyring', () => {
+    const config = loadConfig({});
+    expect(config.publicOrigin).toBeNull();
+    expect(config.moodleProxyUrl).toBeNull();
+    expect(config.credentialsKeyFile).toBeNull();
+    expect(config.credentials).toBe('keyring');
+    expect(loadConfig({ FACULDOUG_CREDENTIALS: 'memory' }).credentials).toBe('memory');
+  });
+
+  it('as três variáveis válidas', () => {
+    const config = loadConfig({
+      FACULDOUG_PUBLIC_ORIGIN: 'https://faculdoug.exemplo.ts.net',
+      MOODLE_PROXY_URL: 'http://127.0.0.1:1056',
+      FACULDOUG_CREDENTIALS: 'file',
+      FACULDOUG_CREDENTIALS_KEY_FILE: '/run/credentials/faculdoug.service/faculdoug-key',
+    });
+    expect(config.publicOrigin).toBe('https://faculdoug.exemplo.ts.net');
+    expect(config.moodleProxyUrl).toBe('http://127.0.0.1:1056');
+    expect(config.credentials).toBe('file');
+    expect(config.credentialsKeyFile).toBe('/run/credentials/faculdoug.service/faculdoug-key');
+  });
+
+  it('publicOrigin aceita porta e é guardada normalizada por new URL(v).origin', () => {
+    expect(loadConfig({ FACULDOUG_PUBLIC_ORIGIN: 'https://FaculDoug.Exemplo.ts.net' }).publicOrigin).toBe('https://faculdoug.exemplo.ts.net');
+    expect(loadConfig({ FACULDOUG_PUBLIC_ORIGIN: 'https://faculdoug.exemplo.ts.net:8443' }).publicOrigin).toBe('https://faculdoug.exemplo.ts.net:8443');
+    expect(loadConfig({ FACULDOUG_PUBLIC_ORIGIN: 'https://faculdoug.exemplo.ts.net/' }).publicOrigin).toBe('https://faculdoug.exemplo.ts.net');
+  });
+
+  it.each([
+    'http://faculdoug.exemplo.ts.net/app',
+    'http://faculdoug.exemplo.ts.net',
+    'https://faculdoug.exemplo.ts.net/app',
+    'https://faculdoug.exemplo.ts.net?x=1',
+    'https://faculdoug.exemplo.ts.net?',
+    'https://faculdoug.exemplo.ts.net#frag',
+    `https://${USERINFO}@faculdoug.exemplo.ts.net`,
+    'https://faculdoug.exemplo.ts.net/.',
+    'https://faculdoug.exemplo.ts.net\\',
+    'https://faculdoug.exem\tplo.ts.net',
+    'faculdoug.exemplo.ts.net',
+    'não é url',
+  ])('FACULDOUG_PUBLIC_ORIGIN=%s lança sem o valor na mensagem', (value) => {
+    const message = errorOf({ FACULDOUG_PUBLIC_ORIGIN: value });
+    expect(message).toBe('FACULDOUG_PUBLIC_ORIGIN inválida');
+    expect(message).not.toContain('exemplo');
+  });
+
+  it.each([
+    'https://127.0.0.1:1056',
+    'http://127.0.0.1',
+    'http://127.0.0.1:1056/caminho',
+    'http://127.0.0.1:1056?x=1',
+    'http://127.0.0.1:1056#frag',
+    `http://${USERINFO}@127.0.0.1:1056`,
+    'http://127.0.0.1:1056/.',
+    'http://127.0.0.1:1056\\',
+    'socks5://127.0.0.1:1055',
+    '127.0.0.1:1056',
+  ])('MOODLE_PROXY_URL=%s lança sem o valor na mensagem', (value) => {
+    const message = errorOf({ MOODLE_PROXY_URL: value });
+    expect(message).toBe('MOODLE_PROXY_URL inválida');
+    expect(message).not.toContain('127.0.0.1');
+    expect(message).not.toContain('segredo');
+  });
+
+  it('MOODLE_PROXY_URL aceita barra final e porta explícita', () => {
+    expect(loadConfig({ MOODLE_PROXY_URL: 'http://127.0.0.1:1056/' }).moodleProxyUrl).toBe('http://127.0.0.1:1056');
+    expect(loadConfig({ MOODLE_PROXY_URL: 'http://localhost:80' }).moodleProxyUrl).toBe('http://localhost:80');
+  });
+
+  it('FACULDOUG_CREDENTIALS=file sem FACULDOUG_CREDENTIALS_KEY_FILE lança', () => {
+    expect(errorOf({ FACULDOUG_CREDENTIALS: 'file' })).toBe('FACULDOUG_CREDENTIALS_KEY_FILE ausente');
+    expect(errorOf({ FACULDOUG_CREDENTIALS: 'file', FACULDOUG_CREDENTIALS_KEY_FILE: '' })).toBe('FACULDOUG_CREDENTIALS_KEY_FILE ausente');
+  });
+
+  it('variável vazia vale como ausente', () => {
+    const config = loadConfig({ FACULDOUG_PUBLIC_ORIGIN: '', MOODLE_PROXY_URL: '' });
+    expect(config.publicOrigin).toBeNull();
+    expect(config.moodleProxyUrl).toBeNull();
+  });
+});

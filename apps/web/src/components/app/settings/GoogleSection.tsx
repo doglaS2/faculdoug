@@ -12,10 +12,21 @@ import {
   connectGoogle,
   deleteGoogleClient,
   disconnectGoogle,
+  pasteGoogleCallback,
   putGoogleClient,
   startGoogleSync,
 } from '@/lib/api';
-import { apiDisabledText, connectErrorText, FEATURE_LABEL, missingFeaturesText, README_GOOGLE_URL, RECONNECT_REQUIRED_TEXT } from '@/lib/google';
+import {
+  apiDisabledText,
+  callbackErrorText,
+  connectErrorText,
+  FEATURE_LABEL,
+  missingFeaturesText,
+  PASTE_CALLBACK_TEXT,
+  README_GOOGLE_URL,
+  RECONNECT_REQUIRED_TEXT,
+  showPasteField,
+} from '@/lib/google';
 import { queryKeys, useGoogleStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
@@ -28,9 +39,15 @@ const BTN = 'focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3 t
 const BTN_PRIMARY = 'focus-ring inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90';
 const LINK = 'focus-ring inline-flex items-center gap-1 rounded-[6px] text-[13px] font-semibold underline-offset-2 hover:underline';
 
-function Notice({ children, kind, tone = 'warning' }: { children: React.ReactNode; kind: string; tone?: 'warning' | 'danger' | 'muted' }) {
+function Notice({
+  children,
+  kind,
+  tone = 'warning',
+  ...rest
+}: { children: React.ReactNode; kind: string; tone?: 'warning' | 'danger' | 'muted' } & Omit<React.HTMLAttributes<HTMLParagraphElement>, 'children'>) {
   return (
     <p
+      {...rest}
       role={tone === 'muted' ? undefined : 'alert'}
       data-google-notice={kind}
       className="flex items-start gap-2 rounded-[12px] p-3 text-[13px] leading-relaxed"
@@ -54,6 +71,9 @@ export function GoogleSection() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // Conexão colando o endereço (design §6 da change add-vps-hosting).
+  const [pasted, setPasted] = useState('');
+  const [callbackError, setCallbackError] = useState<string | null>(null);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.googleStatus });
   /** Roda a ação com o botão travado; devolve `false` (e mostra o toast) se ela falhou. */
@@ -91,13 +111,31 @@ export function GoogleSection() {
     }
   };
 
-  const connect = () =>
-    run(async () => {
+  const connect = () => {
+    setPasted('');
+    setCallbackError(null);
+    return run(async () => {
       const { authUrl } = await connectGoogle();
       const url = safeHttpUrl(authUrl);
       setAuthUrl(url);
       if (url) window.open(url, '_blank', 'noopener');
     }, 'Não deu para começar a conexão. Tente de novo.');
+  };
+
+  /** A rota só responde depois da troca do código: na volta, o status já diz se conectou. */
+  const submitCallback = async () => {
+    setCallbackError(null);
+    setBusy(true);
+    try {
+      await pasteGoogleCallback(pasted.trim());
+      setPasted('');
+    } catch (err) {
+      setCallbackError(callbackErrorText(err instanceof ApiError ? err.code : null));
+    } finally {
+      setBusy(false);
+      await refresh();
+    }
+  };
 
   const chooseFile = () => fileInput.current?.click();
 
@@ -152,6 +190,11 @@ export function GoogleSection() {
           {fileError}
         </Notice>
       ) : null}
+      {callbackError ? (
+        <Notice kind="callback-error" tone="danger" id="google-callback-error" data-google-callback-error>
+          {callbackError}
+        </Notice>
+      ) : null}
 
       {!s ? (
         <div aria-busy="true" className="h-16 animate-pulse rounded-[12px]" style={{ backgroundColor: 'var(--surface-2)' }} />
@@ -162,6 +205,48 @@ export function GoogleSection() {
             <Loader2 className="h-4 w-4 animate-spin" style={{ color: 'var(--accent-2)' }} aria-hidden />
             Termine a conexão na aba do Google que abriu…
           </p>
+          {showPasteField(s) ? (
+            <form
+              className="space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submitCallback();
+              }}
+            >
+              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>
+                {PASTE_CALLBACK_TEXT}
+              </p>
+              <label htmlFor="google-callback-url" className="block text-[13px] font-medium" style={{ color: 'var(--text)' }}>
+                Endereço da página
+              </label>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  id="google-callback-url"
+                  data-google-callback-url
+                  type="text"
+                  inputMode="url"
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  value={pasted}
+                  onChange={(e) => setPasted(e.target.value)}
+                  aria-invalid={callbackError !== null}
+                  aria-describedby={callbackError ? 'google-callback-error' : undefined}
+                  className="focus-ring block h-10 min-w-0 flex-1 basis-64 rounded-[10px] px-3 text-[14px]"
+                  style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+                />
+                <button
+                  type="submit"
+                  data-google-callback-submit
+                  disabled={busy || pasted.trim() === ''}
+                  className={BTN_PRIMARY}
+                  style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
+                >
+                  Concluir conexão
+                </button>
+              </div>
+            </form>
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
             {authUrl ? (
               <a href={authUrl} target="_blank" rel="noopener noreferrer" data-google-open-auth className={LINK} style={{ color: 'var(--text)' }}>
@@ -173,7 +258,10 @@ export function GoogleSection() {
               type="button"
               data-google-cancel
               disabled={busy}
-              onClick={() => void run(cancelGoogleConnect, 'Não consegui cancelar. Tente de novo.')}
+              onClick={() => {
+                setCallbackError(null);
+                void run(cancelGoogleConnect, 'Não consegui cancelar. Tente de novo.');
+              }}
               className={BTN}
               style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
             >

@@ -116,6 +116,9 @@ export const connectGoogle = () => request<{ authUrl: string }>('POST', '/api/go
 
 export const cancelGoogleConnect = () => request<void>('POST', '/api/google/connect/cancel');
 
+/** Conclui a conexão com o endereço da página de retorno colado pelo aluno (design §6 da change add-vps-hosting). */
+export const pasteGoogleCallback = (url: string) => request<void>('POST', '/api/google/connect/callback', { url });
+
 export const disconnectGoogle = () => request<void>('DELETE', '/api/google/connection');
 
 export const startGoogleSync = () => request<{ started: true }>('POST', '/api/google/sync');

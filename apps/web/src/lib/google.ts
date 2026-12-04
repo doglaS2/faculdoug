@@ -48,3 +48,19 @@ export function inboxDefaultTab(status: Pick<GoogleStatus, 'grantedFeatures'> | 
   const granted = status?.grantedFeatures ?? [];
   return granted.includes('chat') && !granted.includes('email') ? '/app/caixa/chat' : '/app/caixa/email';
 }
+
+// ---- Conexão colando o endereço (design §6 da change add-vps-hosting) ----
+
+export const PASTE_CALLBACK_TEXT = 'Depois de autorizar, o Google abre uma página que não carrega. Copie o endereço dessa página e cole aqui.';
+
+/** O campo para colar aparece só no modo `paste` (servidor com origem pública) e enquanto a conexão está em andamento. */
+export function showPasteField(status: Pick<GoogleStatus, 'connectMode' | 'connecting'> | undefined): boolean {
+  return status?.connectMode === 'paste' && status.connecting;
+}
+
+/** Erro de `POST /api/google/connect/callback`, pelo código da API. */
+export function callbackErrorText(code: string | null): string {
+  if (code === 'invalid_callback_url') return 'Esse endereço não é o da página de retorno. Copie o endereço inteiro, que começa com http://127.0.0.1.';
+  if (code === 'no_connect_in_progress') return 'A conexão expirou. Clique em Conectar de novo.';
+  return 'Não deu para concluir a conexão. Tente de novo.';
+}

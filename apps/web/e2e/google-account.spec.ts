@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { formatTz } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { ab, APP_URL, attr, axe, click, count, evalJs, MOCK_URL, open, snap, text, theme, upload, viewport, wait } from './support/ab';
+import { ab, APP_URL, attr, axe, click, count, evalJs, fill, MOCK_URL, open, shot, snap, text, theme, upload, viewport, wait } from './support/ab';
 import { connectGoogle, getGoogleStatus, googleSyncNow, MOCK_CLIENT_JSON, mockScenario } from './support/fixture';
 
 const SECTION = '[data-settings-section="google"]';
@@ -248,6 +248,90 @@ describe('Conta Google em Configurações', () => {
     await openSettings();
     await wait('[data-google-notice="api-disabled"]');
     expect(await text('[data-google-notice="api-disabled"]')).toBe('A API People não está ativada no seu projeto. Veja o passo 3 do README.');
+  });
+
+  describe('conexão colando o endereço (design §6 da change add-vps-hosting)', () => {
+    const PASTE_TEXT = 'Depois de autorizar, o Google abre uma página que não carrega. Copie o endereço dessa página e cole aqui.';
+    const INVALID_TEXT = 'Esse endereço não é o da página de retorno. Copie o endereço inteiro, que começa com http://127.0.0.1.';
+    const EXPIRED_TEXT = 'A conexão expirou. Clique em Conectar de novo.';
+
+    /** Abre Configurações, clica em Conectar e devolve o endereço que o Google (mock) mandaria abrir e não carrega. */
+    async function startPasteConnect(): Promise<string> {
+      await fetch(`${APP_URL}/api/google/client`, { method: 'PUT', headers: { ...HEADERS, 'content-type': 'application/json' }, body: JSON.stringify({ json: MOCK_CLIENT_JSON }) });
+      await openSettings();
+      await stubWindowOpen();
+      await click('[data-google-connect]');
+      await wait('[data-google-callback-url]');
+      const authUrl = (await attr('[data-google-open-auth]', 'href')) ?? '';
+      const res = await fetch(authUrl, { redirect: 'manual' });
+      return res.headers.get('location') ?? '';
+    }
+
+    it('com a origem pública do E2E, o modo é paste e o campo aparece só enquanto conecta', async () => {
+      await viewport(1440, 900);
+      expect((await getGoogleStatus()).connectMode).toBe('paste');
+      await fetch(`${APP_URL}/api/google/client`, { method: 'PUT', headers: { ...HEADERS, 'content-type': 'application/json' }, body: JSON.stringify({ json: MOCK_CLIENT_JSON }) });
+      await openSettings();
+      await wait('[data-google-state="ready"]');
+      expect(await count('[data-google-callback-url]')).toBe(0);
+    });
+
+    it('cola o endereço, conclui a conexão pelo mock, com axe com contraste e screenshots nos dois temas', async () => {
+      await viewport(1440, 900);
+      const pasted = await startPasteConnect();
+      expect(pasted).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/\?code=mock-code-\d+&state=/);
+      expect(await text('[data-google-state="connecting"]')).toContain(PASTE_TEXT);
+      expect(await text('label[for="google-callback-url"]')).toBe('Endereço da página');
+      expect(await text('[data-google-callback-submit]')).toBe('Concluir conexão');
+      await snap('google-colar-endereco', { settleMs: 800 });
+      for (const t of ['light', 'dark'] as const) {
+        await theme(t);
+        await openSettings();
+        await wait('[data-google-callback-url]');
+        await axe({ include: SECTION });
+      }
+      await openSettings();
+      await wait('[data-google-callback-url]');
+      await fill('[data-google-callback-url]', pasted);
+      await click('[data-google-callback-submit]');
+      await wait('[data-google-state="connected"]');
+      expect(await text('[data-google-email]')).toBe('Conectado como aluno.teste@unipampa.edu.br');
+      expect(await count('[data-google-callback-error]')).toBe(0);
+    });
+
+    it('os dois textos de erro: endereço errado mantém a conexão; conexão expirada pede Conectar de novo', async () => {
+      await viewport(1440, 900);
+      const pasted = await startPasteConnect();
+      const wrong = new URL(pasted);
+      wrong.port = String(Number(wrong.port) === 65535 ? 65534 : Number(wrong.port) + 1);
+      await fill('[data-google-callback-url]', wrong.toString());
+      await click('[data-google-callback-submit]');
+      await wait('[data-google-callback-error]');
+      expect(await text('[data-google-callback-error]')).toBe(INVALID_TEXT);
+      expect(await attr('[data-google-callback-url]', 'aria-invalid')).toBe('true');
+      expect((await getGoogleStatus()).connecting).toBe(true);
+      for (const t of ['light', 'dark'] as const) {
+        await theme(t);
+        await shot(`google-colar-endereco-erro-${t}.png`);
+        await axe({ include: SECTION });
+      }
+
+      // Conexão expirada: o status da página fica congelado em "conectando" para o campo não sumir antes do envio,
+      // e a conexão é cancelada no servidor.
+      await evalJs(`(() => {
+        const real = window.fetch.bind(window);
+        window.fetch = (input, init) => (String(input).includes('/api/google/status') ? new Promise(() => undefined) : real(input, init));
+        return true;
+      })()`);
+      await fetch(`${APP_URL}/api/google/connect/cancel`, { method: 'POST', headers: HEADERS });
+      await fill('[data-google-callback-url]', pasted);
+      await click('[data-google-callback-submit]');
+      await wait(`[data-google-callback-error]`);
+      await expect.poll(() => text('[data-google-callback-error]'), { timeout: 10000 }).toBe(EXPIRED_TEXT);
+      await openSettings();
+      await wait('[data-google-state="ready"]');
+      expect((await getGoogleStatus()).connected).toBe(false);
+    });
   });
 
   it('axe com contraste na seção, axe da tela e screenshots nos dois temas', async () => {

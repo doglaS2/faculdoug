@@ -38,6 +38,7 @@ function killTree(child: ChildProcess | undefined) {
 
 /** Base do Google no servidor do E2E: sempre o mock local (design §15: nenhum teste acessa o Google real). */
 export const E2E_GOOGLE_BASE_URL = `${MOCK_URL}/google`;
+export const E2E_PUBLIC_ORIGIN = 'https://faculdoug.exemplo.ts.net';
 
 /** Falha se a base do Google do E2E não for o mock em 127.0.0.1. */
 export function assertMockGoogle(base: string | undefined): void {
@@ -85,6 +86,8 @@ export default async function setup() {
           MOODLE_BASE_URL: `${MOCK_URL}/moodle`,
           GURI_BASE_URL: `${MOCK_URL}/guri/`,
           GOOGLE_BASE_URL: E2E_GOOGLE_BASE_URL,
+          // Origem pública para a suíte inteira (design §12 da change add-vps-hosting); o navegador segue em 127.0.0.1.
+          FACULDOUG_PUBLIC_ORIGIN: E2E_PUBLIC_ORIGIN,
           NODE_ENV: 'production',
         },
       }),

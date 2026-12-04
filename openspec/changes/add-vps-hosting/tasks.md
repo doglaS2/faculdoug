@@ -35,7 +35,7 @@
   - Covers: `remote-hosting :: Google Connect By Pasting The Callback Address` (servidor: os quatro scenarios)
   - Touch: `apps/server/src/google/loopback.ts`, `google/account.ts`, `routes/google.ts`, `packages/core/src/api-types.ts` (design §6)
   - Verify: `loopback.test.ts` (`deliver` nos quatro estados, e só resolve depois do `onCallback`); `google-routes.test.ts` (conecta colando com `connected: true` logo depois do 204; 400 nos quatro formatos errados sem encerrar a conexão; 409 sem conexão e depois do uso; `state_mismatch`; `connectMode` com e sem `publicOrigin`; nada da URL no log)
-- [ ] V1.5 Conexão Google colando o endereço (tela).
+- [x] V1.5 Conexão Google colando o endereço (tela).
   - Covers: `remote-hosting :: Google Connect By Pasting The Callback Address` (tela)
   - Touch: `apps/web/src/components/app/settings/GoogleSection.tsx`, `apps/web/src/lib/api.ts` (design §6)
   - Touch extra: `apps/web/e2e/support/global-setup.ts` (design §12)

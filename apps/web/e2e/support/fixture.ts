@@ -70,6 +70,7 @@ export const MOCK_CLIENT_JSON = JSON.stringify({
 interface GoogleStatusBody {
   connected: boolean;
   connecting: boolean;
+  connectMode: 'loopback' | 'paste';
   problem: 'reconnect_required' | null;
   lastRun: { startedAt: string; finishedAt: string | null } | null;
   grantedFeatures: string[];

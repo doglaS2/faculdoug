@@ -103,6 +103,8 @@ export async function startLoopback(opts: LoopbackOptions): Promise<Loopback> {
     cancelTimeout();
     try {
       await opts.onCallback(params);
+    } catch {
+      // Como no caminho HTTP (que responde 500): o resultado da conexão é lido em `GET /api/google/status`.
     } finally {
       await close();
     }

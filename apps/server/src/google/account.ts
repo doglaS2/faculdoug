@@ -257,7 +257,8 @@ export class GoogleAccount {
     if (params.error !== null) {
       if (params.error === 'access_denied') return fail('access_denied', CALLBACK_TEXT.denied);
       if (BLOCKED_ERRORS.has(params.error)) return fail(params.error, CALLBACK_TEXT.blocked);
-      return fail(params.error);
+      // O `error` vem da URL (inclusive colada, até 4000 caracteres): só um código curto vai para o status e o log.
+      return fail(/^[a-z_]{1,64}$/.test(params.error) ? params.error : 'callback_error');
     }
     if (!params.code) return fail('missing_code');
     let exchanged: Awaited<ReturnType<typeof exchangeCode>>;

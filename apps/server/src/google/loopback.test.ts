@@ -114,12 +114,13 @@ describe('Loopback.deliver', () => {
     expect(timedOut()).toBe(0);
   });
 
-  it('onCallback que lança: fecha o listener e relança', async () => {
+  it('onCallback que lança: fecha o listener e devolve ok mesmo assim', async () => {
     listener = await startLoopback({
       onCallback: () => Promise.reject(new Error('falhou')),
       onTimeout: () => undefined,
     });
-    await expect(listener.deliver(PARAMS)).rejects.toThrow('falhou');
+    expect(await listener.deliver(PARAMS)).toBe('ok');
     expect(await isClosed(listener)).toBe(true);
+    expect(await listener.deliver(PARAMS)).toBe('consumed');
   });
 });

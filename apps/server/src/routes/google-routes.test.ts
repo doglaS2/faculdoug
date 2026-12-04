@@ -610,6 +610,16 @@ describe('POST /api/google/connect/callback (design §6 da change add-vps-hostin
     expect(await status()).toMatchObject({ connected: false, connectError: 'access_denied' });
   });
 
+  it('error fora do formato de código vira callback_error, sem o texto colado no status nem no log', async () => {
+    await putClient(CLIENT_JSON);
+    const { authUrl } = await connect();
+    const { redirect, state } = loopbackOf(authUrl);
+    const junk = `<b>texto-colado-${'x'.repeat(200)}</b>`;
+    expect((await paste(`${redirect}/?error=${encodeURIComponent(junk)}&state=${encodeURIComponent(state)}`)).status).toBe(204);
+    expect((await status()).connectError).toBe('callback_error');
+    expect(logs.join('')).not.toContain('texto-colado');
+  });
+
   it('connectMode: loopback sem publicOrigin, paste com publicOrigin', async () => {
     expect((await status()).connectMode).toBe('loopback');
     await rebuildPublic();

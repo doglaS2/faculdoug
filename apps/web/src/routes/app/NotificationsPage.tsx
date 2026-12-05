@@ -76,6 +76,7 @@ export default function NotificationsPage() {
   const unread = unreadList?.length ?? 0;
   const open = useOpenNotification();
   const queryClient = useQueryClient();
+  const tablistRef = useRef<HTMLDivElement | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const [slider, setSlider] = useState({ width: 0, left: 0 });
 
@@ -86,7 +87,12 @@ export default function NotificationsPage() {
     };
     update();
     window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    const ro = typeof ResizeObserver !== 'undefined' && tablistRef.current ? new ResizeObserver(update) : null;
+    if (ro && tablistRef.current) ro.observe(tablistRef.current);
+    return () => {
+      window.removeEventListener('resize', update);
+      ro?.disconnect();
+    };
   }, [filter, unread]);
 
   const refresh = async () => {
@@ -112,9 +118,14 @@ export default function NotificationsPage() {
   }
 
   return (
-    <main className="enter-fade mx-auto w-full max-w-[920px] flex-1 space-y-6 px-4 py-4 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" aria-label="Filtrar notificações" className="glass-surface relative inline-flex items-center gap-1 rounded-[999px] p-1.5">
+    <main className="enter-fade mx-auto w-full max-w-[920px] flex-1 space-y-4 px-4 pt-1 pb-2 sm:space-y-6 sm:py-4 lg:px-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div
+          ref={tablistRef}
+          role="tablist"
+          aria-label="Filtrar notificações"
+          className="glass-surface relative grid w-full grid-cols-2 items-center gap-1 rounded-[999px] p-1.5 sm:inline-flex sm:w-auto"
+        >
           <span
             className="tab-slider-pill"
             aria-hidden="true"
@@ -131,7 +142,7 @@ export default function NotificationsPage() {
               aria-selected={filter === f.id}
               data-filter={f.id}
               onClick={() => setFilter(f.id)}
-              className="focus-ring relative z-10 rounded-[999px] px-4 py-2 text-[14px] font-semibold transition-colors"
+              className="focus-ring relative z-10 inline-flex h-10 items-center justify-center rounded-[999px] px-4 text-[14px] font-semibold transition-colors sm:h-auto sm:py-2"
               style={{ color: filter === f.id ? 'var(--primary-fg)' : 'var(--text-muted)' }}
             >
               {f.id === 'nao-lidas' && unread > 0 ? `Não lidas (${unread})` : f.label}
@@ -144,7 +155,7 @@ export default function NotificationsPage() {
           data-mark-all
           disabled={unread === 0}
           onClick={() => void markAll()}
-          className="glass-surface focus-ring inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 disabled:opacity-45"
+          className="glass-surface focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-[12px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 disabled:opacity-45 sm:w-auto sm:rounded-[10px]"
           style={{ color: 'var(--text)' }}
         >
           <CheckCheck className="h-4 w-4" style={{ color: 'var(--primary)' }} />

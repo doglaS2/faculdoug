@@ -4,6 +4,7 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  ChevronRight,
   Clock,
   FileText,
   GitBranch,
@@ -48,7 +49,7 @@ import {
   type ScreenId,
 } from './screen';
 import { ShellBanners } from './ShellBanners';
-import { SyncPill, useSyncLabel } from './SyncPill';
+import { SYNC_PILL_COLOR, SyncPill, useSyncLabel } from './SyncPill';
 
 // Moldura de /app copiada dos `.html` de docs/designs (design.md §13.4 itens 3, 4 e 9), com os comportamentos
 // de §8.4. As diferenças entre os `.html` (onda, alternador de tema, coluna, botão Sincronizar) vêm de `screen.ts`.
@@ -312,14 +313,34 @@ function Sidebar({
   );
 }
 
-const THEME_OPTIONS: { id: ThemeChoice; label: string; Icon: LucideIcon }[] = [
-  { id: 'light', label: 'Tema claro', Icon: Sun },
-  { id: 'dark', label: 'Tema escuro', Icon: Moon },
+const THEME_OPTIONS: { id: ThemeChoice; label: string; shortLabel: string; Icon: LucideIcon }[] = [
+  { id: 'light', label: 'Tema claro', shortLabel: 'Claro', Icon: Sun },
+  { id: 'dark', label: 'Tema escuro', shortLabel: 'Escuro', Icon: Moon },
   // §8.4 exige a terceira opção; os `.html` só têm claro e escuro.
-  { id: 'system', label: 'Tema do sistema', Icon: Monitor },
+  { id: 'system', label: 'Tema do sistema', shortLabel: 'Sistema', Icon: Monitor },
 ];
 
-/** Alternador de tema: um ponto `.theme-slider-dot` desliza 34 px por opção, como nos `.html` (inclusive inicio-v2). */
+/** Dispara sincronização manual com feedback de carregamento e toast da tela atual. */
+function useSyncAction(screen: ScreenId | null) {
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const trigger = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await startSync();
+      toast(syncToast(screen));
+    } catch {
+      toast('Não foi possível sincronizar agora.');
+    } finally {
+      setBusy(false);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
+    }
+  };
+  return { busy, trigger };
+}
+
+/** Alternador de tema (desktop/tablet): um ponto `.theme-slider-dot` desliza 34 px por opção, como nos `.html`. */
 function ThemeToggle({ screen }: { screen: ScreenId | null }) {
   const { choice, setChoice } = useTheme();
   const reduced = useReducedMotion();
@@ -329,7 +350,7 @@ function ThemeToggle({ screen }: { screen: ScreenId | null }) {
       role="group"
       aria-label="Alternar tema"
       data-theme-toggle
-      className="meta-glass-control relative inline-flex items-center gap-0.5 rounded-[999px] p-1"
+      className="meta-glass-control relative hidden sm:inline-flex items-center gap-0.5 rounded-[999px] p-1"
     >
       <span className="theme-slider-dot" aria-hidden="true" style={{ transform: `translate3d(${index * 34}px, 0, 0)` }} />
       {THEME_OPTIONS.map((opt) => {
@@ -354,22 +375,63 @@ function ThemeToggle({ screen }: { screen: ScreenId | null }) {
   );
 }
 
-function SyncButton({ screen, lastSyncedLabel }: { screen: ScreenId | null; lastSyncedLabel: string }) {
-  const queryClient = useQueryClient();
-  const [busy, setBusy] = useState(false);
+/** Alternador de tema compacto com rótulos para a sheet "Mais" no mobile. */
+function MobileThemeSegmented({ screen }: { screen: ScreenId | null }) {
+  const { choice, setChoice } = useTheme();
+  const reduced = useReducedMotion();
+  const index = Math.max(0, THEME_OPTIONS.findIndex((o) => o.id === choice));
+  return (
+    <div
+      role="group"
+      aria-label="Aparência"
+      data-more-theme-toggle
+      className="relative grid grid-cols-3 rounded-[12px] p-1"
+      style={{ backgroundColor: 'var(--surface-2)', boxShadow: 'var(--surface-inset-ring)' }}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/3)] rounded-[9px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+        style={{
+          backgroundColor: 'var(--surface)',
+          boxShadow: '0 2px 8px -2px rgba(15, 16, 28, 0.16), 0 0 0 1px var(--border)',
+          transform: `translate3d(${index * 100}%, 0, 0)`,
+        }}
+      />
+      {THEME_OPTIONS.map((opt) => {
+        const active = choice === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            aria-label={opt.label}
+            aria-pressed={active}
+            data-more-theme-option={opt.id}
+            onClick={(e) => triggerWaveThemeChange(e, () => setChoice(opt.id), reduced, waveDuration(screen))}
+            className="focus-ring relative z-10 flex h-9 items-center justify-center gap-1.5 rounded-[9px] text-[13px] font-medium transition-colors"
+            style={{ color: active ? 'var(--accent-2)' : 'var(--text-muted)' }}
+          >
+            <opt.Icon className="h-3.5 w-3.5 shrink-0" />
+            <span>{opt.shortLabel}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SyncButton({
+  screen,
+  lastSyncedLabel,
+  className = '',
+}: {
+  screen: ScreenId | null;
+  lastSyncedLabel: string;
+  className?: string;
+}) {
+  const { busy, trigger } = useSyncAction(screen);
+  const { state } = useSyncLabel();
   const { label, title } = syncButtonText(screen, lastSyncedLabel);
-  const handleSync = async () => {
-    setBusy(true);
-    try {
-      await startSync();
-      toast(syncToast(screen));
-    } catch {
-      toast('Não foi possível sincronizar agora.');
-    } finally {
-      setBusy(false);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
-    }
-  };
+  const spinning = busy || state === 'running';
   return (
     <button
       type="button"
@@ -377,11 +439,48 @@ function SyncButton({ screen, lastSyncedLabel }: { screen: ScreenId | null; last
       disabled={busy}
       aria-label={label}
       title={title}
-      onClick={() => void handleSync()}
-      className="meta-glass-control focus-ring flex h-10 w-10 items-center justify-center rounded-[999px] transition-transform active:scale-95"
+      onClick={() => void trigger()}
+      className={`meta-glass-control focus-ring relative flex h-10 w-10 items-center justify-center rounded-[999px] transition-transform active:scale-95 ${className}`}
       style={{ color: 'var(--text)' }}
     >
-      <RefreshCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
+      <RefreshCw className={`h-4 w-4 ${spinning ? 'animate-spin' : ''}`} />
+      {state === 'error' && (
+        <span
+          aria-hidden="true"
+          className="sm:hidden absolute right-1 top-1 h-2 w-2 rounded-[999px]"
+          style={{ backgroundColor: 'var(--danger)' }}
+        />
+      )}
+    </button>
+  );
+}
+
+/** Linha viva de status e sincronização no cabeçalho mobile do Início (substitui subtítulo estático + botões soltos). */
+function MobileHomeSyncTrigger({ screen }: { screen: ScreenId | null }) {
+  const { state, label } = useSyncLabel();
+  const { busy, trigger } = useSyncAction(screen);
+  const spinning = busy || state === 'running';
+  const compactLabel = label
+    .replace(/\bminutos?\b/, 'min')
+    .replace(/\bsegundos?\b/, 'seg')
+    .replace(/\bhoras?\b/, 'h');
+  return (
+    <button
+      type="button"
+      data-mobile-sync-trigger
+      disabled={busy}
+      aria-label={`${compactLabel}. Sincronizar`}
+      onClick={() => void trigger()}
+      className="focus-ring sm:hidden -ml-1.5 mt-0.5 inline-flex max-w-full items-center gap-1.5 rounded-[999px] px-1.5 py-1 text-left text-[12px] font-medium transition-transform active:scale-[0.97]"
+      style={{ color: state === 'error' ? 'var(--danger)' : 'var(--text-muted)' }}
+    >
+      <span
+        aria-hidden="true"
+        className={`h-1.5 w-1.5 shrink-0 rounded-[999px] ${spinning ? 'animate-pulse' : ''}`}
+        style={{ backgroundColor: SYNC_PILL_COLOR[state] }}
+      />
+      <span className="truncate">{compactLabel}</span>
+      <RefreshCw className={`h-3 w-3 shrink-0 opacity-75 ${spinning ? 'animate-spin' : ''}`} aria-hidden="true" />
     </button>
   );
 }
@@ -398,22 +497,23 @@ function Topbar({
   lastSyncedLabel: string;
 }) {
   if (screen === 'inicio') {
-    // inicio-v2/inicio.html (emenda F5.9): saudação, subtítulo e os controles; "Sync ativo" é a pill de §8.4.
+    // inicio-v2/inicio.html no desktop; no mobile (<640px), cabeçalho limpo em 1 linha com status tocável + sino.
     return (
-      <header className="mx-auto flex w-full max-w-[1180px] flex-wrap items-center justify-between gap-4 px-4 pt-6 pb-2 lg:px-8">
-        <div>
-          <h1 data-greeting className="text-[22px] font-semibold tracking-[-0.02em] sm:text-[26px]">
+      <header className="mx-auto flex w-full max-w-[1180px] items-center justify-between gap-3 px-4 pt-5 pb-1 sm:flex-wrap sm:gap-4 sm:pt-6 sm:pb-2 lg:px-8">
+        <div className="min-w-0">
+          <h1 data-greeting className="truncate text-[22px] font-semibold leading-tight tracking-[-0.025em] sm:text-[26px]">
             {greeting}
           </h1>
-          <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
+          <p className="hidden text-[13px] sm:block" style={{ color: 'var(--text-muted)' }}>
             Resumo completo do seu semestre · GURI + Moodle
           </p>
+          <MobileHomeSyncTrigger screen={screen} />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <SyncPill variant="inicio" />
           <ThemeToggle screen={screen} />
-          <SyncButton screen={screen} lastSyncedLabel={lastSyncedLabel} />
+          <SyncButton screen={screen} lastSyncedLabel={lastSyncedLabel} className="hidden sm:flex" />
           <NotificationBell />
         </div>
       </header>
@@ -421,7 +521,7 @@ function Topbar({
   }
   return (
     <header
-      className={`flex h-16 items-center ${greeting || screen === 'cadeira-detalhe' || screen === 'grade' ? 'justify-between' : 'justify-end'} gap-3 px-4 pt-2 lg:px-8`}
+      className={`flex h-16 items-center justify-between ${greeting || screen === 'cadeira-detalhe' || screen === 'grade' ? 'sm:justify-between' : 'sm:justify-end'} gap-3 px-4 pt-2 lg:px-8`}
     >
       {screen === 'cadeira-detalhe' ? (
         // cadeira_detalhe.html: botão de volta no lugar do título (o h1 fica no card da cadeira)
@@ -436,7 +536,7 @@ function Topbar({
         </Link>
       ) : screen === 'grade' ? (
         <>
-          <h1 className="sr-only">Grade Curricular — Engenharia de Software</h1>
+          <h1 className="truncate text-[22px] font-semibold tracking-[-0.025em] sm:sr-only">Grade Curricular</h1>
           <div className="hidden sm:flex items-center gap-2.5">
             <span
               className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
@@ -455,13 +555,15 @@ function Topbar({
           {greeting}
         </h1>
       ) : (
-        <h1 className="sr-only">{title}</h1>
+        <h1 className="truncate text-[22px] font-semibold tracking-[-0.025em] sm:sr-only" style={{ color: 'var(--text)' }}>
+          {title}
+        </h1>
       )}
 
       <div className={`${screen === 'grade' ? 'ml-auto ' : ''}flex items-center gap-2`}>
         <SyncPill />
         <ThemeToggle screen={screen} />
-        <SyncButton screen={screen} lastSyncedLabel={lastSyncedLabel} />
+        <SyncButton screen={screen} lastSyncedLabel={lastSyncedLabel} className="hidden sm:flex" />
         <NotificationBell />
       </div>
     </header>
@@ -497,16 +599,22 @@ const MORE_ITEMS = [
   { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes' },
 ] as const;
 
-function BottomNav({ unread, path }: { unread: number; path: string }) {
+function BottomNav({ unread, path, screen }: { unread: number; path: string; screen: ScreenId | null }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const navigate = useNavigate();
+  const { state: syncState, label: syncLabel, errorCode } = useSyncLabel();
+  const { busy: syncBusy, trigger: triggerSync } = useSyncAction(screen);
+  const syncSpinning = syncBusy || syncState === 'running';
   const moreActive = MORE_PATHS.some((p) => inMore(path, p));
   const go = (to: string) => {
     setMoreOpen(false);
     void navigate(to);
   };
   return (
-    <div className="flex lg:hidden fixed inset-x-0 bottom-3 z-30 justify-center px-3 pointer-events-none" data-shell-bottom-nav>
+    <div
+      className="flex lg:hidden fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 justify-center px-3 pointer-events-none"
+      data-shell-bottom-nav
+    >
       <nav
         aria-label="Navegação inferior"
         className="meta-glass-pill pointer-events-auto grid h-[64px] w-full max-w-[366px] grid-cols-5 items-center rounded-[999px] px-1.5"
@@ -530,38 +638,102 @@ function BottomNav({ unread, path }: { unread: number; path: string }) {
               <span>Mais</span>
             </button>
           </SheetTrigger>
-          {/* A sheet "Mais" (§8.4) não existe nos `.html`: usa o item da sidebar e a superfície dos pop-ups. */}
-          <SheetContent side="bottom" className="rounded-t-[14px] border-0 p-0" style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}>
-            <SheetHeader className="px-4 pt-5">
-              <SheetTitle className="text-[18px] font-semibold" style={{ color: 'var(--text)' }}>
+          {/* A sheet "Mais" (§8.4) concentra navegação secundária, aparência e sincronização no mobile. */}
+          <SheetContent
+            side="bottom"
+            className="max-h-[85dvh] overflow-y-auto rounded-t-[20px] border-0 p-0"
+            style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+          >
+            <div className="mx-auto mt-2.5 h-1 w-9 rounded-[999px]" style={{ backgroundColor: 'var(--border)' }} aria-hidden="true" />
+            <SheetHeader className="px-4 pt-3 pr-10 pb-1 text-left">
+              <SheetTitle className="text-[17px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--text)' }}>
                 Mais opções
               </SheetTitle>
-              <SheetDescription className="sr-only">Outras seções do faculdoug</SheetDescription>
+              <SheetDescription className="sr-only">Outras seções, tema e sincronização do faculdoug</SheetDescription>
             </SheetHeader>
-            <div className="space-y-1 px-4 pb-6">
-              {MORE_ITEMS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-more-item={item.id}
-                  onClick={() => go(item.to)}
-                  className={`sidebar-nav-item focus-ring flex w-full items-center justify-between rounded-[10px] px-3 py-2.5 text-[14px] font-medium${inMore(path, item.to) ? ' sidebar-nav-active' : ''}`}
-                  style={{ color: inMore(path, item.to) ? 'var(--accent-2)' : 'var(--text-muted)' }}
-                >
-                  <span className="flex items-center gap-3">
-                    <item.Icon className="h-4 w-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.id === 'notificacoes' && unread > 0 && (
-                    <span
-                      className="inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[12px] font-semibold"
-                      style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}
+            <div className="space-y-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+              <nav aria-label="Outras seções" className="space-y-1">
+                {MORE_ITEMS.map((item) => {
+                  const active = inMore(path, item.to);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      data-more-item={item.id}
+                      onClick={() => go(item.to)}
+                      className={`sidebar-nav-item focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[12px] px-3 py-2 text-[14px] font-medium${active ? ' sidebar-nav-active' : ''}`}
+                      style={{ color: active ? 'var(--accent-2)' : 'var(--text)' }}
                     >
-                      {unread}
-                    </span>
-                  )}
-                </button>
-              ))}
+                      <span className="flex items-center gap-3">
+                        <span
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
+                          style={{
+                            backgroundColor: active ? 'var(--accent)' : 'var(--surface-2)',
+                            color: active ? 'var(--accent-2)' : 'var(--text-muted)',
+                          }}
+                        >
+                          <item.Icon className="h-4 w-4" />
+                        </span>
+                        <span>{item.label}</span>
+                      </span>
+                      <span className="flex items-center gap-2">
+                        {item.id === 'notificacoes' && unread > 0 && (
+                          <span
+                            className="inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[11px] font-semibold tabular-nums"
+                            style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}
+                          >
+                            {unread}
+                          </span>
+                        )}
+                        <ChevronRight className="h-4 w-4 opacity-40" aria-hidden="true" />
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="space-y-3 border-t pt-3.5" style={{ borderColor: 'var(--border)' }}>
+                <div className="space-y-1.5">
+                  <p className="px-1 text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                    Aparência
+                  </p>
+                  <MobileThemeSegmented screen={screen} />
+                </div>
+
+                <div
+                  className="flex items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5"
+                  style={{ backgroundColor: 'var(--surface-2)', boxShadow: 'var(--surface-inset-ring)' }}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 shrink-0 rounded-[999px] ${syncSpinning ? 'animate-pulse' : ''}`}
+                        style={{ backgroundColor: SYNC_PILL_COLOR[syncState] }}
+                      />
+                      <span className="truncate text-[13px] font-medium" style={{ color: 'var(--text)' }}>
+                        {syncLabel}
+                      </span>
+                    </div>
+                    {syncState === 'error' && errorCode ? (
+                      <p className="mt-0.5 truncate pl-4 text-[11px]" style={{ color: 'var(--danger)' }}>
+                        {errorCode}
+                      </p>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    data-more-sync-button
+                    disabled={syncBusy}
+                    onClick={() => void triggerSync()}
+                    className="focus-ring inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-3 text-[12px] font-semibold transition-transform active:scale-95"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${syncSpinning ? 'animate-spin' : ''}`} />
+                    <span>Sincronizar</span>
+                  </button>
+                </div>
+              </div>
             </div>
           </SheetContent>
         </Sheet>
@@ -621,7 +793,7 @@ export function AppShell() {
               <ShellBanners />
               <Topbar screen={screen} title={title} greeting={greeting} lastSyncedLabel={lastSyncedLabel} />
               <Outlet />
-              <BottomNav unread={unread} path={path} />
+              <BottomNav unread={unread} path={path} screen={screen} />
             </div>
           </div>
         </div>

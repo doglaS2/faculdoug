@@ -17,12 +17,13 @@ type ViewTransitionDocument = Document & {
   startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> };
 };
 
-// As classes ml-1…ml-4 do design ficam escritas por extenso, para o Tailwind encontrá-las.
-const LETTER_DELAY_CLASS = ['ml-1', 'ml-2', 'ml-3', 'ml-4'] as const;
+// Classes de atraso próprias (sem colidir com `ml-*` do Tailwind) para o rolamento 3D de cada letra.
+const LETTER_DELAY_CLASS = ['morph-d1', 'morph-d2', 'morph-d3', 'morph-d4'] as const;
 
-const COMPARISON_ACTIVE = 'px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-ink text-white dark:bg-white dark:text-ink transition-all';
+const COMPARISON_ACTIVE =
+  'px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-center whitespace-nowrap bg-ink text-white dark:bg-white dark:text-ink transition-all';
 const COMPARISON_IDLE =
-  'px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-neutral-600 dark:text-neutral-300 hover:text-ink dark:hover:text-white transition-all';
+  'px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-center whitespace-nowrap text-neutral-600 dark:text-neutral-300 hover:text-ink dark:hover:text-white transition-all';
 
 const COMPARISON = {
   after: {
@@ -214,7 +215,7 @@ export default function LandingPage() {
       className="landing-root min-h-svh antialiased selection:bg-lavender-500/30 selection:text-lavender-600 dark:selection:text-lavender-200"
     >
       {/* ===================== FLOATING THEME TOGGLE (NO NAVBAR / NO HEADER) ===================== */}
-      <div className="fixed top-4 right-4 sm:top-6 sm:right-6 z-40">
+      <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-4 sm:top-6 sm:right-6 z-40">
         <button
           id="theme-toggle"
           type="button"
@@ -237,10 +238,10 @@ export default function LandingPage() {
 
       {/* ===================== HERO WITH CLOUD SHADER ===================== */}
       <main id="topo">
-        <section className="relative pt-20 pb-20 sm:pt-28 sm:pb-24 flex flex-col justify-center overflow-hidden">
+        <section className="relative pt-20 pb-16 sm:pt-28 sm:pb-24 flex flex-col justify-center overflow-x-clip">
           <CloudShader dark={isDark} paused={loginOpen} reducedMotion={prefersReducedMotion} />
 
-          <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 text-center">
+          <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 text-center">
             {/* ELEGANT 3D KINETIC WORDMARK: FACULDADE -> FACULDOUG */}
             <div className="flex flex-col items-center justify-center">
               <h1
@@ -274,16 +275,16 @@ export default function LandingPage() {
               </h1>
             </div>
 
-            <p className="mt-7 text-2xl sm:text-4xl md:text-[46px] tracking-[-0.03em] leading-[1.14] font-bold text-ink dark:text-white">
+            <p className="mt-6 sm:mt-7 text-[22px] sm:text-4xl md:text-[46px] tracking-[-0.03em] leading-[1.16] sm:leading-[1.14] font-bold text-ink dark:text-white text-balance">
               Uma visão geral e completa <span className="purple-highlight block sm:inline">de tudo que o estudante precisa.</span>
             </p>
 
-            <p className="mt-5 max-w-2xl mx-auto text-base sm:text-lg text-neutral-600 dark:text-neutral-300 leading-relaxed">
+            <p className="mt-4 sm:mt-5 max-w-2xl mx-auto text-[15px] sm:text-lg text-neutral-600 dark:text-neutral-300 leading-relaxed text-balance">
               <strong className="text-ink dark:text-white">GURI e Moodle reunidos em um só sistema.</strong> Acompanhe prazos,
               frequência, horas complementares e o calendário de entregas sem trocar de aba.
             </p>
 
-            <div className="mt-8 flex items-center justify-center">
+            <div className="mt-7 sm:mt-8 flex items-center justify-center">
               <button id="open-login-hero" type="button" data-open-login onClick={() => setLoginOpen(true)} className="uiverse-glow-btn">
                 <span className="uiverse-glow-btn-inner px-8! py-3.5! text-sm! sm:text-base!">
                   <span>Entrar no sistema</span>
@@ -300,21 +301,21 @@ export default function LandingPage() {
         {/* ===================== UNIFICAÇÃO SECTION (SPOTLIGHT CARDS) ===================== */}
         <section
           id="unificacao"
-          className="py-20 sm:py-28 border-t border-black/[0.06] dark:border-white/[0.07]"
+          className="py-14 sm:py-28 border-t border-black/[0.06] dark:border-white/[0.07]"
           style={{ backgroundColor: 'var(--bg-section-alt)' }}
         >
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
-            <div className="reveal flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
-              <div>
-                <p className="font-mono text-xs uppercase tracking-widest text-lavender-600 dark:text-lavender-400 mb-3">
+            <div className="reveal flex flex-col md:flex-row md:items-end justify-between gap-5 md:gap-6 mb-8 sm:mb-12">
+              <div className="min-w-0">
+                <p className="font-mono text-xs uppercase tracking-widest text-lavender-600 dark:text-lavender-400 mb-2.5 sm:mb-3">
                   Dois sistemas. Uma visão.
                 </p>
-                <h2 className="text-3xl sm:text-5xl font-bold tracking-tight leading-[1.1]">
+                <h2 className="text-[28px] sm:text-5xl font-bold tracking-tight leading-[1.12] sm:leading-[1.1] text-balance">
                   Tudo que o estudante precisa, <span className="purple-highlight block sm:inline">sem ruído.</span>
                 </h2>
               </div>
 
-              <div className="inline-flex items-center p-1 rounded-full bg-black/[0.06] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/10 self-start md:self-auto">
+              <div className="grid grid-cols-2 w-full sm:inline-flex sm:w-auto items-center p-1 rounded-full bg-black/[0.06] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/10 md:self-auto shrink-0">
                 <button
                   type="button"
                   id="mode-after-btn"
@@ -336,13 +337,13 @@ export default function LandingPage() {
 
             <div
               id="comparison-banner"
-              className={`reveal mb-10 rounded-2xl border ${comp.banner} p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all`}
+              className={`reveal mb-6 sm:mb-10 rounded-2xl border ${comp.banner} p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 transition-all`}
             >
-              <div className="flex items-start gap-3.5">
+              <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-lavender-500/20 text-lavender-600 dark:text-lavender-300 flex items-center justify-center shrink-0">
                   <Sparkles className="w-5 h-5" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <h3 id="comparison-title" className="font-semibold text-base sm:text-lg">
                     {comp.title}
                   </h3>
@@ -359,9 +360,9 @@ export default function LandingPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-              <article className="spotlight-card reveal rounded-2xl p-6" onPointerMove={spotlightMove}>
-                <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mb-5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+              <article className="spotlight-card reveal rounded-2xl p-5 sm:p-6" onPointerMove={spotlightMove}>
+                <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mb-4 sm:mb-5">
                   <GraduationCap className="w-5 h-5" />
                 </div>
                 <h3 className="text-lg font-semibold">Frequência por cadeira</h3>
@@ -370,8 +371,8 @@ export default function LandingPage() {
                 </p>
               </article>
 
-              <article className="spotlight-card reveal rounded-2xl p-6" onPointerMove={spotlightMove}>
-                <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center mb-5">
+              <article className="spotlight-card reveal rounded-2xl p-5 sm:p-6" onPointerMove={spotlightMove}>
+                <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center mb-4 sm:mb-5">
                   <CalendarClock className="w-5 h-5" />
                 </div>
                 <h3 className="text-lg font-semibold">Prazos e Calendário</h3>
@@ -380,8 +381,8 @@ export default function LandingPage() {
                 </p>
               </article>
 
-              <article className="spotlight-card reveal rounded-2xl p-6" onPointerMove={spotlightMove}>
-                <div className="w-11 h-11 rounded-xl bg-lavender-500/15 text-lavender-600 dark:text-lavender-300 flex items-center justify-center mb-5">
+              <article className="spotlight-card reveal rounded-2xl p-5 sm:p-6" onPointerMove={spotlightMove}>
+                <div className="w-11 h-11 rounded-xl bg-lavender-500/15 text-lavender-600 dark:text-lavender-300 flex items-center justify-center mb-4 sm:mb-5">
                   <LayoutDashboard className="w-5 h-5" />
                 </div>
                 <h3 className="text-lg font-semibold">Visão geral real</h3>
@@ -394,30 +395,30 @@ export default function LandingPage() {
         </section>
 
         {/* ===================== OPEN SOURCE CTA ===================== */}
-        <section id="open-source" className="py-20 sm:py-28 border-t border-black/[0.06] dark:border-white/[0.07]">
+        <section id="open-source" className="py-14 sm:py-28 border-t border-black/[0.06] dark:border-white/[0.07]">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center reveal">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-lavender-100 dark:bg-lavender-500/15 border border-lavender-200 dark:border-lavender-500/30 font-mono text-xs text-lavender-700 dark:text-lavender-300 mb-6">
-              <GitBranch className="w-3.5 h-3.5" />
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-lavender-100 dark:bg-lavender-500/15 border border-lavender-200 dark:border-lavender-500/30 font-mono text-xs text-lavender-700 dark:text-lavender-300 mb-5 sm:mb-6">
+              <GitBranch className="w-3.5 h-3.5 shrink-0" />
               <span>Open Source · Feito por doglaS2</span>
             </span>
 
-            <h2 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.08]">
+            <h2 className="text-[28px] sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[1.1] sm:leading-[1.08] text-balance">
               Simples de usar. <span className="purple-highlight block">Pronto para evoluir.</span>
             </h2>
 
-            <p className="mt-5 max-w-xl mx-auto text-base sm:text-lg text-neutral-600 dark:text-neutral-300 leading-relaxed">
+            <p className="mt-4 sm:mt-5 max-w-xl mx-auto text-[15px] sm:text-lg text-neutral-600 dark:text-neutral-300 leading-relaxed text-balance">
               Clone a base, conecte suas rotas do GURI e Moodle e tenha sua faculdade inteira em um painel rápido e moderno.
             </p>
 
-            <div className="mt-8 max-w-xl mx-auto rounded-2xl bg-ink dark:bg-[#12121F] border border-black/10 dark:border-white/10 text-white p-2 pl-4 flex items-center justify-between gap-3 shadow-xl shadow-lavender-600/10">
-              <code id="clone-cmd" className="font-mono text-xs sm:text-sm text-neutral-200 truncate text-left">
+            <div className="mt-7 sm:mt-8 w-full min-w-0 max-w-xl mx-auto rounded-2xl bg-ink dark:bg-[#12121F] border border-black/10 dark:border-white/10 text-white p-2 pl-3.5 sm:pl-4 flex items-center justify-between gap-2.5 sm:gap-3 shadow-xl shadow-lavender-600/10">
+              <code id="clone-cmd" className="font-mono text-xs sm:text-sm text-neutral-200 truncate text-left min-w-0 flex-1">
                 {CLONE_COMMAND}
               </code>
               <button
                 id="copy-cmd-btn"
                 type="button"
                 onClick={copyCommand}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-lavender-600 hover:bg-lavender-500 text-white text-xs sm:text-sm font-medium shrink-0 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-lavender-600 hover:bg-lavender-500 text-white text-xs sm:text-sm font-medium shrink-0 transition-colors"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span id="copy-cmd-label">{copied ? 'Copiado!' : 'Copiar'}</span>
@@ -428,8 +429,8 @@ export default function LandingPage() {
       </main>
 
       {/* ===================== MINIMAL FOOTER ===================== */}
-      <footer className="border-t border-black/[0.06] dark:border-white/[0.07] py-9">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center justify-center gap-2">
+      <footer className="border-t border-black/[0.06] dark:border-white/[0.07] pt-8 pb-[calc(2.25rem+env(safe-area-inset-bottom))] sm:py-9">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center justify-center gap-2 text-center">
           <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
             Desenvolvido por
             <a

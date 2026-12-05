@@ -39,10 +39,41 @@ function DmAvatar({ space, size }: { space: ChatSpace; size: 36 | 24 }) {
   );
 }
 
+/** Acompanha `visualViewport` no mobile (<1024px) para manter a conversa encaixada acima do teclado virtual. */
+function useMobileViewport(active: boolean): { height: number; offsetTop: number } | null {
+  const [vv, setVv] = useState<{ height: number; offsetTop: number } | null>(null);
+  useEffect(() => {
+    if (!active || typeof window === 'undefined' || !window.visualViewport) {
+      setVv(null);
+      return;
+    }
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const viewport = window.visualViewport;
+    const sync = () => {
+      if (!mq.matches) {
+        setVv(null);
+        return;
+      }
+      setVv({ height: Math.round(viewport.height), offsetTop: Math.round(viewport.offsetTop) });
+    };
+    sync();
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    mq.addEventListener('change', sync);
+    return () => {
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+      mq.removeEventListener('change', sync);
+    };
+  }, [active]);
+  return vv;
+}
+
 export default function ChatTab() {
   const { data: status } = useGoogleStatus();
   const [params, setParams] = useSearchParams();
   const selected = params.get('space');
+  const mobileVv = useMobileViewport(selected !== null);
   const allowed = status?.connected === true && status.grantedFeatures.includes('chat');
   const scopeWarning = featureScopeWarning(status, 'chat');
   const { data: spaces, isPending, isError } = useChatSpaces(allowed);
@@ -73,7 +104,7 @@ export default function ChatTab() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-      <section aria-label="Conversas" data-chat-list className="glass-surface overflow-hidden rounded-[14px]">
+      <section aria-label="Conversas" data-chat-list className="glass-surface overflow-hidden rounded-[16px] lg:rounded-[14px]">
         {isPending ? (
           <div aria-busy="true" className="h-64 animate-pulse" />
         ) : isError ? (
@@ -85,7 +116,7 @@ export default function ChatTab() {
             Nenhuma conversa ainda.
           </p>
         ) : (
-          <ul className="max-h-[calc(100vh-200px)] min-h-[240px] overflow-y-auto">
+          <ul className="lg:max-h-[calc(100vh-200px)] lg:min-h-[240px] lg:overflow-y-auto">
             {spaces.map((s) => (
               <li key={s.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
                 <SpaceItem s={s} selected={s.id === selected} onOpen={() => open(s.id)} />
@@ -97,13 +128,37 @@ export default function ChatTab() {
 
       <section
         aria-label="Conversa"
-        className={selected ? 'fixed inset-0 z-40 overflow-y-auto bg-bg p-4 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0' : 'hidden lg:block'}
+        className={
+          selected
+            ? 'fixed inset-x-0 top-0 z-40 flex h-[100dvh] flex-col bg-bg lg:static lg:z-auto lg:block lg:h-auto lg:bg-transparent'
+            : 'hidden lg:block'
+        }
+        style={selected && mobileVv ? { height: `${mobileVv.height}px`, top: `${mobileVv.offsetTop}px` } : undefined}
       >
         {selected && space ? (
           <Thread key={space.id} space={space} onBack={() => open(null)} />
         ) : (
-          <div className="glass-surface flex h-full min-h-[240px] items-center justify-center rounded-[14px] p-6 text-[14px]" style={{ color: 'var(--text-muted)' }}>
-            {selected && spaces ? 'Conversa não encontrada.' : 'Escolha uma conversa.'}
+          <div className="glass-surface flex h-full min-h-[240px] flex-col rounded-none lg:rounded-[14px]">
+            {selected ? (
+              <div
+                className="flex items-center gap-2 border-b px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:hidden"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <button
+                  type="button"
+                  data-chat-back
+                  onClick={() => open(null)}
+                  className={INBOX_BTN}
+                  style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden />
+                  Voltar
+                </button>
+              </div>
+            ) : null}
+            <div className="flex flex-1 items-center justify-center p-6 text-[14px]" style={{ color: 'var(--text-muted)' }}>
+              {selected && spaces ? 'Conversa não encontrada.' : 'Escolha uma conversa.'}
+            </div>
           </div>
         )}
       </section>
@@ -227,19 +282,25 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
 
   const Icon = TYPE_ICON[space.type];
   return (
-    <article data-chat-thread={space.id} className="glass-surface flex h-full min-h-[480px] flex-col rounded-[14px]">
-      <header className="flex items-center gap-3 border-b px-4 py-3" style={{ borderColor: 'var(--border)' }}>
-        <button type="button" data-chat-back onClick={onBack} className={`${INBOX_BTN} lg:hidden`} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+    <article
+      data-chat-thread={space.id}
+      className="flex h-full min-h-0 flex-1 flex-col bg-bg lg:glass-surface lg:min-h-[480px] lg:rounded-[14px]"
+    >
+      <header
+        className="flex shrink-0 items-center gap-2.5 border-b px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:gap-3 lg:px-4 lg:py-3"
+        style={{ borderColor: 'var(--border)' }}
+      >
+        <button type="button" data-chat-back onClick={onBack} className={`${INBOX_BTN} shrink-0 lg:hidden`} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
           <ArrowLeft className="h-4 w-4" aria-hidden />
           Voltar
         </button>
         {DmAvatar({ space, size: 24 }) ?? <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-2)' }} aria-hidden />}
-        <h2 data-chat-thread-name className="truncate text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
+        <h2 data-chat-thread-name className="min-w-0 truncate text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
           {space.displayName}
         </h2>
       </header>
 
-      <div className="max-h-[calc(100vh-320px)] min-h-[300px] flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3.5 py-3.5 lg:max-h-[calc(100vh-320px)] lg:min-h-[300px] lg:px-4 lg:py-4" aria-live="polite">
         {isPending ? (
           <div aria-busy="true" className="h-40 animate-pulse rounded-[12px]" style={{ backgroundColor: 'var(--surface-2)' }} />
         ) : isError && !messages ? (
@@ -297,7 +358,7 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
       </div>
 
       <form
-        className="flex items-end gap-2 border-t px-4 py-3"
+        className="flex shrink-0 items-end gap-2 border-t px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:px-4 lg:py-3"
         style={{ borderColor: 'var(--border)' }}
         onSubmit={(e) => {
           e.preventDefault();
@@ -312,6 +373,7 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
           maxLength={4096}
           rows={composerRows(draft)}
           onChange={(e) => setDraft(e.target.value)}
+          onFocus={() => setTimeout(() => endRef.current?.scrollIntoView({ block: 'end' }), 150)}
           onKeyDown={(e) => {
             // Enter envia; Shift+Enter quebra linha
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -319,14 +381,14 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
               submit();
             }
           }}
-          className="focus-ring block min-h-10 flex-1 resize-none rounded-[10px] px-3 py-2 text-[14px] leading-relaxed"
+          className="focus-ring block min-h-10 min-w-0 flex-1 resize-none rounded-[12px] px-3 py-2 text-[16px] leading-relaxed lg:rounded-[10px] lg:text-[14px]"
           style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
         />
         <button
           type="submit"
           data-chat-send
           disabled={sending || draft.trim() === ''}
-          className={`${INBOX_BTN_PRIMARY} h-10 disabled:opacity-50`}
+          className={`${INBOX_BTN_PRIMARY} h-10 shrink-0 rounded-[12px] disabled:opacity-50 lg:rounded-[10px]`}
           style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
         >
           {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}

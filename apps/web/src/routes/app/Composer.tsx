@@ -12,7 +12,7 @@ import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 
 export type ComposeMode = { kind: 'new' } | { kind: 'reply' | 'replyAll'; original: MailDetail };
 
-const FIELD = 'focus-ring block w-full rounded-[10px] px-3 text-[14px]';
+const FIELD = 'focus-ring block w-full rounded-[10px] px-3 text-[16px] sm:text-[14px]';
 const FIELD_STYLE = { backgroundColor: 'var(--surface-2)', color: 'var(--text)' } as const;
 
 interface Draft {

@@ -232,7 +232,7 @@ export function GoogleSection() {
                   onChange={(e) => setPasted(e.target.value)}
                   aria-invalid={callbackError !== null}
                   aria-describedby={callbackError ? 'google-callback-error' : undefined}
-                  className="focus-ring block h-10 min-w-0 flex-1 basis-64 rounded-[10px] px-3 text-[14px]"
+                  className="focus-ring block h-10 min-w-0 flex-1 basis-64 rounded-[10px] px-3 text-[16px] sm:text-[14px]"
                   style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
                 />
                 <button

@@ -51,12 +51,12 @@ export function DashboardPreview() {
   });
 
   return (
-    <div id="visao-geral" data-preview-frame className="relative z-10 max-w-6xl mx-auto w-full px-3 sm:px-6 mt-14 scroll-mt-10">
+    <div id="visao-geral" data-preview-frame className="relative z-10 max-w-6xl mx-auto w-full px-3 sm:px-6 mt-10 sm:mt-14 scroll-mt-10">
       <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#0E0E17] border border-black/10 dark:border-white/12 shadow-2xl shadow-lavender-600/10 dark:shadow-black/60 overflow-hidden flex flex-col md:flex-row transition-colors">
         {/* Slim Dark Left Sidebar Rail */}
-        <aside className="bg-[#0F111A] text-neutral-400 md:w-16 px-3 py-3 md:py-5 flex md:flex-col items-center justify-start gap-4 border-b md:border-b-0 md:border-r border-white/10 shrink-0">
+        <aside className="bg-[#0F111A] text-neutral-400 md:w-16 px-3.5 py-2.5 md:px-3 md:py-5 flex md:flex-col items-center justify-between md:justify-start gap-3 md:gap-4 border-b md:border-b-0 md:border-r border-white/10 shrink-0">
           <div
-            className="w-9 h-9 rounded-full bg-lavender-500/25 border border-lavender-400/45 text-lavender-200 text-sm font-bold flex items-center justify-center shrink-0"
+            className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-lavender-500/25 border border-lavender-400/45 text-lavender-200 text-xs md:text-sm font-bold flex items-center justify-center shrink-0"
             title={demoStudent.firstName}
           >
             {demoStudent.firstName.charAt(0)}
@@ -71,9 +71,10 @@ export function DashboardPreview() {
               data-dash-view="overview"
               title="Visão Geral"
               onClick={() => setView('overview')}
-              className={`dash-nav-btn ${view === 'overview' ? 'sidebar-btn-active' : ''} w-10 h-10 rounded-xl flex items-center justify-center hover:text-white transition-all`}
+              className={`dash-nav-btn ${view === 'overview' ? 'sidebar-btn-active' : ''} h-9 px-3 md:p-0 md:w-10 md:h-10 rounded-xl flex items-center justify-center gap-1.5 hover:text-white transition-all`}
             >
-              <Home className="w-4 h-4" />
+              <Home className="w-4 h-4 shrink-0" />
+              <span className="md:hidden text-xs font-medium whitespace-nowrap">Visão Geral</span>
             </button>
             <button
               type="button"
@@ -83,47 +84,45 @@ export function DashboardPreview() {
               data-dash-view="calendar"
               title="Calendário Acadêmico"
               onClick={() => setView('calendar')}
-              className={`dash-nav-btn ${view === 'calendar' ? 'sidebar-btn-active' : ''} w-10 h-10 rounded-xl flex items-center justify-center hover:text-white transition-all`}
+              className={`dash-nav-btn ${view === 'calendar' ? 'sidebar-btn-active' : ''} h-9 px-3 md:p-0 md:w-10 md:h-10 rounded-xl flex items-center justify-center gap-1.5 hover:text-white transition-all`}
             >
-              <CalendarDays className="w-4 h-4" />
+              <CalendarDays className="w-4 h-4 shrink-0" />
+              <span className="md:hidden text-xs font-medium whitespace-nowrap">Calendário</span>
             </button>
           </div>
         </aside>
 
         {/* Main Dashboard Workspace */}
-        <div className="flex-1 p-4 sm:p-6 bg-[#F6F7FB]/85 dark:bg-[#0B0B13]/85 text-ink dark:text-white">
+        <div className="flex-1 min-w-0 p-3.5 sm:p-6 bg-[#F6F7FB]/85 dark:bg-[#0B0B13]/85 text-ink dark:text-white">
           {/* Top Workspace Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-            <div>
+          <div className="mb-4 sm:mb-5">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg sm:text-xl font-bold tracking-tight">Bom dia, {demoStudent.firstName}</h2>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">Resumo completo do seu semestre · GURI + Moodle</p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-mono text-[11px]">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 sm:py-1.5 rounded-xl bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 Sync ativo
               </span>
             </div>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">Resumo completo do seu semestre · GURI + Moodle</p>
           </div>
 
           {/* Bento Grid inside Dashboard */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
             {showOverviewCards && (
               <>
                 {/* CARD 1: Cadeiras do semestre com frequência */}
                 <div
                   id="dash-card-subjects"
                   data-preview-card="cadeiras"
-                  className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-xs"
+                  className="lg:col-span-7 min-w-0 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-3.5 sm:p-5 shadow-xs"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3 sm:mb-4">
                     <h3 className="text-sm font-bold tracking-tight">Cadeiras do semestre</h3>
                     <span className="text-[11px] font-mono text-neutral-400">{demoCourses.length} cadeiras</span>
                   </div>
 
                   {/* Column Headers */}
-                  <div className="grid grid-cols-12 text-[11px] font-medium text-neutral-400 pb-2 border-b border-black/[0.06] dark:border-white/[0.07]">
+                  <div className="hidden sm:grid sm:grid-cols-12 text-[11px] font-medium text-neutral-400 pb-2 border-b border-black/[0.06] dark:border-white/[0.07]">
                     <span className="col-span-5">Cadeira</span>
                     <span className="col-span-4">Frequência</span>
                     <span className="col-span-3 text-right">Status</span>
@@ -131,24 +130,27 @@ export function DashboardPreview() {
 
                   <div id="subjects-list" className="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
                     {demoCourses.map((item) => (
-                      <div key={item.name} className="grid grid-cols-12 items-center gap-2 py-2.5">
-                        <div className="col-span-5 min-w-0">
+                      <div
+                        key={item.name}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2.5 gap-y-2 py-3 sm:grid-cols-12 sm:items-center sm:gap-2 sm:py-2.5"
+                      >
+                        <div className="min-w-0 sm:col-span-5">
                           <p className="text-xs sm:text-sm font-semibold truncate">{item.name}</p>
                           <p className="text-[11px] text-neutral-400 truncate">
                             {item.faltas} faltas · {item.aulasLancadas} aulas lançadas
                           </p>
                         </div>
-                        <div className="col-span-4 flex items-center gap-2">
-                          <div className="flex-1">
-                            <SegBar pct={item.frequencia} colorClass={item.color} />
-                          </div>
-                          <span className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400 w-8 text-right">
-                            {item.frequencia}%
+                        <div className="justify-self-end sm:col-span-3 sm:order-3 sm:text-right">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold whitespace-nowrap bg-black/[0.04] dark:bg-white/[0.07]">
+                            {item.status}
                           </span>
                         </div>
-                        <div className="col-span-3 text-right">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-black/[0.04] dark:bg-white/[0.07]">
-                            {item.status}
+                        <div className="col-span-2 flex items-center gap-2 sm:col-span-4 sm:order-2">
+                          <div className="flex-1 min-w-0">
+                            <SegBar pct={item.frequencia} colorClass={item.color} />
+                          </div>
+                          <span className="text-[11px] font-mono tabular-nums text-neutral-500 dark:text-neutral-400 w-8 text-right shrink-0">
+                            {item.frequencia}%
                           </span>
                         </div>
                       </div>
@@ -160,16 +162,16 @@ export function DashboardPreview() {
                 <div
                   id="dash-card-progress"
                   data-preview-card="horas"
-                  className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-xs flex flex-col justify-between"
+                  className="lg:col-span-5 min-w-0 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-3.5 sm:p-5 shadow-xs flex flex-col justify-between"
                 >
-                  <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center justify-between gap-2 mb-3">
                     <h3 className="text-sm font-bold tracking-tight">Horas complementares</h3>
-                    <span className="text-[11px] font-mono text-neutral-400">{demoHourGroups.length} grupos</span>
+                    <span className="text-[11px] font-mono text-neutral-400 shrink-0">{demoHourGroups.length} grupos</span>
                   </div>
 
-                  <div className="flex items-center gap-4 sm:gap-5 my-1">
+                  <div className="flex items-center gap-3.5 sm:gap-5 my-1">
                     {/* Multi-color SVG Donut Ring */}
-                    <div className="relative w-28 h-28 shrink-0">
+                    <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0">
                       <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
                         <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" className="text-black/[0.06] dark:text-white/[0.08]" strokeWidth="11" />
                         {arcs.map((a) => (
@@ -188,28 +190,29 @@ export function DashboardPreview() {
                         ))}
                       </svg>
                       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                        <span className="text-xl font-extrabold tracking-tight">{totalHours} h</span>
+                        <span className="text-lg sm:text-xl font-extrabold tracking-tight tabular-nums">{totalHours} h</span>
                         <span className="text-[10px] text-neutral-400">aprovadas</span>
                       </div>
                     </div>
 
                     {/* Breakdown Legend */}
-                    <div className="flex-1 space-y-2 text-xs">
+                    <div className="flex-1 min-w-0 space-y-2 text-xs">
                       {demoHourGroups.map((g) => (
-                        <div key={g.grupo} className="flex items-center justify-between">
-                          <span className="flex items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
-                            <span className={`w-2.5 h-2.5 rounded-full ${g.dot}`} /> {g.grupo}
+                        <div key={g.grupo} className="flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 min-w-0 text-neutral-600 dark:text-neutral-300">
+                            <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${g.dot}`} />
+                            <span className="truncate">{g.grupo}</span>
                           </span>
-                          <span className="font-bold font-mono">{g.aprovadas} h</span>
+                          <span className="font-bold font-mono tabular-nums shrink-0">{g.aprovadas} h</span>
                         </div>
                       ))}
                     </div>
                   </div>
 
                   {/* Bottom Mini Pill */}
-                  <div className="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between text-xs">
-                    <span className="text-neutral-500 dark:text-neutral-400">Horas solicitadas (GURI)</span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono font-semibold">
+                  <div className="mt-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.07] flex items-center justify-between gap-2 text-xs">
+                    <span className="text-neutral-500 dark:text-neutral-400 truncate">Horas solicitadas (GURI)</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono font-semibold tabular-nums shrink-0">
                       {demoHoursRequested} h
                     </span>
                   </div>
@@ -219,30 +222,47 @@ export function DashboardPreview() {
                 <div
                   id="dash-card-schedule"
                   data-preview-card="prazos"
-                  className="lg:col-span-6 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-xs"
+                  className="lg:col-span-6 min-w-0 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-3.5 sm:p-5 shadow-xs"
                 >
-                  <div className="flex items-center justify-between mb-3.5">
-                    <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                    <div className="min-w-0">
                       <h3 className="text-sm font-bold tracking-tight">Próximos prazos</h3>
                       <p className="text-[11px] text-neutral-400">Tarefas do Moodle desta semana</p>
                     </div>
-                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-lavender-500/12 text-lavender-700 dark:text-lavender-300">
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-lavender-500/12 text-lavender-700 dark:text-lavender-300 shrink-0">
                       Moodle
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-5 gap-2 text-center">
+                  <div className="flex flex-col gap-2 sm:grid sm:grid-cols-5 sm:gap-2 sm:text-center">
                     {demoDeadlinesByDay.map((day) => (
-                      <div key={day.label} className="space-y-1.5">
-                        <span className="block text-[11px] font-semibold text-neutral-400">{day.label}</span>
-                        {day.items.map((item) => (
-                          <div key={item.title} className={`p-2 rounded-xl border text-left ${CHIP_TONE[item.tone].box}`}>
-                            <p className={`text-[11px] font-bold truncate ${CHIP_TONE[item.tone].text}`} title={item.title}>
-                              {item.short}
-                            </p>
-                            <p className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400">{item.time}</p>
-                          </div>
-                        ))}
+                      <div
+                        key={day.label}
+                        className={
+                          day.items.length === 0
+                            ? 'hidden sm:block sm:space-y-1.5'
+                            : 'flex items-start gap-2.5 sm:block sm:space-y-1.5'
+                        }
+                      >
+                        <span className="block w-9 pt-2 text-left text-[11px] font-semibold text-neutral-400 shrink-0 sm:w-auto sm:pt-0 sm:text-center">
+                          {day.label}
+                        </span>
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          {day.items.map((item) => (
+                            <div
+                              key={item.title}
+                              className={`flex items-center justify-between gap-2 px-2.5 py-2 sm:block sm:p-2 rounded-xl border text-left ${CHIP_TONE[item.tone].box}`}
+                            >
+                              <p className={`text-xs sm:text-[11px] font-bold truncate min-w-0 ${CHIP_TONE[item.tone].text}`} title={item.title}>
+                                {item.short}
+                                <span className="font-normal text-neutral-600 dark:text-neutral-300 sm:hidden"> · {item.title}</span>
+                              </p>
+                              <p className="text-[11px] sm:text-[10px] font-mono tabular-nums shrink-0 text-neutral-500 dark:text-neutral-400">
+                                {item.time}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -254,14 +274,17 @@ export function DashboardPreview() {
             <div
               id="dash-card-calendar"
               data-preview-card="calendario"
-              className={`${view === 'calendar' ? 'lg:col-span-12' : 'lg:col-span-6'} rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-4 sm:p-5 shadow-xs`}
+              className={`${view === 'calendar' ? 'lg:col-span-12' : 'lg:col-span-6'} min-w-0 rounded-2xl bg-white dark:bg-[#131320] border border-black/[0.06] dark:border-white/[0.08] p-3.5 sm:p-5 shadow-xs`}
             >
-              <div className="flex items-center justify-between mb-3">
-                <div>
+              <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
+                <div className="min-w-0">
                   <h3 className="text-sm font-bold tracking-tight">Calendário da Semana</h3>
                   <p className="text-[11px] text-neutral-400">Clique em um dia para ver o que cada cadeira tem</p>
                 </div>
-                <span id="cal-pending-badge" className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300">
+                <span
+                  id="cal-pending-badge"
+                  className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0 whitespace-nowrap"
+                >
                   Prazos + anotações
                 </span>
               </div>
@@ -277,7 +300,7 @@ export function DashboardPreview() {
                       type="button"
                       onClick={() => setActiveDayId(day.id)}
                       className={
-                        'py-2 px-1 rounded-xl border text-center transition-all ' +
+                        'min-w-0 py-2 px-1 rounded-xl border text-center transition-all ' +
                         (isActive
                           ? 'bg-lavender-600 text-white border-lavender-600 shadow-md shadow-lavender-600/25'
                           : 'bg-black/[0.025] dark:bg-white/[0.04] border-black/[0.06] dark:border-white/[0.07] hover:border-lavender-500/40')

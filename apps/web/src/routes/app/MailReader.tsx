@@ -73,7 +73,7 @@ export function MailReader({
       ) : (
         <>
           <header className="space-y-2">
-            <h2 data-mail-reader-subject className="text-[20px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--text)' }}>
+            <h2 data-mail-reader-subject className="break-words text-[20px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--text)' }}>
               {d.subject || '(sem assunto)'}
             </h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]" style={{ color: 'var(--text)' }}>

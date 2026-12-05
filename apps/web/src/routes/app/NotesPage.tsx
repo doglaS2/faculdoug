@@ -1,6 +1,6 @@
 import { DndContext, PointerSensor, useDraggable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import type { Note } from '@faculdoug/core';
-import { Check, ChevronRight, GripHorizontal, MoreHorizontal, Pin } from 'lucide-react';
+import { BookOpen, Calendar as CalendarIcon, Check, ChevronRight, GripHorizontal, MoreHorizontal, Pin, Plus, Trash2 } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { DropdownMenu as DM } from 'radix-ui';
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent } from 'react';
@@ -263,8 +263,14 @@ function BoardNote(props: NoteProps) {
   );
 }
 
-function ListNote(props: NoteProps) {
-  const { note, editing } = props;
+/** Rotação orgânica suave para o mural mobile (até ±2.2°, respeitando movimento reduzido). */
+const mobileRotation = (id: number): number => Number((noteRotation(id) * 0.72).toFixed(2));
+
+function ListNote(props: NoteProps & { staggered: boolean }) {
+  const { note, courseName, courseOptions, editing, onEdit, onMenu, staggered } = props;
+  const reduced = useReducedMotion() ?? false;
+  const rot = reduced ? 0 : mobileRotation(note.id);
+  const hasSeals = Boolean(courseName || note.dueDate);
   return (
     <div
       role="group"
@@ -273,12 +279,215 @@ function ListNote(props: NoteProps) {
       data-note-id={note.id}
       data-note-color={note.color}
       onKeyDown={noteKeyDown(props)}
-      onDoubleClick={() => !editing && props.onEdit()}
-      className="sticky-note focus-ring"
-      style={{ ...paper(note.color), position: 'relative', width: '100%', cursor: 'auto' }}
+      onClick={() => !editing && onEdit()}
+      onDoubleClick={() => !editing && onEdit()}
+      className={`sticky-note mobile-sticky-note focus-ring flex flex-col${staggered ? ' mt-2.5' : ''}`}
+      style={{
+        ...paper(note.color),
+        transform: `rotate(${rot}deg)`,
+      }}
     >
-      <NoteBody {...props} />
+      <div className="mb-1.5 flex items-center justify-between gap-1">
+        <div className="flex items-center gap-1" data-note-seals>
+          {note.pinned ? (
+            <span
+              data-note-pinned
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/12"
+            >
+              <Pin className="h-3 w-3" />
+              <span className="sr-only">Fixada</span>
+            </span>
+          ) : null}
+        </div>
+        <div onClick={(e) => e.stopPropagation()}>
+          <NoteMenu note={note} courseOptions={courseOptions} onMenu={onMenu} />
+        </div>
+      </div>
+
+      <p
+        className={`flex-1 break-words text-[13.5px] leading-[1.42] line-clamp-5 ${
+          note.text ? 'font-medium' : 'italic opacity-70'
+        }`}
+      >
+        {note.text || 'Toque para escrever...'}
+      </p>
+
+      {hasSeals ? (
+        <div className="mt-2.5 flex flex-wrap items-center gap-1 pt-1">
+          {courseName ? (
+            <span className="max-w-full truncate rounded-full bg-black/10 px-2 py-0.5 text-[10.5px] font-semibold">
+              {courseName}
+            </span>
+          ) : null}
+          {note.dueDate ? (
+            <span className="rounded-full bg-black/10 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums">
+              {noteDateLabel(note.dueDate)}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+/** Editor focado em papel de post-it no mobile: evita teclado esmagando o quadrinho no mural. */
+function MobileNoteEditor({
+  note,
+  courseName,
+  courseOptions,
+  onSave,
+  onMenu,
+}: {
+  note: Note;
+  courseName: string | null;
+  courseOptions: { id: number; name: string }[];
+  onSave: (text: string) => void;
+  onMenu: (action: MenuAction) => void;
+}) {
+  const [draft, setDraft] = useState(note.text);
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+
+  const finish = () => onSave(draftRef.current);
+
+  return (
+    <HtmlDialog
+      open
+      onOpenChange={(o) => {
+        if (!o) finish();
+      }}
+      backdropClassName="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
+      backdropStyle={MODAL_BACKDROP_STYLE}
+      panelClassName="mobile-note-sheet relative my-auto w-full max-w-[380px] rounded-[6px_6px_22px_6px] p-5 pt-6 shadow-2xl"
+      panelStyle={paper(note.color)}
+      contentProps={{ 'data-mobile-note-editor': '' }}
+    >
+      <HtmlDialogTitle className="sr-only">Editar anotação</HtmlDialogTitle>
+      <HtmlDialogDescription className="sr-only">
+        Edite o texto, a cor, a cadeira ou a data do post-it.
+      </HtmlDialogDescription>
+
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onMenu('pin')}
+          aria-pressed={note.pinned}
+          className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-[999px] px-3 text-[12px] font-semibold transition-opacity active:opacity-75"
+          style={{ backgroundColor: note.pinned ? 'rgba(0, 0, 0, 0.16)' : 'rgba(0, 0, 0, 0.08)' }}
+        >
+          <Pin className="h-3.5 w-3.5" />
+          <span>{note.pinned ? 'Fixada' : 'Fixar'}</span>
+        </button>
+
+        <button
+          type="button"
+          data-mobile-note-done
+          onClick={finish}
+          className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-[999px] bg-black/15 px-3.5 text-[12px] font-semibold transition-opacity active:opacity-75"
+        >
+          <Check className="h-3.5 w-3.5" />
+          <span>Concluir</span>
+        </button>
+      </div>
+
+      <textarea
+        data-note-editor
+        aria-label="Texto da anotação"
+        autoFocus
+        maxLength={2000}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            finish();
+          }
+        }}
+        placeholder="Escreva sua anotação..."
+        className="note-textarea min-h-[168px] w-full resize-none rounded-[10px] bg-black/8 p-3 text-[16px] font-medium leading-relaxed placeholder:opacity-60 focus:outline-none"
+      />
+
+      <div className="mt-3.5 space-y-3 border-t border-black/10 pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2" role="group" aria-label="Cor do post-it">
+            {COLORS.map((c) => {
+              const active = note.color === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-label={`Cor: ${c.label}`}
+                  aria-pressed={active}
+                  onClick={() => onMenu({ color: c.id })}
+                  className="focus-ring h-6 w-6 rounded-full transition-transform active:scale-90"
+                  style={{
+                    backgroundColor: c.swatch,
+                    boxShadow: active
+                      ? '0 0 0 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.65)'
+                      : '0 0 0 1px rgba(0, 0, 0, 0.2)',
+                    transform: active ? 'scale(1.15)' : undefined,
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            aria-label="Excluir anotação"
+            onClick={() => {
+              finish();
+              setTimeout(() => onMenu('delete'), 0);
+            }}
+            className="focus-ring flex h-8 w-8 items-center justify-center rounded-[10px] bg-black/10 transition-opacity active:opacity-70"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <DM.Root>
+            <DM.Trigger asChild>
+              <button
+                type="button"
+                className="focus-ring inline-flex h-8 max-w-[60%] items-center gap-1.5 rounded-[999px] bg-black/10 px-3 text-[12px] font-semibold transition-opacity active:opacity-75"
+              >
+                <BookOpen className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{courseName ?? 'Cadeira'}</span>
+              </button>
+            </DM.Trigger>
+            <DM.Portal>
+              <DM.Content align="start" sideOffset={6} className={MENU_CLASS} style={MENU_STYLE}>
+                {courseOptions.map((c) => (
+                  <DM.Item key={c.id} onSelect={() => onMenu({ courseId: c.id })} className={`${ITEM_CLASS} gap-3`}>
+                    <span className="truncate">{c.name}</span>
+                    {note.courseId === c.id ? <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--primary)' }} /> : null}
+                  </DM.Item>
+                ))}
+                <DM.Item onSelect={() => onMenu({ courseId: null })} className={`${ITEM_CLASS} gap-3`}>
+                  <span>Nenhuma</span>
+                  {note.courseId === null ? <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--primary)' }} /> : null}
+                </DM.Item>
+              </DM.Content>
+            </DM.Portal>
+          </DM.Root>
+
+          <button
+            type="button"
+            onClick={() => {
+              finish();
+              setTimeout(() => onMenu('date'), 0);
+            }}
+            className="focus-ring inline-flex h-8 items-center gap-1.5 rounded-[999px] bg-black/10 px-3 text-[12px] font-semibold tabular-nums transition-opacity active:opacity-75"
+          >
+            <CalendarIcon className="h-3.5 w-3.5 shrink-0" />
+            <span>{note.dueDate ? noteDateLabel(note.dueDate) : 'Data'}</span>
+          </button>
+        </div>
+      </div>
+    </HtmlDialog>
   );
 }
 
@@ -337,50 +546,81 @@ function DateDialog({ note, onClose, onSave }: { note: Note; onClose: () => void
   );
 }
 
+/** Paleta de cores da pilha de post-its (no desktop fica sobre a pilha; no mobile, na barra limpa acima do mural). */
+function StackColorSwatches({ color, onColor }: { color: NoteColor; onColor: (c: NoteColor) => void }) {
+  return (
+    <div
+      id="stack-colors"
+      className="flex items-center gap-1.5 rounded-[999px] px-2.5 py-1.5 shadow-lg"
+      style={{ backgroundColor: 'var(--surface)', boxShadow: 'var(--glass-btn-shadow)' }}
+    >
+      {COLORS.map((c) => (
+        <button
+          key={c.id}
+          type="button"
+          aria-label={`Cor da pilha: ${c.label}`}
+          aria-pressed={color === c.id}
+          title={c.label}
+          data-stack-color={c.id}
+          onClick={() => onColor(c.id)}
+          className="focus-ring h-4 w-4 rounded-full transition-transform"
+          style={{
+            backgroundColor: c.swatch,
+            ...(color === c.id ? { transform: 'scale(1.28)', boxShadow: '0 0 0 2px var(--surface), 0 0 0 3.5px var(--primary)' } : {}),
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** A pilha 3D do canto do .html, como botão "Nova anotação" (§13.4 item 5: sem arrastar da pilha). */
-function NewNoteStack({ color, onColor, onClick }: { color: NoteColor; onColor: (c: NoteColor) => void; onClick: () => void }) {
+function NewNoteStack({
+  color,
+  onColor,
+  onClick,
+  compact = false,
+}: {
+  color: NoteColor;
+  onColor: (c: NoteColor) => void;
+  onClick: () => void;
+  compact?: boolean;
+}) {
   return (
     <div className="flex flex-col items-end gap-2.5">
-      <div
-        id="stack-colors"
-        className="flex items-center gap-1.5 rounded-[999px] px-2.5 py-1.5 shadow-lg"
-        style={{ backgroundColor: 'var(--surface)', boxShadow: 'var(--glass-btn-shadow)' }}
-      >
-        {COLORS.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-label={`Cor da pilha: ${c.label}`}
-            aria-pressed={color === c.id}
-            title={c.label}
-            data-stack-color={c.id}
-            onClick={() => onColor(c.id)}
-            className="focus-ring h-4 w-4 rounded-full transition-transform"
-            style={{
-              backgroundColor: c.swatch,
-              ...(color === c.id ? { transform: 'scale(1.28)', boxShadow: '0 0 0 2px var(--surface), 0 0 0 3.5px var(--primary)' } : {}),
-            }}
-          />
-        ))}
-      </div>
+      {!compact ? <StackColorSwatches color={color} onColor={onColor} /> : null}
       <button
         type="button"
         id="postit-stack"
         data-new-note
         onClick={onClick}
-        className="postit-stack-pad focus-ring"
+        className={`postit-stack-pad focus-ring${compact ? ' postit-stack-compact' : ''}`}
         aria-label="Nova anotação"
         title="Clique para colar um novo post-it no mural"
       >
         <div className="stack-sheet stack-sheet-3" style={paper(color)} />
         <div className="stack-sheet stack-sheet-2" style={paper(color)} />
-        <div className="stack-sheet stack-sheet-top flex flex-col items-center justify-center gap-1 p-3 text-center" style={paper(color)}>
-          <GripHorizontal className="h-4 w-4 opacity-60" />
-          <span className="text-[12px] font-semibold leading-tight">
-            Nova
-            <br />
-            anotação
-          </span>
+        <div
+          className={`stack-sheet stack-sheet-top flex flex-col items-center justify-center text-center ${
+            compact ? 'gap-0.5 p-2' : 'gap-1 p-3'
+          }`}
+          style={paper(color)}
+        >
+          {compact ? (
+            <>
+              <Plus className="h-4 w-4 stroke-[2.4] opacity-80" />
+              <span className="text-[11px] font-semibold leading-tight">Nova</span>
+            </>
+          ) : (
+            <>
+              <GripHorizontal className="h-4 w-4 opacity-60" />
+              <span className="text-[12px] font-semibold leading-tight">
+                Nova
+                <br />
+                anotação
+              </span>
+            </>
+          )}
         </div>
       </button>
     </div>
@@ -397,9 +637,13 @@ export default function NotesPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [dialog, setDialog] = useState<{ kind: 'date' | 'delete'; note: Note } | null>(null);
   const [stackColor, setStackColor] = useState<NoteColor>('amarelo');
+  const [onlyPinned, setOnlyPinned] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const list = notes ?? [];
+  const pinnedCount = list.filter((n) => n.pinned).length;
+  const mobileNotes = narrowOrder(onlyPinned && pinnedCount > 0 ? list.filter((n) => n.pinned) : list);
+  const editingNote = !wide && editingId !== null ? (list.find((n) => n.id === editingId) ?? null) : null;
   // "Ligar a uma cadeira": as cadeiras do semestre atual com Moodle (anotação só se liga a cadeira do Moodle).
   const courseOptions = (currentCourses ?? [])
     .filter((c) => c.moodleCourseId !== null)
@@ -447,18 +691,47 @@ export default function NotesPage() {
     },
   });
 
-  const stack = <NewNoteStack color={stackColor} onColor={setStackColor} onClick={() => void newNote()} />;
+  const stack = <NewNoteStack color={stackColor} onColor={setStackColor} onClick={() => void newNote()} compact={!wide} />;
 
   return (
-    <main data-notes-page className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-3 px-4 py-2 lg:px-8 lg:pb-6">
-      <p className="px-1 text-[13px]" style={{ color: 'var(--text-muted)' }}>
-        {wide
-          ? 'Clique na pilha para colar um post-it no mural. Clique duas vezes para escrever — com foco, setas movem e Enter edita.'
-          : 'Fixadas primeiro, depois as mais recentes. Toque duas vezes para editar.'}
-      </p>
+    <main data-notes-page className="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-2.5 px-3 pt-1 pb-2 lg:gap-3 lg:px-8 lg:py-2 lg:pb-6">
+      {wide ? (
+        <p className="px-1 text-[13px]" style={{ color: 'var(--text-muted)' }}>
+          Clique na pilha para colar um post-it no mural. Clique duas vezes para escrever — com foco, setas movem e Enter edita.
+        </p>
+      ) : (
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <p className="truncate text-[12px] font-medium tabular-nums" style={{ color: 'var(--text-muted)' }}>
+              {!notes
+                ? ''
+                : list.length === 0
+                  ? 'Mural vazio'
+                  : `${list.length} ${list.length === 1 ? 'post-it' : 'post-its'}`}
+            </p>
+            {pinnedCount > 0 ? (
+              <button
+                type="button"
+                aria-pressed={onlyPinned}
+                onClick={() => setOnlyPinned((v) => !v)}
+                className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-[999px] px-2.5 py-1 text-[11px] font-semibold transition-colors"
+                style={
+                  onlyPinned
+                    ? { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }
+                    : { backgroundColor: 'var(--surface)', color: 'var(--text-muted)', boxShadow: '0 0 0 1px var(--border)' }
+                }
+              >
+                <Pin className="h-3 w-3" />
+                <span>Fixados ({pinnedCount})</span>
+              </button>
+            ) : null}
+          </div>
+          <StackColorSwatches color={stackColor} onColor={setStackColor} />
+        </div>
+      )}
 
       {!notes ? (
-        <div aria-busy="true" className="mural-wall min-h-[600px] flex-1 animate-pulse rounded-[20px]" />
+        <div aria-busy="true" className="mural-wall min-h-[540px] flex-1 animate-pulse rounded-[20px]" />
       ) : wide ? (
         <div id="mural-board" className="mural-wall relative min-h-[600px] flex-1 overflow-hidden rounded-[20px]">
           {/* A área de 2400 × 1600 px de §11 rola dentro do mural do .html. */}
@@ -492,19 +765,35 @@ export default function NotesPage() {
           <div className="absolute bottom-5 right-5 z-40 flex flex-col items-end gap-2.5">{stack}</div>
         </div>
       ) : (
-        <>
-          <div className="flex justify-end">{stack}</div>
-          {list.length === 0 ? (
-            <EmptyHint />
+        <div className="mural-wall mobile-mural-wall relative flex-1 min-h-[calc(100dvh-190px)] rounded-[22px] px-3.5 pt-5 pb-36">
+          {mobileNotes.length === 0 ? (
+            <EmptyHint mobile />
           ) : (
-            <div data-note-list className="flex flex-col gap-5 pt-2">
-              {narrowOrder(list).map((note) => (
-                <ListNote key={note.id} {...propsOf(note)} />
+            <div data-note-list className="grid grid-cols-2 items-start gap-x-3.5 gap-y-5">
+              {mobileNotes.map((note, idx) => (
+                <ListNote key={note.id} {...propsOf(note)} staggered={mobileNotes.length > 1 && idx % 2 === 1} />
               ))}
             </div>
           )}
-        </>
+          <div className="fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+76px)] z-20 flex flex-col items-end">
+            {stack}
+          </div>
+        </div>
       )}
+
+      {editingNote ? (
+        <MobileNoteEditor
+          key={editingNote.id}
+          note={editingNote}
+          courseName={editingNote.courseId !== null ? (courseNames.get(editingNote.courseId) ?? null) : null}
+          courseOptions={courseOptions}
+          onSave={(text) => {
+            setEditingId(null);
+            if (text !== editingNote.text) void update(editingNote.id, { text });
+          }}
+          onMenu={propsOf(editingNote).onMenu}
+        />
+      ) : null}
 
       {dialog?.kind === 'date' ? (
         <DateDialog
@@ -553,7 +842,26 @@ export default function NotesPage() {
   );
 }
 
-function EmptyHint() {
+function EmptyHint({ mobile = false }: { mobile?: boolean }) {
+  if (mobile) {
+    return (
+      <div className="flex min-h-[300px] flex-col items-center justify-center px-6 text-center" data-notes-empty>
+        <div
+          aria-hidden="true"
+          className="mb-4 flex h-24 w-24 -rotate-3 items-center justify-center rounded-[6px_6px_16px_6px] border border-dashed"
+          style={{ borderColor: 'var(--border)', backgroundColor: 'color-mix(in srgb, var(--surface) 45%, transparent)' }}
+        >
+          <Plus className="h-6 w-6 opacity-40" style={{ color: 'var(--text-muted)' }} />
+        </div>
+        <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
+          Nenhuma anotação no mural
+        </p>
+        <p className="mt-1 max-w-[230px] text-[12px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+          Toque na pilha de post-its abaixo para colar sua primeira anotação.
+        </p>
+      </div>
+    );
+  }
   return (
     <p className="pointer-events-none p-5 text-[14px]" style={{ color: 'var(--text-muted)' }} data-notes-empty>
       Nenhuma anotação ainda. Clique na pilha para colar a primeira.

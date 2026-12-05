@@ -105,11 +105,11 @@ function TaskCard({ a, state, onDeliver }: { a: AssignmentStatus; state: TaskSta
             <span
               key={f}
               data-task-file
-              className="mt-1 mr-1 inline-flex items-center gap-1.5 rounded-[999px] px-2.5 py-1 text-[11px] font-semibold"
+              className="mt-1 mr-1 inline-flex max-w-full items-center gap-1.5 rounded-[999px] px-2.5 py-1 text-[11px] font-semibold"
               style={{ backgroundColor: 'var(--surface)', color: 'var(--accent-2)' }}
             >
-              <Paperclip className="h-3 w-3" />
-              <span>{f}</span>
+              <Paperclip className="h-3 w-3 shrink-0" />
+              <span className="truncate">{f}</span>
             </span>
           ))}
           {a.grade ? (
@@ -361,6 +361,7 @@ function CourseDetailPage({ id }: { id: string }) {
     [data, hasMoodle, hasGuri],
   );
 
+  const tablistRef = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const update = () => {
       const el = tabRefs.current[tab];
@@ -368,7 +369,12 @@ function CourseDetailPage({ id }: { id: string }) {
     };
     update();
     window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    const ro = typeof ResizeObserver !== 'undefined' && tablistRef.current ? new ResizeObserver(update) : null;
+    if (ro && tablistRef.current) ro.observe(tablistRef.current);
+    return () => {
+      window.removeEventListener('resize', update);
+      ro?.disconnect();
+    };
   }, [tab, tabs]);
 
   if (isPending) {
@@ -438,9 +444,10 @@ function CourseDetailPage({ id }: { id: string }) {
 
       <div className="reveal-item flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div
+          ref={tablistRef}
           role="tablist"
           aria-label="Seções da cadeira"
-          className="glass-surface relative inline-flex h-[44px] items-center gap-1 self-start rounded-[999px] p-1"
+          className="glass-surface relative flex h-[44px] w-full items-center gap-0.5 rounded-[999px] p-1 sm:inline-flex sm:w-auto sm:gap-1 sm:self-start"
         >
           <span
             className="tab-slider-pill"
@@ -458,7 +465,7 @@ function CourseDetailPage({ id }: { id: string }) {
               data-detail-tab={t.id}
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className="focus-ring relative z-10 inline-flex h-[36px] items-center rounded-[999px] px-4 text-[13px] font-semibold transition-colors"
+              className="focus-ring relative z-10 inline-flex h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-[999px] px-2 text-[11.5px] font-semibold transition-colors sm:flex-none sm:px-4 sm:text-[13px]"
               style={{ color: tab === t.id ? 'var(--primary-fg)' : 'var(--text-muted)' }}
             >
               {t.label}
@@ -467,7 +474,7 @@ function CourseDetailPage({ id }: { id: string }) {
         </div>
         <div className="relative w-full sm:w-[310px]">
           <Search
-            className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2"
+            className="pointer-events-none absolute left-4 top-1/2 z-10 h-4 w-4 -translate-y-1/2"
             style={{ color: 'var(--text-muted)' }}
           />
           <input
@@ -477,7 +484,7 @@ function CourseDetailPage({ id }: { id: string }) {
             onChange={(e) => setQuery(e.target.value)}
             aria-label="Buscar tarefas, notebooks ou aulas"
             placeholder="Buscar tarefas, notebooks ou aulas..."
-            className="glass-surface focus-ring h-[44px] w-full rounded-[999px] pl-11 pr-4 text-[13px] placeholder:opacity-70"
+            className="glass-surface focus-ring h-[44px] w-full rounded-[999px] pl-11 pr-4 text-[16px] placeholder:opacity-70 sm:text-[13px]"
             style={{ color: 'var(--text)' }}
           />
         </div>
@@ -662,7 +669,7 @@ function CourseDetailPage({ id }: { id: string }) {
             </div>
             {summary.frequencia !== null && margin !== null ? (
               <div className="space-y-1.5" data-attendance-margin>
-                <div className="flex items-center justify-between text-[12px]">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px]">
                   <span style={{ color: 'var(--text-muted)' }}>Margem em relação ao mínimo de 75%</span>
                   <span
                     className="font-semibold tabular-nums"

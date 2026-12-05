@@ -5,10 +5,10 @@ import { logoutViaApi } from './support/fixture';
 const display = (sel: string) =>
   evalJs<string>(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); return el ? getComputedStyle(el).display : 'ausente'; })()`);
 
-// Abaixo de 640 px, a pill do Início fica oculta como o "Sync ativo" do inicio-v2/inicio.html (§13.4 item 12).
+// Em <640 px, o alternador de tema migra para a sheet "Mais"; o sino fica sempre visível na topbar.
 async function openApp(path = '/app') {
   await open(path);
-  await wait('header [data-theme-toggle]');
+  await wait('header [data-notification-bell]');
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -25,16 +25,23 @@ describe('shell de /app', () => {
     expect(await count('header [data-theme-toggle]')).toBe(1);
   });
 
-  it('em 390 px aparece a barra inferior com 5 itens (Início, Cadeiras, Calendário, Anotações, Mais)', async () => {
+  it('em 390 px aparece a barra inferior com 5 itens e os controles de tema e sincronização ficam na sheet Mais', async () => {
     await viewport(390, 844);
     await openApp();
     expect(await display('[data-shell-sidebar]')).toBe('none');
     expect(await display('[data-shell-bottom-nav]')).not.toBe('none');
+    expect(await display('header [data-theme-toggle]')).toBe('none');
+    expect(await display('header [data-mobile-sync-trigger]')).not.toBe('none');
     expect(await count('[data-shell-bottom-nav] [data-bottom-item]')).toBe(5);
     const labels = await evalJs<string[]>(
       "[...document.querySelectorAll('[data-shell-bottom-nav] [data-bottom-item]')].map(e => e.textContent.trim())",
     );
     expect(labels).toEqual(['Início', 'Cadeiras', 'Calendário', 'Anotações', 'Mais']);
+    await click('[data-shell-bottom-nav] button[data-bottom-item]');
+    await wait('[data-more-theme-toggle]');
+    expect(await count('[data-more-sync-button]')).toBe(1);
+    await press('Escape');
+    await sleep(300);
   });
 
   it('/app sem sessão redireciona para /login', async () => {
@@ -198,7 +205,7 @@ describe('shell de /app', () => {
     for (const t of ['light', 'dark'] as const) {
       await theme(t);
       await reload();
-      await wait('header [data-theme-toggle]');
+      await wait('header [data-notification-bell]');
       await axe({ skipContrast: true });
     }
   });

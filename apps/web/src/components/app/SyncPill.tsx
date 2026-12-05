@@ -22,7 +22,7 @@ export function useSyncLabel(): { state: SyncState; label: string; errorCode: st
   return { state: 'never', label: 'Ainda não sincronizado', errorCode: null };
 }
 
-const PILL_COLOR: Record<SyncState, string> = {
+export const SYNC_PILL_COLOR: Record<SyncState, string> = {
   ok: 'var(--success)',
   running: 'var(--accent-2)',
   error: 'var(--danger)',
@@ -47,12 +47,12 @@ export function SyncPill({ variant }: { variant?: 'inicio' }) {
         role="status"
         tabIndex={state === 'error' ? 0 : undefined}
         className="glass-surface focus-ring hidden sm:inline-flex h-10 items-center gap-2 rounded-[999px] px-4 text-[12px] font-semibold"
-        style={{ color: PILL_COLOR[state] }}
+        style={{ color: SYNC_PILL_COLOR[state] }}
       >
         <span
           aria-hidden
           className={`h-2 w-2 rounded-[999px] ${state === 'running' ? 'animate-pulse' : ''}`}
-          style={{ backgroundColor: PILL_COLOR[state] }}
+          style={{ backgroundColor: SYNC_PILL_COLOR[state] }}
         />
         <span>{label}</span>
       </span>
@@ -61,7 +61,7 @@ export function SyncPill({ variant }: { variant?: 'inicio' }) {
       data-sync-pill={state}
       role="status"
       tabIndex={state === 'error' ? 0 : undefined}
-      className="meta-glass-control focus-ring inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[999px] px-3 text-[12px] font-semibold"
+      className="meta-glass-control focus-ring hidden sm:inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[999px] px-3 text-[12px] font-semibold"
       style={{ color: 'var(--text-muted)' }}
     >
       <Icon

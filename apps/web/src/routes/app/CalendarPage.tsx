@@ -56,13 +56,13 @@ export default function CalendarPage() {
   let stagger = 0;
 
   return (
-    <main className="mx-auto w-full max-w-[1120px] flex-1 space-y-5 px-4 py-3 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3">
+    <main className="mx-auto w-full max-w-[1120px] flex-1 space-y-4 px-4 pt-1 pb-2 sm:space-y-5 sm:py-3 lg:px-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
+        <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:justify-start sm:gap-3">
           <h2
             id="month-heading"
             data-calendar-month={month}
-            className="text-[26px] sm:text-[32px] font-semibold tracking-tight"
+            className="truncate text-[20px] font-semibold tracking-tight sm:text-[32px]"
             style={{ color: 'var(--text)' }}
           >
             {MONTHS[monthNum - 1]} de {year}
@@ -70,7 +70,7 @@ export default function CalendarPage() {
           {markedCount > 0 ? (
             <span
               id="marked-badge"
-              className="rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+              className="shrink-0 rounded-[999px] px-2.5 py-1 text-[11.5px] font-semibold tabular-nums sm:px-3 sm:text-[12px]"
               style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
             >
               {markedCount} {markedCount === 1 ? 'dia marcado' : 'dias marcados'}
@@ -78,13 +78,13 @@ export default function CalendarPage() {
           ) : null}
         </div>
 
-        <div className="glass-surface inline-flex items-center gap-1 rounded-[999px] p-1">
+        <div className="glass-surface grid w-full grid-cols-[40px_1fr_40px] items-center gap-1 rounded-[999px] p-1 sm:inline-flex sm:w-auto">
           <button
             type="button"
             aria-label="Mês anterior"
             data-calendar-prev
             onClick={() => setMonth((m) => shiftMonth(m, -1))}
-            className="focus-ring flex h-9 w-9 items-center justify-center rounded-[999px] transition-colors"
+            className="focus-ring flex h-9 w-9 items-center justify-center rounded-[999px] transition-colors active:opacity-70"
             style={{ color: 'var(--text)' }}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -93,7 +93,7 @@ export default function CalendarPage() {
             type="button"
             data-calendar-today
             onClick={() => setMonth(currentMonth)}
-            className="focus-ring h-9 rounded-[999px] px-4 text-[14px] font-semibold transition-colors"
+            className="focus-ring flex h-9 items-center justify-center rounded-[999px] px-4 text-[14px] font-semibold transition-colors active:opacity-70"
             style={{ color: 'var(--text)' }}
           >
             Hoje
@@ -103,7 +103,7 @@ export default function CalendarPage() {
             aria-label="Próximo mês"
             data-calendar-next
             onClick={() => setMonth((m) => shiftMonth(m, 1))}
-            className="focus-ring flex h-9 w-9 items-center justify-center rounded-[999px] transition-colors"
+            className="focus-ring flex h-9 w-9 items-center justify-center justify-self-end rounded-[999px] transition-colors active:opacity-70"
             style={{ color: 'var(--text)' }}
           >
             <ChevronRight className="h-4 w-4" />
@@ -131,9 +131,9 @@ export default function CalendarPage() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-7 gap-2 sm:gap-3 px-1">
+      <div className="grid grid-cols-7 gap-1.5 px-0.5 sm:gap-3 sm:px-1">
         {WEEKDAYS.map((wd) => (
-          <div key={wd} data-weekday className="text-center text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+          <div key={wd} data-weekday className="text-center text-[11px] font-semibold uppercase tracking-wider sm:text-[12px]" style={{ color: 'var(--text-muted)' }}>
             {wd}
           </div>
         ))}
@@ -142,9 +142,9 @@ export default function CalendarPage() {
       {!data ? (
         <div aria-busy="true" className="glass-surface h-[420px] animate-pulse rounded-[14px]" />
       ) : (
-        <div key={month} id="calendar-grid" className="month-enter grid grid-cols-7 gap-2 sm:gap-3">
+        <div key={month} id="calendar-grid" className="month-enter grid grid-cols-7 gap-1.5 sm:gap-3">
           {Array.from({ length: firstDay }, (_, i) => (
-            <div key={`empty-${i}`} className="cal-day-tile min-h-[60px] sm:min-h-[106px] rounded-[14px]" />
+            <div key={`empty-${i}`} className="cal-day-tile min-h-[56px] rounded-[13px] sm:min-h-[106px] sm:rounded-[14px]" />
           ))}
           {data.days.map((day) => {
             const d = Number(day.date.slice(8));
@@ -154,6 +154,7 @@ export default function CalendarPage() {
             const hasAny = hasDeadlines || hasNotes || hasEvents;
             const pendingInvite = day.events.some((e) => e.invite === 'pending');
             const isToday = day.date === todayKey;
+            const eventColor = hasEvents ? (firstEvent(day.events).calendarColor ?? 'var(--accent-2)') : undefined;
             return (
               <button
                 key={day.date}
@@ -167,27 +168,27 @@ export default function CalendarPage() {
                   if (hasAny) setSelected(day.date);
                 }}
                 className={
-                  'cal-day-tile focus-ring flex min-h-[60px] sm:min-h-[106px] flex-col justify-between rounded-[14px] p-2 sm:p-3 text-left ' +
+                  'cal-day-tile focus-ring flex min-h-[56px] flex-col items-center justify-between rounded-[13px] px-1 py-2 text-center transition-transform active:scale-95 sm:min-h-[106px] sm:items-stretch sm:rounded-[14px] sm:p-3 sm:text-left sm:active:scale-100 ' +
                   (hasAny ? 'day-tile-marked cursor-pointer' : 'cursor-default')
                 }
                 style={hasAny ? undefined : { backgroundColor: 'var(--glass-bg)' }}
               >
-                <div className="flex w-full items-center justify-between gap-1">
+                {/* Mobile (<640px): número centralizado em cima e todos os indicadores alinhados numa única linha embaixo (zero aperto/sobreposição). Desktop (>=640px): layout original preservado. */}
+                <div className="flex w-full items-center justify-center gap-1 sm:justify-between">
                   <span
                     className="flex h-7 w-7 items-center justify-center rounded-[999px] text-[13px] font-semibold tabular-nums"
                     style={isToday ? { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' } : { color: 'var(--text)' }}
                   >
                     {d}
                   </span>
-                  <span className="flex items-center gap-1">
+                  <span className="hidden sm:flex sm:items-center sm:gap-1">
                     {hasEvents ? (
-                      // Ponto da cor da agenda do primeiro evento (padrão: o destaque); com convite pendente, ganha anel.
                       <span
                         data-calendar-event-dot
                         data-event-invite={pendingInvite ? 'pending' : undefined}
                         className="h-2 w-2 shrink-0 rounded-[999px]"
                         style={{
-                          backgroundColor: firstEvent(day.events).calendarColor ?? 'var(--accent-2)',
+                          backgroundColor: eventColor,
                           boxShadow: pendingInvite ? '0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent-2)' : undefined,
                         }}
                       />
@@ -208,19 +209,46 @@ export default function CalendarPage() {
                         </p>
                       ))}
                     </div>
-                    <div className="cal-mobile-dots flex items-center gap-1 sm:hidden">
-                      {hasDeadlines ? <span className="h-1.5 w-1.5 rounded-[999px]" style={{ backgroundColor: 'var(--primary)' }} /> : null}
-                      {hasNotes ? <span className="h-1.5 w-1.5 rounded-[999px]" style={{ backgroundColor: 'var(--warning)' }} /> : null}
+                    <div className="cal-mobile-dots flex h-3 items-center justify-center gap-1 sm:hidden">
+                      {hasEvents ? (
+                        <span
+                          className="h-[5px] w-[5px] shrink-0 rounded-[999px]"
+                          style={{
+                            backgroundColor: eventColor,
+                            boxShadow: pendingInvite ? '0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--accent-2)' : undefined,
+                          }}
+                        />
+                      ) : null}
+                      {hasDeadlines ? <span className="h-[5px] w-[5px] shrink-0 rounded-[999px]" style={{ backgroundColor: 'var(--primary)' }} /> : null}
+                      {hasNotes ? <span className="h-[5px] w-[5px] shrink-0 rounded-[999px]" style={{ backgroundColor: 'var(--warning)' }} /> : null}
                     </div>
                     {/* nome acessível: o texto visível seguido da data (axe label-content-name-mismatch) */}
                     <span className="sr-only">, {fullDateLabel(day.date)}, abrir prazos e anotações</span>
                   </>
-                ) : null}
+                ) : (
+                  <span aria-hidden="true" className="h-3 sm:hidden" />
+                )}
               </button>
             );
           })}
         </div>
       )}
+
+      {/* Legenda compacta no mobile para identificar os pontos de cada dia */}
+      <div className="flex items-center justify-center gap-4 pt-1 text-[11px] font-medium sm:hidden" style={{ color: 'var(--text-muted)' }}>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-[999px]" style={{ backgroundColor: 'var(--accent-2)' }} aria-hidden="true" />
+          Agenda
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-[999px]" style={{ backgroundColor: 'var(--primary)' }} aria-hidden="true" />
+          Prazo
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-[999px]" style={{ backgroundColor: 'var(--warning)' }} aria-hidden="true" />
+          Anotação
+        </span>
+      </div>
 
       <HtmlDialog
         open={selectedDay !== null}
@@ -228,7 +256,7 @@ export default function CalendarPage() {
           if (!open) setSelected(null);
         }}
         backdropClassName="popup-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-        panelClassName="popup-card relative w-full max-w-[460px] overflow-hidden rounded-[22px] p-6 space-y-5"
+        panelClassName="popup-card relative max-h-[86dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain rounded-[22px] p-5 sm:p-6 space-y-5"
         panelStyle={{ color: 'var(--text)' }}
         contentProps={{ 'data-day-panel': selected ?? '' }}
       >

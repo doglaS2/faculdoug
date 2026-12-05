@@ -47,7 +47,7 @@ export function NotificationBell() {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="w-80 rounded-[14px] border-0 p-1.5 shadow-2xl"
+        className="w-[min(20rem,calc(100vw-2rem))] rounded-[14px] border-0 p-1.5 shadow-2xl"
         style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', boxShadow: '0 20px 50px -12px rgba(0,0,0,0.38), 0 0 0 1px var(--border)' }}
       >
         <DropdownMenuLabel>Notificações</DropdownMenuLabel>

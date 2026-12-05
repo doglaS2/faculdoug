@@ -14,7 +14,7 @@ import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 
 const FIELDS = Object.keys(RULE_FIELD_LABEL) as MailRule['field'][];
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as MailCategory[];
-const SELECT = 'focus-ring h-9 min-w-0 rounded-[10px] px-3 text-[13px]';
+const SELECT = 'focus-ring h-10 min-w-0 rounded-[10px] px-3 text-[16px] sm:h-9 sm:text-[13px]';
 const FIELD_STYLE = { backgroundColor: 'var(--surface-2)', color: 'var(--text)' } as const;
 const ICON_BTN = 'focus-ring inline-flex h-8 w-8 items-center justify-center rounded-[8px] disabled:opacity-40';
 
@@ -58,8 +58,13 @@ export function RulesSheet({ open, onOpenChange }: { open: boolean; onOpenChange
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" data-mail-rules className="w-full overflow-y-auto border-0 p-0 sm:max-w-[640px]" style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}>
-        <SheetHeader className="space-y-1 px-5 pt-5">
+      <SheetContent
+        side="right"
+        data-mail-rules
+        className="overflow-y-auto border-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-[640px]"
+        style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+      >
+        <SheetHeader className="space-y-1 px-5 pt-5 pr-12">
           <SheetTitle className="text-[18px] font-semibold" style={{ color: 'var(--text)' }}>
             Regras do e-mail
           </SheetTitle>
@@ -141,7 +146,7 @@ export function RulesSheet({ open, onOpenChange }: { open: boolean; onOpenChange
           ))}
         </ol>
 
-        <div className="space-y-3 px-5 pb-6">
+        <div className="space-y-3 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             data-mail-rule-add

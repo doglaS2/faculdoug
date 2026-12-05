@@ -99,13 +99,14 @@ export function DatePicker({
         <PopoverPrimitive.Content
           align="start"
           sideOffset={6}
+          collisionPadding={8}
           data-date-picker-panel
           aria-label="Escolher data"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             focusCell(value ?? todayKey());
           }}
-          className="glass-surface z-[60] w-[284px] space-y-3 rounded-[14px] p-3 outline-none"
+          className="glass-surface z-[60] max-h-[min(85dvh,var(--radix-popover-content-available-height))] w-[284px] max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto rounded-[14px] p-3 outline-none"
           style={{ color: 'var(--text)' }}
         >
           <div className="flex items-center justify-between gap-2">

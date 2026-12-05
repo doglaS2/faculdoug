@@ -445,6 +445,7 @@ export default function GradePage() {
     let startX = 0;
     let startScroll = 0;
     const down = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
       if ((e.target as HTMLElement).closest('button')) return;
       panning = true;
       startX = e.clientX;

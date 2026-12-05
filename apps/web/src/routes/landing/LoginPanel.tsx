@@ -56,7 +56,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
   return (
     <div
       data-login-panel
-      className="modal-pop apple-glass-modal relative w-full max-w-3xl rounded-[28px] overflow-hidden grid grid-cols-1 md:grid-cols-12 text-white"
+      className="modal-pop apple-glass-modal relative w-full max-w-3xl max-h-[calc(100dvh-2rem)] overflow-y-auto md:max-h-none md:overflow-hidden rounded-[28px] grid grid-cols-1 md:grid-cols-12 text-white"
     >
       {/* Close button cleanly inset inside the component */}
       <button
@@ -64,14 +64,14 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
         type="button"
         aria-label="Fechar login"
         onClick={onClose}
-        className="absolute top-5 right-5 md:top-7 md:right-7 z-20 w-9 h-9 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 backdrop-blur-md text-white flex items-center justify-center transition-all"
+        className="absolute top-4 right-4 md:top-7 md:right-7 z-20 w-10 h-10 md:w-9 md:h-9 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 backdrop-blur-md text-white flex items-center justify-center transition-all"
       >
         <X className="w-4 h-4" />
       </button>
 
       {/* LEFT COLUMN: Ultra-clean Apple Glass Login Form */}
-      <div className="md:col-span-6 p-7 sm:p-10 flex flex-col justify-center">
-        <h3 id="login-modal-title" className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+      <div className="md:col-span-6 p-6 sm:p-10 flex flex-col justify-center">
+        <h3 id="login-modal-title" className="text-2xl sm:text-4xl font-bold tracking-tight text-white pr-10 md:pr-0">
           Bem-vindo
         </h3>
         <p className="mt-2 text-sm text-white/65 leading-relaxed">
@@ -94,7 +94,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
               placeholder="Digite sua matrícula"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              className="apple-glass-input w-full px-4 py-3 rounded-2xl text-sm text-white placeholder:text-white/40"
+              className="apple-glass-input w-full px-4 py-3 rounded-2xl text-base sm:text-sm text-white placeholder:text-white/40"
             />
           </div>
 
@@ -112,7 +112,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
                 placeholder="Digite sua senha"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="apple-glass-input w-full pl-4 pr-11 py-3 rounded-2xl text-sm text-white placeholder:text-white/40"
+                className="apple-glass-input w-full pl-4 pr-11 py-3 rounded-2xl text-base sm:text-sm text-white placeholder:text-white/40"
               />
               <button
                 id="toggle-password-btn"
@@ -188,7 +188,7 @@ export function LoginBackdrop({
   return (
     <div
       id="login-modal"
-      className={`${page ? 'relative min-h-svh' : 'fixed inset-0'} z-50 flex items-center justify-center p-3 sm:p-5 bg-black/70`}
+      className={`${page ? 'relative min-h-svh' : 'fixed inset-0'} z-50 flex items-center justify-center p-4 sm:p-5 overflow-y-auto bg-black/70`}
       role={page ? undefined : 'dialog'}
       aria-modal={page ? undefined : true}
       aria-labelledby="login-modal-title"

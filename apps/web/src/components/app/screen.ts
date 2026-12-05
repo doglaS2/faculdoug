@@ -38,13 +38,15 @@ export function waveDuration(screen: ScreenId | null): number {
   return 420;
 }
 
-/** Classe da coluna principal em cada `.html`. */
+/** Classe da coluna principal em cada `.html`. No mobile (<1024px), todas reservam folga uniforme acima da dock + safe-area. */
+const MOBILE_BOTTOM_PAD = 'pb-[calc(6.5rem+env(safe-area-inset-bottom))]';
+
 export function mainColumnClass(screen: ScreenId | null): string {
-  if (screen === 'cadeiras' || screen === 'calendario') return 'flex min-w-0 flex-1 flex-col';
-  if (screen === 'inicio' || screen === 'configuracoes') return 'flex min-w-0 flex-1 flex-col pb-24 lg:pb-10';
-  if (screen === 'cadeira-detalhe') return 'flex min-w-0 flex-1 flex-col pb-24 lg:pb-12';
-  if (screen === 'grade') return 'flex min-w-0 flex-1 flex-col pb-24 lg:pb-6';
-  return 'flex min-w-0 flex-1 flex-col pb-24 lg:pb-0';
+  if (screen === 'cadeiras' || screen === 'calendario') return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-0`;
+  if (screen === 'inicio' || screen === 'configuracoes') return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-10`;
+  if (screen === 'cadeira-detalhe') return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-12`;
+  if (screen === 'grade') return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-6`;
+  return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-0`;
 }
 
 /** Rótulo e título do botão Sincronizar, como em cada `.html`. */

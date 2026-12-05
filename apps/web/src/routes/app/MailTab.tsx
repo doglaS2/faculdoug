@@ -1,8 +1,14 @@
 import type { MailListResponse, MailSummary } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ListFilter, PenLine, Search } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ListFilter, PenLine, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch';
 import { markMailRead, type MailListFilters } from '@/lib/api';
 import { featureScopeWarning } from '@/lib/google';
@@ -26,7 +32,7 @@ function useDebounced(value: string, ms: number): string {
   return v;
 }
 
-const CHIP = 'focus-ring inline-flex h-8 items-center gap-1.5 rounded-[999px] px-3 text-[13px] font-semibold transition-colors';
+const CHIP = 'focus-ring inline-flex h-8 max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[999px] px-3 text-[13px] font-semibold transition-colors';
 const chipStyle = (active: boolean) =>
   active ? { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' } : { backgroundColor: 'var(--surface-2)', color: 'var(--text)' };
 
@@ -108,10 +114,126 @@ export default function MailTab() {
     );
   }
 
+  const activeFilterMeta = MAIL_FILTERS.find((f) => f.id === filter) ?? MAIL_FILTERS[0]!;
+  const countOf = (id: MailFilterId) => (data ? (id === 'todas' ? data.counts.todas : data.counts[id]) : null);
+  const activeCount = countOf(activeFilterMeta.id);
+
   return (
-    <div className="space-y-4">
-      <div data-mail-toolbar className="glass-surface space-y-3 rounded-[14px] p-3.5">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por categoria">
+    <div className="space-y-3 sm:space-y-4">
+      {/* Desktop (>=640px): toolbar em painel único. Mobile (<640px): busca limpa + linha compacta de filtros, sem caixa pesada e sem nada cortado fora da tela. */}
+      <div data-mail-toolbar className="space-y-2.5 sm:glass-surface sm:space-y-3 sm:rounded-[14px] sm:p-3.5">
+        {/* Mobile: busca full-width limpa */}
+        <div className="sm:hidden">
+          <label
+            className="glass-surface flex h-11 w-full items-center gap-2.5 rounded-[999px] px-4"
+            style={{ color: 'var(--text)' }}
+          >
+            <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
+            <input
+              type="search"
+              aria-label="Buscar e-mails"
+              placeholder="Buscar e-mails..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-full w-full bg-transparent text-[16px] outline-none"
+              style={{ color: 'var(--text)' }}
+            />
+          </label>
+        </div>
+
+        {/* Mobile: barra enxuta (Categoria ▾ | Não lidas | Regras) — cabe 100% dentro de 390px sem cortar texto */}
+        <div className="flex items-center justify-between gap-2 sm:hidden">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                data-mail-mobile-category
+                title="Filtrar por categoria"
+                className="glass-surface focus-ring inline-flex h-9 min-w-0 max-w-[48%] items-center gap-1.5 rounded-[999px] px-3 text-[12.5px] font-semibold"
+                style={{ color: 'var(--text)' }}
+              >
+                <span className="truncate">{activeFilterMeta.label}</span>
+                {activeCount !== null ? (
+                  <span
+                    className="shrink-0 rounded-[999px] px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums"
+                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+                  >
+                    {activeCount}
+                  </span>
+                ) : null}
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-65" aria-hidden />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              className="w-60 rounded-[14px] border-0 p-1.5 shadow-2xl"
+              style={{
+                backgroundColor: 'var(--surface)',
+                color: 'var(--text)',
+                boxShadow: '0 20px 50px -12px rgba(0,0,0,0.38), 0 0 0 1px var(--border)',
+              }}
+            >
+              {MAIL_FILTERS.map((f) => {
+                const active = filter === f.id;
+                const n = countOf(f.id);
+                return (
+                  <DropdownMenuItem
+                    key={f.id}
+                    onSelect={() => {
+                      setFilter(f.id);
+                      setCourse(undefined);
+                    }}
+                    className="flex items-center justify-between gap-3 rounded-[9px] px-3 py-2 text-[13px] font-medium"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      {active ? <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--primary)' }} /> : <span className="h-3.5 w-3.5 shrink-0" />}
+                      <span className="truncate">{f.label}</span>
+                    </span>
+                    {n !== null ? (
+                      <span className="shrink-0 text-[12px] font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                        {n}
+                      </span>
+                    ) : null}
+                  </DropdownMenuItem>
+                );
+              })}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              aria-pressed={unreadOnly}
+              onClick={() => setUnreadOnly((v) => !v)}
+              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-[999px] px-3 text-[12.5px] font-semibold transition-colors"
+              style={
+                unreadOnly
+                  ? { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }
+                  : { backgroundColor: 'var(--surface)', color: 'var(--text)', boxShadow: '0 0 0 1px var(--border)' }
+              }
+            >
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: unreadOnly ? 'var(--primary-fg)' : 'var(--primary)' }}
+              />
+              <span>Não lidas</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRulesOpen(true)}
+              aria-label="Regras"
+              className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-[999px] px-3 text-[12.5px] font-semibold transition-opacity active:opacity-80"
+              style={{ backgroundColor: 'var(--surface)', color: 'var(--text)', boxShadow: '0 0 0 1px var(--border)' }}
+            >
+              <ListFilter className="h-3.5 w-3.5" aria-hidden />
+              <span>Regras</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Desktop (>=640px): chips por categoria */}
+        <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:gap-2" role="group" aria-label="Filtrar por categoria">
           {MAIL_FILTERS.map((f) => {
             const active = filter === f.id;
             return (
@@ -135,8 +257,9 @@ export default function MailTab() {
             );
           })}
         </div>
+
         {chips.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtrar por cadeira" data-mail-courses>
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2" role="group" aria-label="Filtrar por cadeira" data-mail-courses>
             {chips.map((c) => {
               const active = course === c.courseId;
               return (
@@ -149,14 +272,16 @@ export default function MailTab() {
                   className={CHIP}
                   style={chipStyle(active)}
                 >
-                  {c.label}
-                  <span className="tabular-nums opacity-80">{c.count}</span>
+                  <span className="truncate">{c.label}</span>
+                  <span className="shrink-0 tabular-nums opacity-80">{c.count}</span>
                 </button>
               );
             })}
           </div>
         ) : null}
-        <div className="flex flex-wrap items-center gap-3">
+
+        {/* Desktop (>=640px): busca + Só não lidas + Regras + Escrever */}
+        <div className="hidden sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-[10px] px-3" style={{ backgroundColor: 'var(--surface-2)' }}>
             <Search className="h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
             <input
@@ -174,19 +299,44 @@ export default function MailTab() {
             <Switch data-mail-unread-only checked={unreadOnly} onCheckedChange={setUnreadOnly} aria-label="Só não lidas" />
             Só não lidas
           </label>
-          <button type="button" data-mail-rules-open onClick={() => setRulesOpen(true)} className={INBOX_BTN} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+          <button
+            type="button"
+            data-mail-rules-open
+            onClick={() => setRulesOpen(true)}
+            className={INBOX_BTN}
+            style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+          >
             <ListFilter className="h-4 w-4" aria-hidden />
             Regras
           </button>
-          <button type="button" data-mail-compose onClick={() => setCompose({ kind: 'new' })} className={INBOX_BTN_PRIMARY} style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}>
+          <button
+            type="button"
+            data-mail-compose
+            onClick={() => setCompose({ kind: 'new' })}
+            className={INBOX_BTN_PRIMARY}
+            style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
+          >
             <PenLine className="h-4 w-4" aria-hidden />
             Escrever
           </button>
         </div>
       </div>
 
+      {/* Mobile: botão flutuante Escrever no alcance do polegar, acima da dock */}
+      {!selectedId && !compose ? (
+        <button
+          type="button"
+          data-mail-mobile-compose
+          onClick={() => setCompose({ kind: 'new' })}
+          className="glass-btn-primary focus-ring fixed right-4 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+76px)] z-20 inline-flex h-12 items-center gap-2 rounded-[999px] px-4 text-[14px] font-semibold transition-transform active:scale-95 sm:hidden"
+        >
+          <PenLine className="h-4 w-4" aria-hidden />
+          <span>Escrever</span>
+        </button>
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-[420px_minmax(0,1fr)]">
-        <section aria-label="Lista de e-mails" data-mail-list className="glass-surface overflow-hidden rounded-[14px]">
+        <section aria-label="Lista de e-mails" data-mail-list className="glass-surface mb-14 overflow-hidden rounded-[16px] sm:mb-0 lg:rounded-[14px]">
           {isPending ? (
             <div aria-busy="true" className="h-64 animate-pulse" />
           ) : isError ? (
@@ -198,7 +348,7 @@ export default function MailTab() {
               Nenhum e-mail aqui.
             </p>
           ) : (
-            <ul className="max-h-[calc(100vh-260px)] min-h-[240px] overflow-y-auto">
+            <ul className="lg:max-h-[calc(100vh-260px)] lg:min-h-[240px] lg:overflow-y-auto">
               {messages.map((m) => (
                 <li key={m.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
                   <MailItem m={m} selected={m.id === selectedId} onOpen={() => open(m.id)} />
@@ -210,7 +360,11 @@ export default function MailTab() {
 
         <section
           aria-label="Leitura"
-          className={selectedId ? 'fixed inset-0 z-40 overflow-y-auto bg-bg p-4 lg:static lg:z-auto lg:overflow-visible lg:bg-transparent lg:p-0' : 'hidden lg:block'}
+          className={
+            selectedId
+              ? 'fixed inset-0 z-40 h-[100dvh] overflow-y-auto overscroll-contain bg-bg p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:h-auto lg:overflow-visible lg:bg-transparent lg:p-0'
+              : 'hidden lg:block'
+          }
         >
           {selectedId ? (
             <MailReader key={selectedId} query={detail} onBack={() => open(null)} onReply={(kind, original) => setCompose({ kind, original })} />

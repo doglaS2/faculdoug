@@ -146,7 +146,7 @@ function AccountSection() {
             </HtmlAlertDescription>
           </div>
         </div>
-        <div className="flex items-center justify-end gap-2.5">
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
           <HtmlAlertCancel
             className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
             style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
@@ -281,16 +281,16 @@ function LinkSelect({
   const wrap = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const onDown = (e: MouseEvent) => {
+    const onDown = (e: PointerEvent) => {
       if (!wrap.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
-    document.addEventListener('mousedown', onDown);
+    document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -601,7 +601,7 @@ function GoalsSection() {
                     setFailed(false);
                     setDraft((d) => ({ ...d, [grupo]: e.target.value }));
                   }}
-                  className="goal-input focus-ring h-9 w-[84px] rounded-[10px] px-3 text-right text-[14px] font-semibold tabular-nums"
+                  className="goal-input focus-ring h-10 w-[84px] rounded-[10px] px-3 text-right text-[16px] font-semibold tabular-nums sm:h-9 sm:text-[14px]"
                   style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
                 />
                 <span className="w-4 text-[13px] font-medium" style={{ color: 'var(--text-muted)' }}>

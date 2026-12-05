@@ -45,7 +45,7 @@ function MoodleLink({ url }: { url: string | null }) {
 
 function Row({ label, value, attr }: { label: string; value: string; attr?: string }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-xs text-text-muted">{label}</dt>
       <dd className="text-sm break-words text-text" {...(attr ? { [attr]: '' } : {})}>
         {value}
@@ -252,7 +252,7 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
           <Row label="Tamanho máximo" value={formatBytes(uploadLimit(form.maxBytes))} attr="data-submission-max" />
         </dl>
         {file ? (
-          <p className="text-sm text-text" data-submission-chosen>
+          <p className="break-all text-sm text-text" data-submission-chosen>
             {file.name} · {formatBytes(file.size)}
           </p>
         ) : null}
@@ -390,8 +390,8 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && close()}>
-      <DialogContent data-submission-dialog data-submission-step={step} className="sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent data-submission-dialog data-submission-step={step} className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader className="pr-9">
           <DialogTitle>Entregar: {STEP_TITLE[step]}</DialogTitle>
           <DialogDescription>
             {target.taskName} · {target.courseName}

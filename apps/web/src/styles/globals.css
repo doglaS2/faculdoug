@@ -155,6 +155,7 @@ html.theme-switching *::after {
   html {
     @apply font-sans;
     color-scheme: light;
+    touch-action: manipulation;
   }
   html.dark {
     color-scheme: dark;
@@ -187,5 +188,141 @@ html.theme-switching *::after {
 @media (prefers-reduced-motion: reduce) {
   .shell-drawer[data-state] {
     animation: none;
+  }
+}
+
+/* Mobile Home (<1024px): listas agrupadas sem aninhamento de card dentro de card; desktop (>=1024px) preserva bento. */
+@media (max-width: 1023px) {
+  [data-screen="inicio"] .home-bento-card {
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+  }
+  [data-screen="inicio"] .home-mobile-group {
+    background: var(--surface);
+    box-shadow: var(--glass-card-shadow);
+    border-radius: 18px;
+  }
+  [data-screen="inicio"] .home-mobile-row {
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0;
+  }
+  [data-screen="inicio"] .course-row:hover {
+    transform: none;
+  }
+}
+
+@media (hover: none) {
+  [data-screen="inicio"] .day-tile:hover:not(.is-active),
+  [data-screen="inicio"] .course-row:hover,
+  [data-screen="cadeiras"] .course-card:hover,
+  [data-screen="cadeiras"] .course-card:hover .course-icon-box,
+  [data-screen="calendario"] .day-tile-marked:hover {
+    transform: none;
+  }
+}
+
+/* Seleção de texto harmonizada com a paleta do app. */
+::selection {
+  background-color: var(--accent);
+  color: var(--accent-2);
+}
+
+/* Mobile Anotações (<1024px): mural pontilhado com post-its quadrados inclinados, fita adesiva e pilha compacta. */
+[data-screen="anotacoes"] .mobile-mural-wall {
+  background-size: 22px 22px;
+}
+
+[data-screen="anotacoes"] .mobile-sticky-note {
+  position: relative;
+  width: 100%;
+  min-height: 158px;
+  padding: 18px 12px 12px 12px;
+  border-radius: 4px 4px 14px 4px;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow:
+    0 8px 18px -6px rgba(15, 16, 28, 0.24),
+    0 2px 5px rgba(15, 16, 28, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+[data-screen="anotacoes"] .mobile-sticky-note::before {
+  top: -7px;
+  width: 44px;
+  height: 14px;
+}
+
+[data-screen="anotacoes"] .mobile-sticky-note:active {
+  transform: scale(0.97) !important;
+}
+
+[data-screen="anotacoes"] .postit-stack-compact {
+  width: 70px;
+  height: 64px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+[data-screen="anotacoes"] .postit-stack-compact .stack-sheet-3 {
+  transform: translate(4px, 6px) rotate(3deg);
+}
+
+[data-screen="anotacoes"] .postit-stack-compact .stack-sheet-2 {
+  transform: translate(2px, 3px) rotate(1.5deg);
+}
+
+[data-screen="anotacoes"] .postit-stack-compact:active .stack-sheet-top {
+  transform: scale(0.95) rotate(-1.5deg);
+}
+
+[data-screen="anotacoes"] .mobile-note-sheet {
+  box-shadow:
+    0 28px 64px -14px rgba(15, 16, 28, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48);
+}
+
+[data-screen="anotacoes"] .mobile-note-sheet::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 68px;
+  height: 20px;
+  transform: translateX(-50%) rotate(-1.2deg);
+  background: rgba(255, 255, 255, 0.42);
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-screen="anotacoes"] .mobile-sticky-note:active,
+  [data-screen="anotacoes"] .postit-stack-compact:active .stack-sheet-top {
+    transform: none !important;
+  }
+}
+
+/* Faixas horizontais roláveis no mobile sem barra visível. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* LinkSelect em Configurações: limita altura com rolagem e evita estourar largura no mobile (<640px). */
+[data-screen="configuracoes"] .glass-select-menu {
+  max-height: 260px;
+  overflow-y: auto;
+}
+@media (max-width: 639px) {
+  [data-screen="configuracoes"] .glass-select-menu {
+    left: 0;
+    right: 0;
+    min-width: 0;
+    width: 100%;
   }
 }

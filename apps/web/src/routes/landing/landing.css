@@ -59,7 +59,7 @@
   background-color: var(--bg-page);
   color: var(--text-main);
   font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .theme-wave-fallback {
@@ -94,6 +94,7 @@
   align-items: center;
   justify-content: center;
   flex-wrap: nowrap;
+  max-width: 100%;
   line-height: 1;
   letter-spacing: -0.045em;
   user-select: none;
@@ -103,7 +104,7 @@
 .wordmark-base {
   font-family: 'Syne Variable', 'Inter Variable', sans-serif;
   font-weight: 800;
-  font-size: clamp(2.6rem, 10vw, 7.2rem);
+  font-size: clamp(1.5rem, 8vw, 7.2rem);
 }
 
 .morph-suffix-wrap {
@@ -162,10 +163,10 @@
   color: transparent;
 }
 
-.landing-root .ml-1 .morph-old, .landing-root .ml-1 .morph-new { transition-delay: 0.00s; }
-.landing-root .ml-2 .morph-old, .landing-root .ml-2 .morph-new { transition-delay: 0.09s; }
-.landing-root .ml-3 .morph-old, .landing-root .ml-3 .morph-new { transition-delay: 0.18s; }
-.landing-root .ml-4 .morph-old, .landing-root .ml-4 .morph-new { transition-delay: 0.27s; }
+.landing-root .morph-d1 .morph-old, .landing-root .morph-d1 .morph-new { transition-delay: 0.00s; }
+.landing-root .morph-d2 .morph-old, .landing-root .morph-d2 .morph-new { transition-delay: 0.09s; }
+.landing-root .morph-d3 .morph-old, .landing-root .morph-d3 .morph-new { transition-delay: 0.18s; }
+.landing-root .morph-d4 .morph-old, .landing-root .morph-d4 .morph-new { transition-delay: 0.27s; }
 
 .wordmark-morphed .morph-old {
   transform: translateY(-105%) rotateX(65deg);
@@ -463,6 +464,19 @@
   background: linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%);
   color: #FFFFFF;
   box-shadow: 0 8px 20px -4px rgba(124, 58, 237, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+@media (hover: none) {
+  .landing-root .spotlight-card:hover {
+    transform: none;
+  }
+  .landing-root .spotlight-card:hover::before {
+    opacity: 0;
+  }
+  .landing-root .uiverse-glow-btn:hover,
+  .landing-root .uiverse-theme-btn:hover {
+    transform: none;
+  }
 }
 
 /* Movimento reduzido (visual-system :: Motion Discipline): sem deslocamento, flutuação nem brilho animado. */

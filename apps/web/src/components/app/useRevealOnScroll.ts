@@ -17,13 +17,13 @@ export function useRevealOnScroll(root: RefObject<HTMLElement | null>, deps: unk
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
+          if (entry.isIntersecting && entry.boundingClientRect.height > 0) {
             entry.target.classList.add('is-visible');
             io.unobserve(entry.target);
           }
         }
       },
-      { threshold: 0.08 },
+      { threshold: 0 },
     );
     for (const el of els) io.observe(el);
     return () => io.disconnect();

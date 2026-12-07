@@ -17,7 +17,7 @@
 
 ## RU1. Cardápio do RU (branch `ru-menu`)
 
-- [ ] RU1.1 Mock e parser.
+- [x] RU1.1 Mock e parser.
   - Covers: `ru-menu :: RU Menu Snapshot :: Semana de Alegrete gravada`, `Sábado só com almoço`, `Texto normalizado`
   - Touch: `packages/mock-unipampa/src/guri-data.ts`, `packages/mock-unipampa/src/server.ts`, `packages/core/src/ru/menu-parser.ts` (novo), `packages/core/src/index.ts` (design §2, §7)
   - Verify: `packages/core/src/ru/menu-parser.test.ts` (design §8)

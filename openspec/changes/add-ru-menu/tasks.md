@@ -33,7 +33,7 @@
   - Covers: `ru-menu :: RU Menu In Calendar API` (os dois scenarios)
   - Touch: `packages/core/src/api-types.ts`, `packages/core/src/queries/calendar.ts`, `apps/server/src/routes/queries.test.ts`, `apps/web/src/lib/home.test.ts`, `apps/web/src/lib/note-done.test.ts` (design §5)
   - Verify: `calendar.test.ts`, `queries.test.ts`, `home.test.ts`, `note-done.test.ts` e `pnpm typecheck`
-- [ ] RU1.5 Painel do dia.
+- [x] RU1.5 Painel do dia.
   - Covers: `ru-menu :: RU Menu In Day Panel` (os quatro scenarios)
   - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `apps/web/e2e/support/global-setup.ts`, `apps/web/e2e/ru-menu.spec.ts` (novo), `apps/web/e2e/smoke.spec.ts` (as duas regex de `fase-` passam a aceitar `fase-(?:\d+|[a-z]+\d+)`, para a fase `ru1`), screenshots em `docs/phase-reports/fase-ru1/` (design §6, §8)
   - Verify: `FACULDOUG_PHASE=ru1 pnpm e2e ru-menu calendar google-calendar notes journey date-picker design-port smoke`

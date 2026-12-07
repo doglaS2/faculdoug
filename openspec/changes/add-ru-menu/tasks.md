@@ -21,7 +21,7 @@
   - Covers: `ru-menu :: RU Menu Snapshot :: Semana de Alegrete gravada`, `Sábado só com almoço`, `Texto normalizado`
   - Touch: `packages/mock-unipampa/src/guri-data.ts`, `packages/mock-unipampa/src/server.ts`, `packages/core/src/ru/menu-parser.ts` (novo), `packages/core/src/index.ts` (design §2, §7)
   - Verify: `packages/core/src/ru/menu-parser.test.ts` (design §8)
-- [ ] RU1.2 Banco e repository.
+- [x] RU1.2 Banco e repository.
   - Covers: `ru-menu :: RU Menu Snapshot :: Semana anterior preservada`, `Refeição retirada`
   - Touch: `packages/core/src/db/migrations.ts` (M11), `packages/core/src/db/repositories/ru-meals.ts` (novo) (design §3)
   - Verify: `ru-meals.test.ts` e o teste de migrations existente com a versão 11

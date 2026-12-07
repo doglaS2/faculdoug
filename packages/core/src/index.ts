@@ -59,6 +59,7 @@ export * from './domain/notification-rules';
 export * from './db/repositories/guri';
 export * from './db/repositories/academic';
 export * from './db/repositories/notes';
+export * from './db/repositories/ru-meals';
 export * from './sync/moodle-sync';
 export * from './sync/guri-sync';
 export * from './sync/engine';

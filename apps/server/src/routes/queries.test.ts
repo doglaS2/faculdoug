@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, formatTz, MoodleClient, setMeta } from '@faculdoug/core';
+import { createFetchHttpClient, GuriClient, formatTz, MoodleClient, replaceRuWeek, setMeta } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
@@ -146,9 +146,31 @@ const GoogleEvent = z
     organizerName: z.string().nullable(),
   })
   .strict();
+const RuMeal = z
+  .object({
+    meal: z.enum(['lunch', 'dinner']),
+    main: z.string().nullable(),
+    sides: z.string().nullable(),
+    garnish: z.string().nullable(),
+    vegetarian: z.string().nullable(),
+    salad: z.string().nullable(),
+    dessert: z.string().nullable(),
+    juice: z.string().nullable(),
+  })
+  .strict();
 const CalendarResponse = z
   .object({
-    days: z.array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), deadlines: z.array(Deadline), notes: z.array(Note), events: z.array(GoogleEvent) }).strict()),
+    days: z.array(
+      z
+        .object({
+          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+          deadlines: z.array(Deadline),
+          notes: z.array(Note),
+          events: z.array(GoogleEvent),
+          meals: z.array(RuMeal),
+        })
+        .strict(),
+    ),
   })
   .strict();
 const Settings = z.object({ hourTargets: z.record(z.string(), z.number()) }).strict();
@@ -419,6 +441,44 @@ describe('GET /api/calendar', () => {
   it('fevereiro de 2028 tem 29 dias; mês inválido responde 400', async () => {
     expect((await getJson('/api/calendar?month=2028-02', CalendarResponse)).days).toHaveLength(29);
     for (const bad of ['2026-13', '2026-1', '', 'x']) expect((await req(`/api/calendar?month=${bad}`, { headers: API })).status).toBe(400);
+  });
+
+  it('inclui meals com almoço antes de janta no dia guardado e [] nos demais dias', async () => {
+    await replaceRuWeek(
+      ctx.db,
+      {
+        from: '2026-12-07',
+        to: '2026-12-12',
+        meals: [
+          {
+            date: '2026-12-09',
+            meal: 'dinner',
+            main: 'Janta teste',
+            sides: 'Arroz',
+            garnish: 'Farofa',
+            vegetarian: 'Omelete',
+            salad: 'Alface',
+            dessert: 'Fruta',
+            juice: 'Uva',
+          },
+          {
+            date: '2026-12-09',
+            meal: 'lunch',
+            main: 'Almoço teste',
+            sides: 'Arroz',
+            garnish: null,
+            vegetarian: 'PTS',
+            salad: 'Tomate',
+            dessert: 'Melancia',
+            juice: 'Limão',
+          },
+        ],
+      },
+      1000,
+    );
+    const cal = await getJson('/api/calendar?month=2026-12', CalendarResponse);
+    expect(cal.days.find((d) => d.date === '2026-12-09')!.meals.map((m) => m.meal)).toEqual(['lunch', 'dinner']);
+    expect(cal.days.filter((d) => d.date !== '2026-12-09').every((d) => d.meals.length === 0)).toBe(true);
   });
 });
 

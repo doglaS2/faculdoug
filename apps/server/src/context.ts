@@ -23,6 +23,7 @@ import { fileEntryFactory } from './file-vault';
 import { GoogleAccount, type GoogleAccountOptions } from './google/account';
 import type { GoogleEntryFactory } from './google/credentials';
 import { proxiedFetch } from './moodle-proxy';
+import { createRuMenuScheduler } from './ru-menu';
 import { Scheduler, type SyncRunner } from './scheduler';
 import { checkServerAlerts, createServerWatch, nodeServerStatusDeps, readServerStatus, serverWatchActive, type ServerStatusDeps, type ServerWatch } from './server-status';
 
@@ -47,6 +48,8 @@ export interface AppContext {
   scheduler: Scheduler;
   /** Conta Google (change add-google-workspace-integration), com agendador próprio. */
   google: GoogleAccount;
+  /** Agendador público do cardápio do RU (design §4 da change add-ru-menu). */
+  ruMenu: Scheduler;
   /** Leituras do estado do servidor (change add-server-status), com o `startedAt` deste processo. */
   serverStatusDeps: ServerStatusDeps;
   /** Vigia dos avisos do servidor (design §4 da change add-server-status); `main.ts` liga e desliga. */
@@ -172,6 +175,7 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
   ctx.syncGate = ctx.scheduler;
   ctx.google = new GoogleAccount({ config, host: ctx, entryFactory: opts.googleEntryFactory ?? vault ?? undefined, ...opts.google });
   await ctx.google.loadProblem();
+  ctx.ruMenu = createRuMenuScheduler(ctx);
   // Design §2.4 da change add-server-status: o início do processo é calculado uma vez, e a chave do aviso de reinício não oscila.
   ctx.serverStatusDeps = opts.serverStatusDeps ?? nodeServerStatusDeps(Date.now() - process.uptime() * 1000);
   ctx.serverWatch = createServerWatch({ active: serverWatchActive(config), check: () => checkServer(ctx), logger });
@@ -202,7 +206,7 @@ export function wipeData(ctx: AppContext): Promise<void> {
 }
 
 async function wipeLocked(ctx: AppContext): Promise<void> {
-  await Promise.all([ctx.syncGate.lockAndWait(), ctx.google.scheduler.lockAndWait()]);
+  await Promise.all([ctx.syncGate.lockAndWait(), ctx.google.scheduler.lockAndWait(), ctx.ruMenu.lockAndWait()]);
   let closed = false;
   let credentialError: Error | null = null;
   try {
@@ -237,7 +241,9 @@ async function wipeLocked(ctx: AppContext): Promise<void> {
     } finally {
       ctx.syncGate.unlock();
       ctx.google.scheduler.unlock();
+      ctx.ruMenu.unlock();
     }
   }
   if (credentialError) throw credentialError;
+  if (ctx.ruMenu.nextRunAt !== null) ctx.ruMenu.trigger('session');
 }

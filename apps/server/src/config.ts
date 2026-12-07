@@ -21,6 +21,8 @@ export interface Config {
   googleBaseUrl: string;
   /** Intervalo do agendador Google (design §5.7 da change add-google-workspace-integration). */
   googleSyncIntervalMs: number;
+  /** Intervalo do agendador do cardápio do RU (design §4 da change add-ru-menu). */
+  ruMenuSyncIntervalMs: number;
   /** `FACULDOUG_PUBLIC_ORIGIN`: origem `https://` publicada pelo `tailscale serve`, normalizada (design §2 da change add-vps-hosting). */
   publicOrigin: string | null;
   /** `MOODLE_PROXY_URL`: proxy HTTP usado só pelo cliente Moodle (design §4 da change add-vps-hosting). */
@@ -58,6 +60,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     whatsapp: env.FACULDOUG_WHATSAPP === 'fake' ? 'fake' : 'real',
     googleBaseUrl: env.GOOGLE_BASE_URL ?? '',
     googleSyncIntervalMs: positiveInt(env.FACULDOUG_GOOGLE_SYNC_INTERVAL_MS, 300000),
+    ruMenuSyncIntervalMs: positiveInt(env.FACULDOUG_RU_MENU_SYNC_INTERVAL_MS, 21600000),
     publicOrigin: parsePublicOrigin(env.FACULDOUG_PUBLIC_ORIGIN),
     moodleProxyUrl: parseMoodleProxyUrl(env.MOODLE_PROXY_URL),
     credentialsKeyFile,

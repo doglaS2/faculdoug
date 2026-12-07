@@ -144,3 +144,17 @@ describe('loadConfig: estado do servidor (design §1 da change add-server-status
     expect(loadConfig({ FACULDOUG_SERVER_WATCH: '' }).serverWatch).toBe(true);
   });
 });
+
+describe('loadConfig: cardápio do RU (design §4 da change add-ru-menu)', () => {
+  it('padrão de 6 horas (21600000 ms) e aceita inteiro positivo', () => {
+    expect(loadConfig({}).ruMenuSyncIntervalMs).toBe(21_600_000);
+    expect(loadConfig({ FACULDOUG_RU_MENU_SYNC_INTERVAL_MS: '5000' }).ruMenuSyncIntervalMs).toBe(5000);
+  });
+
+  it.each(['', '0', '-1', '-21600000', '1.5', 'NaN', 'abc'])(
+    'FACULDOUG_RU_MENU_SYNC_INTERVAL_MS=%j inválido volta ao padrão de 6 horas',
+    (value) => {
+      expect(loadConfig({ FACULDOUG_RU_MENU_SYNC_INTERVAL_MS: value }).ruMenuSyncIntervalMs).toBe(21_600_000);
+    },
+  );
+});

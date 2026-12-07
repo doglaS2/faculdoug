@@ -217,8 +217,19 @@ export interface CourseDetail {
   notes: Note[];
 }
 
+export interface RuMeal {
+  meal: 'lunch' | 'dinner';
+  main: string | null;
+  sides: string | null;
+  garnish: string | null;
+  vegetarian: string | null;
+  salad: string | null;
+  dessert: string | null;
+  juice: string | null;
+}
+
 export interface CalendarResponse {
-  days: { date: string; deadlines: Deadline[]; notes: Note[]; events: GoogleEvent[] }[];
+  days: { date: string; deadlines: Deadline[]; notes: Note[]; events: GoogleEvent[]; meals: RuMeal[] }[];
 }
 
 /** `GET /api/google/status` (design §10 da change add-google-workspace-integration). */

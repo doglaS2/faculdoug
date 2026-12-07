@@ -40,9 +40,9 @@
 
 ## 2. Validação
 
-- [ ] 2.1 Testes focados de RU1.1 a RU1.5.
-- [ ] 2.2 Gate completo das regras de execução.
-- [ ] 2.3 `npx openspec validate add-ru-menu --strict --no-interactive`.
+- [x] 2.1 Testes focados de RU1.1 a RU1.5.
+- [x] 2.2 Gate completo das regras de execução.
+- [x] 2.3 `npx openspec validate add-ru-menu --strict --no-interactive`.
 
 ## RU1.O Verificação real (auditor, antes do merge)
 

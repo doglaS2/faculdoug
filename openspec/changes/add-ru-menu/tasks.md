@@ -25,7 +25,7 @@
   - Covers: `ru-menu :: RU Menu Snapshot :: Semana anterior preservada`, `Refeição retirada`
   - Touch: `packages/core/src/db/migrations.ts` (M11), `packages/core/src/db/repositories/ru-meals.ts` (novo) (design §3)
   - Verify: `ru-meals.test.ts` e o teste de migrations existente com a versão 11
-- [ ] RU1.3 Busca agendada.
+- [x] RU1.3 Busca agendada.
   - Covers: `ru-menu :: RU Menu Snapshot :: Falha não apaga`, `Sem credencial`, e a busca depois de "Sair e apagar dados"
   - Touch: `apps/server/src/config.ts`, `apps/server/src/ru-menu.ts` (novo), `apps/server/src/context.ts`, `apps/server/src/main.ts` (design §4)
   - Verify: `ru-menu.test.ts`, `config.test.ts` e o teste da limpeza, com e sem `start()` (design §8); `pnpm vitest run apps/server/src/routes/server-routes.test.ts` sem nenhuma requisição fora de 127.0.0.1

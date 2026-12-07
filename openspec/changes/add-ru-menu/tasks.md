@@ -29,7 +29,7 @@
   - Covers: `ru-menu :: RU Menu Snapshot :: Falha não apaga`, `Sem credencial`, e a busca depois de "Sair e apagar dados"
   - Touch: `apps/server/src/config.ts`, `apps/server/src/ru-menu.ts` (novo), `apps/server/src/context.ts`, `apps/server/src/main.ts` (design §4)
   - Verify: `ru-menu.test.ts`, `config.test.ts` e o teste da limpeza, com e sem `start()` (design §8); `pnpm vitest run apps/server/src/routes/server-routes.test.ts` sem nenhuma requisição fora de 127.0.0.1
-- [ ] RU1.4 Contrato e consulta do calendário.
+- [x] RU1.4 Contrato e consulta do calendário.
   - Covers: `ru-menu :: RU Menu In Calendar API` (os dois scenarios)
   - Touch: `packages/core/src/api-types.ts`, `packages/core/src/queries/calendar.ts`, `apps/server/src/routes/queries.test.ts`, `apps/web/src/lib/home.test.ts`, `apps/web/src/lib/note-done.test.ts` (design §5)
   - Verify: `calendar.test.ts`, `queries.test.ts`, `home.test.ts`, `note-done.test.ts` e `pnpm typecheck`

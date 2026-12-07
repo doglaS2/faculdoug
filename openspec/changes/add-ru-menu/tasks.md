@@ -35,8 +35,8 @@
   - Verify: `calendar.test.ts`, `queries.test.ts`, `home.test.ts`, `note-done.test.ts` e `pnpm typecheck`
 - [ ] RU1.5 Painel do dia.
   - Covers: `ru-menu :: RU Menu In Day Panel` (os quatro scenarios)
-  - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `apps/web/e2e/support/global-setup.ts`, `apps/web/e2e/ru-menu.spec.ts` (novo), screenshots em `docs/phase-reports/fase-ru1/` (design §6, §8)
-  - Verify: `FACULDOUG_PHASE=ru1 pnpm e2e ru-menu calendar google-calendar notes journey date-picker design-port`
+  - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `apps/web/e2e/support/global-setup.ts`, `apps/web/e2e/ru-menu.spec.ts` (novo), `apps/web/e2e/smoke.spec.ts` (as duas regex de `fase-` passam a aceitar `fase-(?:\d+|[a-z]+\d+)`, para a fase `ru1`), screenshots em `docs/phase-reports/fase-ru1/` (design §6, §8)
+  - Verify: `FACULDOUG_PHASE=ru1 pnpm e2e ru-menu calendar google-calendar notes journey date-picker design-port smoke`
 
 ## 2. Validação
 

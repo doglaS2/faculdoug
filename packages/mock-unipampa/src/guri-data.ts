@@ -188,3 +188,83 @@ export function reportHtml(n: GuriReportId, broken = false): string {
   const html = read(GURI_REPORTS[n]);
   return broken && n === 5 ? html.replace('id="data_table2"', 'id="tabela_componentes"') : html;
 }
+
+const RU_DAYS: readonly [label: string, slug: string][] = [
+  ['Segunda-Feira', 'segunda'],
+  ['Terça-Feira', 'terça'],
+  ['Quarta-Feira', 'quarta'],
+  ['Quinta-Feira', 'quinta'],
+  ['Sexta-Feira', 'sexta'],
+  ['Sábado', 'sábado'],
+];
+
+function spMondayUtc(now: number): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(now));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)!.value);
+  const dayUtc = Date.UTC(get('year'), get('month') - 1, get('day'));
+  const wd = new Date(dayUtc).getUTCDay();
+  return dayUtc - ((wd + 6) % 7) * 86_400_000;
+}
+
+function brDateUtc(ms: number): string {
+  const d = new Date(ms);
+  return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+}
+
+/**
+ * Página pública `/run/publico/` com cardápio fictício (design §2 e §7 de add-ru-menu):
+ * "RU - Bagé" antes e "RU - Alegrete" depois, semana de segunda a sábado em America/Sao_Paulo
+ * (no domingo, a semana que terminou no sábado anterior) e linhas sem `</tr>`.
+ */
+export function ruMenuHtml(now: number): string {
+  const monday = spMondayUtc(now);
+  const dates = RU_DAYS.map((_, i) => brDateUtc(monday + i * 86_400_000));
+  const fromBr = dates[0]!;
+  const toBr = dates[5]!;
+  const header =
+    '<tr><td>Data</td><td>Tipo</td><td>Prato Principal</td><td>Acompanhamento</td><td>Guarnição</td><td>Opção Vegetariana</td><td>Salada</td><td>Sobremesa</td><td>Suco</td>';
+
+  const bageRows = RU_DAYS.map(
+    ([label, slug], i) =>
+      `<tr><td>${label} <br>${dates[i]}</td><td>Almoço  </td><td>Bagé prato ${slug} almoço</td><td>Bagé arroz ${slug}</td><td>Bagé farofa ${slug}</td><td>Bagé soja\n${slug}</td><td>Bagé salada ${slug}</td><td>Bagé fruta ${slug}</td><td>Bagé suco ${slug}</td>`,
+  ).join('\n');
+
+  const alegreteRows: string[] = [];
+  RU_DAYS.forEach(([label, slug], i) => {
+    const meals: readonly [tipo: string, mealSlug: string][] =
+      i === 5
+        ? [['Almoço  ', 'almoço']]
+        : [
+            ['Almoço  ', 'almoço'],
+            ['Janta   ', 'janta'],
+          ];
+    for (const [tipo, mealSlug] of meals) {
+      const garnish = i === 2 && mealSlug === 'almoço' ? '' : `Guarnição teste ${slug} ${mealSlug}`;
+      alegreteRows.push(
+        `<tr><td>${label} <br>${dates[i]}</td><td>${tipo}</td><td>Prato teste ${slug} ${mealSlug}</td><td>Arroz e feijão ${slug}</td><td>${garnish}</td><td>Omelete fictício ou\nPTS ${slug} ${mealSlug}</td><td>Salada teste ${slug}</td><td>Sobremesa teste ${slug}</td><td>Suco teste ${slug}</td>`,
+      );
+    }
+  });
+
+  return `<!DOCTYPE html>
+<html lang="pt-br">
+<head><meta charset="iso-8859-1"><title>GURI - Cardápios do RU</title></head>
+<body>
+<table class="center_table">
+<tr><td colspan="9"><b>RU - Bagé -  De </b>${fromBr}  <b> a </b>${toBr}</td>
+${header}
+${bageRows}
+</table>
+<table class="center_table">
+<tr><td colspan="9"><b>RU - Alegrete -  De </b>${fromBr}  <b> a </b>${toBr}</td>
+${header}
+${alegreteRows.join('\n')}
+</table>
+</body>
+</html>`;
+}

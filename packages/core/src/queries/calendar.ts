@@ -1,8 +1,9 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays, addMonths } from 'date-fns';
-import type { CalendarResponse, Deadline, GoogleEvent, Note } from '../api-types';
+import type { CalendarResponse, Deadline, GoogleEvent, Note, RuMeal } from '../api-types';
 import { listGoogleEventsBetween, type GoogleEventRow } from '../db/repositories/google-events';
 import { listNotesByDueDate } from '../db/repositories/notes';
+import { listRuMealsBetween } from '../db/repositories/ru-meals';
 import { formatTz, TZ, unixToIso } from '../domain/time';
 import { DEADLINE_SELECT, toDeadline, type DeadlineJoinRow, type Reader } from './common';
 import { toNote } from './notes';
@@ -82,7 +83,27 @@ export async function calendarQuery(db: Reader, month: string): Promise<Calendar
     await listGoogleEventsBetween(db, { fromUnix: from, toUnix: to, fromDate: days[0]!.date, toDate: formatTz(next, 'yyyy-MM-dd') }),
     days,
   );
+  const mealsByDate = new Map<string, RuMeal[]>();
+  for (const r of await listRuMealsBetween(db, days[0]!.date, days.at(-1)!.date)) {
+    const item: RuMeal = {
+      meal: r.meal,
+      main: r.main,
+      sides: r.sides,
+      garnish: r.garnish,
+      vegetarian: r.vegetarian,
+      salad: r.salad,
+      dessert: r.dessert,
+      juice: r.juice,
+    };
+    mealsByDate.set(r.date, [...(mealsByDate.get(r.date) ?? []), item]);
+  }
   return {
-    days: days.map(({ date }) => ({ date, deadlines: byDate.get(date) ?? [], notes: notesByDate.get(date) ?? [], events: google.get(date) ?? [] })),
+    days: days.map(({ date }) => ({
+      date,
+      deadlines: byDate.get(date) ?? [],
+      notes: notesByDate.get(date) ?? [],
+      events: google.get(date) ?? [],
+      meals: mealsByDate.get(date) ?? [],
+    })),
   };
 }

@@ -18,7 +18,7 @@
 
 ## L1. Biblioteca (branch `library`)
 
-- [ ] L1.1 Mock do Pergamum.
+- [x] L1.1 Mock do Pergamum.
   - Covers: os dados de todos os scenarios de `library`
   - Touch: `packages/mock-unipampa/src/pergamum-data.ts` (novo), `packages/mock-unipampa/src/server.ts`, `packages/mock-unipampa/src/scenarios.ts` (design §7)
   - Verify: os testes de L1.2 e L1.4 rodando contra o mock

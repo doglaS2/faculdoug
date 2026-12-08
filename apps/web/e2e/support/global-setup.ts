@@ -110,6 +110,7 @@ export default async function setup() {
           FACULDOUG_DEPLOY_STATE: serverStatus.deployState,
           FACULDOUG_BACKUP_DIR: serverStatus.backupDir,
           FACULDOUG_SERVER_WATCH: 'off',
+          FACULDOUG_RU_MENU_SYNC_INTERVAL_MS: '5000',
           NODE_ENV: 'production',
         },
       }),

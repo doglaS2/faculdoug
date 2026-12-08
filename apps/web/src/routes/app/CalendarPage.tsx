@@ -1,5 +1,5 @@
-import { formatTz } from '@faculdoug/core';
-import { AlertTriangle, ArrowUpRight, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, Clock, FileUp, Pin, StickyNote, Video, X } from 'lucide-react';
+import { formatTz, type RuMeal } from '@faculdoug/core';
+import { AlertTriangle, ArrowUpRight, CalendarCheck2, CalendarDays, ChevronLeft, ChevronRight, Clock, FileUp, Pin, StickyNote, Utensils, Video, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { usePauseCloud } from '@/components/app/CloudBackdrop';
@@ -17,6 +17,15 @@ import { safeHttpUrl } from '@/lib/url';
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const MEAL_FIELDS: readonly [key: Exclude<keyof RuMeal, 'meal'>, label: string][] = [
+  ['main', 'Prato principal'],
+  ['sides', 'Acompanhamento'],
+  ['garnish', 'Guarnição'],
+  ['vegetarian', 'Opção vegetariana'],
+  ['salad', 'Salada'],
+  ['dessert', 'Sobremesa'],
+  ['juice', 'Suco'],
+];
 
 /** Aritmética de calendário sobre "YYYY-MM" (sem fuso: só ano, mês e dia). */
 function shiftMonth(month: string, delta: number): string {
@@ -152,6 +161,7 @@ export default function CalendarPage() {
             const hasNotes = day.notes.length > 0;
             const hasEvents = day.events.length > 0;
             const hasAny = hasDeadlines || hasNotes || hasEvents;
+            const canOpen = hasAny || day.meals.length > 0;
             const pendingInvite = day.events.some((e) => e.invite === 'pending');
             const isToday = day.date === todayKey;
             const eventColor = hasEvents ? (firstEvent(day.events).calendarColor ?? 'var(--accent-2)') : undefined;
@@ -163,9 +173,10 @@ export default function CalendarPage() {
                 data-deadline-count={day.deadlines.length}
                 data-note-count={day.notes.length}
                 data-event-count={day.events.length}
-                disabled={!hasAny}
+                data-meal-count={day.meals.length}
+                disabled={!canOpen}
                 onClick={() => {
-                  if (hasAny) setSelected(day.date);
+                  if (canOpen) setSelected(day.date);
                 }}
                 className={
                   'cal-day-tile focus-ring flex min-h-[56px] flex-col items-center justify-between rounded-[13px] px-1 py-2 text-center transition-transform active:scale-95 sm:min-h-[106px] sm:items-stretch sm:rounded-[14px] sm:p-3 sm:text-left sm:active:scale-100 ' +
@@ -222,12 +233,12 @@ export default function CalendarPage() {
                       {hasDeadlines ? <span className="h-[5px] w-[5px] shrink-0 rounded-[999px]" style={{ backgroundColor: 'var(--primary)' }} /> : null}
                       {hasNotes ? <span className="h-[5px] w-[5px] shrink-0 rounded-[999px]" style={{ backgroundColor: 'var(--warning)' }} /> : null}
                     </div>
-                    {/* nome acessível: o texto visível seguido da data (axe label-content-name-mismatch) */}
-                    <span className="sr-only">, {fullDateLabel(day.date)}, abrir prazos e anotações</span>
                   </>
                 ) : (
                   <span aria-hidden="true" className="h-3 sm:hidden" />
                 )}
+                {/* nome acessível: o texto visível seguido da data (axe label-content-name-mismatch) */}
+                {canOpen ? <span className="sr-only">, {fullDateLabel(day.date)}, abrir detalhes do dia</span> : null}
               </button>
             );
           })}
@@ -486,6 +497,51 @@ export default function CalendarPage() {
                   </div>
                 );
               })}
+            </div>
+          ) : null}
+
+          {selectedDay && selectedDay.meals.length > 0 ? (
+            <div data-day-meals className="space-y-3 pt-1">
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--success)' }}>
+                <Utensils className="h-3.5 w-3.5" aria-hidden="true" />
+                Restaurante Universitário
+              </span>
+              {[...selectedDay.meals]
+                .sort((a, b) => (a.meal === b.meal ? 0 : a.meal === 'lunch' ? -1 : 1))
+                .map((meal) => {
+                  const delay = `${stagger++ * 70 + 60}ms`;
+                  const items = MEAL_FIELDS.flatMap(([key, label]) => {
+                    const value = meal[key];
+                    return value !== null ? [[key, label, value] as const] : [];
+                  });
+                  return (
+                    <div
+                      key={meal.meal}
+                      data-day-meal={meal.meal}
+                      className="popup-stagger relative overflow-hidden rounded-[16px] p-4 space-y-2.5"
+                      style={{ background: 'var(--modal-item-bg)', boxShadow: 'var(--modal-item-shadow)', animationDelay: delay }}
+                    >
+                      <span aria-hidden="true" className="absolute inset-y-3 left-0 w-1 rounded-r-full" style={{ backgroundColor: 'var(--success)' }} />
+                      <p className="pl-2 text-[15px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>
+                        {meal.meal === 'lunch' ? 'Almoço' : 'Janta'}
+                      </p>
+                      {items.length > 0 ? (
+                        <dl className="space-y-1.5 pl-2">
+                          {items.map(([key, label, value]) => (
+                            <div key={key} className="grid grid-cols-1 gap-0.5 sm:grid-cols-[132px_1fr] sm:gap-3">
+                              <dt className="text-[12px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                                {label}
+                              </dt>
+                              <dd className="text-[13.5px] font-medium leading-snug" style={{ color: 'var(--text)' }}>
+                                {value}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : null}
+                    </div>
+                  );
+                })}
             </div>
           ) : null}
         </div>

@@ -23,8 +23,8 @@ const KEY_DEZ = ['calendar', '2026-12'] as const;
 
 function setup() {
   const qc = new QueryClient();
-  qc.setQueryData<CalendarResponse>(KEY_NOV, { days: [{ date: '2026-11-25', deadlines: [], notes: [note(1), note(2)], events: [] }] });
-  qc.setQueryData<CalendarResponse>(KEY_DEZ, { days: [{ date: '2026-12-01', deadlines: [], notes: [note(2)], events: [] }] });
+  qc.setQueryData<CalendarResponse>(KEY_NOV, { days: [{ date: '2026-11-25', deadlines: [], notes: [note(1), note(2)], events: [], meals: [] }] });
+  qc.setQueryData<CalendarResponse>(KEY_DEZ, { days: [{ date: '2026-12-01', deadlines: [], notes: [note(2)], events: [], meals: [] }] });
   return qc;
 }
 
@@ -105,7 +105,7 @@ describe('toggleNoteDone (complemento 5, item 1)', () => {
 
   it('desmarcar que falha volta a nota para marcada', async () => {
     const qc = new QueryClient();
-    qc.setQueryData<CalendarResponse>(KEY_NOV, { days: [{ date: '2026-11-25', deadlines: [], notes: [note(3, true)], events: [] }] });
+    qc.setQueryData<CalendarResponse>(KEY_NOV, { days: [{ date: '2026-11-25', deadlines: [], notes: [note(3, true)], events: [], meals: [] }] });
     const onError = vi.fn();
     await toggleNoteDone(
       { qc, keys: [KEY_NOV], pending: new Set(), patch: () => Promise.reject(new Error('500')), onSaved: () => {}, onError },

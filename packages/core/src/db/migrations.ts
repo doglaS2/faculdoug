@@ -52,6 +52,14 @@ ALTER TABLE chat_spaces ADD COLUMN members_synced_at INTEGER;
 CREATE TABLE chat_space_members (space_name TEXT NOT NULL REFERENCES chat_spaces(name) ON DELETE CASCADE, user_id TEXT NOT NULL, display_name TEXT NOT NULL, PRIMARY KEY (space_name, user_id));
 CREATE TABLE google_people (user_id TEXT PRIMARY KEY, photo_status TEXT NOT NULL CHECK (photo_status IN ('photo','default','none','not_found')), photo_data_url TEXT, fetched_at INTEGER NOT NULL);
 UPDATE chat_spaces SET api_display_name = display_name WHERE space_type <> 'DIRECT_MESSAGE' AND display_name <> 'Conversa';`,
+  // M11 (change add-ru-menu, design §3)
+  `CREATE TABLE ru_meals (
+  date TEXT NOT NULL,
+  meal TEXT NOT NULL CHECK (meal IN ('lunch','dinner')),
+  main TEXT, sides TEXT, garnish TEXT, vegetarian TEXT, salad TEXT, dessert TEXT, juice TEXT,
+  fetched_at INTEGER NOT NULL,
+  PRIMARY KEY (date, meal)
+);`,
 ];
 
 function splitStatements(sql: string): string[] {

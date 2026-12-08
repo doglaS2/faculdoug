@@ -48,7 +48,7 @@ import {
   spaceResource,
 } from './chat-data';
 import { inboxMails, isUnread, messageResource, MOCK_ATTACHMENTS, parseSentRaw } from './gmail-data';
-import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml, isGuriReport, reportHtml } from './guri-data';
+import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml, isGuriReport, reportHtml, ruMenuHtml } from './guri-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
 const fixturesDir = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -271,6 +271,8 @@ export function createMockApp(state: MockState = createState()) {
     guriSession(c);
     return latin1(c, fixture('guri/login.html'));
   });
+
+  app.get('/guri/run/publico/', (c) => latin1(c, ruMenuHtml(state.clockNow ?? Date.now())));
 
   app.post('/guri/ptl/sistema/login', async (c) => {
     state.counters.guriLoginPosts++;

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
 import { runMigrations } from '../db/migrations';
 import { replaceGoogleEvents, type GoogleEventInput } from '../db/repositories/google-events';
+import { replaceRuWeek } from '../db/repositories/ru-meals';
 import { calendarQuery } from './calendar';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z') / 1000;
@@ -97,5 +98,104 @@ describe('calendarQuery: eventos da Agenda', () => {
     const res = await calendarQuery(db, '2026-12');
     expect(res!.days).toHaveLength(31);
     expect(res!.days.every((d) => Array.isArray(d.events) && d.events.length === 0)).toBe(true);
+  });
+});
+
+describe('calendarQuery: cardápio do RU', () => {
+  it('inclui meals no dia certo (almoço antes de janta, com os sete itens), vazio nos outros dias e ignora linhas fora do mês', async () => {
+    await replaceRuWeek(
+      db,
+      {
+        from: '2026-11-30',
+        to: '2026-12-05',
+        meals: [
+          {
+            date: '2026-11-30',
+            meal: 'lunch',
+            main: 'Fora novembro',
+            sides: 'Arroz',
+            garnish: null,
+            vegetarian: 'Soja',
+            salad: 'Alface',
+            dessert: 'Fruta',
+            juice: 'Uva',
+          },
+          {
+            date: '2026-12-02',
+            meal: 'dinner',
+            main: 'Janta quarta',
+            sides: 'Arroz e feijão',
+            garnish: 'Polenta',
+            vegetarian: 'Omelete',
+            salad: 'Tomate',
+            dessert: 'Doce',
+            juice: 'Laranja',
+          },
+          {
+            date: '2026-12-02',
+            meal: 'lunch',
+            main: 'Almoço quarta',
+            sides: 'Arroz e feijão',
+            garnish: null,
+            vegetarian: 'PTS',
+            salad: 'Rúcula',
+            dessert: 'Melancia',
+            juice: 'Limão',
+          },
+        ],
+      },
+      NOW,
+    );
+    await replaceRuWeek(
+      db,
+      {
+        from: '2026-12-28',
+        to: '2027-01-02',
+        meals: [
+          {
+            date: '2027-01-01',
+            meal: 'lunch',
+            main: 'Fora janeiro',
+            sides: null,
+            garnish: null,
+            vegetarian: null,
+            salad: null,
+            dessert: null,
+            juice: null,
+          },
+        ],
+      },
+      NOW,
+    );
+
+    const res = await calendarQuery(db, '2026-12');
+    const dec2 = res!.days.find((d) => d.date === '2026-12-02')!;
+    expect(dec2.meals).toEqual([
+      {
+        meal: 'lunch',
+        main: 'Almoço quarta',
+        sides: 'Arroz e feijão',
+        garnish: null,
+        vegetarian: 'PTS',
+        salad: 'Rúcula',
+        dessert: 'Melancia',
+        juice: 'Limão',
+      },
+      {
+        meal: 'dinner',
+        main: 'Janta quarta',
+        sides: 'Arroz e feijão',
+        garnish: 'Polenta',
+        vegetarian: 'Omelete',
+        salad: 'Tomate',
+        dessert: 'Doce',
+        juice: 'Laranja',
+      },
+    ]);
+    const otherDays = res!.days.filter((d) => d.date !== '2026-12-02');
+    expect(otherDays).toHaveLength(30);
+    expect(otherDays.every((d) => Array.isArray(d.meals) && d.meals.length === 0)).toBe(true);
+    expect(JSON.stringify(res)).not.toContain('Fora novembro');
+    expect(JSON.stringify(res)).not.toContain('Fora janeiro');
   });
 });

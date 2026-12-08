@@ -17,7 +17,7 @@
 
 ## H1. Metas do GURI (branch `hour-goals`)
 
-- [ ] H1.1 Remover as metas do core e do servidor.
+- [x] H1.1 Remover as metas do core e do servidor.
   - Covers: `hour-goals :: No Manual Hour Goals Setting :: Rota de configurações removida`
   - Touch: `packages/core/src/queries/hours.ts`, `packages/core/src/api-types.ts`, `apps/server/src/routes/settings.ts` (apagar), `apps/server/src/app.ts` (design §2 a §4)
   - Verify: `apps/server/src/routes/queries.test.ts` com os itens 7 e 8 do design §8; `pnpm test`.

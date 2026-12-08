@@ -139,10 +139,6 @@ export interface HourRequest {
 export interface HoursResponse {
   groups: HourGroup[];
   requests: HourRequest[];
-  targets: Record<string, number>;
-}
-export interface Settings {
-  hourTargets: Record<string, number>;
 }
 export interface WhatsAppState {
   state: 'disconnected' | 'qr' | 'connecting' | 'connected';

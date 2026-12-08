@@ -41,9 +41,9 @@
 
 ## 2. Validação
 
-- [ ] 2.1 Testes focados de L1.1 a L1.5.
-- [ ] 2.2 Gate completo das regras de execução.
-- [ ] 2.3 `npx openspec validate add-library --strict --no-interactive`.
+- [x] 2.1 Testes focados de L1.1 a L1.5.
+- [x] 2.2 Gate completo das regras de execução.
+- [x] 2.3 `npx openspec validate add-library --strict --no-interactive`.
 
 ## L1.O Verificação real (auditor, antes do merge)
 

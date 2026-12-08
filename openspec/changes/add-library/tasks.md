@@ -34,7 +34,7 @@
   - Covers: `library :: Library Catalog Search` (todos), `library :: Alegrete Copy Availability :: Título inexistente`, `library :: Current Courses Bibliography` (todos)
   - Touch: `apps/server/src/routes/library.ts` (novo), `apps/server/src/app.ts` (design §4.3)
   - Verify: `apps/server/src/routes/library-routes.test.ts`, com todos os itens do design §8 de servidor
-- [ ] L1.5 Página e navegação.
+- [x] L1.5 Página e navegação.
   - Covers: `library :: Library Page` (todos)
   - Touch: `apps/web/src/router.tsx`, `apps/web/src/components/app/AppShell.tsx`, `apps/web/src/components/app/nav.ts`, `apps/web/src/lib/api.ts`, `apps/web/src/lib/queries.ts`, `apps/web/src/lib/use-debounced.ts` (novo), `apps/web/src/routes/app/MailTab.tsx` (só o import de `useDebounced`), `apps/web/src/lib/library.ts` (novo), `apps/web/src/routes/app/LibraryPage.tsx` (novo), `apps/web/e2e/support/global-setup.ts`, `apps/web/e2e/library.spec.ts` (novo), `apps/web/e2e/smoke.spec.ts`, `apps/web/e2e/shell.spec.ts`, screenshots em `docs/phase-reports/fase-l1/` (design §6, §8)
   - Verify: `apps/web/src/lib/library.test.ts`; `FACULDOUG_PHASE=l1 pnpm e2e library shell mail smoke`

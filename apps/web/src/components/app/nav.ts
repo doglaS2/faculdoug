@@ -8,6 +8,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/app/caixa/chat': 'Caixa de entrada',
   '/app/horas': 'Horas',
   '/app/anotacoes': 'Anotações',
+  '/app/biblioteca': 'Biblioteca',
   '/app/notificacoes': 'Notificações',
   '/app/configuracoes': 'Configurações',
 };

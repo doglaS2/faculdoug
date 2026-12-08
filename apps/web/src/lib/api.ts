@@ -10,6 +10,9 @@ import type {
   DashboardResponse,
   GoogleStatus,
   HoursResponse,
+  LibraryBibliographyResponse,
+  LibraryCopiesResponse,
+  LibrarySearchResponse,
   LinksResponse,
   MailCategory,
   MailDetail,
@@ -243,3 +246,14 @@ export const getSubmitForGradingForm = (cmid: number) =>
 
 export const submitForGrading = (cmid: number, acceptStatement: boolean) =>
   request<SubmissionResult>('POST', `/api/assignments/${cmid}/submit-for-grading`, { confirm: true, acceptStatement });
+
+// ---------- Biblioteca / Pergamum (design §6.2 da change add-library) ----------
+
+export const searchLibrary = (q: string, page: number) =>
+  request<LibrarySearchResponse>('GET', `/api/library/search?q=${encodeURIComponent(q)}&page=${page}`);
+
+export const getLibraryCopies = (id: string) =>
+  request<LibraryCopiesResponse>('GET', `/api/library/titles/${encodeURIComponent(id)}/copies`);
+
+export const getLibraryBibliography = () =>
+  request<LibraryBibliographyResponse>('GET', '/api/library/bibliography');

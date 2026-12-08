@@ -14,6 +14,7 @@ import { markMailRead, type MailListFilters } from '@/lib/api';
 import { featureScopeWarning } from '@/lib/google';
 import { categoryBadge, courseChips, MAIL_FILTERS, mailShortDate, type MailFilterId } from '@/lib/mail';
 import { useGoogleStatus, useMailMessage, useMailMessages } from '@/lib/queries';
+import { useDebounced } from '@/lib/use-debounced';
 import { Composer, type ComposeMode } from './Composer';
 import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 import { MailReader } from './MailReader';
@@ -21,16 +22,6 @@ import { RulesSheet } from './RulesSheet';
 
 // Aba E-mail (design §12.4 da change add-google-workspace-integration): filtros, lista e leitura. Em ≥ 1024 px,
 // duas colunas (lista de 420 px e leitura); abaixo disso a leitura abre por cima, com "Voltar".
-
-/** Debounce da busca (design §12.4: 250 ms). */
-function useDebounced(value: string, ms: number): string {
-  const [v, setV] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setV(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return v;
-}
 
 const CHIP = 'focus-ring inline-flex h-8 max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[999px] px-3 text-[13px] font-semibold transition-colors';
 const chipStyle = (active: boolean) =>

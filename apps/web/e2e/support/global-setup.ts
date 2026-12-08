@@ -104,6 +104,7 @@ export default async function setup() {
           FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS: '0',
           MOODLE_BASE_URL: `${MOCK_URL}/moodle`,
           GURI_BASE_URL: `${MOCK_URL}/guri/`,
+          PERGAMUM_BASE_URL: `${MOCK_URL}/pergamum/`,
           GOOGLE_BASE_URL: E2E_GOOGLE_BASE_URL,
           // Origem pública para a suíte inteira (design §12 da change add-vps-hosting); o navegador segue em 127.0.0.1.
           FACULDOUG_PUBLIC_ORIGIN: E2E_PUBLIC_ORIGIN,

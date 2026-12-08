@@ -1,0 +1,159 @@
+import type { LibraryCopies } from '@faculdoug/core';
+import { describe, expect, it } from 'vitest';
+import { formatAlegrete, libraryErrorText } from './library';
+
+function makeCopies(
+  alegrete: Partial<LibraryCopies['alegrete']> = {},
+  otherCampuses: LibraryCopies['otherCampuses'] = [],
+): LibraryCopies {
+  return {
+    alegrete: {
+      total: 0,
+      available: 0,
+      localOnly: 0,
+      onLoan: 0,
+      unavailable: 0,
+      nextDue: null,
+      volumes: [],
+      ...alegrete,
+    },
+    otherCampuses,
+  };
+}
+
+describe('formatAlegrete (design §6.5, §8)', () => {
+  it('total 0 sem outros campi: tone none e só "Nenhum exemplar em Alegrete"', () => {
+    expect(formatAlegrete(makeCopies())).toEqual({
+      tone: 'none',
+      lines: ['Nenhum exemplar em Alegrete'],
+    });
+  });
+
+  it('total 0 com outros campi: inclui "Também em: ..."', () => {
+    expect(
+      formatAlegrete(
+        makeCopies({}, [
+          { name: 'Bagé', total: 2 },
+          { name: 'Uruguaiana', total: 1 },
+        ]),
+      ),
+    ).toEqual({
+      tone: 'none',
+      lines: ['Nenhum exemplar em Alegrete', 'Também em: Bagé (2), Uruguaiana (1)'],
+    });
+  });
+
+  it('singular e plural de disponível, consulta local, emprestado com data dd/mm e indisponível', () => {
+    expect(
+      formatAlegrete(
+        makeCopies({
+          total: 3,
+          available: 1,
+          localOnly: 1,
+          onLoan: 1,
+          unavailable: 0,
+          nextDue: '2026-12-14',
+        }),
+      ),
+    ).toEqual({
+      tone: 'available',
+      lines: [
+        '1 de 3 disponível em Alegrete',
+        '1 só para consulta local · 1 emprestado (devolução prevista 14/12)',
+      ],
+    });
+
+    expect(
+      formatAlegrete(
+        makeCopies({
+          total: 6,
+          available: 2,
+          localOnly: 0,
+          onLoan: 2,
+          unavailable: 2,
+          nextDue: '2026-12-09',
+        }),
+      ),
+    ).toEqual({
+      tone: 'available',
+      lines: [
+        '2 de 6 disponíveis em Alegrete',
+        '2 emprestados (devolução prevista 09/12) · 2 indisponíveis',
+      ],
+    });
+
+    expect(
+      formatAlegrete(
+        makeCopies({
+          total: 2,
+          available: 0,
+          localOnly: 0,
+          onLoan: 1,
+          unavailable: 1,
+          nextDue: null,
+        }),
+      ),
+    ).toEqual({
+      tone: 'loan',
+      lines: ['0 de 2 disponíveis em Alegrete', '1 emprestado · 1 indisponível'],
+    });
+
+    expect(
+      formatAlegrete(
+        makeCopies({
+          total: 1,
+          available: 0,
+          localOnly: 0,
+          onLoan: 0,
+          unavailable: 1,
+          nextDue: null,
+        }),
+      ),
+    ).toEqual({
+      tone: 'none',
+      lines: ['0 de 1 disponíveis em Alegrete', '1 indisponível'],
+    });
+  });
+
+  it('mostra uma linha por volume após as anteriores, usando "Sem volume" quando volume é null', () => {
+    expect(
+      formatAlegrete(
+        makeCopies({
+          total: 4,
+          available: 2,
+          localOnly: 1,
+          onLoan: 1,
+          unavailable: 0,
+          nextDue: null,
+          volumes: [
+            { volume: 'V. 1', total: 2, available: 1, localOnly: 1, onLoan: 0, unavailable: 0, nextDue: null },
+            { volume: 'V. 2', total: 1, available: 0, localOnly: 0, onLoan: 1, unavailable: 0, nextDue: null },
+            { volume: null, total: 1, available: 1, localOnly: 0, onLoan: 0, unavailable: 0, nextDue: null },
+          ],
+        }),
+      ),
+    ).toEqual({
+      tone: 'available',
+      lines: [
+        '2 de 4 disponíveis em Alegrete',
+        '1 só para consulta local · 1 emprestado',
+        'V. 1: 1 de 2 disponível',
+        'V. 2: 0 de 1 disponíveis',
+        'Sem volume: 1 de 1 disponível',
+      ],
+    });
+  });
+});
+
+describe('libraryErrorText (design §6.5, §8)', () => {
+  it('mapeia pergamum_unreachable, pergamum_unexpected e fallback', () => {
+    expect(libraryErrorText('pergamum_unreachable')).toBe(
+      'Não consegui falar com o Pergamum agora. Tente de novo em instantes.',
+    );
+    expect(libraryErrorText('pergamum_unexpected')).toBe(
+      'O Pergamum respondeu num formato que o app não reconhece.',
+    );
+    expect(libraryErrorText('other')).toBe('Não consegui carregar. Tente de novo em instantes.');
+    expect(libraryErrorText(null)).toBe('Não consegui carregar. Tente de novo em instantes.');
+  });
+});

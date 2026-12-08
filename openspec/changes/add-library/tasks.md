@@ -22,7 +22,7 @@
   - Covers: os dados de todos os scenarios de `library`
   - Touch: `packages/mock-unipampa/src/pergamum-data.ts` (novo), `packages/mock-unipampa/src/server.ts`, `packages/mock-unipampa/src/scenarios.ts` (design §7)
   - Verify: os testes de L1.2 e L1.4 rodando contra o mock
-- [ ] L1.2 Cliente e regras no core.
+- [x] L1.2 Cliente e regras no core.
   - Covers: `library :: Library Catalog Search :: Busca sem resultado`, `E-book com link`, `Pergamum fora do ar`; `library :: Alegrete Copy Availability` (todos); `library :: Current Courses Bibliography :: Sem credencial no Pergamum`
   - Touch: `packages/core/src/pergamum/client.ts` (novo), `packages/core/src/pergamum/library.ts` (novo), `packages/core/src/errors.ts`, `packages/core/src/api-types.ts`, `packages/core/src/index.ts` (design §1, §2, §3, §5)
   - Verify: `packages/core/src/pergamum/client.test.ts` e `library.test.ts`, com todos os itens do design §8 de core

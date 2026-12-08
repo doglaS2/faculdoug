@@ -10,6 +10,7 @@ import HoursPage from '@/routes/app/HoursPage';
 import InboxPage from '@/routes/app/InboxPage';
 import ChatTab from '@/routes/app/ChatTab';
 import MailTab from '@/routes/app/MailTab';
+import LibraryPage from '@/routes/app/LibraryPage';
 import NotesPage from '@/routes/app/NotesPage';
 import GradePage from '@/routes/app/grade/GradePage';
 import NotificationsPage from '@/routes/app/NotificationsPage';
@@ -71,6 +72,7 @@ export const router = createBrowserRouter([
           },
           { path: 'horas', element: <HoursPage /> },
           { path: 'anotacoes', element: <NotesPage /> },
+          { path: 'biblioteca', element: <LibraryPage /> },
           { path: 'notificacoes', element: <NotificationsPage /> },
           { path: 'configuracoes', element: <SettingsPage /> },
         ],

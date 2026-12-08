@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -7,6 +8,7 @@ import {
   isAuthCode,
   MoodleClient,
   getMeta,
+  PergamumClient,
   reclassifyAllMail,
   runMigrations,
   runSync,
@@ -22,6 +24,7 @@ import { openNodeDb, type NodeDb } from './db-node';
 import { fileEntryFactory } from './file-vault';
 import { GoogleAccount, type GoogleAccountOptions } from './google/account';
 import type { GoogleEntryFactory } from './google/credentials';
+import { LibraryService } from './library';
 import { proxiedFetch } from './moodle-proxy';
 import { createRuMenuScheduler } from './ru-menu';
 import { Scheduler, type SyncRunner } from './scheduler';
@@ -50,6 +53,8 @@ export interface AppContext {
   google: GoogleAccount;
   /** Agendador público do cardápio do RU (design §4 da change add-ru-menu). */
   ruMenu: Scheduler;
+  /** Biblioteca pública do Pergamum (design §4 da change add-library). */
+  library: LibraryService;
   /** Leituras do estado do servidor (change add-server-status), com o `startedAt` deste processo. */
   serverStatusDeps: ServerStatusDeps;
   /** Vigia dos avisos do servidor (design §4 da change add-server-status); `main.ts` liga e desliga. */
@@ -93,6 +98,8 @@ export interface ContextOptions {
   createMoodleClient?: () => MoodleClient;
   /** Só para testes: troca o cliente GURI (ex.: sem throttle). */
   createGuriClient?: () => GuriClient;
+  /** Só para testes: troca o cliente Pergamum (ex.: sem throttle ou cliente falso). */
+  createPergamumClient?: () => PergamumClient;
   /** Chaveiro das entradas Google (`google-client`, `google-token`). */
   googleEntryFactory?: GoogleEntryFactory;
   /** Só para testes: HttpClients, listener e executor da conta Google. */
@@ -148,6 +155,15 @@ function defaultMoodleFactory(config: Config): () => MoodleClient {
     });
 }
 
+/** Cliente Pergamum com HttpClient próprio e throttle de 300 ms (design §4.1 da change add-library). */
+function defaultPergamumClient(config: Config): PergamumClient {
+  return new PergamumClient({
+    baseUrl: config.pergamumBaseUrl,
+    http: withThrottle(createFetchHttpClient({ userAgent: userAgent(), timeoutMs: 15000 }), { minIntervalMs: 300 }),
+    randomId: () => randomInt(1_000_000, 2_000_000_000),
+  });
+}
+
 export async function createContext(opts: ContextOptions): Promise<AppContext> {
   const { config, logger, entryFactory } = opts;
   const db = await openDatabase(config.dataDir);
@@ -176,6 +192,10 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
   ctx.google = new GoogleAccount({ config, host: ctx, entryFactory: opts.googleEntryFactory ?? vault ?? undefined, ...opts.google });
   await ctx.google.loadProblem();
   ctx.ruMenu = createRuMenuScheduler(ctx);
+  ctx.library = new LibraryService({
+    client: opts.createPergamumClient?.() ?? defaultPergamumClient(config),
+    baseUrl: config.pergamumBaseUrl,
+  });
   // Design §2.4 da change add-server-status: o início do processo é calculado uma vez, e a chave do aviso de reinício não oscila.
   ctx.serverStatusDeps = opts.serverStatusDeps ?? nodeServerStatusDeps(Date.now() - process.uptime() * 1000);
   ctx.serverWatch = createServerWatch({ active: serverWatchActive(config), check: () => checkServer(ctx), logger });
@@ -229,6 +249,7 @@ async function wipeLocked(ctx: AppContext): Promise<void> {
     ctx.guri.forget();
     await ctx.moodle.http.clearCookies();
     await ctx.guri.http.clearCookies();
+    await ctx.library.forget();
     ctx.authProblem = { moodle: null, guri: null };
     ctx.db = await openDatabase(ctx.config.dataDir);
     closed = false;

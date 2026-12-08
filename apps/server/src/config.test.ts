@@ -158,3 +158,16 @@ describe('loadConfig: cardápio do RU (design §4 da change add-ru-menu)', () =>
     },
   );
 });
+
+describe('loadConfig: Pergamum (design §4.1 e §8 da change add-library)', () => {
+  it('usa https://unipampa.pergamum.com.br/ por padrão e garante barra final', () => {
+    expect(loadConfig({}).pergamumBaseUrl).toBe('https://unipampa.pergamum.com.br/');
+    expect(loadConfig({ PERGAMUM_BASE_URL: '' }).pergamumBaseUrl).toBe('https://unipampa.pergamum.com.br/');
+    expect(loadConfig({ PERGAMUM_BASE_URL: 'http://127.0.0.1:4400/pergamum' }).pergamumBaseUrl).toBe(
+      'http://127.0.0.1:4400/pergamum/',
+    );
+    expect(loadConfig({ PERGAMUM_BASE_URL: 'http://127.0.0.1:4400/pergamum/' }).pergamumBaseUrl).toBe(
+      'http://127.0.0.1:4400/pergamum/',
+    );
+  });
+});

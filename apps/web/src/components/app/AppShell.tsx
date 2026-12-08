@@ -10,6 +10,7 @@ import {
   GitBranch,
   Home,
   Inbox,
+  Library,
   Monitor,
   Moon,
   MoreHorizontal,
@@ -71,6 +72,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { to: '/app/caixa', label: 'Caixa de entrada', Icon: Inbox },
   { to: '/app/horas', label: 'Horas', Icon: Clock },
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
+  { to: '/app/biblioteca', label: 'Biblioteca', Icon: Library },
 ];
 const NOTIFICATIONS_ITEM: SidebarItem = { to: '/app/notificacoes', label: 'Notificações', Icon: Bell };
 // Configurações logo abaixo de Notificações, no trilho e na sidebar aberta (emenda F5.9, §13.4 item 12).
@@ -83,7 +85,7 @@ const BOTTOM_ITEMS: SidebarItem[] = [
   { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
 ];
-const MORE_PATHS = ['/app/grade', '/app/caixa', '/app/horas', '/app/notificacoes', '/app/configuracoes'];
+const MORE_PATHS = ['/app/grade', '/app/caixa', '/app/horas', '/app/biblioteca', '/app/notificacoes', '/app/configuracoes'];
 /** A rota está na sheet "Mais" (a Caixa de entrada tem subrotas por aba). */
 const inMore = (path: string, to: string) => path === to || path.startsWith(`${to}/`);
 
@@ -595,6 +597,7 @@ const MORE_ITEMS = [
   { to: '/app/grade', label: 'Grade', Icon: GitBranch, id: 'grade' },
   { to: '/app/caixa', label: 'Caixa de entrada', Icon: Inbox, id: 'caixa' },
   { to: '/app/horas', label: 'Horas', Icon: Clock, id: 'horas' },
+  { to: '/app/biblioteca', label: 'Biblioteca', Icon: Library, id: 'biblioteca' },
   { to: '/app/notificacoes', label: 'Notificações', Icon: Bell, id: 'notificacoes' },
   { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes' },
 ] as const;

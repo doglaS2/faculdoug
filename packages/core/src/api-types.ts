@@ -428,3 +428,45 @@ export interface AcademicRecordResponse {
   components: AcademicComponent[];
   totals: AcademicTotal[];
 }
+
+// ---------- Biblioteca / Pergamum (design.md §5 de add-library) ----------
+export type LibraryKind = 'book' | 'ebook' | 'other';
+export interface LibraryTitle {
+  id: string;
+  title: string;
+  author: string | null;
+  year: number | null;
+  kind: LibraryKind;
+  kindLabel: string;
+  pergamumUrl: string;
+  openUrl: string | null;
+}
+export interface LibraryCopyCounts {
+  total: number;
+  available: number;
+  localOnly: number;
+  onLoan: number;
+  unavailable: number;
+  nextDue: string | null;
+}
+export interface LibraryVolume extends LibraryCopyCounts {
+  volume: string | null;
+}
+export interface LibraryCopies {
+  alegrete: LibraryCopyCounts & { volumes: LibraryVolume[] };
+  otherCampuses: { name: string; total: number }[];
+}
+export interface LibrarySearchResponse {
+  query: string;
+  page: number;
+  pageSize: 10;
+  total: number;
+  hasMore: boolean;
+  items: LibraryTitle[];
+}
+export type LibraryCopiesResponse = { id: string } & LibraryCopies;
+export interface LibraryBibliographyResponse {
+  courses: { code: string; name: string; items: LibraryTitle[] }[];
+  missing: { code: string; name: string }[];
+}
+export type LibraryError = 'invalid_query' | 'not_found' | 'pergamum_unreachable' | 'pergamum_unexpected';

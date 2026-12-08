@@ -12,6 +12,8 @@ export interface Config {
   dataDir: string;
   moodleBaseUrl: string;
   guriBaseUrl: string;
+  /** `PERGAMUM_BASE_URL`: raiz do Pergamum, sempre com barra final (design §4.1 da change add-library). */
+  pergamumBaseUrl: string;
   credentials: 'keyring' | 'memory' | 'file';
   nodeEnv: 'production' | 'development';
   manualSyncMinIntervalMs: number;
@@ -48,11 +50,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const credentials = env.FACULDOUG_CREDENTIALS === 'memory' ? 'memory' : env.FACULDOUG_CREDENTIALS === 'file' ? 'file' : 'keyring';
   const credentialsKeyFile = env.FACULDOUG_CREDENTIALS_KEY_FILE || null;
   if (credentials === 'file' && credentialsKeyFile === null) throw new Error('FACULDOUG_CREDENTIALS_KEY_FILE ausente');
+  const rawPergamum = env.PERGAMUM_BASE_URL || 'https://unipampa.pergamum.com.br/';
   return {
     port: Number.isInteger(port) && port > 0 ? port : 4317,
     dataDir: env.FACULDOUG_DATA_DIR || envPaths('faculdoug', { suffix: '' }).data,
     moodleBaseUrl: env.MOODLE_BASE_URL || 'https://moodle.unipampa.edu.br/moodle',
     guriBaseUrl: env.GURI_BASE_URL || 'https://guri.unipampa.edu.br/',
+    pergamumBaseUrl: rawPergamum.endsWith('/') ? rawPergamum : `${rawPergamum}/`,
     credentials,
     nodeEnv: env.NODE_ENV === 'development' ? 'development' : 'production',
     manualSyncMinIntervalMs: Number(env.FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS ?? 60000),

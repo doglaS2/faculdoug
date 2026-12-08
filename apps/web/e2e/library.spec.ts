@@ -66,7 +66,7 @@ describe('Biblioteca (/app/biblioteca)', () => {
     });
     const copies900002 = await text('[data-library-course="AL9001"] [data-library-title="900002"] [data-library-copies]');
     expect(copies900002).toContain('1 de 3 disponível em Alegrete');
-    expect(copies900002).toContain('1 emprestado (devolução prevista 14/12)');
+    expect(copies900002).toContain('1 emprestado (devolução prevista 14/12/2026)');
   });
 
   it('4 & 5. busca "dados" traz 10 itens, mostra exemplares/outro campus/e-book e "Mostrar mais" leva a 12 e some', async () => {
@@ -88,7 +88,7 @@ describe('Biblioteca (/app/biblioteca)', () => {
 
     const mixed = await text('[data-library-results] [data-library-title="900002"] [data-library-copies]');
     expect(mixed).toContain('1 de 3 disponível em Alegrete');
-    expect(mixed).toContain('1 emprestado (devolução prevista 14/12)');
+    expect(mixed).toContain('1 emprestado (devolução prevista 14/12/2026)');
 
     const otherCampus = await text('[data-library-results] [data-library-title="900006"] [data-library-copies]');
     expect(otherCampus).toContain('Nenhum exemplar em Alegrete');

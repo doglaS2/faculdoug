@@ -224,7 +224,7 @@ A mesma linha serve aos dois usos, sempre com um `LibraryTitle` (`data-library-t
 
 **`formatAlegrete(c: LibraryCopies): { tone: 'available' | 'loan' | 'none'; lines: string[] }`**
 
-Datas no formato `dd/mm`.
+Datas no formato `dd/mm/aaaa`, com o ano, para que um empréstimo atrasado de outro ano não pareça próximo.
 
 - **`alegrete.total === 0`:**
   - `tone: 'none'`;
@@ -235,7 +235,7 @@ Datas no formato `dd/mm`.
   - `<available> de <total> disponíveis em Alegrete` nos outros casos, inclusive 0.
 - **Segunda linha**, só quando alguma das partes existe, com as partes nesta ordem e unidas por ` · `:
   - `<n> só para consulta local`;
-  - `<n> emprestado` (n = 1) ou `<n> emprestados`, seguido de ` (devolução prevista <dd/mm>)` quando `nextDue` não é nulo;
+  - `<n> emprestado` (n = 1) ou `<n> emprestados`, seguido de ` (devolução prevista <dd/mm/aaaa>)` quando `nextDue` não é nulo;
   - `<n> indisponível` (n = 1) ou `<n> indisponíveis`.
 - **Volumes:** com `volumes` não vazio, uma linha por volume, depois das anteriores: `<volume ou "Sem volume">: <available> de <total> disponível|disponíveis`.
 - **`tone`:** `'available'` quando `available > 0`; senão `'loan'` quando `onLoan > 0`; senão `'none'`.
@@ -319,7 +319,7 @@ Cada item precisa de um teste que afirme exatamente aquilo.
 
 **Web, `apps/web/src/lib/library.test.ts`:**
 
-- `formatAlegrete`: total 0 com e sem outros campi; singular e plural de "disponível", "emprestado" e "indisponível"; a data de devolução em `dd/mm`; a linha de volumes; os três `tone`.
+- `formatAlegrete`: total 0 com e sem outros campi; singular e plural de "disponível", "emprestado" e "indisponível"; a data de devolução em `dd/mm/aaaa`; a linha de volumes; os três `tone`.
 - `libraryErrorText`: os três casos.
 
 **E2E, `apps/web/e2e/library.spec.ts`:**
@@ -328,7 +328,7 @@ Cada item precisa de um teste que afirme exatamente aquilo.
 2. No mobile (390×844), a folha "Mais" tem `[data-more-item="biblioteca"]`, que abre a página. A barra inferior continua com os 5 rótulos.
 3. A bibliografia mostra `AL9001` e `AL9003`, e a nota de `missing` cita os nomes de `AL9002` e `AL9999`. Abrir `AL9001` mostra as linhas com o texto de exemplares.
 4. A busca `dados` mostra 10 resultados e "Mostrar mais". O clique leva a 12, e o botão some.
-5. Na página 1 de `dados`, o livro misto (`900002`) mostra `1 de 3 disponível em Alegrete` e `1 emprestado (devolução prevista 14/12)`. O livro sem Alegrete mostra `Nenhum exemplar em Alegrete` e `Também em: Bagé (2)`. O e-book tem `[data-library-open]` com `href` terminando em `/pergamum/acesso-restrito/<cod>` e `target="_blank"`.
+5. Na página 1 de `dados`, o livro misto (`900002`) mostra `1 de 3 disponível em Alegrete` e `1 emprestado (devolução prevista 14/12/2026)`. O livro sem Alegrete mostra `Nenhum exemplar em Alegrete` e `Também em: Bagé (2)`. O e-book tem `[data-library-open]` com `href` terminando em `/pergamum/acesso-restrito/<cod>` e `target="_blank"`.
 6. Com o cenário `pergamum-down`, a busca por um termo usado só neste teste (o cache do servidor não é limpo por `__reset`) mostra o `role="alert"` com o texto de `pergamum_unreachable`.
 7. `axe({ include: '[data-library]' })`, com contraste, nos temas claro e escuro.
 8. Os snaps `library-desktop` e `library-mobile` em `docs/phase-reports/fase-l1/`.

@@ -122,9 +122,9 @@ O app web SHALL ter a página "Biblioteca" em `/app/biblioteca`, aberta pelo tri
 
 #### Scenario: Texto de exemplares
 
-- **GIVEN** o livro com 1 de 3 exemplares disponível em Alegrete e 1 emprestado até 14/12
+- **GIVEN** o livro com 1 de 3 exemplares disponível em Alegrete e 1 emprestado até 14/12/2026
 - **WHEN** a linha aparece
-- **THEN** ela mostra "1 de 3 disponível em Alegrete" e "1 só para consulta local · 1 emprestado (devolução prevista 14/12)"
+- **THEN** ela mostra "1 de 3 disponível em Alegrete" e "1 só para consulta local · 1 emprestado (devolução prevista 14/12/2026)"
 
 #### Scenario: Livro só em outro campus
 

@@ -3,10 +3,10 @@ import type { LibraryCopies } from '@faculdoug/core';
 
 export type AlegreteTone = 'available' | 'loan' | 'none';
 
-function formatDayMonth(isoDate: string): string | null {
+function formatDate(isoDate: string): string | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
   if (!match) return null;
-  return `${match[3]}/${match[2]}`;
+  return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
 function availableWord(n: number): string {
@@ -31,7 +31,7 @@ export function formatAlegrete(c: LibraryCopies): { tone: AlegreteTone; lines: s
   }
   if (alegrete.onLoan > 0) {
     const base = alegrete.onLoan === 1 ? '1 emprestado' : `${alegrete.onLoan} emprestados`;
-    const due = alegrete.nextDue ? formatDayMonth(alegrete.nextDue) : null;
+    const due = alegrete.nextDue ? formatDate(alegrete.nextDue) : null;
     details.push(due ? `${base} (devolução prevista ${due})` : base);
   }
   if (alegrete.unavailable > 0) {

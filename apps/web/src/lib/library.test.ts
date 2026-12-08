@@ -43,7 +43,7 @@ describe('formatAlegrete (design §6.5, §8)', () => {
     });
   });
 
-  it('singular e plural de disponível, consulta local, emprestado com data dd/mm e indisponível', () => {
+  it('singular e plural de disponível, consulta local, emprestado com data dd/mm/aaaa e indisponível', () => {
     expect(
       formatAlegrete(
         makeCopies({
@@ -59,7 +59,7 @@ describe('formatAlegrete (design §6.5, §8)', () => {
       tone: 'available',
       lines: [
         '1 de 3 disponível em Alegrete',
-        '1 só para consulta local · 1 emprestado (devolução prevista 14/12)',
+        '1 só para consulta local · 1 emprestado (devolução prevista 14/12/2026)',
       ],
     });
 
@@ -78,7 +78,7 @@ describe('formatAlegrete (design §6.5, §8)', () => {
       tone: 'available',
       lines: [
         '2 de 6 disponíveis em Alegrete',
-        '2 emprestados (devolução prevista 09/12) · 2 indisponíveis',
+        '2 emprestados (devolução prevista 09/12/2026) · 2 indisponíveis',
       ],
     });
 

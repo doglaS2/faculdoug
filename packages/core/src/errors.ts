@@ -64,3 +64,11 @@ export class SubmissionError extends Error {
     this.name = 'SubmissionError';
   }
 }
+
+/** Status inesperado do Pergamum (design §1 da change add-library): 403, 5xx, 409 inesperado ou 200 não JSON. */
+export class PergamumStatusError extends Error {
+  constructor(readonly status: number) {
+    super(`pergamum_status_${status}`);
+    this.name = 'PergamumStatusError';
+  }
+}

@@ -17,6 +17,8 @@ export * from './guri/parsers/hours';
 export * from './guri/parsers/integralizacao';
 export * from './guri/parsers/historico';
 export * from './ru/menu-parser';
+export * from './pergamum/client';
+export * from './pergamum/library';
 export * from './domain/attendance';
 export * from './domain/linking';
 export type * from './api-types';

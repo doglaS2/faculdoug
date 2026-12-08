@@ -43,6 +43,9 @@ export const SCENARIOS = [
   // add-academic-record (design §11): Integralização sem #data_table2 e redirect para outro host.
   'guri-report-broken',
   'guri-report-bad-redirect',
+  // add-library (design §7): Pergamum fora do ar (503) e bibliografia lenta (500 ms).
+  'pergamum-down',
+  'pergamum-slow',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -57,6 +60,13 @@ export const TEST_STUDENT = {
   fullName: 'ALUNO TESTE',
   moodleUserId: 2,
 } as const;
+
+export interface MockPergamumRequest {
+  method: string;
+  path: string;
+  query: Record<string, string>;
+  headers: Record<string, string>;
+}
 
 export interface MockState {
   scenario: ScenarioName;
@@ -102,6 +112,10 @@ export interface MockState {
   };
   /** Google: OAuth emitido pelo mock, ligações dos cenários google-* e ganchos dos testes. */
   google: MockGoogleState;
+  /** Pergamum (add-library §7): cenários e registro de cada requisição recebida em /pergamum/*. */
+  pergamumDown: boolean;
+  pergamumSlow: boolean;
+  pergamumRequests: MockPergamumRequest[];
   /** Contadores para os testes conferirem logins e cada requisição de escrita da Fase 4. */
   counters: {
     moodleLoginPosts: number;
@@ -229,6 +243,9 @@ export function createState(): MockState {
     guri: { extraFaltas: new Map(), currentTermOverride: null, reportPosts: [] },
     submission: { files: new Map(), status: new Map(), drafts: new Map() },
     google: createGoogleState(),
+    pergamumDown: false,
+    pergamumSlow: false,
+    pergamumRequests: [],
     counters: {
       moodleLoginPosts: 0,
       guriLoginPosts: 0,
@@ -336,6 +353,12 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'google-no-people-scope':
       state.google.noPeopleScopeNext = true;
+      break;
+    case 'pergamum-down':
+      state.pergamumDown = true;
+      break;
+    case 'pergamum-slow':
+      state.pergamumSlow = true;
       break;
     default:
       break;

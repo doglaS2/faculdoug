@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import {
   getCalendar,
@@ -9,6 +9,8 @@ import {
   getDashboard,
   getGoogleStatus,
   getHours,
+  getLibraryBibliography,
+  getLibraryCopies,
   getLinks,
   getMailMessage,
   getMailMessages,
@@ -20,6 +22,7 @@ import {
   getSession,
   getSettings,
   getSyncStatus,
+  searchLibrary,
 } from './api';
 
 export const queryKeys = {
@@ -41,6 +44,9 @@ export const queryKeys = {
   mailRules: ['mail', 'rules'] as const,
   chatSpaces: ['chat', 'spaces'] as const,
   chatMessages: (id: string) => ['chat', 'messages', id] as const,
+  librarySearch: (q: string) => ['library', 'search', q] as const,
+  libraryCopies: (id: string) => ['library', 'copies', id] as const,
+  libraryBibliography: ['library', 'bibliography'] as const,
 };
 
 /**
@@ -168,3 +174,32 @@ export function useChatMessages(id: string | null) {
     retry: false,
   });
 }
+
+// ---------- Biblioteca / Pergamum (design §6.2 da change add-library) ----------
+
+export const useLibrarySearch = (q: string) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.librarySearch(q),
+    queryFn: ({ pageParam }) => searchLibrary(q, pageParam),
+    initialPageParam: 1,
+    getNextPageParam: (last) => (last.hasMore && last.page < 50 ? last.page + 1 : undefined),
+    enabled: q.length >= 3,
+    placeholderData: (prev) => (q.length >= 3 ? prev : undefined),
+    retry: false,
+  });
+
+export const useLibraryCopies = (id: string) =>
+  useQuery({
+    queryKey: queryKeys.libraryCopies(id),
+    queryFn: () => getLibraryCopies(id),
+    staleTime: 3 * 60_000,
+    retry: false,
+  });
+
+export const useLibraryBibliography = () =>
+  useQuery({
+    queryKey: queryKeys.libraryBibliography,
+    queryFn: getLibraryBibliography,
+    staleTime: 30 * 60_000,
+    retry: false,
+  });

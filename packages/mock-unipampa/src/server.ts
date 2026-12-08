@@ -49,6 +49,12 @@ import {
 } from './chat-data';
 import { inboxMails, isUnread, messageResource, MOCK_ATTACHMENTS, parseSentRaw } from './gmail-data';
 import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml, isGuriReport, reportHtml, ruMenuHtml } from './guri-data';
+import {
+  PERGAMUM_NOT_FOUND_MESSAGE,
+  pergamumBibliography,
+  pergamumCopies,
+  searchPergamumCatalog,
+} from './pergamum-data';
 import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
 const fixturesDir = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -104,6 +110,8 @@ export function createMockApp(state: MockState = createState()) {
       googleRequests: state.google.requests,
       // envios do Gmail já decodificados, para o E2E conferir os campos do `raw` (G3)
       gmailSent: state.google.sent.map((s) => ({ id: s.id, threadId: s.threadId, ...parseSentRaw(s.raw) })),
+      // chamadas recebidas em /pergamum/* (add-library §7)
+      pergamumRequests: state.pergamumRequests,
     }),
   );
   // axe-core para a auditoria de acessibilidade do E2E (design.md §10.1)
@@ -586,6 +594,49 @@ export function createMockApp(state: MockState = createState()) {
         pageToken: c.req.query('pageToken'),
       }),
     );
+  });
+
+  // ---------- Pergamum (design §7 da change add-library) ----------
+  app.use('/pergamum/*', async (c, next) => {
+    const url = new URL(c.req.url);
+    const headers: Record<string, string> = {};
+    c.req.raw.headers.forEach((value, key) => {
+      headers[key.toLowerCase()] = value;
+    });
+    state.pergamumRequests.push({
+      method: c.req.method,
+      path: url.pathname,
+      query: Object.fromEntries(url.searchParams.entries()),
+      headers,
+    });
+    if (state.pergamumDown) return c.json({ message: 'Service Unavailable' }, 503);
+    await next();
+  });
+
+  app.get('/pergamum/api/v2/consulta/pesquisa_geral/:sid', (c) => {
+    const term = c.req.query('termo_pesquisa') ?? '';
+    const page = Number(c.req.query('page') ?? '1') || 1;
+    const perPage = Number(c.req.query('perPage') ?? '10') || 10;
+    const res = searchPergamumCatalog(term, page, perPage);
+    if (!res) return c.json({ message: PERGAMUM_NOT_FOUND_MESSAGE }, 409);
+    return c.json(res);
+  });
+
+  app.get('/pergamum/api/acervo/:cod/exemplary-data', (c) => {
+    const copies = pergamumCopies(c.req.param('cod'));
+    if (copies === null) return c.json({ message: 'Not Found', statusCode: 404 }, 404);
+    return c.json({ data: { copies } });
+  });
+
+  app.get('/pergamum/api/v2/consulta/plano_ensino/:sid', async (c) => {
+    if (state.pergamumSlow) await new Promise((r) => setTimeout(r, 500));
+    if (c.req.query('coluna_um') !== 'DISCIPLINA') return c.json({ message: PERGAMUM_NOT_FOUND_MESSAGE }, 409);
+    const code = c.req.query('termo_pesquisa') ?? '';
+    const page = Number(c.req.query('page') ?? '1') || 1;
+    const perPage = Number(c.req.query('perPage') ?? '100') || 100;
+    const res = pergamumBibliography(code, page, perPage);
+    if (!res) return c.json({ message: PERGAMUM_NOT_FOUND_MESSAGE }, 409);
+    return c.json(res);
   });
 
   return app;

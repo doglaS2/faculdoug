@@ -222,6 +222,19 @@ describe('POST /api/chat/spaces/:id/messages', () => {
     expect(after.slice(-2)).toEqual(['Estou chegando', 'Te espero']);
   });
 
+  it('a conversa para a qual o aluno enviou sobe para o topo na hora, sem mover o last_active_at do sync', async () => {
+    await connect();
+    expect((await spaces()).body.at(-1)!.id).toBe('dm-antiga');
+    const stored = async () => (await ctx.db.get<{ a: number | null }>("SELECT last_active_at AS a FROM chat_spaces WHERE name = 'spaces/dm-antiga'"))!.a;
+    const before = await stored();
+    const res = await send('dm-antiga', { text: 'Recebi, obrigado', clientId: randomUUID() });
+    expect(res.status).toBe(201);
+    const sent = (await res.json()) as ChatMessage;
+    const top = (await spaces()).body[0]!;
+    expect(top).toMatchObject({ id: 'dm-antiga', lastActiveAt: sent.createdAt, lastMessage: { text: 'Recebi, obrigado' } });
+    expect(await stored()).toBe(before);
+  });
+
   it('404 para espaço desconhecido; 400 fora do contrato; 502 sem reenvio quando o Chat cai', async () => {
     await connect();
     expect((await send('nao-existe', { text: 'x', clientId: randomUUID() })).status).toBe(404);

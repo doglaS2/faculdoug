@@ -437,7 +437,7 @@ interface ChatMessage { name: string; senderName: string; mine: boolean; text: s
 | `GET /api/mail/rules` | — | `MailRule[]` por `position` |
 | `PUT /api/mail/rules` | `{rules: {field, pattern(0..200), category, courseId}[]}` (máx. 100; `position` = índice + 1; `pattern` não vazio exceto em `subject_mentions_course`) | `MailRule[]`; reclassifica tudo · 400 `invalid_body` |
 | `POST /api/mail/send` | `MailSendInput` (`to` com 1 a 50 e-mails; `cc` com 0 a 50; cada e-mail casa `^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$` também no servidor, o que rejeita vírgula, `<>`, aspas e CR/LF; `subject` 1..300; `body` 1..50000; `clientId` UUID) | 201 `{id}` · 409 `{error:'duplicate'}` (mesmo `clientId` em envio ou já enviado desde o início do processo) · 409 `feature_unavailable` (sem `email`) · 404 (`replyToId` desconhecido) · 502 `google_unreachable` |
-| `GET /api/chat/spaces` | — | `ChatSpace[]` por `lastActiveAt` decrescente · 409 `feature_unavailable` |
+| `GET /api/chat/spaces` | — | `ChatSpace[]` por `lastActiveAt` decrescente; `lastActiveAt` é o maior entre o `last_active_at` do sync e a mensagem mais nova guardada, para a mensagem enviada pelo app subir a conversa na hora sem mover o cursor do item 8 da §7 · 409 `feature_unavailable` |
 | `GET /api/chat/spaces/:id/messages?refresh=0\|1` | — | `ChatMessage[]` crescente por tempo (últimas 200) · 404 · 502 com `refresh=1` |
 | `POST /api/chat/spaces/:id/messages` | `{text: 1..4096, clientId: UUID}` | 201 `ChatMessage` (com `requestId = clientId` no Google; repetido devolve a mesma mensagem) · 404 · 502 |
 | `POST /api/chat/spaces/:id/seen` | — | 204 (`seen_at = now`) |

@@ -213,21 +213,25 @@ export async function refreshChatSpace(db: DbAdapter, client: GoogleClient, spac
 
 // ---------- leitura para a API (design §10) ----------
 
-/** `GET /api/chat/spaces`: por `lastActiveAt` decrescente, com a última mensagem, as não vistas e o avatar da DM. */
+/**
+ * `GET /api/chat/spaces`: por `lastActiveAt` decrescente, com a última mensagem, as não vistas e o avatar da DM.
+ * `lastActiveAt` é o maior entre o `last_active_at` do sync e a mensagem mais nova guardada: a mensagem enviada
+ * pelo app sobe a conversa na hora, sem mover o `last_active_at`, que segue sendo o cursor do sync (design §7 item 8).
+ */
 export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<ChatSpace[]> {
   const selfId = `users/${googleSub}`;
   const rows = await db.all<{
     name: string;
     space_type: ChatSpaceType;
     display_name: string;
-    last_active_at: number | null;
+    active_at: number;
     unseen: number;
     last_sender: string | null;
     last_text: string | null;
     last_time: number | null;
     avatar: string | null;
   }>(
-    `SELECT s.name, s.space_type, s.display_name, s.last_active_at,
+    `SELECT s.name, s.space_type, s.display_name, MAX(COALESCE(s.last_active_at, 0), COALESCE(l.create_time, 0)) AS active_at,
        (SELECT COUNT(*) FROM chat_messages m WHERE m.space_name = s.name AND m.sender_id <> ? AND m.create_time > COALESCE(s.seen_at, s.first_synced_at)) AS unseen,
        l.sender_name AS last_sender, l.text AS last_text, l.create_time AS last_time,
        p.photo_data_url AS avatar
@@ -236,14 +240,14 @@ export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<Chat
      LEFT JOIN (SELECT space_name, MIN(user_id) AS other, COUNT(*) AS n FROM chat_space_members WHERE user_id <> ? GROUP BY space_name) o
        ON o.space_name = s.name AND s.space_type = 'DIRECT_MESSAGE' AND o.n = 1
      LEFT JOIN google_people p ON p.user_id = o.other AND p.photo_status = 'photo'
-     ORDER BY COALESCE(s.last_active_at, 0) DESC, s.name`,
+     ORDER BY active_at DESC, s.name`,
     [selfId, selfId],
   );
   return rows.map((r) => ({
     id: r.name.slice('spaces/'.length),
     type: r.space_type,
     displayName: r.display_name,
-    lastActiveAt: r.last_active_at === null ? null : unixToIso(r.last_active_at),
+    lastActiveAt: r.active_at === 0 ? null : unixToIso(r.active_at),
     lastMessage: r.last_time === null ? null : { senderName: r.last_sender ?? UNKNOWN_SENDER, text: r.last_text ?? '', createdAt: unixToIso(r.last_time) },
     unseenCount: r.unseen,
     avatar: r.avatar ?? null,

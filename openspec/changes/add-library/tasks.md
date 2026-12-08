@@ -26,7 +26,7 @@
   - Covers: `library :: Library Catalog Search :: Busca sem resultado`, `E-book com link`, `Pergamum fora do ar`; `library :: Alegrete Copy Availability` (todos); `library :: Current Courses Bibliography :: Sem credencial no Pergamum`
   - Touch: `packages/core/src/pergamum/client.ts` (novo), `packages/core/src/pergamum/library.ts` (novo), `packages/core/src/errors.ts`, `packages/core/src/api-types.ts`, `packages/core/src/index.ts` (design §1, §2, §3, §5)
   - Verify: `packages/core/src/pergamum/client.test.ts` e `library.test.ts`, com todos os itens do design §8 de core
-- [ ] L1.3 Serviço, config e limpeza no servidor.
+- [x] L1.3 Serviço, config e limpeza no servidor.
   - Covers: `library :: Library Catalog Search :: Busca repetida usa o cache`; `library :: Current Courses Bibliography :: Cache por disciplina`, `Limpeza apaga o cache`
   - Touch: `apps/server/src/config.ts`, `apps/server/src/library.ts` (novo), `apps/server/src/context.ts` (design §4.1, §4.2)
   - Verify: `config.test.ts` e `apps/server/src/library.test.ts` (design §8). Os itens 3, 6, 8 e 9 de `library-routes.test.ts` ficam para a L1.4.

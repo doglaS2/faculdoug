@@ -1,6 +1,12 @@
-import type { LibraryCopies } from '@faculdoug/core';
+import type { LibraryCopies, LibraryTitle } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { formatAlegrete, libraryErrorText } from './library';
+import {
+  countTitleKinds,
+  deriveSearchSuggestions,
+  formatAlegrete,
+  libraryErrorText,
+  summarizeBibliography,
+} from './library';
 
 function makeCopies(
   alegrete: Partial<LibraryCopies['alegrete']> = {},
@@ -155,5 +161,59 @@ describe('libraryErrorText (design §6.5, §8)', () => {
     );
     expect(libraryErrorText('other')).toBe('Não consegui carregar. Tente de novo em instantes.');
     expect(libraryErrorText(null)).toBe('Não consegui carregar. Tente de novo em instantes.');
+  });
+});
+
+function makeTitle(id: string, kind: LibraryTitle['kind'] = 'book'): LibraryTitle {
+  return {
+    id,
+    title: `Título ${id}`,
+    author: 'Autor Teste',
+    year: 2024,
+    kind,
+    kindLabel: kind === 'ebook' ? 'Ebooks' : kind === 'book' ? 'Livros' : 'CD-ROM',
+    pergamumUrl: `https://example.test/acervo/${id}`,
+    openUrl: kind === 'ebook' ? `https://example.test/acesso-restrito/${id}` : null,
+  };
+}
+
+describe('summarizeBibliography, countTitleKinds e deriveSearchSuggestions', () => {
+  it('soma cadeiras, títulos físicos, e-books e outros formatos', () => {
+    const items = [makeTitle('1', 'book'), makeTitle('2', 'ebook'), makeTitle('3', 'other')];
+    expect(countTitleKinds(items)).toEqual({ book: 1, ebook: 1, other: 1 });
+    expect(
+      summarizeBibliography({
+        courses: [
+          { code: 'AL9001', name: 'Estruturas de Dados II', items },
+          { code: 'AL9003', name: 'Engenharia de Software I', items: [makeTitle('4', 'book')] },
+        ],
+        missing: [{ code: 'AL9002', name: 'Cálculo Numérico' }],
+      }),
+    ).toEqual({
+      courseCount: 2,
+      missingCount: 1,
+      totalTitles: 4,
+      physicalCount: 2,
+      ebookCount: 1,
+      otherCount: 1,
+    });
+  });
+
+  it('gera sugestões limpas a partir das cadeiras do semestre e usa fallback quando vazio', () => {
+    expect(deriveSearchSuggestions(undefined)).toEqual([
+      'Algoritmos',
+      'Banco de dados',
+      'Cálculo',
+      'Engenharia de software',
+    ]);
+    expect(
+      deriveSearchSuggestions({
+        courses: [
+          { code: 'AL1', name: 'Introdução ao Processamento de Imagens Digitais', items: [] },
+          { code: 'AL2', name: 'Engenharia de Software II', items: [] },
+        ],
+        missing: [{ code: 'AL3', name: 'Resolução de Problemas VI' }],
+      }),
+    ).toEqual(['Processamento de Imagens', 'Engenharia de Software', 'Resolução de Problemas']);
   });
 });

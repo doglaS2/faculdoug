@@ -21,7 +21,7 @@
   - Covers: `hour-goals :: No Manual Hour Goals Setting :: Rota de configurações removida`
   - Touch: `packages/core/src/queries/hours.ts`, `packages/core/src/api-types.ts`, `apps/server/src/routes/settings.ts` (apagar), `apps/server/src/app.ts` (design §2 a §4)
   - Verify: `apps/server/src/routes/queries.test.ts` com os itens 7 e 8 do design §8; `pnpm test`.
-- [ ] H1.2 Aba Horas sem meta.
+- [x] H1.2 Aba Horas sem meta.
   - Covers: `hour-goals :: Hours Screen Without Manual Goals :: Grupos do GURI`
   - Touch: `apps/web/src/lib/hours.ts`, `apps/web/src/routes/app/HoursPage.tsx` (design §5)
   - Verify: `apps/web/src/lib/hours.test.ts` com os itens 5 e 6; `apps/web/e2e/hours.spec.ts` com o item 9.

@@ -14,12 +14,14 @@ describe('Horas', () => {
     await theme('light');
     await open('/app/horas');
     await wait(groupSel);
-    // No design, o card mostra o total aprovado em destaque e, sem meta, nem "meta N h" nem a barra (§13.4 item 1).
+    // No design, o card mostra o total aprovado e as solicitadas, sem meta nem barra (design §5).
     expect(await text(`${groupSel} [data-hour-approved]`)).toBe('60 h');
     expect(await text(`${groupSel} [data-hour-requested]`)).toBe('60 h solicitadas');
     expect(await count(`${groupSel} [data-hour-progress]`)).toBe(0);
-    // Sem meta, o topo soma os 3 grupos do mock: 60 + 20 + 0.
+    // O topo soma os 3 grupos do mock: 60 + 20 + 0, sem barra empilhada nem texto de metas.
     expect(await hoursTotal()).toBe('80 h aprovadas');
+    expect(await count('#stacked-bar')).toBe(0);
+    expect(await evalJs<string>('document.body.innerText')).not.toContain('As metas ficam em Configurações.');
     const row = await evalJs<string[]>(
       "['data-request-code','data-request-title','data-request-hours','data-request-status'].map(a => document.querySelector('[data-hour-request=\"90001\"] [' + a + ']').textContent.trim())",
     );

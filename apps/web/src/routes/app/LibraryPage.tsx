@@ -420,7 +420,7 @@ function CourseBibliographyItem({
         setOpen(nextOpen);
         if (!nextOpen) setFilter('all');
       }}
-      className="library-course-card glass-surface overflow-hidden rounded-[16px]"
+      className="library-course-card overflow-hidden rounded-[16px]"
     >
       <summary
         className="library-course-summary focus-ring flex min-h-[68px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5"
@@ -636,7 +636,7 @@ function ReadingRoomHero({
         <div className="min-w-0 flex-1 space-y-4">
           <div className="space-y-1.5">
             <p
-              className="font-serif text-[30px] leading-[1.05] tracking-[-0.01em] sm:text-[36px]"
+              className="text-[24px] font-semibold leading-tight tracking-[-0.02em] sm:text-[28px]"
               style={{ color: 'var(--text)' }}
             >
               Acervo e bibliografia
@@ -721,7 +721,7 @@ function BibliographySkeleton() {
       {[0, 1, 2].map((i) => (
         <div
           key={i}
-          className="glass-surface flex h-[70px] items-center gap-3.5 rounded-[16px] px-4"
+          className="library-course-card flex h-[70px] items-center gap-3.5 rounded-[16px] px-4"
         >
           <div className="h-10 w-10 shrink-0 animate-pulse rounded-[11px]" style={{ backgroundColor: 'var(--surface-2)' }} />
           <div className="flex-1 space-y-2">
@@ -742,8 +742,8 @@ function BibliographySection({
   const courseCount = bibliography.data?.courses.length ?? 0;
 
   return (
-    <section data-library-bibliography className="space-y-3.5">
-      <div className="flex items-center justify-between gap-2 px-0.5">
+    <section data-library-bibliography className="glass-surface h-full space-y-4 rounded-[20px] p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-2">
         <h2 className="text-[18px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--text)' }}>
           Bibliografia das cadeiras
         </h2>
@@ -766,7 +766,7 @@ function BibliographySection({
       ) : bibliography.isError ? (
         <LibraryErrorAlert code={errorCodeOf(bibliography.error)} onRetry={() => void bibliography.refetch()} />
       ) : bibliography.data.courses.length === 0 && bibliography.data.missing.length === 0 ? (
-        <div className="glass-surface flex items-start gap-3 rounded-[16px] p-5">
+        <div className="library-course-card flex items-start gap-3 rounded-[16px] p-5">
           <span
             aria-hidden="true"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[11px]"
@@ -895,7 +895,7 @@ function CatalogSearchSection({
   return (
     <section
       data-library-search
-      className="glass-surface space-y-4 rounded-[20px] p-4 sm:p-6"
+      className="glass-surface h-full space-y-4 rounded-[20px] p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[18px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--text)' }}>
@@ -1145,7 +1145,7 @@ export default function LibraryPage() {
         onFocusSearch={focusSearch}
       />
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="min-w-0 lg:col-span-6 xl:col-span-5">
           <BibliographySection bibliography={bibliography} />
         </div>

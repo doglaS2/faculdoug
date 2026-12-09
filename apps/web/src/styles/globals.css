@@ -375,6 +375,8 @@ html.theme-switching *::after {
 }
 
 [data-library] .library-course-card {
+  background-color: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  box-shadow: var(--lib-inset-ring);
   transition: box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
 }
 

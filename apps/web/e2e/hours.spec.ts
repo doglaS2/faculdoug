@@ -1,6 +1,6 @@
-// F2.5: tela Horas e Configurações → Metas de horas.
+// F2.5 / H1: tela Horas, anel na Home e ausência de metas manuais em Configurações.
 import { describe, expect, it } from 'vitest';
-import { attr, axe, click, count, evalJs, fill, open, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { attr, axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
 
 const GROUP = 'ACEE - Unipampa Cidadã';
 const groupSel = `[data-hour-group="${GROUP}"]`;
@@ -29,21 +29,12 @@ describe('Horas', () => {
     expect(await attr('[data-guri-hours-link]', 'href')).toBe('https://guri.unipampa.edu.br/pta/aproveitamento');
   });
 
-  it('meta de 120 h em Configurações mostra "60 h aprovadas de 120 h" e a barra em 50%', async () => {
+  it('Configurações não exibe a seção de metas de horas', async () => {
     await viewport(1440, 900);
     await open('/app/configuracoes');
-    await wait(`[data-hour-target="${GROUP}"]`);
-    await fill(`[data-hour-target="${GROUP}"]`, '120');
-    await click('[data-save-hour-targets]');
-    await wait('[data-settings-section="metas"] [role="status"]');
-    await open('/app/horas');
-    await wait(`${groupSel} [data-hour-progress]`);
-    expect(await text(`${groupSel} [data-hour-approved]`)).toBe('60 h');
-    expect(await text(`${groupSel} [data-hour-requested]`)).toBe('60 h solicitadas · meta 120 h');
-    expect(await hoursTotal()).toBe('60 h aprovadas de 120 h · 50% concluído');
-    expect(await attr(`${groupSel} [data-hour-progress]`, 'data-hour-progress')).toBe('50');
-    // A barra do design ocupa 50% da largura.
-    expect(await evalJs<string>(`document.querySelector('${groupSel} [data-hour-progress]').style.width`)).toBe('50%');
+    await wait('[data-settings-section="vinculos"]');
+    expect(await count('[data-settings-section="metas"]')).toBe(0);
+    expect(await count('[data-hour-target]')).toBe(0);
   });
 
   it('na Home, o anel de horas complementares marca 19% (80 h sobre ACG 360 h + ACEE 60 h)', async () => {
@@ -70,13 +61,8 @@ describe('Horas', () => {
 
   it('screenshots nos dois temas e axe', async () => {
     await viewport(1440, 900);
-    await open('/app/configuracoes');
-    await wait(`[data-hour-target="${GROUP}"]`);
-    await fill(`[data-hour-target="${GROUP}"]`, '120');
-    await click('[data-save-hour-targets]');
-    await wait('[data-settings-section="metas"] [role="status"]');
     await open('/app/horas');
-    await wait(`${groupSel} [data-hour-progress]`);
+    await wait(groupSel);
     await snap('horas', { settleMs: 1000 });
     for (const t of ['light', 'dark'] as const) {
       await theme(t);

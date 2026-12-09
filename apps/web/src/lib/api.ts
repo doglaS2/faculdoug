@@ -25,7 +25,6 @@ import type {
   ServerStatus,
   SessionCreated,
   SessionResponse,
-  Settings,
   SubmissionFormResponse,
   SubmissionResult,
   SubmitForGradingFormResponse,
@@ -87,10 +86,6 @@ export const markNotificationsRead = (target: number[] | 'all') =>
 
 /** Estado do servidor na VPS (change add-server-status); no modo local, `{ enabled: false }`. */
 export const getServerStatus = () => request<ServerStatus>('GET', '/api/server/status');
-
-export const getSettings = () => request<Settings>('GET', '/api/settings');
-
-export const putSettings = (input: Partial<Settings>) => request<Settings>('PUT', '/api/settings', input);
 
 export const getHours = () => request<HoursResponse>('GET', '/api/hours');
 

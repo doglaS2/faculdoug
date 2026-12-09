@@ -29,7 +29,7 @@
   - Covers: `hour-goals :: Home Hours Ring From GURI Requirements :: Totais da Integralização presentes`, `:: Sem totais da Integralização`
   - Touch: `apps/web/src/lib/home.ts`, `apps/web/src/lib/queries.ts` (`useAcademic`), `apps/web/src/routes/app/HomePage.tsx`, `apps/web/src/routes/app/HoursPage.tsx` (design §6)
   - Verify: `apps/web/src/lib/home.test.ts` com os itens 1 a 4; `apps/web/e2e/hours.spec.ts` com o item 11.
-- [ ] H1.4 Configurações sem o card de metas e limpeza do cliente.
+- [x] H1.4 Configurações sem o card de metas e limpeza do cliente.
   - Covers: `hour-goals :: No Manual Hour Goals Setting :: Configurações sem metas`
   - Touch: `apps/web/src/routes/app/SettingsPage.tsx`, `apps/web/src/lib/api.ts`, `apps/web/src/lib/queries.ts` (design §2 e §7)
   - Verify: `apps/web/e2e/hours.spec.ts` com os itens 10 e 12; a busca do design §2 sem resultado fora dos testes.

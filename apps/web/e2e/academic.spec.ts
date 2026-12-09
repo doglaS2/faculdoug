@@ -81,7 +81,8 @@ describe('Grade com a situação do GURI', () => {
 
   it('com /api/academic respondendo 500, a Grade abre sem data-status e a seleção funciona como antes', async () => {
     await viewport(1440, 900);
-    await open('/app');
+    // Configurações não consulta /api/academic (a Home consulta), então a Grade não acha cache.
+    await open('/app/configuracoes');
     await wait('[data-shell-sidebar]');
     // Troca o fetch da página antes de abrir a Grade pela SPA: /api/academic responde 500.
     await evalJs(`(() => {

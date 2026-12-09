@@ -1,11 +1,9 @@
 import type { AcademicAttempt, AcademicComponent, AcademicTotal } from '@faculdoug/core';
-import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, Award, CheckCircle2, Hourglass, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { usePauseCloud } from '@/components/app/CloudBackdrop';
 import { HtmlDialog, HtmlDialogClose, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import {
-  categoryPct,
   mapHourCategories,
   mapHourRequests,
   statusKind,
@@ -13,8 +11,7 @@ import {
   type HourRequestItem,
   type HourTone,
 } from '@/lib/hours';
-import { getAcademic } from '@/lib/api';
-import { useHours } from '@/lib/queries';
+import { useAcademic, useHours } from '@/lib/queries';
 
 // Horas copiado de docs/designs/horas/horas.html (design.md §13.4, emenda F5.6), com as adaptações de §13.4
 // item 1 ("Horas"): ícone sempre Award, cards sem seleção, sem os chips de filtro e sem categoria e semestre por
@@ -303,13 +300,13 @@ function AcgHowTo() {
 /** Horas ACG/ACEE (design.md §8.5 e §13.4). */
 export default function HoursPage() {
   const { data } = useHours();
-  const academic = useQuery({ queryKey: ['academic'], queryFn: getAcademic });
+  const academic = useAcademic();
   const [selected, setSelected] = useState<HourRequestItem | null>(null);
   usePauseCloud(selected !== null);
 
   const categories = data ? mapHourCategories(data) : [];
   const requests = data ? mapHourRequests(data) : [];
-  const { totalApproved, totalGoal, overallPct } = summarizeHours(categories);
+  const { totalApproved } = summarizeHours(categories);
 
   return (
     <main className="enter-fade mx-auto w-full max-w-[1200px] flex-1 space-y-6 px-4 py-4 lg:px-8">
@@ -328,39 +325,20 @@ export default function HoursPage() {
       >
         <div className="space-y-3 flex-1">
           <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
-            Horas complementares lidas do GURI. As metas ficam em Configurações.
+            Horas complementares lidas do GURI.
           </p>
           {data ? (
-            <>
-              <div className="flex flex-wrap items-baseline gap-3" data-hours-total>
-                <span
-                  className="text-[40px] sm:text-[48px] font-bold leading-none tracking-tight tabular-nums"
-                  style={{ color: 'var(--text)' }}
-                >
-                  {totalApproved} h
-                </span>
-                <span className="text-[15px] font-medium" style={{ color: 'var(--text-muted)' }}>
-                  {totalGoal === null ? 'aprovadas' : `aprovadas de ${totalGoal} h · ${overallPct}% concluído`}
-                </span>
-              </div>
-              {totalGoal !== null ? (
-                <div
-                  id="stacked-bar"
-                  className="flex h-2.5 w-full max-w-lg overflow-hidden rounded-[999px]"
-                  style={{ backgroundColor: 'var(--surface-2)' }}
-                >
-                  {categories
-                    .filter((cat) => cat.goalHours !== undefined && cat.approvedHours > 0)
-                    .map((cat) => (
-                      <div
-                        key={cat.id}
-                        style={{ width: `${(cat.approvedHours / totalGoal) * 100}%`, backgroundColor: toneVar(cat.tone) }}
-                        title={`${cat.name}: ${cat.approvedHours} h`}
-                      />
-                    ))}
-                </div>
-              ) : null}
-            </>
+            <div className="flex flex-wrap items-baseline gap-3" data-hours-total>
+              <span
+                className="text-[40px] sm:text-[48px] font-bold leading-none tracking-tight tabular-nums"
+                style={{ color: 'var(--text)' }}
+              >
+                {totalApproved} h
+              </span>
+              <span className="text-[15px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                aprovadas
+              </span>
+            </div>
           ) : (
             <div aria-busy="true" className="h-12 w-48 animate-pulse rounded-[12px]" style={{ backgroundColor: 'var(--surface-2)' }} />
           )}
@@ -382,7 +360,6 @@ export default function HoursPage() {
         <div id="categories-grid" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {categories.map((cat) => {
             const tone = toneVar(cat.tone);
-            const pct = categoryPct(cat);
             return (
               <div key={cat.id} data-hour-group={cat.id} className="cat-card glass-surface flex flex-col justify-between gap-4 rounded-[14px] p-5 text-left">
                 <div className="flex w-full items-center justify-between gap-2">
@@ -392,14 +369,6 @@ export default function HoursPage() {
                   >
                     <Award className="h-5 w-5" />
                   </span>
-                  {pct !== null ? (
-                    <span
-                      className="rounded-[999px] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums"
-                      style={{ backgroundColor: 'var(--surface-2)', color: tone }}
-                    >
-                      {pct}%
-                    </span>
-                  ) : null}
                 </div>
                 <div className="space-y-1">
                   <p className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
@@ -409,14 +378,9 @@ export default function HoursPage() {
                     {cat.approvedHours} h
                   </p>
                   <p className="text-[12px]" style={{ color: 'var(--text-muted)' }} data-hour-requested>
-                    {cat.requestedHours} h solicitadas{cat.goalHours !== undefined ? ` · meta ${cat.goalHours} h` : ''}
+                    {cat.requestedHours} h solicitadas
                   </p>
                 </div>
-                {pct !== null ? (
-                  <div className="h-1.5 w-full overflow-hidden rounded-[999px]" style={{ backgroundColor: 'var(--surface-2)' }}>
-                    <div className="h-full rounded-[999px]" data-hour-progress={pct} style={{ width: `${pct}%`, backgroundColor: tone }} />
-                  </div>
-                ) : null}
               </div>
             );
           })}

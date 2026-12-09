@@ -12,7 +12,6 @@ import {
   Link2,
   LogOut,
   RefreshCw,
-  Target,
   Unlink,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -27,17 +26,14 @@ import {
 } from '@/components/app/HtmlDialog';
 import { GoogleSection } from '@/components/app/settings/GoogleSection';
 import { ServerSection } from '@/components/app/settings/ServerSection';
-import { ApiError, logout, putLink, putSettings, startSync } from '@/lib/api';
+import { ApiError, logout, putLink, startSync } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
-import { queryKeys, useCourses, useHours, useLinks, useSession, useSyncStatus } from '@/lib/queries';
+import { queryKeys, useCourses, useLinks, useSession, useSyncStatus } from '@/lib/queries';
 
 // Configurações copiado de docs/designs/configuracoes/configuracoes.html (design.md §13.4 item 10, emenda F5.7),
 // com os dados da API. O tema fica no alternador da topbar, como no .html. A moldura fica no AppShell.
 
 const when = (iso: string | null | undefined) => (iso ? shortDateTime(new Date(iso)) : '—');
-
-/** Cores das metas na ordem cíclica de Horas (§13.4 item 1). */
-const GOAL_TONES = ['var(--success)', 'var(--primary)', 'var(--accent-2)', 'var(--warning)', 'var(--text-muted)'];
 
 function AccountSection() {
   const { data: session } = useSession();
@@ -493,151 +489,9 @@ function LinksSection() {
   );
 }
 
-function GoalsSection() {
-  const { data: hours } = useHours();
-  const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<Record<string, string>>({});
-  const [dirty, setDirty] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const lastTargets = useRef<string | null>(null);
-
-  // Só reescreve o rascunho quando as metas salvas mudam de fato: o refetch de cada sincronização
-  // não apaga o que está sendo digitado.
-  useEffect(() => {
-    if (!hours) return;
-    const key = JSON.stringify(hours.targets);
-    if (key === lastTargets.current) return;
-    lastTargets.current = key;
-    setDraft(Object.fromEntries(Object.entries(hours.targets).map(([k, v]) => [k, String(v)])));
-  }, [hours]);
-
-  const groups = hours ? [...new Set(hours.groups.map((g) => g.grupo))] : [];
-  const parsed = (raw: string | undefined) => {
-    const n = Number((raw ?? '').replace(',', '.'));
-    return raw !== undefined && raw.trim() !== '' && Number.isFinite(n) && n > 0 ? n : 0;
-  };
-  const total = groups.reduce((acc, g) => acc + parsed(draft[g]), 0);
-
-  const save = async () => {
-    const hourTargets: Record<string, number> = {};
-    for (const [grupo, raw] of Object.entries(draft)) {
-      const n = parsed(raw);
-      if (n > 0) hourTargets[grupo] = n;
-    }
-    try {
-      await putSettings({ hourTargets });
-      setDirty(false);
-      setFailed(false);
-      toast('Metas de horas salvas');
-      for (const key of [queryKeys.hours, queryKeys.settings]) void queryClient.invalidateQueries({ queryKey: key });
-    } catch {
-      setFailed(true);
-    }
-  };
-
-  return (
-    <form
-      aria-labelledby="sec-metas"
-      data-settings-section="metas"
-      className="glass-surface space-y-5 rounded-[14px] p-6"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-[10px]" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>
-            <Target className="h-4 w-4" />
-          </span>
-          <div>
-            <h2 id="sec-metas" className="text-[18px] font-semibold tracking-[-0.015em]">
-              Metas de horas
-            </h2>
-            <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-              Usadas para calcular seu progresso na tela de Horas.
-            </p>
-          </div>
-        </div>
-        <span
-          data-goals-total
-          className="rounded-[999px] px-3 py-1 text-[12px] font-semibold tabular-nums"
-          style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-        >
-          Total: {total} h
-        </span>
-      </div>
-
-      {!hours ? (
-        <div aria-busy="true" className="h-16 animate-pulse rounded-[12px]" style={{ backgroundColor: 'var(--surface-2)' }} />
-      ) : groups.length === 0 ? (
-        <p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
-          Nenhum grupo de horas no GURI ainda.
-        </p>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {groups.map((grupo, i) => (
-            <label
-              key={grupo}
-              htmlFor={`meta-${i}`}
-              className="flex items-center justify-between gap-3 rounded-[12px] p-3.5"
-              style={{ backgroundColor: 'var(--surface-2)' }}
-            >
-              <span className="flex min-w-0 items-center gap-2.5">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-[999px]" style={{ backgroundColor: GOAL_TONES[i % GOAL_TONES.length] }} />
-                <span className="truncate text-[14px] font-medium">{grupo}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5">
-                <input
-                  id={`meta-${i}`}
-                  type="number"
-                  min="0"
-                  max="999"
-                  placeholder="0"
-                  data-hour-target={grupo}
-                  value={draft[grupo] ?? ''}
-                  onChange={(e) => {
-                    setDirty(true);
-                    setFailed(false);
-                    setDraft((d) => ({ ...d, [grupo]: e.target.value }));
-                  }}
-                  className="goal-input focus-ring h-10 w-[84px] rounded-[10px] px-3 text-right text-[16px] font-semibold tabular-nums sm:h-9 sm:text-[14px]"
-                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-                />
-                <span className="w-4 text-[13px] font-medium" style={{ color: 'var(--text-muted)' }}>
-                  h
-                </span>
-              </span>
-            </label>
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <p
-          role={failed ? 'alert' : 'status'}
-          data-goals-status
-          className="text-[12px]"
-          style={{ color: failed ? 'var(--danger)' : 'var(--text-muted)' }}
-        >
-          {failed ? 'Não consegui salvar as metas.' : dirty ? 'Você tem alterações não salvas.' : 'Todas as metas estão salvas.'}
-        </p>
-        <button
-          type="submit"
-          data-save-hour-targets
-          className="focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-5 text-[14px] font-semibold transition-opacity hover:opacity-90"
-          style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
-        >
-          <span>Salvar metas</span>
-        </button>
-      </div>
-    </form>
-  );
-}
-
 /**
- * Configurações: conta, sincronização, conta Google (change add-google-workspace-integration §12.2), vínculos
- * GURI↔Moodle e metas de horas (design.md §8.5 e §13.4 item 10).
+ * Configurações: conta, sincronização, conta Google (change add-google-workspace-integration §12.2), servidor e
+ * vínculos GURI↔Moodle (design.md §8.5 e §13.4 item 10).
  */
 export default function SettingsPage() {
   return (
@@ -649,7 +503,6 @@ export default function SettingsPage() {
       <GoogleSection />
       <ServerSection />
       <LinksSection />
-      <GoalsSection />
     </main>
   );
 }

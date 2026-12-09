@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, formatTz, MoodleClient, replaceRuWeek, setMeta } from '@faculdoug/core';
+import { createFetchHttpClient, getMeta, GuriClient, formatTz, MoodleClient, replaceRuWeek, setMeta } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
@@ -173,7 +173,6 @@ const CalendarResponse = z
     ),
   })
   .strict();
-const Settings = z.object({ hourTargets: z.record(z.string(), z.number()) }).strict();
 const GuriClassRef = z.object({ planoId: z.number().int(), code: z.string(), name: z.string(), term: Term.nullable() }).strict();
 const MoodleCourseRef = z.object({ id: z.number().int(), name: z.string(), term: Term.nullable() }).strict();
 const LinksResponse = z
@@ -201,7 +200,6 @@ const HoursResponse = z
         .object({ codigo: z.string(), titulo: z.string(), cargaSolicitada: z.number(), status: z.string(), cargaAprovada: z.number().nullable() })
         .strict(),
     ),
-    targets: z.record(z.string(), z.number()),
   })
   .strict();
 
@@ -518,29 +516,25 @@ describe('notificações', () => {
   });
 });
 
-describe('settings (hourTargets)', () => {
-  it('GET começa sem metas; PUT grava e devolve; corpo inválido responde 400', async () => {
-    expect(await getJson('/api/settings', Settings)).toEqual({ hourTargets: {} });
-    const put = await req('/api/settings', { method: 'PUT', headers: MUT, body: JSON.stringify({ hourTargets: { 'ACEE - Unipampa Cidadã': 120 } }) });
-    expect(put.status).toBe(200);
-    expect(Settings.parse(await put.json())).toEqual({ hourTargets: { 'ACEE - Unipampa Cidadã': 120 } });
-    expect(await getJson('/api/settings', Settings)).toEqual({ hourTargets: { 'ACEE - Unipampa Cidadã': 120 } });
-    // Corpo sem hourTargets não apaga as metas.
-    expect((await req('/api/settings', { method: 'PUT', headers: MUT, body: '{}' })).status).toBe(200);
-    expect((await getJson('/api/settings', Settings)).hourTargets).toEqual({ 'ACEE - Unipampa Cidadã': 120 });
-    for (const body of ['{"hourTargets":{"x":-1}}', '{"hourTargets":{"x":"10"}}', '{"theme":"dark"}', 'null']) {
-      expect((await req('/api/settings', { method: 'PUT', headers: MUT, body })).status).toBe(400);
-    }
+describe('/api/settings removida', () => {
+  it('GET e PUT respondem 404 not_found e meta.hour_targets continua ausente', async () => {
+    const get = await req('/api/settings', { headers: API });
+    expect(get.status).toBe(404);
+    expect(await get.json()).toEqual({ error: 'not_found' });
+
+    const put = await req('/api/settings', { method: 'PUT', headers: MUT, body: JSON.stringify({ hourTargets: { x: 1 } }) });
+    expect(put.status).toBe(404);
+    expect(await put.json()).toEqual({ error: 'not_found' });
+    expect(await getMeta(ctx.db, 'hour_targets')).toBeNull();
   });
 
-  it('PUT exige Origin local', async () => {
+  it('PUT sem Origin local continua bloqueado pelo middleware de segurança (403)', async () => {
     expect((await req('/api/settings', { method: 'PUT', headers: API, body: '{}' })).status).toBe(403);
   });
 });
 
 describe('GET /api/hours', () => {
-  it('grupos e solicitações do GURI, com as metas', async () => {
-    await req('/api/settings', { method: 'PUT', headers: MUT, body: JSON.stringify({ hourTargets: { 'ACEE - Unipampa Cidadã': 120 } }) });
+  it('grupos e solicitações do GURI, sem targets', async () => {
     expect(await getJson('/api/hours', HoursResponse)).toEqual({
       groups: [
         { grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', chSolicitada: 60, chAprovada: 60 },
@@ -553,7 +547,6 @@ describe('GET /api/hours', () => {
         { codigo: '90003', titulo: 'Oficina de testes', cargaSolicitada: 10, status: 'Em análise', cargaAprovada: null },
         { codigo: '90004', titulo: 'Grupo de estudos fictício', cargaSolicitada: 8, status: 'Indeferido', cargaAprovada: 0 },
       ],
-      targets: { 'ACEE - Unipampa Cidadã': 120 },
     });
   });
 });

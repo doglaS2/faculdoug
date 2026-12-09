@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import {
+  getAcademic,
   getCalendar,
   getChatMessages,
   getChatSpaces,
@@ -20,7 +21,6 @@ import {
   getNotifications,
   getServerStatus,
   getSession,
-  getSettings,
   getSyncStatus,
   searchLibrary,
 } from './api';
@@ -34,8 +34,8 @@ export const queryKeys = {
   calendar: (month: string) => ['calendar', month] as const,
   notifications: (unread: boolean) => ['notifications', unread ? 'unread' : 'all'] as const,
   hours: ['hours'] as const,
+  academic: ['academic'] as const,
   links: ['links'] as const,
-  settings: ['settings'] as const,
   notes: ['notes'] as const,
   googleStatus: ['google-status'] as const,
   serverStatus: ['server-status'] as const,
@@ -115,9 +115,9 @@ export const useNotifications = (unread: boolean) =>
 
 export const useHours = () => useQuery({ queryKey: queryKeys.hours, queryFn: getHours });
 
-export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: getLinks });
+export const useAcademic = () => useQuery({ queryKey: queryKeys.academic, queryFn: getAcademic });
 
-export const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: getSettings });
+export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: getLinks });
 
 /** Teto do polling rápido enquanto conecta (design §12.2 estado 3). */
 const CONNECT_POLL_MAX_MS = 5 * 60_000;

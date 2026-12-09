@@ -12,7 +12,7 @@ import { useOpenNotification } from '@/components/app/useOpenNotification';
 import { getCalendar, patchNote } from '@/lib/api';
 import { ATTENDANCE_STATUS_LABEL, countdownText, shortDateTime } from '@/lib/format';
 import { dayItems, homeCourseRow, homeHours, homeWeek, STATUS_COLORS, weekMonths, type DayItem } from '@/lib/home';
-import { queryKeys, useCourses, useDashboard, useHours, useNotifications, useSyncStatus } from '@/lib/queries';
+import { queryKeys, useAcademic, useCourses, useDashboard, useHours, useNotifications, useSyncStatus } from '@/lib/queries';
 import { toggleNoteDone } from '@/lib/note-done';
 import { safeHttpUrl } from '@/lib/url';
 
@@ -164,6 +164,7 @@ export default function HomePage() {
   const { data, isPending, isError, refetch } = useDashboard();
   const { data: courses } = useCourses('current');
   const { data: hours } = useHours();
+  const academic = useAcademic();
   const { data: notifications } = useNotifications(false);
   const courseNames = useCourseNames();
   const week = useMemo(() => homeWeek(now), [now]);
@@ -217,7 +218,7 @@ export default function HomePage() {
   const priority = data.nextDeadline;
   const priorityHref = priority ? safeHttpUrl(priority.url) : null;
   const rows = (courses ?? []).map(homeCourseRow);
-  const h = hours ? homeHours(hours) : null;
+  const h = hours ? homeHours(hours, academic.data?.totals) : null;
   const agenda = dayItems(selectedDay, calendarDays, courseNames);
   const news = (notifications ?? []).slice(0, 3);
 

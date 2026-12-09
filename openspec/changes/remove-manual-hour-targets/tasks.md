@@ -36,9 +36,9 @@
 
 ## 2. Validação
 
-- [ ] 2.1 Rodar os testes focados de H1.1 a H1.4 e `FACULDOUG_PHASE=h1 pnpm e2e hours settings`.
+- [x] 2.1 Rodar os testes focados de H1.1 a H1.4 e `FACULDOUG_PHASE=h1 pnpm e2e hours settings`.
 - [ ] 2.2 Rodar o gate completo com `FACULDOUG_PHASE=h1`, uma vez, no fim.
-- [ ] 2.3 Rodar `npx openspec validate remove-manual-hour-targets --strict --no-interactive`.
+- [x] 2.3 Rodar `npx openspec validate remove-manual-hour-targets --strict --no-interactive`.
 
 ## H1.O Verificação real (auditor, antes do merge)
 

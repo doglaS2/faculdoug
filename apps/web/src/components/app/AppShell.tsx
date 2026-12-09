@@ -2,15 +2,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Bell,
-  BookOpen,
   Calendar,
   ChevronRight,
   Clock,
   FileText,
   GitBranch,
+  GraduationCap,
   Home,
   Inbox,
-  Library,
+  LibraryBig,
   Monitor,
   Moon,
   MoreHorizontal,
@@ -21,7 +21,7 @@ import {
   Sun,
   type LucideIcon,
 } from 'lucide-react';
-import { MotionConfig, useReducedMotion } from 'motion/react';
+import { motion, MotionConfig, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
@@ -36,7 +36,7 @@ import { useTheme, type ThemeChoice } from '@/lib/theme';
 import { triggerWaveThemeChange } from '@/lib/theme-wave';
 import { CloudBackdrop } from './CloudBackdrop';
 import { LiquidGlassFilters } from './LiquidGlassFilters';
-import { PAGE_TITLES } from './nav';
+import { bottomNavActiveIndex, matchesNavPath, PAGE_TITLES } from './nav';
 import { NotificationBell } from './NotificationBell';
 import { NotificationToaster } from './NotificationToaster';
 import {
@@ -64,7 +64,7 @@ interface SidebarItem {
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { to: '/app', label: 'Início', Icon: Home, end: true },
-  { to: '/app/cadeiras', label: 'Cadeiras', Icon: BookOpen },
+  { to: '/app/cadeiras', label: 'Cadeiras', Icon: GraduationCap },
   // Grade (emenda F5.8): entre Cadeiras e Calendário, como em cadeira_detalhe.html e grade_curricular.html
   { to: '/app/grade', label: 'Grade', Icon: GitBranch },
   { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
@@ -72,7 +72,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { to: '/app/caixa', label: 'Caixa de entrada', Icon: Inbox },
   { to: '/app/horas', label: 'Horas', Icon: Clock },
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
-  { to: '/app/biblioteca', label: 'Biblioteca', Icon: Library },
+  { to: '/app/biblioteca', label: 'Biblioteca', Icon: LibraryBig },
 ];
 const NOTIFICATIONS_ITEM: SidebarItem = { to: '/app/notificacoes', label: 'Notificações', Icon: Bell };
 // Configurações logo abaixo de Notificações, no trilho e na sidebar aberta (emenda F5.9, §13.4 item 12).
@@ -81,13 +81,10 @@ const RAIL_ITEMS: SidebarItem[] = [...SIDEBAR_ITEMS, NOTIFICATIONS_ITEM, SETTING
 
 const BOTTOM_ITEMS: SidebarItem[] = [
   { to: '/app', label: 'Início', Icon: Home, end: true },
-  { to: '/app/cadeiras', label: 'Cadeiras', Icon: BookOpen },
+  { to: '/app/cadeiras', label: 'Cadeiras', Icon: GraduationCap },
   { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
 ];
-const MORE_PATHS = ['/app/grade', '/app/caixa', '/app/horas', '/app/biblioteca', '/app/notificacoes', '/app/configuracoes'];
-/** A rota está na sheet "Mais" (a Caixa de entrada tem subrotas por aba). */
-const inMore = (path: string, to: string) => path === to || path.startsWith(`${to}/`);
 
 function SidebarLink({
   item,
@@ -572,23 +569,45 @@ function Topbar({
   );
 }
 
-function BottomItem({ item }: { item: SidebarItem }) {
+function BottomItem({
+  item,
+  index,
+  reduced,
+  onHover,
+}: {
+  item: SidebarItem;
+  index: number;
+  reduced: boolean | null;
+  onHover: (index: number | null) => void;
+}) {
   return (
     <NavLink
       to={item.to}
       end={item.end}
       data-bottom-item
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') onHover(index);
+      }}
       className={({ isActive }) =>
-        isActive
-          ? 'focus-ring mx-0.5 flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-semibold'
-          : 'focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium'
+        `bottom-nav-item focus-ring relative z-10 flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] leading-none tracking-[-0.01em] select-none ${
+          isActive ? 'font-semibold' : 'font-medium'
+        }`
       }
-      style={({ isActive }) =>
-        isActive ? { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' } : { color: 'var(--text)' }
-      }
+      style={({ isActive }) => ({ color: isActive ? 'var(--accent-2)' : 'var(--text)' })}
     >
-      <item.Icon className="h-4 w-4" />
-      <span>{item.label}</span>
+      {({ isActive }) => (
+        <>
+          <motion.span
+            aria-hidden="true"
+            className="flex items-center justify-center"
+            animate={reduced ? undefined : { y: isActive ? -1 : 0, scale: isActive ? 1.08 : 1 }}
+            transition={{ type: 'spring', stiffness: 520, damping: 26 }}
+          >
+            <item.Icon className="h-[17px] w-[17px]" strokeWidth={isActive ? 2.2 : 1.85} />
+          </motion.span>
+          <span>{item.label}</span>
+        </>
+      )}
     </NavLink>
   );
 }
@@ -597,18 +616,47 @@ const MORE_ITEMS = [
   { to: '/app/grade', label: 'Grade', Icon: GitBranch, id: 'grade' },
   { to: '/app/caixa', label: 'Caixa de entrada', Icon: Inbox, id: 'caixa' },
   { to: '/app/horas', label: 'Horas', Icon: Clock, id: 'horas' },
-  { to: '/app/biblioteca', label: 'Biblioteca', Icon: Library, id: 'biblioteca' },
+  { to: '/app/biblioteca', label: 'Biblioteca', Icon: LibraryBig, id: 'biblioteca' },
   { to: '/app/notificacoes', label: 'Notificações', Icon: Bell, id: 'notificacoes' },
   { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes' },
 ] as const;
 
 function BottomNav({ unread, path, screen }: { unread: number; path: string; screen: ScreenId | null }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const navigate = useNavigate();
+  const reduced = useReducedMotion();
   const { state: syncState, label: syncLabel, errorCode } = useSyncLabel();
   const { busy: syncBusy, trigger: triggerSync } = useSyncAction(screen);
   const syncSpinning = syncBusy || syncState === 'running';
-  const moreActive = MORE_PATHS.some((p) => inMore(path, p));
+
+  const activeIndex = bottomNavActiveIndex(path);
+  const hasActive = activeIndex >= 0;
+  const moreIndex = BOTTOM_ITEMS.length;
+  const moreActive = activeIndex === moreIndex;
+
+  const prevActiveRef = useRef(activeIndex);
+  const targetIndex = useMotionValue(hasActive ? activeIndex : 0);
+  const smoothIndex = useSpring(targetIndex, { stiffness: 420, damping: 31, mass: 0.82 });
+  const velocity = useVelocity(smoothIndex);
+  const indicatorX = useTransform(smoothIndex, (v) => `${v * 100}%`);
+  const indicatorScaleX = useTransform(velocity, [-22, 0, 22], [1.11, 1, 1.11]);
+  const indicatorScaleY = useTransform(velocity, [-22, 0, 22], [0.93, 1, 0.93]);
+  const sheenX = useTransform(velocity, [-20, 0, 20], [-14, 0, 14]);
+
+  useEffect(() => {
+    const prev = prevActiveRef.current;
+    prevActiveRef.current = activeIndex;
+    if (activeIndex < 0) return;
+    if (reduced || prev < 0) {
+      targetIndex.jump(activeIndex);
+      smoothIndex.jump(activeIndex);
+    } else {
+      targetIndex.set(activeIndex);
+    }
+  }, [activeIndex, reduced, smoothIndex, targetIndex]);
+
+  const showHoverPill = hoveredIndex !== null && hoveredIndex !== activeIndex;
   const go = (to: string) => {
     setMoreOpen(false);
     void navigate(to);
@@ -620,24 +668,61 @@ function BottomNav({ unread, path, screen }: { unread: number; path: string; scr
     >
       <nav
         aria-label="Navegação inferior"
-        className="meta-glass-pill pointer-events-auto grid h-[64px] w-full max-w-[366px] grid-cols-5 items-center rounded-[999px] px-1.5"
+        onPointerLeave={() => setHoveredIndex(null)}
+        className="meta-glass-pill pointer-events-auto relative grid h-[64px] w-full max-w-[366px] grid-cols-5 items-center rounded-[999px] p-1.5"
       >
-        {BOTTOM_ITEMS.map((item) => (
-          <BottomItem key={item.to} item={item} />
+        <span
+          aria-hidden="true"
+          data-bottom-hover-pill
+          className="bottom-nav-hover-pill pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 z-0 w-[calc((100%-12px)/5)] rounded-[999px]"
+          style={{
+            opacity: showHoverPill ? 1 : 0,
+            transform: `translate3d(${(hoveredIndex ?? 0) * 100}%, 0, 0)`,
+          }}
+        />
+        <motion.span
+          aria-hidden="true"
+          data-bottom-active-pill
+          className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 z-[1] w-[calc((100%-12px)/5)]"
+          style={{ x: indicatorX }}
+          animate={{ opacity: hasActive ? 1 : 0, scale: hasActive ? 1 : 0.92 }}
+          transition={reduced ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+        >
+          <motion.span
+            className="bottom-nav-active-pill relative block h-full w-full overflow-hidden rounded-[999px]"
+            style={reduced ? undefined : { scaleX: indicatorScaleX, scaleY: indicatorScaleY }}
+          >
+            <motion.span
+              className="bottom-nav-sheen pointer-events-none absolute inset-0 rounded-[999px]"
+              style={reduced ? undefined : { x: sheenX }}
+            />
+          </motion.span>
+        </motion.span>
+        {BOTTOM_ITEMS.map((item, idx) => (
+          <BottomItem key={item.to} item={item} index={idx} reduced={reduced} onHover={setHoveredIndex} />
         ))}
         <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
           <SheetTrigger asChild>
             <button
               type="button"
               data-bottom-item
-              className={
-                moreActive
-                  ? 'focus-ring mx-0.5 flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-semibold'
-                  : 'focus-ring flex h-[50px] flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] font-medium'
-              }
-              style={moreActive ? { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' } : { color: 'var(--text)' }}
+              aria-expanded={moreOpen}
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setHoveredIndex(moreIndex);
+              }}
+              className={`bottom-nav-item focus-ring relative z-10 flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-[999px] text-[11px] leading-none tracking-[-0.01em] select-none ${
+                moreActive ? 'font-semibold' : 'font-medium'
+              }${moreOpen && !moreActive ? ' bottom-nav-more-open' : ''}`}
+              style={{ color: moreActive ? 'var(--accent-2)' : 'var(--text)' }}
             >
-              <MoreHorizontal className="h-4 w-4" />
+              <motion.span
+                aria-hidden="true"
+                className="flex items-center justify-center"
+                animate={reduced ? undefined : { y: moreActive ? -1 : 0, scale: moreActive || moreOpen ? 1.08 : 1 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 26 }}
+              >
+                <MoreHorizontal className="h-[17px] w-[17px]" strokeWidth={moreActive ? 2.2 : 1.85} />
+              </motion.span>
               <span>Mais</span>
             </button>
           </SheetTrigger>
@@ -657,7 +742,7 @@ function BottomNav({ unread, path, screen }: { unread: number; path: string; scr
             <div className="space-y-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
               <nav aria-label="Outras seções" className="space-y-1">
                 {MORE_ITEMS.map((item) => {
-                  const active = inMore(path, item.to);
+                  const active = matchesNavPath(path, item.to);
                   return (
                     <button
                       key={item.id}

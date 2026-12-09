@@ -326,3 +326,147 @@ html.theme-switching *::after {
     width: 100%;
   }
 }
+
+/* Biblioteca (/app/biblioteca): superfícies táteis, estante por cadeira e leitura limpa em claro/escuro. */
+[data-library] {
+  --lib-inset-ring: inset 0 0 0 1px rgba(15, 16, 28, 0.065);
+  --lib-hero-border: rgba(124, 58, 237, 0.14);
+  --lib-hero-spine: rgba(255, 255, 255, 0.92);
+  --lib-hero-spine-ring: inset 0 0 0 1px rgba(15, 16, 28, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --lib-hero-rail: rgba(15, 16, 28, 0.12);
+  --lib-success-soft: #ECFDF5;
+  --lib-warning-soft: #FFFBEB;
+  --lib-spine-book: #E2E4F3;
+  --lib-spine-book-crease: rgba(15, 16, 28, 0.10);
+  --lib-spine-ebook: #DDD6FE;
+  --lib-spine-ebook-crease: rgba(91, 33, 182, 0.18);
+  --lib-spine-other: #E5E7F2;
+  --lib-spine-other-crease: rgba(15, 16, 28, 0.08);
+  --lib-segment-empty: rgba(15, 16, 28, 0.09);
+}
+
+.dark [data-library] {
+  --lib-inset-ring: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --lib-hero-border: rgba(167, 139, 250, 0.18);
+  --lib-hero-spine: rgba(226, 224, 255, 0.14);
+  --lib-hero-spine-ring: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --lib-hero-rail: rgba(255, 255, 255, 0.14);
+  --lib-success-soft: #0F2A22;
+  --lib-warning-soft: #2B2110;
+  --lib-spine-book: #222238;
+  --lib-spine-book-crease: rgba(255, 255, 255, 0.09);
+  --lib-spine-ebook: #2C2157;
+  --lib-spine-ebook-crease: rgba(196, 181, 253, 0.22);
+  --lib-spine-other: #1F2235;
+  --lib-spine-other-crease: rgba(255, 255, 255, 0.07);
+  --lib-segment-empty: rgba(255, 255, 255, 0.10);
+}
+
+[data-library] summary::-webkit-details-marker {
+  display: none;
+}
+
+[data-library] input[type="search"]::-webkit-search-decoration,
+[data-library] input[type="search"]::-webkit-search-cancel-button,
+[data-library] input[type="search"]::-webkit-search-results-button,
+[data-library] input[type="search"]::-webkit-search-results-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+[data-library] .library-course-card {
+  background-color: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  box-shadow: var(--lib-inset-ring);
+  transition: box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+[data-library] .library-course-summary {
+  transition: background-color 0.18s ease;
+}
+
+[data-library] .library-course-summary:hover {
+  background-color: var(--surface-2);
+}
+
+[data-library] .library-title-item {
+  transition: background-color 0.16s ease;
+}
+
+[data-library] .library-title-item:hover {
+  background-color: color-mix(in srgb, var(--surface-2) 55%, transparent);
+}
+
+[data-library] .library-search-box {
+  background-color: var(--surface-2);
+  box-shadow: var(--lib-inset-ring);
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+[data-library] .library-search-box:focus-within {
+  background-color: var(--surface);
+  box-shadow: 0 0 0 2px var(--ring), 0 8px 24px -10px rgba(124, 58, 237, 0.24);
+}
+
+[data-library] .library-chip {
+  background-color: var(--surface-2);
+  color: var(--text);
+  box-shadow: var(--lib-inset-ring);
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+
+[data-library] .library-chip:hover {
+  background-color: var(--accent);
+  color: var(--accent-2);
+}
+
+[data-library] .library-chip:active {
+  transform: scale(0.98);
+}
+
+[data-library] .library-action-btn {
+  transition: background-color 0.16s ease, color 0.16s ease, transform 0.14s ease, filter 0.16s ease;
+}
+
+[data-library] .library-action-btn:hover {
+  filter: brightness(0.97);
+}
+
+.dark [data-library] .library-action-btn:hover {
+  filter: brightness(1.1);
+}
+
+[data-library] .library-action-btn:active {
+  transform: scale(0.98);
+}
+
+@keyframes libraryShelfReveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+[data-library] .library-shelf-body {
+  animation: libraryShelfReveal 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-library] .library-shelf-body {
+    animation: none;
+  }
+  [data-library] .library-chip:active,
+  [data-library] .library-action-btn:active {
+    transform: none;
+  }
+}
+
+@media (hover: none) {
+  [data-library] .library-course-summary:hover,
+  [data-library] .library-title-item:hover {
+    background-color: transparent;
+  }
+}

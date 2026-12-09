@@ -1,5 +1,4 @@
 import type { AcademicAttempt, AcademicComponent, AcademicTotal } from '@faculdoug/core';
-import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRight, Award, CheckCircle2, Hourglass, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { usePauseCloud } from '@/components/app/CloudBackdrop';
@@ -12,8 +11,7 @@ import {
   type HourRequestItem,
   type HourTone,
 } from '@/lib/hours';
-import { getAcademic } from '@/lib/api';
-import { useHours } from '@/lib/queries';
+import { useAcademic, useHours } from '@/lib/queries';
 
 // Horas copiado de docs/designs/horas/horas.html (design.md §13.4, emenda F5.6), com as adaptações de §13.4
 // item 1 ("Horas"): ícone sempre Award, cards sem seleção, sem os chips de filtro e sem categoria e semestre por
@@ -302,7 +300,7 @@ function AcgHowTo() {
 /** Horas ACG/ACEE (design.md §8.5 e §13.4). */
 export default function HoursPage() {
   const { data } = useHours();
-  const academic = useQuery({ queryKey: ['academic'], queryFn: getAcademic });
+  const academic = useAcademic();
   const [selected, setSelected] = useState<HourRequestItem | null>(null);
   usePauseCloud(selected !== null);
 

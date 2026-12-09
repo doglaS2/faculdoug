@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import {
+  getAcademic,
   getCalendar,
   getChatMessages,
   getChatSpaces,
@@ -34,6 +35,7 @@ export const queryKeys = {
   calendar: (month: string) => ['calendar', month] as const,
   notifications: (unread: boolean) => ['notifications', unread ? 'unread' : 'all'] as const,
   hours: ['hours'] as const,
+  academic: ['academic'] as const,
   links: ['links'] as const,
   settings: ['settings'] as const,
   notes: ['notes'] as const,
@@ -114,6 +116,8 @@ export const useNotifications = (unread: boolean) =>
   useQuery({ queryKey: queryKeys.notifications(unread), queryFn: () => getNotifications(unread), refetchInterval: 60_000 });
 
 export const useHours = () => useQuery({ queryKey: queryKeys.hours, queryFn: getHours });
+
+export const useAcademic = () => useQuery({ queryKey: queryKeys.academic, queryFn: getAcademic });
 
 export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: getLinks });
 

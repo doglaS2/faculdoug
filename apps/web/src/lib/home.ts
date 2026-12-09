@@ -1,5 +1,5 @@
 // Mapeamento dos dados da API para o novo Início (design.md §13.4 item 12, emenda F5.9).
-import type { AttendanceSummary, CalendarResponse, CourseCard, GoogleEvent, HoursResponse } from '@faculdoug/core';
+import type { AcademicTotal, AttendanceSummary, CalendarResponse, CourseCard, GoogleEvent, HoursResponse } from '@faculdoug/core';
 import { formatTz, nowInTz } from '@faculdoug/core';
 import { absencesLine, aggregateHourGroups, percentLabel, timeLabel } from './format';
 
@@ -148,21 +148,20 @@ export interface HomeHours {
 }
 
 /**
- * Arco das horas: aprovadas sobre a soma das metas maiores que 0; sem meta, sobre a soma de `chSolicitada`;
- * denominador 0 deixa o arco vazio; limitado a 100%.
+ * Arco das horas: aprovadas sobre a soma das horas exigidas de ACG e ACEE na Integralização do GURI;
+ * sem esses totais (ou soma 0), o arco fica vazio; limitado a 100%.
  */
-export function homeHours(data: Pick<HoursResponse, 'groups' | 'targets'>): HomeHours {
-  const groups = aggregateHourGroups(data.groups);
+export function homeHours(hours: Pick<HoursResponse, 'groups'>, totals: readonly AcademicTotal[] | undefined): HomeHours {
+  const groups = aggregateHourGroups(hours.groups);
   const approved = groups.reduce((acc, g) => acc + g.chAprovada, 0);
   const requested = groups.reduce((acc, g) => acc + g.chSolicitada, 0);
-  const goal = Object.values(data.targets)
-    .filter((v) => v > 0)
-    .reduce((acc, v) => acc + v, 0);
-  const denom = goal > 0 ? goal : requested;
+  const goal = (totals ?? [])
+    .filter((t) => (t.key === 'acg' || t.key === 'acee') && t.required > 0)
+    .reduce((acc, t) => acc + t.required, 0);
   return {
     approved,
     requested,
-    pct: denom === 0 ? 0 : Math.min(100, (approved / denom) * 100),
+    pct: goal === 0 ? 0 : Math.min(100, (approved / goal) * 100),
     legend: groups.map((g, i) => ({ name: g.grupo, approved: g.chAprovada, color: HOUR_COLORS[i % HOUR_COLORS.length]! })),
   };
 }

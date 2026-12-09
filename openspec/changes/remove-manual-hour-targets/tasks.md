@@ -25,7 +25,7 @@
   - Covers: `hour-goals :: Hours Screen Without Manual Goals :: Grupos do GURI`
   - Touch: `apps/web/src/lib/hours.ts`, `apps/web/src/routes/app/HoursPage.tsx` (design §5)
   - Verify: `apps/web/src/lib/hours.test.ts` com os itens 5 e 6; `apps/web/e2e/hours.spec.ts` com o item 9.
-- [ ] H1.3 Anel da Home pela Integralização.
+- [x] H1.3 Anel da Home pela Integralização.
   - Covers: `hour-goals :: Home Hours Ring From GURI Requirements :: Totais da Integralização presentes`, `:: Sem totais da Integralização`
   - Touch: `apps/web/src/lib/home.ts`, `apps/web/src/lib/queries.ts` (`useAcademic`), `apps/web/src/routes/app/HomePage.tsx`, `apps/web/src/routes/app/HoursPage.tsx` (design §6)
   - Verify: `apps/web/src/lib/home.test.ts` com os itens 1 a 4; `apps/web/e2e/hours.spec.ts` com o item 11.

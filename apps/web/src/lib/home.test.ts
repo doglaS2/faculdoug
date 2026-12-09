@@ -1,4 +1,4 @@
-import type { CalendarResponse, CourseCard, Deadline, GoogleEvent, Note } from '@faculdoug/core';
+import type { AcademicTotal, CalendarResponse, CourseCard, Deadline, GoogleEvent, Note } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
 import { dayItems, eventTimeLabel, firstEvent, homeCourseRow, homeHours, homeWeek, meterBlocks, weekMonths } from './home';
 
@@ -216,34 +216,60 @@ describe('medidor de blocos e linha da cadeira', () => {
 });
 
 describe('homeHours (arco das horas)', () => {
+  const total = (key: AcademicTotal['key'], required: number, completed = 0): AcademicTotal => ({
+    key,
+    label: String(key ?? 'Outro'),
+    required,
+    completed,
+  });
+
   const groups = [
     { grupo: 'ACEE', periodo: '2025/1', chSolicitada: 30, chAprovada: 20 },
     { grupo: 'ACEE', periodo: '2025/2', chSolicitada: 10, chAprovada: 20 },
     { grupo: 'ACG', periodo: '2025/2', chSolicitada: 40, chAprovada: 10 },
   ];
 
-  it('com meta: aprovadas sobre a soma das metas maiores que 0, com legenda por grupo e cores cíclicas', () => {
-    const h = homeHours({ groups, targets: { ACEE: 100, ACG: 0, Pesquisa: 100 } });
-    expect(h).toMatchObject({ approved: 50, requested: 80, pct: 25 });
+  it('com acg 360 e acee 60 e grupos aprovados somando 80: pct é 80 / 420 * 100, com somas e legenda', () => {
+    const fixtureGroups = [
+      { grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', chSolicitada: 60, chAprovada: 60 },
+      { grupo: 'ACG - Grupo I', periodo: '2026/1', chSolicitada: 30, chAprovada: 20 },
+      { grupo: 'ACG - Grupo II', periodo: '2026/2', chSolicitada: 0, chAprovada: 0 },
+    ];
+    const totals: AcademicTotal[] = [
+      total('acg', 360, 20),
+      total('acee', 60, 60),
+      total('cccg', 180, 60),
+      total('obrigatorias', 2400, 1200),
+    ];
+    const h = homeHours({ groups: fixtureGroups }, totals);
+    expect(h.approved).toBe(80);
+    expect(h.requested).toBe(90);
+    expect(h.pct).toBeCloseTo((80 / 420) * 100, 10);
     expect(h.legend).toEqual([
-      { name: 'ACEE', approved: 40, color: 'var(--primary)' },
-      { name: 'ACG', approved: 10, color: 'var(--success)' },
+      { name: 'ACEE - Unipampa Cidadã', approved: 60, color: 'var(--primary)' },
+      { name: 'ACG - Grupo I', approved: 20, color: 'var(--success)' },
+      { name: 'ACG - Grupo II', approved: 0, color: 'var(--info)' },
     ]);
   });
 
-  it('sem meta: aprovadas sobre a soma de chSolicitada', () => {
-    expect(homeHours({ groups, targets: {} }).pct).toBe(62.5);
+  it('sem totais (undefined, lista vazia ou só outras categorias como cccg): pct é 0 mesmo com chSolicitada > 0', () => {
+    expect(homeHours({ groups }, undefined).pct).toBe(0);
+    expect(homeHours({ groups }, []).pct).toBe(0);
+    expect(homeHours({ groups }, [total('cccg', 180, 60), total('obrigatorias', 2400, 1200)]).pct).toBe(0);
   });
 
-  it('denominador 0: arco vazio; acima de 100%: limitado a 100', () => {
-    expect(homeHours({ groups: [], targets: {} })).toMatchObject({ approved: 0, requested: 0, pct: 0, legend: [] });
-    expect(homeHours({ groups: [{ grupo: 'A', periodo: 'x', chSolicitada: 0, chAprovada: 0 }], targets: {} }).pct).toBe(0);
-    expect(homeHours({ groups, targets: { ACEE: 10 } }).pct).toBe(100);
+  it('um total acg com required 0 não entra no denominador', () => {
+    expect(homeHours({ groups }, [total('acg', 0, 0)]).pct).toBe(0);
+    expect(homeHours({ groups }, [total('acg', 0, 0), total('acee', 100, 0)]).pct).toBe(50);
+  });
+
+  it('aprovadas acima da soma exigida limitam pct a 100', () => {
+    expect(homeHours({ groups }, [total('acg', 20, 20), total('acee', 10, 10)]).pct).toBe(100);
   });
 
   it('as cores seguem a ordem --primary, --success, --info, --warning, --accent-2', () => {
     const many = ['a', 'b', 'c', 'd', 'e', 'f'].map((g) => ({ grupo: g, periodo: 'x', chSolicitada: 1, chAprovada: 1 }));
-    expect(homeHours({ groups: many, targets: {} }).legend.map((l) => l.color)).toEqual([
+    expect(homeHours({ groups: many }, undefined).legend.map((l) => l.color)).toEqual([
       'var(--primary)',
       'var(--success)',
       'var(--info)',

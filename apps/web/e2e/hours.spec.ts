@@ -46,6 +46,13 @@ describe('Horas', () => {
     expect(await evalJs<string>(`document.querySelector('${groupSel} [data-hour-progress]').style.width`)).toBe('50%');
   });
 
+  it('na Home, o anel de horas complementares marca 19% (80 h sobre ACG 360 h + ACEE 60 h)', async () => {
+    await viewport(1440, 900);
+    await open('/app');
+    await wait('[data-home-hours] [data-hours-arc]');
+    expect(await attr('[data-home-hours] [data-hours-arc]', 'data-hours-arc')).toBe('19');
+  });
+
   it('item Horas na sidebar e na sheet "Mais"', async () => {
     await viewport(1440, 900);
     await open('/app');

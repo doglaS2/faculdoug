@@ -100,6 +100,7 @@ Cada item precisa de um teste que afirme exatamente aquilo.
 - `apps/web/src/lib/hours.test.ts`: os casos com `targets`, "sem meta em nenhum grupo", "meta em parte dos grupos" e "o percentual do topo não passa de 100" são substituídos pelos itens 5 e 6, e o import de `categoryPct` sai. Os de solicitações e status ficam.
 - `apps/server/src/routes/queries.test.ts`: o `describe('settings (hourTargets)')` vira o item 8. O `GET /api/hours` perde o `PUT` de metas e o `targets` do schema e da resposta esperada.
 - `apps/web/e2e/hours.spec.ts`: o teste "meta de 120 h em Configurações…" sai, porque o comportamento deixa de existir; os itens 10 e 11 entram no lugar. O teste de screenshots perde o passo de gravar a meta e espera o card do grupo em vez de `[data-hour-progress]`. O primeiro teste ganha as afirmações do item 9.
+- `apps/web/e2e/academic.spec.ts`: o teste "com /api/academic respondendo 500…" passa a abrir `/app/configuracoes` em vez de `/app`. A Home agora consulta `['academic']` (§6), e com `staleTime: 30_000` a Grade leria o cache em vez de chamar o `fetch` interceptado.
 
 ## 9. Riscos
 

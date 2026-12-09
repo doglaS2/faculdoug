@@ -423,7 +423,7 @@ function CourseBibliographyItem({
       className="library-course-card overflow-hidden rounded-[16px]"
     >
       <summary
-        className="library-course-summary focus-ring flex min-h-[68px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5"
+        className="library-course-summary focus-ring flex min-h-[92px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5"
         style={{ color: 'var(--text)' }}
       >
         <span className="flex min-w-0 flex-1 items-center gap-3.5">
@@ -446,23 +446,19 @@ function CourseBibliographyItem({
           <span className="min-w-0 flex-1 space-y-1">
             <span className="block text-[15px] font-semibold leading-snug" style={{ color: 'var(--text)' }}>
               {course.name}
-              <span className="whitespace-nowrap font-medium tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                {' · '}
-                {count} {count === 1 ? 'livro' : 'livros'}
-              </span>
             </span>
 
             <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]" style={{ color: 'var(--text-muted)' }}>
               <span className="font-medium tabular-nums">{course.code}</span>
-              {kinds.ebook > 0 ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">
-                    {physicalCount > 0 ? `${physicalCount} ${physicalCount === 1 ? 'físico' : 'físicos'} · ` : ''}
-                    {kinds.ebook} {kinds.ebook === 1 ? 'e-book' : 'e-books'}
-                  </span>
-                </>
-              ) : null}
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums" data-library-course-count>
+                {[
+                  physicalCount > 0 ? `${physicalCount} ${physicalCount === 1 ? 'físico' : 'físicos'}` : null,
+                  kinds.ebook > 0 ? `${kinds.ebook} ${kinds.ebook === 1 ? 'e-book' : 'e-books'}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || `${count} ${count === 1 ? 'livro' : 'livros'}`}
+              </span>
               <MiniShelfSpines items={course.items} />
             </span>
           </span>
@@ -895,7 +891,7 @@ function CatalogSearchSection({
   return (
     <section
       data-library-search
-      className="glass-surface h-full space-y-4 rounded-[20px] p-4 sm:p-6"
+      className="glass-surface space-y-4 rounded-[20px] p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[18px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--text)' }}>
@@ -1149,7 +1145,7 @@ export default function LibraryPage() {
         <div className="min-w-0 lg:col-span-6 xl:col-span-5">
           <BibliographySection bibliography={bibliography} />
         </div>
-        <div className="min-w-0 lg:col-span-6 xl:col-span-7">
+        <div className="min-w-0 lg:col-span-6 lg:self-start xl:col-span-7">
           <CatalogSearchSection inputRef={searchInputRef} bibliographyData={bibliography.data} />
         </div>
       </div>

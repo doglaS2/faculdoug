@@ -40,7 +40,7 @@
 
 ## Ferramentas de verificação autorizadas
 
-- **Para interface:** agent-browser dentro do WSL (rede espelhada) via `pnpm e2e`; screenshots salvos em `docs/phase-reports/fase-<n>/`
+- **Para interface:** agent-browser dentro do WSL (rede espelhada) via `pnpm e2e`; screenshots salvos em `.e2e-screenshots/fase-<n>/` (fora do git)
 - **Proibido:** Playwright (`@playwright/test`, Playwright MCP, `@axe-core/playwright`)
 - **Proibidas:** qualquer ação de escrita no Moodle/GURI reais durante testes automáticos
 - **Restrições:** entrega real de trabalho (Fase 4) só com o aprovador presente e autorizando a tarefa específica

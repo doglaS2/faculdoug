@@ -158,11 +158,11 @@ export async function scrollSection(name: 'swarm' | 'preview', fraction: number)
 function phaseDir(): string {
   const phase = process.env.FACULDOUG_PHASE;
   if (!phase) throw new Error('FACULDOUG_PHASE não definido');
-  return join(REPO_ROOT, 'docs', 'phase-reports', `fase-${phase}`);
+  return join(REPO_ROOT, '.e2e-screenshots', `fase-${phase}`);
 }
 
 /**
- * Salva `docs/phase-reports/fase-<n>/<name>-{light,dark}.png`. Devolve os caminhos gravados.
+ * Salva `.e2e-screenshots/fase-<n>/<name>-{light,dark}.png` (fora do git). Devolve os caminhos gravados.
  * `settleMs` espera animações de entrada (ex.: SplitText do login) antes de cada captura.
  */
 export async function snap(name: string, { settleMs = 0 }: { settleMs?: number } = {}): Promise<string[]> {
@@ -206,7 +206,7 @@ export async function record(path: string, fn: () => Promise<void>): Promise<voi
   }
 }
 
-/** Screenshot da página como está (sem trocar tema nem recarregar), em `docs/phase-reports/fase-<n>/<file>`. */
+/** Screenshot da página como está (sem trocar tema nem recarregar), em `.e2e-screenshots/fase-<n>/<file>`. */
 export async function shot(file: string): Promise<string> {
   const dir = phaseDir();
   mkdirSync(dir, { recursive: true });

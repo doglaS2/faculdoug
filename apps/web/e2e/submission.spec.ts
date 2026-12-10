@@ -28,7 +28,7 @@ async function writes(): Promise<number> {
 
 /** Screenshot do dialog aberto nos dois temas, sem reload (o tema segue `prefers-color-scheme`). */
 async function shot(name: string) {
-  const out = join(REPO_ROOT, 'docs', 'phase-reports', `fase-${process.env.FACULDOUG_PHASE ?? '4'}`);
+  const out = join(REPO_ROOT, '.e2e-screenshots', `fase-${process.env.FACULDOUG_PHASE ?? '4'}`);
   mkdirSync(out, { recursive: true });
   for (const t of ['light', 'dark'] as const) {
     await theme(t);

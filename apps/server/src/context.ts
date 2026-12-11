@@ -67,7 +67,12 @@ export interface AppContext {
 export async function openDatabase(dataDir: string): Promise<NodeDb> {
   mkdirSync(dataDir, { recursive: true });
   const db = openNodeDb(join(dataDir, 'faculdoug.db'));
-  await runMigrations(db);
+  try {
+    await runMigrations(db);
+  } catch (err) {
+    db.close();
+    throw err;
+  }
   return db;
 }
 
@@ -160,9 +165,25 @@ async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[];
 
 /** Abre o contexto do aluno: base em `users/<id>/faculdoug.db`, cofre em `users/<id>/vault/`, sessões restauradas. Não inicia agendadores. */
 export async function openStudentContext(server: ServerContext, user: { id: string; matricula: string }, opts: StudentContextOptions): Promise<AppContext> {
-  const { config, logger } = server;
-  const dataDir = join(config.dataDir, 'users', user.id);
+  const dataDir = join(server.config.dataDir, 'users', user.id);
   const db = await openDatabase(dataDir);
+  try {
+    return await buildStudentContext(server, user, opts, dataDir, db);
+  } catch (err) {
+    // Falha depois de abrir a base: a conexão não fica presa ao arquivo do aluno.
+    db.close();
+    throw err;
+  }
+}
+
+async function buildStudentContext(
+  server: ServerContext,
+  user: { id: string; matricula: string },
+  opts: StudentContextOptions,
+  dataDir: string,
+  db: NodeDb,
+): Promise<AppContext> {
+  const { config, logger } = server;
   const vault = createVault({ dir: join(dataDir, 'vault'), key: deriveKey(server.masterKey, `user:${user.id}`) });
   const sessions = new SessionStore(vault(SESSIONS_ENTRY));
   const ctx = {

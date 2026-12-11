@@ -69,7 +69,7 @@ describe('despacho das rotas de aluno', () => {
     expect((await req('/api/courses', { headers: API })).headers.getSetCookie()).toEqual([]);
   });
 
-  it('conta apagada entre o cookie e a abertura responde 401 sem recriar users/<id>/', async () => {
+  it('conta apagada responde 401 sem recriar users/<id>/', async () => {
     const { ctx } = t;
     const cookie = t.cookie()!;
     await t.server.students.withLock(ctx.userId, () => t.server.students.closeLocked(ctx.userId));

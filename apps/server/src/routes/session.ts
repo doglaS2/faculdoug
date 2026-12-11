@@ -198,27 +198,24 @@ export function sessionRoutes(server: ServerContext) {
           const previousToken = readCookie(c, STUDENT_COOKIE);
           if (previousToken) await deleteAppSession(registry, previousToken);
           const token = await createAppSession(registry, { userId }, nowSeconds(), STUDENT_SESSION_TTL);
-          return { ctx, token };
+          await clearAttempts(registry, 'matricula', username);
+          await releaseAttempts(registry, [ipReservation]);
+          reservations = 'settled';
+          await students.startIfAllowed(ctx);
+          ctx.scheduler.trigger('session');
+          return { token, firstName: await getMeta(ctx.db, 'first_name') };
         });
         if (opened === null) {
           // Conta excluída no meio do login.
           await cleanupOk();
           return c.json({ error: 'not_authenticated' }, 401);
         }
-        const { ctx, token } = opened;
-
-        await clearAttempts(registry, 'matricula', username);
-        await releaseAttempts(registry, [ipReservation]);
-        reservations = 'settled';
-
-        await students.startIfAllowed(ctx);
-        ctx.scheduler.trigger('session');
         logger.info({ event: 'login_accepted', moodle: mResult, guri: gResult }, 'login aceito');
 
-        c.header('set-cookie', cookieHeader(c, STUDENT_COOKIE, token, STUDENT_SESSION_TTL, server.config));
+        c.header('set-cookie', cookieHeader(c, STUDENT_COOKIE, opened.token, STUDENT_SESSION_TTL, server.config));
         return c.json<SessionCreated>({
           authenticated: true,
-          firstName: await getMeta(ctx.db, 'first_name'),
+          firstName: opened.firstName,
           sources: { moodle: mResult, guri: gResult },
         });
       } finally {

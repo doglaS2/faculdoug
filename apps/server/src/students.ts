@@ -113,7 +113,12 @@ export class Students {
   async openAllAtStartup(): Promise<void> {
     const users = await listUsersWithTerms(this.server.registry, TERMS_VERSION);
     for (const [i, user] of users.entries()) {
-      await this.lockFor(user.id)(() => this.openLocked(user.id, STARTUP_FIRST_DELAY_MS + i * STARTUP_SPREAD_MS));
+      try {
+        await this.lockFor(user.id)(() => this.openLocked(user.id, STARTUP_FIRST_DELAY_MS + i * STARTUP_SPREAD_MS));
+      } catch (err) {
+        // Um aluno com base ou cofre ilegível não derruba a inicialização dos outros; sem matrícula nem id no log.
+        this.server.logger.error({ event: 'student_open_failed', error: err instanceof Error ? err.name : 'Error' }, 'falha ao abrir aluno');
+      }
     }
   }
 }

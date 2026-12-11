@@ -1,6 +1,6 @@
 // Contextos abertos na inicialização (design §6.4 da change add-multi-user-sessions).
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TERMS_VERSION } from '@faculdoug/core';
@@ -61,5 +61,30 @@ describe('Students.openAllAtStartup', () => {
     const [first, second] = open.map((c) => c.scheduler.nextRunAt!);
     expect(second! - first!).toBeGreaterThanOrEqual(19000);
     expect(second! - first!).toBeLessThanOrEqual(21000);
+  });
+
+  it('um aluno com base ilegível não impede a abertura dos outros', async () => {
+    const registry = await openRegistry(dataDir);
+    const bad = 'd'.repeat(32);
+    const good = 'e'.repeat(32);
+    for (const [id, matricula, at] of [[bad, '0000000003', 1], [good, '0000000004', 2]] as const) {
+      await insertUser(registry, { id, matricula, now: at });
+      await acceptTerms(registry, id, TERMS_VERSION, at);
+    }
+    registry.close();
+    mkdirSync(join(dataDir, 'users', bad), { recursive: true });
+    writeFileSync(join(dataDir, 'users', bad, 'faculdoug.db'), 'isto não é um banco sqlite');
+    const logs: string[] = [];
+    server = await createServerContext({
+      config: { ...loadConfig({}), dataDir, webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank') },
+      logger: createLogger({ write: (l: string) => void logs.push(l) }),
+      masterKey,
+      startSchedulers: false,
+      syncRunner: () => Promise.resolve(),
+    });
+    await server.students.openAllAtStartup();
+    expect(server.students.open().map((c) => c.userId)).toEqual([good]);
+    expect(logs.join('')).toContain('"event":"student_open_failed"');
+    expect(logs.join('')).not.toContain(bad);
   });
 });

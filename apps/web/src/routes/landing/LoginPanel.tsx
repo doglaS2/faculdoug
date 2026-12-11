@@ -44,8 +44,6 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
   }, []);
 
   const enterApp = async () => {
-    // Outra conta pode ter usado este navegador: nada do cache anterior aparece para quem entrou agora.
-    queryClient.clear();
     await queryClient.invalidateQueries({ queryKey: queryKeys.session });
     await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
     await navigate('/app', { replace: true });
@@ -57,6 +55,9 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
     setPartial(null);
     try {
       const created = await login(username.trim(), password, acceptTerms);
+      // Outra conta pode ter usado este navegador: nada do cache anterior aparece para quem entrou agora, nem antes
+      // de Continuar (um foco da janela refaria a sessão e levaria a /app com o cache antigo).
+      queryClient.clear();
       setTermsOpen(false);
       const notice = partialLoginMessage(created.sources);
       if (notice !== null) {

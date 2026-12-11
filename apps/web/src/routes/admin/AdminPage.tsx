@@ -320,8 +320,9 @@ export default function AdminPage() {
 
   const signOut = async () => {
     await adminLogout().catch(() => undefined);
-    queryClient.removeQueries({ queryKey: ['admin'] });
-    await queryClient.invalidateQueries({ queryKey: adminKeys.session });
+    // Notifica a página montada (volta ao formulário) e descarta o que as seções leram.
+    queryClient.setQueryData(adminKeys.session, { authenticated: false });
+    for (const key of [adminKeys.students, adminKeys.google, ['admin', 'server-status'], ['admin', 'alerts']]) queryClient.removeQueries({ queryKey: key });
   };
 
   return (

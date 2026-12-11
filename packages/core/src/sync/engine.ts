@@ -8,9 +8,10 @@ import { syncErrorNotification } from '../domain/notification-rules';
 import { currentTerm, isSameTerm, type TermValue } from '../domain/semester';
 import { AuthError, MoodleAjaxError, ParseError, SessionExpired, type AuthCode } from '../errors';
 import type { GuriClient } from '../guri/client';
+import type { GuriCourseHeader } from '../guri/types';
 import { HttpTransportError } from '../http/types';
 import type { MoodleClient } from '../moodle/client';
-import { syncGuri } from './guri-sync';
+import { syncGuri, type GuriCurriculumMatch, type GuriUnknownLabelsResult } from './guri-sync';
 import { resyncMoodleContents, syncMoodle, SyncAborted } from './moodle-sync';
 
 export type AuthProblems = Record<UnipampaSource, AuthCode | null>;
@@ -23,6 +24,10 @@ export interface SourceResult {
   authCode: AuthCode | null;
   /** GURI: diários com `count_mismatch` (o resumo usou o cabeçalho). */
   countMismatches?: number;
+  /** GURI: curso, currículo casado e rótulos não reconhecidos (design.md §5.6 de add-multi-course-curricula). */
+  course?: GuriCourseHeader | null;
+  curriculum?: GuriCurriculumMatch | null;
+  unknownLabels?: GuriUnknownLabelsResult;
 }
 
 export interface RunSyncOptions {
@@ -63,7 +68,14 @@ async function runSource(
   source: UnipampaSource,
   opts: RunSyncOptions,
   authProblem: AuthProblems,
-  fn: () => Promise<{ partialParseError?: string | null; partialErrorCode?: string | null; countMismatches?: number }>,
+  fn: () => Promise<{
+    partialParseError?: string | null;
+    partialErrorCode?: string | null;
+    countMismatches?: number;
+    course?: GuriCourseHeader | null;
+    curriculum?: GuriCurriculumMatch | null;
+    unknownLabels?: GuriUnknownLabelsResult;
+  }>,
 ): Promise<SourceResult | 'aborted'> {
   const { db, now, signal } = opts;
   const runId = await startSyncRun(db, source, now);
@@ -71,7 +83,15 @@ async function runSource(
     const r = await fn();
     const code = r.partialErrorCode ?? (r.partialParseError ? `parse_${r.partialParseError}` : null);
     await finishSyncRun(db, runId, Math.floor(Date.now() / 1000), code);
-    return { ran: true, errorCode: code, authCode: null, ...(r.countMismatches !== undefined ? { countMismatches: r.countMismatches } : {}) };
+    return {
+      ran: true,
+      errorCode: code,
+      authCode: null,
+      ...(r.countMismatches !== undefined ? { countMismatches: r.countMismatches } : {}),
+      ...(r.course !== undefined ? { course: r.course } : {}),
+      ...(r.curriculum !== undefined ? { curriculum: r.curriculum } : {}),
+      ...(r.unknownLabels !== undefined ? { unknownLabels: r.unknownLabels } : {}),
+    };
   } catch (err) {
     if (err instanceof SyncAborted || signal?.aborted) return 'aborted';
     const code = errorCodeFor(err);

@@ -2,7 +2,7 @@
 // Cada entrada é `<dir>/<nome>.enc` com `v1:` + base64(iv || tag || texto cifrado), AES-256-GCM, AAD = nome da entrada.
 // A chave (32 bytes em 64 caracteres hexadecimais) vem de um arquivo fora do diretório de dados e nunca vai para log.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { chmodSync, closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, unlinkSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, fstatSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, unlinkSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import type { KeyringEntry } from './credentials';
 
@@ -27,6 +27,26 @@ function readKey(keyFile: string): Buffer | VaultError {
 }
 
 const isNotFound = (err: unknown) => (err as NodeJS.ErrnoException | null)?.code === 'ENOENT';
+
+/** Sobrescreve o arquivo com bytes aleatórios, faz fsync e apaga. Devolve `false` se não existia. */
+export function secureDelete(path: string): boolean {
+  let fd: number;
+  try {
+    fd = openSync(path, 'r+');
+  } catch (err) {
+    if (isNotFound(err)) return false;
+    throw err;
+  }
+  try {
+    const size = fstatSync(fd).size;
+    if (size > 0) writeSync(fd, randomBytes(size), 0, size, 0);
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  unlinkSync(path);
+  return true;
+}
 
 export function fileEntryFactory(opts: { dir: string; keyFile: string }): (name: string) => KeyringEntry {
   return (name) => {

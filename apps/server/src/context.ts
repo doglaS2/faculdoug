@@ -15,11 +15,14 @@ import {
   setMeta,
   withThrottle,
   type AuthCode,
+  type HttpClient,
+  type RunSyncResult,
+  type SourceResult,
   type UnipampaSource,
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
 import { userAgent, type Config } from './config';
-import { CredentialStore, type EntryFactory } from './credentials';
+import { removeLegacyPassword, SESSIONS_ENTRY, SessionStore, type EntryFactory } from './credentials';
 import { openNodeDb, type NodeDb } from './db-node';
 import { fileEntryFactory } from './file-vault';
 import { GoogleAccount, type GoogleAccountOptions } from './google/account';
@@ -41,7 +44,7 @@ export interface SyncGate {
 export interface AppContext {
   config: Config;
   logger: Logger;
-  credentials: CredentialStore;
+  sessions: SessionStore;
   db: NodeDb;
   moodle: MoodleClient;
   guri: GuriClient;
@@ -60,6 +63,7 @@ export interface AppContext {
   /** Vigia dos avisos do servidor (design §4 da change add-server-status); `main.ts` liga e desliga. */
   serverWatch: ServerWatch;
   createMoodleClient(): MoodleClient;
+  createGuriClient(): GuriClient;
 }
 
 export const DB_FILES = ['faculdoug.db', 'faculdoug.db-wal', 'faculdoug.db-shm'];
@@ -108,24 +112,55 @@ export interface ContextOptions {
   serverStatusDeps?: ServerStatusDeps;
 }
 
+/** Fábrica da entrada `unipampa-sessions` conforme o modo configurado. */
+export function sessionEntryFactory(config: Config): EntryFactory | undefined {
+  if (config.credentials !== 'file') return undefined;
+  const vault = fileEntryFactory({ dir: join(config.dataDir, 'credentials'), keyFile: config.credentialsKeyFile ?? '' });
+  return () => vault(SESSIONS_ENTRY);
+}
+
+/** Restaura os cookies salvos nos clientes atuais. Cookie inválido é tratado como ausente. */
+export async function restoreSessions(ctx: AppContext): Promise<void> {
+  const saved = ctx.sessions.load();
+  if (!saved) return;
+  if (saved.moodle !== null) await ctx.moodle.http.importCookies(saved.moodle).catch(() => undefined);
+  if (saved.guri !== null) await ctx.guri.restore(saved.guri).catch(() => undefined);
+}
+
+/**
+ * Regrava as sessões depois de uma execução. Execução abortada não grava. Por fonte:
+ * pausou agora com `session_expired` → `null`; rodou (com ou sem erro) → cookies atuais do cliente; pulada → valor salvo antes.
+ */
+export async function persistSessions(ctx: AppContext, result: RunSyncResult): Promise<void> {
+  const saved = ctx.sessions.load();
+  if (!saved || result.aborted) return;
+  const next = async (r: SourceResult, client: { http: HttpClient }, prev: string | null) =>
+    r.authCode === 'session_expired' ? null : r.ran ? await client.http.exportCookies() : prev;
+  ctx.sessions.save({
+    username: saved.username,
+    moodle: await next(result.moodle, ctx.moodle, saved.moodle),
+    guri: await next(result.guri, ctx.guri, saved.guri),
+    savedAt: Math.floor(Date.now() / 1000),
+  });
+}
+
 /**
  * Uma execução de sincronização com o estado atual do contexto. Fonte pausada é pulada pelo core;
  * um novo código de pausa é aplicado só à fonte que o devolveu.
  */
 export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSource[]; signal: AbortSignal }): Promise<void> {
-  const credentials = ctx.credentials.load();
-  if (!credentials) return;
+  if (!ctx.sessions.load()) return;
   const result = await runSync({
     db: ctx.db,
     moodle: ctx.moodle,
     guri: ctx.guri,
     now: Math.floor(Date.now() / 1000),
-    credentials,
     authProblem: { ...ctx.authProblem },
     sources: opts.sources,
     signal: opts.signal,
   });
   if (result.aborted) return;
+  await persistSessions(ctx, result);
   // Design §7.3 (G2): o fim de cada sincronização do Moodle reclassifica os e-mails guardados, sem rede.
   // O gancho fica aqui, e não no core do Moodle, para o sync do Moodle não depender do e-mail.
   if (result.moodle.ran) await reclassifyAllMail(ctx.db, Math.floor(Date.now() / 1000));
@@ -168,22 +203,28 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
   const { config, logger, entryFactory } = opts;
   const db = await openDatabase(config.dataDir);
   const createMoodleClient = opts.createMoodleClient ?? defaultMoodleFactory(config);
-  // Modo `file` (design §5 da change add-vps-hosting): as três entradas no cofre em `<dataDir>/credentials`.
+  const createGuriClient = opts.createGuriClient ?? (() => new GuriClient({ baseUrl: config.guriBaseUrl, userAgent: userAgent() }));
+  if (removeLegacyPassword(config, { touchKeyring: entryFactory === undefined })) {
+    logger.info({ event: 'legacy_password_removed' }, 'senha antiga apagada');
+  }
+  // Modo `file` (design §5 da change add-vps-hosting): entradas no cofre em `<dataDir>/credentials`.
   const vault = config.credentials === 'file' ? fileEntryFactory({ dir: join(config.dataDir, 'credentials'), keyFile: config.credentialsKeyFile ?? '' }) : null;
-  const credentials = new CredentialStore(config.credentials, entryFactory ?? (vault ? () => vault('unipampa') : undefined));
+  const sessions = new SessionStore(config.credentials, entryFactory ?? sessionEntryFactory(config));
   const ctx = {
     config,
     logger,
-    credentials,
+    sessions,
     db,
     moodle: createMoodleClient(),
-    guri: opts.createGuriClient?.() ?? new GuriClient({ baseUrl: config.guriBaseUrl, userAgent: userAgent() }),
+    guri: createGuriClient(),
     authProblem: await loadAuthProblem(db),
     createMoodleClient,
+    createGuriClient,
   } as AppContext;
+  await restoreSessions(ctx);
   ctx.scheduler = new Scheduler({
     runner: opts.syncRunner ?? ((run) => performSync(ctx, run)),
-    hasCredential: () => ctx.credentials.load() !== null,
+    hasCredential: () => ctx.sessions.load() !== null,
     manualMinIntervalMs: config.manualSyncMinIntervalMs,
     onError: (err) =>
       logger.error({ err: { name: (err as Error).name, message: (err as Error).message } }, 'erro na sincronização'),
@@ -230,12 +271,13 @@ async function wipeLocked(ctx: AppContext): Promise<void> {
   let closed = false;
   let credentialError: Error | null = null;
   try {
+    if (ctx.sessions.load() !== null) await Promise.all([ctx.moodle.logout(), ctx.guri.logout()]);
     retiredDbs.add(ctx.db);
     await ctx.db.closeQueued();
     closed = true;
     deleteDbFiles(ctx.config.dataDir);
     try {
-      ctx.credentials.clear();
+      ctx.sessions.clear();
     } catch (err) {
       // Falha real do chaveiro: termina o resto da limpeza e só então relança (a rota não dá 204).
       credentialError = err instanceof Error ? err : new Error(String(err));

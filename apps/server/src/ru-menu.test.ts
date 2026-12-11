@@ -132,7 +132,7 @@ afterEach(async () => {
 describe('refreshRuMenu e agendador do RU', () => {
   it('grava a semana de Alegrete do mock mesmo sem credencial da Unipampa e loga ru_menu_ok', async () => {
     expect(RU_CAMPUS).toBe('Alegrete');
-    expect(ctx.credentials.load()).toBeNull();
+    expect(ctx.sessions.load()).toBeNull();
     expect(ctx.ruMenu.trigger('manual')).toBe(true);
     await ctx.ruMenu.idle();
 

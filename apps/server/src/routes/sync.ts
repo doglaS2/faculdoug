@@ -1,9 +1,6 @@
 import { lastFinishedSyncRun, toSyncRun, type SyncRun, type SyncRunRow, type SyncStatus } from '@faculdoug/core';
 import { Hono } from 'hono';
-import { z } from 'zod';
-import { saveAuthProblem, type AppContext } from '../context';
-
-const ResumeBody = z.object({ source: z.literal('guri') });
+import type { AppContext } from '../context';
 
 function toRun(row: SyncRunRow | undefined): SyncRun | undefined {
   return row ? toSyncRun(row) : undefined;
@@ -30,14 +27,6 @@ export function syncRoutes(ctx: AppContext) {
       const result = ctx.scheduler.manual();
       if (result === 'already_running') return c.json({ error: 'already_running' }, 409);
       if (result === 'too_soon') return c.json({ error: 'too_soon' }, 429);
-      return c.json({ started: true }, 202);
-    })
-    .post('/api/sync/resume', async (c) => {
-      const parsed = ResumeBody.safeParse(await c.req.json().catch(() => null));
-      if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
-      ctx.authProblem = { ...ctx.authProblem, guri: null };
-      await saveAuthProblem(ctx);
-      ctx.scheduler.triggerOrQueue('resume', ['guri']);
       return c.json({ started: true }, 202);
     });
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { APP_URL, axe, click, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { loginViaApi } from './support/fixture';
 
 describe('Configurações', () => {
   it('mostra tema, matrícula e a última sincronização', async () => {
@@ -11,12 +12,26 @@ describe('Configurações', () => {
     expect(await text('[data-last-sync]')).toMatch(/^\d{2}\/\d{2} às \d{2}:\d{2}$/);
   });
 
+  it('"Sair" leva a /login e mantém os dados', async () => {
+    await viewport(1440, 900);
+    await open('/app/configuracoes');
+    await wait('[data-sign-out-keep]');
+    await click('[data-sign-out-keep]');
+    await wait('#login-matricula');
+    const res = await fetch(`${APP_URL}/api/session`, { headers: { 'X-Faculdoug': '1' } });
+    expect(((await res.json()) as { authenticated: boolean }).authenticated).toBe(false);
+    expect((await loginViaApi()).status).toBe(200);
+    await open('/app/cadeiras');
+    await wait('[data-course-card="m101"]');
+  });
+
   it('"Sair e apagar dados" com confirmação leva a /login e a sessão deixa de existir', async () => {
     await viewport(1440, 900);
     await open('/app/configuracoes');
     await wait('[data-sign-out]');
     await click('[data-sign-out]');
     await wait('[data-confirm-sign-out]');
+    expect(await text('[role="alertdialog"]')).toContain('Isso apaga tudo o que o faculdoug guardou');
     await click('[data-confirm-sign-out]');
     await wait('#login-matricula');
     expect(await evalJs<string>('location.pathname')).toBe('/login');

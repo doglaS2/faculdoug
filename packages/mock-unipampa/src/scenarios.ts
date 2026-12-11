@@ -46,6 +46,11 @@ export const SCENARIOS = [
   // add-library (design §7): Pergamum fora do ar (503) e bibliografia lenta (500 ms).
   'pergamum-down',
   'pergamum-slow',
+  // add-session-only-auth (design §8): fontes fora do ar e falhas pontuais de AJAX.
+  'guri-down',
+  'moodle-down',
+  'moodle-ajax-reject-once',
+  'moodle-ajax-502-once',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -76,6 +81,10 @@ export interface MockState {
   guriSessions: Map<string, { authenticated: boolean }>;
   /** `expired-session`: a próxima chamada AJAX do Moodle devolve `servicerequireslogin`. */
   moodleExpireNextAjax: boolean;
+  /** `moodle-ajax-reject-once`: próxima chamada AJAX devolve `servicerequireslogin` sem apagar a sessão. */
+  moodleRejectNextAjaxKeepSession: boolean;
+  /** `moodle-ajax-502-once`: próxima chamada AJAX responde 502 HTML. */
+  moodle502NextAjax: boolean;
   /** `expired-session`: a próxima página `/pta/*` do GURI redireciona para `mensagemNaoLogado`. */
   guriExpireNextPage: boolean;
   /** `slow`: toda resposta do mock atrasa 1500 ms. */
@@ -120,6 +129,8 @@ export interface MockState {
   counters: {
     moodleLoginPosts: number;
     guriLoginPosts: number;
+    moodleLogouts: number;
+    guriLogouts: number;
     /** Todo POST em /moodle/* fora o login, aceito ou não (inclui o AJAX de leitura da sincronização). */
     writes: number;
     uploads: number;
@@ -237,6 +248,8 @@ export function createState(): MockState {
     moodleSessions: new Map(),
     guriSessions: new Map(),
     moodleExpireNextAjax: false,
+    moodleRejectNextAjaxKeepSession: false,
+    moodle502NextAjax: false,
     guriExpireNextPage: false,
     slow: false,
     moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set() },
@@ -249,6 +262,8 @@ export function createState(): MockState {
     counters: {
       moodleLoginPosts: 0,
       guriLoginPosts: 0,
+      moodleLogouts: 0,
+      guriLogouts: 0,
       writes: 0,
       uploads: 0,
       draftDeletes: 0,
@@ -275,6 +290,8 @@ export function resetState(state: MockState): void {
 export function applyScenario(state: MockState, name: ScenarioName): void {
   state.scenario = name;
   state.moodleExpireNextAjax = false;
+  state.moodleRejectNextAjaxKeepSession = false;
+  state.moodle502NextAjax = false;
   state.guriExpireNextPage = false;
   switch (name) {
     case 'expired-session':
@@ -359,6 +376,12 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'pergamum-slow':
       state.pergamumSlow = true;
+      break;
+    case 'moodle-ajax-reject-once':
+      state.moodleRejectNextAjaxKeepSession = true;
+      break;
+    case 'moodle-ajax-502-once':
+      state.moodle502NextAjax = true;
       break;
     default:
       break;

@@ -1,9 +1,7 @@
-import { KeyRound, ShieldAlert } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
+import { ShieldAlert } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { resumeSync } from '@/lib/api';
 import { Button } from '@/components/ui/button';
-import { queryKeys, useGoogleStatus, useSession, useSyncStatus } from '@/lib/queries';
+import { useGoogleStatus, useSession, useSyncStatus } from '@/lib/queries';
 
 const SOURCE_LABEL = { moodle: 'Moodle', guri: 'GURI' } as const;
 
@@ -31,11 +29,6 @@ function Banner({
 /** Avisos persistentes no topo do shell (design.md §8.4). */
 export function ShellBanners() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const retryGuri = async () => {
-    await resumeSync('guri').catch(() => undefined);
-    await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
-  };
   const { data: session } = useSession();
   const { data: sync } = useSyncStatus();
   const { data: google } = useGoogleStatus();
@@ -45,11 +38,13 @@ export function ShellBanners() {
 
   return (
     <>
-      {(['moodle', 'guri'] as const).map((source) =>
-        problem[source] === 'invalid_credentials' ? (
+      {(['moodle', 'guri'] as const).map((source) => {
+        const code = problem[source];
+        if (code !== 'session_expired' && code !== 'invalid_credentials') return null;
+        return (
           <Banner
             key={source}
-            kind={`invalid-${source}`}
+            kind={`${code === 'session_expired' ? 'expired' : 'invalid'}-${source}`}
             action={
               <Button size="sm" onClick={() => void navigate('/login?reauth=1')}>
                 Entrar de novo
@@ -57,21 +52,23 @@ export function ShellBanners() {
             }
           >
             <ShieldAlert className="size-4 shrink-0 text-danger" aria-hidden />
-            Sua senha não funcionou no {SOURCE_LABEL[source]}. Entre de novo.
+            {code === 'session_expired'
+              ? `Sua sessão do ${SOURCE_LABEL[source]} expirou. Entre de novo para voltar a sincronizar.`
+              : `O ${SOURCE_LABEL[source]} recusou a senha. Entre de novo.`}
           </Banner>
-        ) : null,
-      )}
+        );
+      })}
       {problem.guri === 'captcha_required' ? (
         <Banner
           kind="captcha-guri"
           action={
-            <Button size="sm" onClick={() => void retryGuri()}>
-              Tentar de novo
+            <Button size="sm" onClick={() => void navigate('/login?reauth=1')}>
+              Entrar de novo
             </Button>
           }
         >
-          <ShieldAlert className="size-4 shrink-0 text-warning" aria-hidden />O GURI pediu captcha. Entre uma
-          vez em guri.unipampa.edu.br pelo navegador e depois clique em Tentar de novo.
+          <ShieldAlert className="size-4 shrink-0 text-warning" aria-hidden />
+          O GURI pediu captcha. Entre uma vez em guri.unipampa.edu.br pelo navegador e depois entre de novo aqui.
         </Banner>
       ) : null}
       {google?.problem === 'reconnect_required' ? (
@@ -85,12 +82,6 @@ export function ShellBanners() {
         >
           <ShieldAlert className="size-4 shrink-0 text-danger" aria-hidden />
           Sua conta Google desconectou. Conecte de novo em Configurações.
-        </Banner>
-      ) : null}
-      {session?.keyring === 'unavailable' ? (
-        <Banner kind="keyring">
-          <KeyRound className="size-4 shrink-0 text-text-muted" aria-hidden />
-          Sem chaveiro do sistema: a senha será pedida sempre que o faculdoug iniciar.
         </Banner>
       ) : null}
     </>

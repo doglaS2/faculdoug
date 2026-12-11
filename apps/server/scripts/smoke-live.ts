@@ -1,10 +1,8 @@
-// `pnpm smoke:live` (modo Fase 2): só auditoria, manual. Lê a credencial do chaveiro e roda o core
-// contra o Moodle e o GURI reais, SOMENTE LEITURA. Imprime apenas contagens, booleanos e chaves de
-// rótulo (allowlist em smoke-output.ts). Sai com código ≠ 0 se uma asserção da fase falhar.
-// `--submission-form <cmid>` (spike F4.1): só o Moodle, login + GETs, imprime a estrutura de §12.
+// `pnpm smoke:live`: só auditoria, manual. Lê as sessões salvas (unipampa-sessions) e roda o core contra o Moodle e o GURI reais, SOMENTE LEITURA, sem senha. Imprime apenas contagens, booleanos e chaves de rótulo (allowlist em smoke-output.ts).
 import { fileURLToPath } from 'node:url';
 import {
   autoLinks,
+  createFetchHttpClient,
   firstNameFrom,
   GuriClient,
   isSameTerm,
@@ -21,11 +19,14 @@ import {
   parseHours,
   termFromDate,
   termFromMoodle,
+  withThrottle,
   type HttpClient,
   type TermValue,
 } from '@faculdoug/core';
 import { loadConfig, userAgent } from '../src/config';
-import { CredentialStore, type Credential } from '../src/credentials';
+import { sessionEntryFactory } from '../src/context';
+import { SessionStore, type UnipampaSessions } from '../src/credentials';
+import { proxiedFetch } from '../src/moodle-proxy';
 import {
   ASSIGN_FIELDS,
   formatSmokeLine,
@@ -36,11 +37,11 @@ import {
 } from './smoke-output';
 import { probeStatusPage, probeSubmissionForm } from './submission-form-probe';
 
-export const NO_CREDENTIAL_MESSAGE = 'Sem credencial no chaveiro. Faça login no app primeiro.';
+export const NO_SESSION_MESSAGE = 'Sem sessão salva. Entre no app primeiro.';
 const MAX_ASSIGN_READS = 30;
 
 export interface SmokeOptions {
-  credential: Credential | null;
+  sessions: UnipampaSessions | null;
   moodleBaseUrl: string;
   guriBaseUrl: string;
   print?: (line: string) => void;
@@ -164,14 +165,13 @@ async function readMoodle(moodle: MoodleClient, now: Date, term: TermValue): Pro
   };
 }
 
-/** Devolve o código de saída: 0 se as asserções da fase passarem, 1 se alguma falhar, 2 sem credencial. */
+/** Devolve o código de saída: 0 se as asserções da fase passarem, 1 se alguma falhar, 2 sem sessão salva. */
 export async function runSmoke(opts: SmokeOptions): Promise<number> {
   const print = opts.print ?? ((line: string) => console.log(line));
-  if (!opts.credential) {
-    print(NO_CREDENTIAL_MESSAGE);
+  if (!opts.sessions) {
+    print(NO_SESSION_MESSAGE);
     return 2;
   }
-  const { username, password } = opts.credential;
   const emit = (key: SmokeKey, value: SmokeValue) => print(formatSmokeLine(key, value));
 
   const moodle = new MoodleClient({ baseUrl: opts.moodleBaseUrl, userAgent: userAgent(), http: opts.http?.moodle });
@@ -179,18 +179,34 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
 
   // O GURI vem primeiro: o termo atual dele define as cadeiras atuais do Moodle (Fase 2).
   const now = opts.now ?? new Date();
-  const guriOk = await guri.login(username, password).then(
-    () => true,
-    () => false,
-  );
-  const guriCounts = guriOk ? await readGuri(guri, now) : null;
+  let guriOk = false;
+  if (opts.sessions.guri !== null) {
+    guriOk = await guri.restore(opts.sessions.guri).then(
+      () => true,
+      () => false,
+    );
+  }
+  let guriCounts: GuriCounts | null = null;
+  if (guriOk) {
+    try {
+      guriCounts = await readGuri(guri, now);
+    } catch {
+      guriCounts = null;
+      guriOk = false;
+    }
+  }
   const term = guriCounts?.term ?? termFromDate(now);
 
-  const moodleOk = await moodle.login(username, password).then(
-    () => true,
-    () => false,
-  );
-  emit('moodle.login', moodleOk ? 'ok' : 'fail');
+  const moodleOk =
+    opts.sessions.moodle !== null &&
+    (await moodle.http
+      .importCookies(opts.sessions.moodle)
+      .then(() => moodle.restore())
+      .then(
+        () => true,
+        () => false,
+      ));
+  emit('moodle.session', moodleOk ? 'ok' : 'fail');
 
   let counts: MoodleCounts | null = null;
   if (moodleOk) {
@@ -208,7 +224,7 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
     }
   }
 
-  emit('guri.login', guriOk ? 'ok' : 'fail');
+  emit('guri.session', guriOk ? 'ok' : 'fail');
   if (guriCounts) {
     emit('guri.term.found', guriCounts.term !== null);
     if (guriCounts.list) {
@@ -256,7 +272,7 @@ export function parseSmokeArgs(argv: string[]): SmokeArgs {
 }
 
 export interface SubmissionFormSmokeOptions {
-  credential: Credential | null;
+  sessions: UnipampaSessions | null;
   moodleBaseUrl: string;
   cmid: number;
   print?: (line: string) => void;
@@ -264,24 +280,29 @@ export interface SubmissionFormSmokeOptions {
 }
 
 /**
- * Spike F4.1 (§12), SOMENTE LEITURA: login (o único POST) e dois GETs, o formulário
- * `editsubmission` e a página de status. Imprime só a estrutura (allowlist em smoke-output.ts).
- * Devolve 0 com o formulário encontrado, 1 se o login ou a leitura falhar, 2 sem credencial.
+ * Spike F4.1 (§12), SOMENTE LEITURA: restaura a sessão pelos cookies e faz GETs (formulário
+ * `editsubmission` e página de status). Imprime só a estrutura (allowlist em smoke-output.ts).
+ * Devolve 0 com o formulário encontrado, 1 se a sessão ou a leitura falhar, 2 sem sessões.
  */
 export async function runSubmissionFormSmoke(opts: SubmissionFormSmokeOptions): Promise<number> {
   const print = opts.print ?? ((line: string) => console.log(line));
-  if (!opts.credential) {
-    print(NO_CREDENTIAL_MESSAGE);
+  if (!opts.sessions) {
+    print(NO_SESSION_MESSAGE);
     return 2;
   }
   const emit = (key: SubmissionFormKey, value: unknown) => print(formatSubmissionFormLine(key, value));
   const moodle = new MoodleClient({ baseUrl: opts.moodleBaseUrl, userAgent: userAgent(), http: opts.http });
-  const loginOk = await moodle.login(opts.credential.username, opts.credential.password).then(
-    () => true,
-    () => false,
-  );
-  emit('moodle.login', loginOk ? 'ok' : 'fail');
-  if (!loginOk) return 1;
+  const sessionOk =
+    opts.sessions.moodle !== null &&
+    (await moodle.http
+      .importCookies(opts.sessions.moodle)
+      .then(() => moodle.restore())
+      .then(
+        () => true,
+        () => false,
+      ));
+  emit('moodle.session', sessionOk ? 'ok' : 'fail');
+  if (!sessionOk) return 1;
 
   const read = (path: string) =>
     moodle
@@ -336,11 +357,20 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(3);
   }
   const config = loadConfig();
-  const store = new CredentialStore('keyring');
-  const credential = store.keyring === 'available' ? store.load() : null;
+  const store = new SessionStore(config.credentials, sessionEntryFactory(config));
+  const sessions = store.load();
+  const moodleHttp =
+    config.moodleProxyUrl !== null
+      ? withThrottle(createFetchHttpClient({ userAgent: userAgent(), fetch: proxiedFetch(config.moodleProxyUrl) }), { minIntervalMs: 400 })
+      : undefined;
   process.exit(
     args.mode === 'submission-form'
-      ? await runSubmissionFormSmoke({ credential, moodleBaseUrl: config.moodleBaseUrl, cmid: args.cmid })
-      : await runSmoke({ credential, moodleBaseUrl: config.moodleBaseUrl, guriBaseUrl: config.guriBaseUrl }),
+      ? await runSubmissionFormSmoke({ sessions, moodleBaseUrl: config.moodleBaseUrl, cmid: args.cmid, http: moodleHttp })
+      : await runSmoke({
+          sessions,
+          moodleBaseUrl: config.moodleBaseUrl,
+          guriBaseUrl: config.guriBaseUrl,
+          ...(moodleHttp ? { http: { moodle: moodleHttp } } : {}),
+        }),
   );
 }

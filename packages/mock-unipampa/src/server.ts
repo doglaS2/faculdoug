@@ -141,6 +141,7 @@ export function createMockApp(state: MockState = createState()) {
 
   app.post('/moodle/login/index.php', async (c) => {
     state.counters.moodleLoginPosts++;
+    if (state.scenario === 'moodle-down') return c.text('Service Unavailable', 503);
     const form = await c.req.parseBody();
     const current = moodleSession(c);
     if (state.scenario === 'login-unexpected') {
@@ -165,10 +166,22 @@ export function createMockApp(state: MockState = createState()) {
     return current?.s?.authenticated ? current.s : undefined;
   };
 
-  app.get('/moodle/', (c) => {
+  const dashboard = (c: Context) => {
     const s = requireMoodle(c);
     if (!s) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
     return c.html(fill(fixture('moodle/dashboard.html'), { wwwroot: wwwroot(c), sesskey: s.sesskey, userid: TEST_STUDENT.moodleUserId }));
+  };
+
+  app.get('/moodle/', dashboard);
+  app.get('/moodle/my/', dashboard);
+
+  app.get('/moodle/login/logout.php', (c) => {
+    state.counters.moodleLogouts++;
+    const current = moodleSession(c);
+    if (current?.s && c.req.query('sesskey') === current.s.sesskey) {
+      state.moodleSessions.delete(current.id);
+    }
+    return c.redirect(`${wwwroot(c)}/`, 303);
   });
 
   app.get('/moodle/user/profile.php', (c) => {
@@ -220,6 +233,14 @@ export function createMockApp(state: MockState = createState()) {
 
   app.post('/moodle/lib/ajax/service.php', async (c) => {
     const current = moodleSession(c);
+    if (state.moodle502NextAjax) {
+      state.moodle502NextAjax = false;
+      return c.html('<html><body>Bad Gateway</body></html>', 502);
+    }
+    if (state.moodleRejectNextAjaxKeepSession) {
+      state.moodleRejectNextAjaxKeepSession = false;
+      return c.json(ajaxError('servicerequireslogin'));
+    }
     if (state.moodleExpireNextAjax) {
       state.moodleExpireNextAjax = false;
       if (current) state.moodleSessions.delete(current.id);
@@ -280,10 +301,23 @@ export function createMockApp(state: MockState = createState()) {
     return latin1(c, fixture('guri/login.html'));
   });
 
+  app.get('/guri/ptl/sistema/showLoginAluno', (c) => {
+    guriSession(c);
+    return latin1(c, fixture('guri/login.html'));
+  });
+
+  app.get('/guri/ptl/sistema/logout', (c) => {
+    state.counters.guriLogouts++;
+    const s = guriSession(c);
+    s.authenticated = false;
+    return c.redirect(`${guriBase(c)}ptl/sistema/showLoginAluno`, 302);
+  });
+
   app.get('/guri/run/publico/', (c) => latin1(c, ruMenuHtml(state.clockNow ?? Date.now())));
 
   app.post('/guri/ptl/sistema/login', async (c) => {
     state.counters.guriLoginPosts++;
+    if (state.scenario === 'guri-down') return c.text('Service Unavailable', 503);
     const s = guriSession(c);
     const form = await c.req.parseBody();
     if (state.scenario === 'captcha') {

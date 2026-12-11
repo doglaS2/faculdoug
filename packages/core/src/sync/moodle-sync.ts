@@ -55,7 +55,6 @@ export interface MoodleSyncOptions {
   moodle: MoodleClient;
   /** Segundos Unix UTC. */
   now: number;
-  credentials: { username: string; password: string };
   signal?: AbortSignal;
 }
 
@@ -72,7 +71,7 @@ export async function courseNameMap(db: Pick<DbAdapter, 'all'>): Promise<Map<num
 }
 
 export async function syncMoodle(opts: MoodleSyncOptions): Promise<MoodleSyncResult> {
-  const { db, moodle, now, credentials, signal } = opts;
+  const { db, moodle, now, signal } = opts;
   const check = () => {
     if (signal?.aborted) throw new SyncAborted();
   };
@@ -85,7 +84,7 @@ export async function syncMoodle(opts: MoodleSyncOptions): Promise<MoodleSyncRes
 
   // 1. Sessão.
   check();
-  if (!moodle.currentSession) await moodle.login(credentials.username, credentials.password);
+  if (!moodle.currentSession) await moodle.restore();
   check();
 
   // 2. Cursos (upsert; nunca apagados).

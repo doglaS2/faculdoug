@@ -113,7 +113,7 @@ function testConfig(over: Partial<Config> = {}): Config {
 }
 
 /** Contexto com as fábricas padrão de Moodle e GURI: é nelas que o proxy entra. */
-async function build(over: Partial<Config> = {}): Promise<AppContext> {
+async function build(over: Partial<Config> = {}, opts: { moodleLogin: boolean } = { moodleLogin: true }): Promise<AppContext> {
   logs = [];
   const logger = createLogger(
     new Writable({
@@ -124,7 +124,14 @@ async function build(over: Partial<Config> = {}): Promise<AppContext> {
     }),
   );
   ctx = await createContext({ config: testConfig(over), logger, syncRunner: () => Promise.resolve() });
-  ctx.credentials.save({ username: '0000000000', password: 'senha-teste' });
+  await ctx.guri.login('0000000000', 'senha-teste');
+  if (opts.moodleLogin) await ctx.moodle.login('0000000000', 'senha-teste');
+  ctx.sessions.save({
+    username: '0000000000',
+    moodle: opts.moodleLogin ? await ctx.moodle.http.exportCookies() : null,
+    guri: await ctx.guri.http.exportCookies(),
+    savedAt: 0,
+  });
   return ctx;
 }
 
@@ -210,7 +217,7 @@ describe('proxy do Moodle (MOODLE_PROXY_URL)', () => {
 
   it('proxy fora do ar: o Moodle termina com network, o GURI sincroniza, e o log tem moodle_proxy_error sem a URL do proxy', async () => {
     const port = await closedPort();
-    const c = await build({ moodleProxyUrl: `http://127.0.0.1:${port}` });
+    const c = await build({ moodleProxyUrl: `http://127.0.0.1:${port}` }, { moodleLogin: false });
     await sync(c);
     expect(await lastRun(c, 'moodle')).toEqual({ ok: 0, error_code: 'network' });
     expect(await lastRun(c, 'guri')).toEqual({ ok: 1, error_code: null });
@@ -223,7 +230,7 @@ describe('proxy do Moodle (MOODLE_PROXY_URL)', () => {
 
   it('sem proxy configurado, falha de rede do Moodle não grava moodle_proxy_error', async () => {
     const port = await closedPort();
-    const c = await build({ moodleBaseUrl: `http://127.0.0.1:${port}/moodle` });
+    const c = await build({ moodleBaseUrl: `http://127.0.0.1:${port}/moodle` }, { moodleLogin: false });
     await sync(c);
     expect(await lastRun(c, 'moodle')).toEqual({ ok: 0, error_code: 'network' });
     expect(logs.join('\n')).not.toContain('moodle_proxy_error');

@@ -13,7 +13,6 @@ import { runSync, type RunSyncOptions } from './engine';
 import { MAX_ASSIGN_READS } from './moodle-sync';
 
 const NOW = Date.parse('2026-11-26T15:00:00Z') / 1000; // 12:00 em São Paulo, termo 2026/2
-const CRED = { username: '0000000000', password: 'senha-teste' };
 const NO_PAUSE = { moodle: null, guri: null } as const;
 
 let mock: RunningMock;
@@ -29,14 +28,22 @@ function countingHttp(): HttpClient {
       return inner.send(req);
     },
     clearCookies: () => inner.clearCookies(),
+    exportCookies: () => inner.exportCookies(),
+    importCookies: (s) => inner.importCookies(s),
   };
 }
 
 const scenario = (name: string) =>
   fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name }), headers: { 'content-type': 'application/json' } });
 
-const sync = (over: Partial<RunSyncOptions> = {}) =>
-  runSync({ db, moodle, now: NOW, credentials: CRED, authProblem: { ...NO_PAUSE }, ...over });
+const loggedIn = new WeakSet<MoodleClient>();
+const sync = async (over: Partial<RunSyncOptions> = {}, opts: { login: boolean } = { login: true }) => {
+  if (opts.login && !loggedIn.has(moodle)) {
+    await moodle.login('0000000000', 'senha-teste');
+    loggedIn.add(moodle);
+  }
+  return runSync({ db, moodle, now: NOW, authProblem: { ...NO_PAUSE }, ...over });
+};
 
 const notifications = () => db.all<NotificationRow>('SELECT * FROM notifications ORDER BY id');
 const kinds = async () => (await notifications()).map((n) => n.kind);
@@ -237,48 +244,41 @@ describe('syncMoodle: limite de leituras de tarefa', () => {
 });
 
 describe('runSync: erros e pausas', () => {
-  it('senha inválida: pausa o Moodle, grava sync_error e não tenta login enquanto pausado', async () => {
-    await scenario('invalid-credentials');
-    const r = await sync();
-    expect(r.moodle).toEqual({ ran: true, errorCode: 'invalid_credentials', authCode: 'invalid_credentials' });
-    expect(r.authProblem.moodle).toBe('invalid_credentials');
-    expect(await getMeta(db, 'auth_problem_moodle')).toBe('invalid_credentials');
-    const err = (await notifications()).filter((n) => n.kind === 'sync_error');
-    expect(err).toHaveLength(1);
-    expect(err[0]).toMatchObject({
-      title: 'Não consegui entrar no Moodle',
-      body: 'Entre de novo com sua senha para voltar a sincronizar.',
-      dedupe_key: 'err:moodle:2026-11-26',
-    });
-    const posts = mock.state.counters.moodleLoginPosts;
-    const again = await sync({ authProblem: r.authProblem });
-    expect(again.moodle.ran).toBe(false);
-    expect(mock.state.counters.moodleLoginPosts).toBe(posts);
-    const run = await db.get<{ ok: number; error_code: string }>('SELECT ok, error_code FROM sync_runs ORDER BY id DESC LIMIT 1');
-    expect(run).toEqual({ ok: 0, error_code: 'invalid_credentials' });
-  });
-
-  it('login_unexpected não pausa e entra em sync_runs', async () => {
-    await scenario('login-unexpected');
-    const r = await sync();
-    expect(r.moodle).toEqual({ ran: true, errorCode: 'login_unexpected', authCode: null });
-    expect(r.authProblem.moodle).toBeNull();
-    expect(await kinds()).not.toContain('sync_error');
-  });
-
   it('sem rede: error_code network', async () => {
     moodle = new MoodleClient({ baseUrl: 'http://127.0.0.1:1/moodle', http: createFetchHttpClient({ userAgent: 't', timeoutMs: 2000 }) });
-    const r = await sync();
+    const r = await sync({}, { login: false });
     expect(r.moodle.errorCode).toBe('network');
   });
 
-  it('sessão expirada no meio: re-login uma vez e sucesso', async () => {
+  it('servicerequireslogin no meio com o cookie ainda válido: restaura e termina', async () => {
     await sync();
-    await scenario('expired-session');
+    await scenario('moodle-ajax-reject-once');
     const posts = mock.state.counters.moodleLoginPosts;
     const r = await sync({ now: NOW + 1800 });
     expect(r.moodle.errorCode).toBeNull();
-    expect(mock.state.counters.moodleLoginPosts - posts).toBe(1);
+    expect(r.moodle.authCode).toBeNull();
+    expect(mock.state.counters.moodleLoginPosts).toBe(posts);
+  });
+
+  it('sessão morta no servidor', async () => {
+    await sync();
+    await scenario('expired-session');
+    const r = await sync({ now: NOW + 1800 });
+    expect(r.moodle.authCode).toBe('session_expired');
+    expect(await getMeta(db, 'auth_problem_moodle')).toBe('session_expired');
+    const err = (await notifications()).filter((n) => n.kind === 'sync_error');
+    expect(err).toHaveLength(1);
+    expect(err[0]).toMatchObject({ title: 'Sessão do Moodle expirou' });
+    expect(mock.state.counters.moodleLoginPosts).toBe(1);
+  });
+
+  it('502 HTML no meio do sync', async () => {
+    await sync();
+    await scenario('moodle-ajax-502-once');
+    const r = await sync({ now: NOW + 1800 });
+    expect(r.moodle.errorCode).toBe('network');
+    expect(r.moodle.authCode).toBeNull();
+    expect(await kinds()).not.toContain('sync_error');
   });
 
   it('abortada: para sem gravar e não fecha o sync_run', async () => {

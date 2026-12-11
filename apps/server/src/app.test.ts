@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { createApp } from './app';
 import { loadConfig, REPO_ROOT, type Config } from './config';
-import { createContext, DB_FILES, deleteDbFiles, type AppContext } from './context';
+import { createContext, DB_FILES, deleteDbFiles, saveAuthProblem, type AppContext } from './context';
 import type { KeyringEntry } from './credentials';
 import { startServer } from './main';
 import { createLogger } from './security';
@@ -131,7 +131,7 @@ describe('segurança da API', () => {
     expect(evil.status).toBe(403);
     const noOrigin = await req('/api/session', { method: 'POST', headers: { ...API, 'content-type': 'application/json' }, body });
     expect(noOrigin.status).toBe(403);
-    expect(ctx.credentials.load()).toBeNull();
+    expect(ctx.sessions.load()).toBeNull();
   });
 
   it('libera http://localhost:5173 só em development', async () => {
@@ -249,40 +249,48 @@ describe('sessão', () => {
   it('POST válido (mock) responde 200 e grava no store memory', async () => {
     const res = await login();
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ authenticated: true, firstName: null });
-    expect(ctx.credentials.mode).toBe('memory');
-    expect(ctx.credentials.load()).toEqual({ username: '0000000000', password: 'senha-teste' });
+    expect(await res.json()).toEqual({ authenticated: true, firstName: null, sources: { moodle: 'ok', guri: 'ok' } });
+    expect(ctx.sessions.mode).toBe('memory');
+    const saved = ctx.sessions.load();
+    expect(saved).not.toBeNull();
+    expect(saved?.username).toBe('0000000000');
+    expect(saved?.moodle).not.toBeNull();
+    expect(saved?.guri).not.toBeNull();
+    expect(JSON.stringify(saved)).not.toContain('senha-teste');
     const session = (await (await req('/api/session', { headers: API })).json()) as Record<string, unknown>;
     expect(session).toMatchObject({ authenticated: true, username: '0000000000', authProblem: { moodle: null, guri: null } });
   });
 
   it('GET /api/session sem login', async () => {
     const session = await (await req('/api/session', { headers: API })).json();
-    expect(session).toEqual({ authenticated: false, keyring: 'unavailable', authProblem: { moodle: null, guri: null } });
+    expect(session).toEqual({ authenticated: false, authProblem: { moodle: null, guri: null } });
   });
 
   it('POST inválido responde 401 e nada é gravado', async () => {
     const res = await login('0000000000', 'errada');
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ error: 'invalid_credentials' });
-    expect(ctx.credentials.load()).toBeNull();
+    expect(ctx.sessions.load()).toBeNull();
     expect(await getMeta(ctx.db, 'username')).toBeNull();
   });
 
-  it("login_unexpected responde 502 {error:'moodle_unexpected'}", async () => {
+  it("login_unexpected do Moodle com o GURI ok responde 200 com sources.moodle 'unavailable' e authProblem.moodle 'session_expired'", async () => {
     await scenario('login-unexpected');
     const res = await login();
-    expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: 'moodle_unexpected' });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ authenticated: true, sources: { moodle: 'unavailable', guri: 'ok' } });
+    expect(ctx.authProblem.moodle).toBe('session_expired');
+    expect(ctx.authProblem.guri).toBeNull();
   });
 
-  it("Moodle inacessível responde 502 {error:'moodle_unreachable'}", async () => {
+  it('as duas fontes inalcançáveis respondem 502 unipampa_unreachable', async () => {
     ctx.db.close();
-    await build({ moodleBaseUrl: 'http://127.0.0.1:1/moodle' });
+    await build({ moodleBaseUrl: 'http://127.0.0.1:1/moodle', guriBaseUrl: 'http://127.0.0.1:1/guri/' });
     const res = await login();
     expect(res.status).toBe(502);
-    expect(await res.json()).toEqual({ error: 'moodle_unreachable' });
-  });
+    expect(await res.json()).toEqual({ error: 'unipampa_unreachable' });
+    expect(ctx.sessions.load()).toBeNull();
+  }, 60000);
 
   it('DELETE apaga a credencial, apaga faculdoug.db, -wal e -shm e recria o banco', async () => {
     await login();
@@ -294,7 +302,9 @@ describe('sessão', () => {
     const before = ctx.db;
     const res = await req('/api/session', { method: 'DELETE', headers: MUT });
     expect(res.status).toBe(204);
-    expect(ctx.credentials.load()).toBeNull();
+    expect(ctx.sessions.load()).toBeNull();
+    expect(mock.state.counters.moodleLogouts).toBe(1);
+    expect(mock.state.counters.guriLogouts).toBe(1);
     expect(ctx.db).not.toBe(before);
     expect(existsSync(join(dataDir, 'faculdoug.db'))).toBe(true);
     expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
@@ -322,8 +332,8 @@ describe('sessão', () => {
       order.push('close');
       return closeQueued();
     };
-    const clearCred = ctx.credentials.clear.bind(ctx.credentials);
-    ctx.credentials.clear = () => {
+    const clearCred = ctx.sessions.clear.bind(ctx.sessions);
+    ctx.sessions.clear = () => {
       order.push(`clear-credential(arquivos:${filesPresent()})`);
       clearCred();
     };
@@ -345,6 +355,7 @@ describe('sessão', () => {
     expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
     expect(order).toEqual([
       'lock',
+      'clear-cookies',
       'close',
       'clear-credential(arquivos:nenhum)',
       'clear-cookies',
@@ -358,7 +369,7 @@ describe('sessão', () => {
     ctx.authProblem = { moodle: 'invalid_credentials', guri: null };
     const unlocked: boolean[] = [];
     ctx.syncGate = { lockAndWait: () => Promise.resolve(), unlock: () => void unlocked.push(true) };
-    ctx.credentials.clear = () => {
+    ctx.sessions.clear = () => {
       throw new Error('chaveiro negou');
     };
     const res = await req('/api/session', { method: 'DELETE', headers: MUT });
@@ -399,13 +410,12 @@ describe('sessão', () => {
     expect(await getMeta(ctx.db, 'first_name')).toBe('Aluno');
   });
 
-  it('POST bem-sucedido limpa authProblem.moodle e o guri só se for invalid_credentials', async () => {
-    ctx.authProblem = { moodle: 'invalid_credentials', guri: 'captcha_required' };
-    await login();
-    expect(ctx.authProblem).toEqual({ moodle: null, guri: 'captcha_required' });
-    ctx.authProblem = { moodle: 'invalid_credentials', guri: 'invalid_credentials' };
+  it('POST bem-sucedido com as duas fontes ok zera as duas pausas', async () => {
+    ctx.authProblem = { moodle: 'session_expired', guri: 'captcha_required' };
+    await saveAuthProblem(ctx);
     await login();
     expect(ctx.authProblem).toEqual({ moodle: null, guri: null });
+    expect(await getMeta(ctx.db, 'auth_problem_moodle')).toBe('');
     expect(await getMeta(ctx.db, 'auth_problem_guri')).toBe('');
   });
 
@@ -430,6 +440,47 @@ describe('sessão', () => {
     logger.info({ password: 'p1', senha: 'p2', body: { password: 'p3' } }, 'x');
     expect(logs.join('')).not.toMatch(/p1|p2|p3/);
   });
+
+  it("guri-down responde 200 com guri 'unavailable' e authProblem.guri 'session_expired'", async () => {
+    await scenario('guri-down');
+    const res = await login();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ authenticated: true, sources: { moodle: 'ok', guri: 'unavailable' } });
+    expect(ctx.authProblem).toEqual({ moodle: null, guri: 'session_expired' });
+  });
+
+  it("moodle-down com o GURI ok responde 200 com moodle 'unavailable'", async () => {
+    await scenario('moodle-down');
+    const res = await login();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ authenticated: true, sources: { moodle: 'unavailable', guri: 'ok' } });
+    expect(ctx.authProblem).toEqual({ moodle: 'session_expired', guri: null });
+  });
+
+  it("captcha responde 200 com guri 'captcha_required' e authProblem.guri 'captcha_required'", async () => {
+    await scenario('captcha');
+    const res = await login();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ authenticated: true, sources: { moodle: 'ok', guri: 'captcha_required' } });
+    expect(ctx.authProblem).toEqual({ moodle: null, guri: 'captcha_required' });
+  });
+
+  it('POST /api/session/logout responde 204, chama os dois logouts, apaga as sessões e mantém a base', async () => {
+    await login();
+    const res = await req('/api/session/logout', { method: 'POST', headers: MUT });
+    expect(res.status).toBe(204);
+    expect(mock.state.counters.moodleLogouts).toBe(1);
+    expect(mock.state.counters.guriLogouts).toBe(1);
+    expect(ctx.sessions.load()).toBeNull();
+    const s = (await (await req('/api/session', { headers: API })).json()) as { authenticated: boolean };
+    expect(s.authenticated).toBe(false);
+    expect(await getMeta(ctx.db, 'username')).toBe('0000000000');
+  });
+
+  it('GET /api/session não tem o campo keyring', async () => {
+    const s = (await (await req('/api/session', { headers: API })).json()) as Record<string, unknown>;
+    expect('keyring' in s).toBe(false);
+  });
 });
 
 describe('chaveiro', () => {
@@ -452,10 +503,13 @@ describe('chaveiro', () => {
     ctx.db.close();
     let saved = '';
     await build({ credentials: 'keyring' }, entry({ setPassword: (p) => void (saved = p) }));
-    expect(ctx.credentials.keyring).toBe('available');
+    expect(ctx.sessions.keyring).toBe('available');
     expect((await login()).status).toBe(200);
-    expect(JSON.parse(saved)).toEqual({ username: '0000000000', password: 'senha-teste' });
-    expect((await (await req('/api/session', { headers: API })).json()) as object).toMatchObject({ keyring: 'available' });
+    const parsed = JSON.parse(saved) as Record<string, unknown>;
+    expect(parsed.username).toBe('0000000000');
+    expect(typeof parsed.moodle).toBe('string');
+    expect(typeof parsed.guri).toBe('string');
+    expect('password' in parsed).toBe(false);
   });
 
   it('Entry lançando erro ao ler leva a keyring unavailable e memória', async () => {
@@ -470,11 +524,11 @@ describe('chaveiro', () => {
     );
     expect((await login()).status).toBe(200);
     const s = (await (await req('/api/session', { headers: API })).json()) as Record<string, unknown>;
-    expect(s).toMatchObject({ authenticated: true, keyring: 'unavailable' });
-    expect(ctx.credentials.mode).toBe('memory');
+    expect(s).toMatchObject({ authenticated: true });
+    expect(ctx.sessions.mode).toBe('memory');
   });
 
-  it('Entry lançando erro ao gravar leva a keyring unavailable, credencial só em memória', async () => {
+  it('Entry lançando erro ao gravar leva a keyring unavailable, sessão só em memória', async () => {
     ctx.db.close();
     await build(
       { credentials: 'keyring' },
@@ -485,13 +539,13 @@ describe('chaveiro', () => {
       }),
     );
     expect((await login()).status).toBe(200);
-    expect(ctx.credentials.keyring).toBe('unavailable');
-    expect(ctx.credentials.load()).toEqual({ username: '0000000000', password: 'senha-teste' });
+    expect(ctx.sessions.keyring).toBe('unavailable');
+    expect(ctx.sessions.load()?.username).toBe('0000000000');
   });
 
-  it('carrega credencial existente do chaveiro e apaga no DELETE', async () => {
+  it('carrega sessão existente do chaveiro e apaga no DELETE', async () => {
     ctx.db.close();
-    let stored: string | null = JSON.stringify({ username: '0000000000', password: 'senha-teste' });
+    let stored: string | null = JSON.stringify({ username: '0000000000', moodle: '[]', guri: null, savedAt: 0 });
     await build(
       { credentials: 'keyring' },
       entry({
@@ -502,10 +556,10 @@ describe('chaveiro', () => {
         },
       }),
     );
-    expect(ctx.credentials.load()?.username).toBe('0000000000');
+    expect(ctx.sessions.load()?.username).toBe('0000000000');
     await req('/api/session', { method: 'DELETE', headers: MUT });
     expect(stored).toBeNull();
-    expect(ctx.credentials.load()).toBeNull();
+    expect(ctx.sessions.load()).toBeNull();
   });
 
   it('falha real do chaveiro ao apagar faz o DELETE falhar em vez de responder 204', async () => {
@@ -524,7 +578,7 @@ describe('chaveiro', () => {
 
   it('depois de cair para memory, o DELETE ainda tenta apagar o que foi gravado no chaveiro', async () => {
     ctx.db.close();
-    let stored: string | null = JSON.stringify({ username: '0000000000', password: 'senha-teste' });
+    let stored: string | null = JSON.stringify({ username: '0000000000', moodle: '[]', guri: null, savedAt: 0 });
     let writes = 0;
     await build(
       { credentials: 'keyring' },
@@ -542,7 +596,7 @@ describe('chaveiro', () => {
     );
     await login();
     expect(writes).toBe(1);
-    expect(ctx.credentials.keyring).toBe('unavailable');
+    expect(ctx.sessions.keyring).toBe('unavailable');
     expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
     expect(stored).toBeNull();
   });
@@ -562,7 +616,7 @@ describe('chaveiro', () => {
       }),
     );
     expect((await login()).status).toBe(200);
-    expect(ctx.credentials.keyring).toBe('unavailable');
+    expect(ctx.sessions.keyring).toBe('unavailable');
     const res = await req('/api/session', { method: 'DELETE', headers: MUT });
     expect(res.status).not.toBe(204);
     expect(res.status).toBe(500);
@@ -575,7 +629,7 @@ describe('chaveiro', () => {
     });
     await login();
     expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
-    expect(ctx.credentials.load()).toBeNull();
+    expect(ctx.sessions.load()).toBeNull();
   });
 });
 

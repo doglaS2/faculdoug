@@ -165,14 +165,16 @@ describe('Início', () => {
     expect(toasts.join(' | ')).toContain('Nova tarefa em Calculo Numerico: Trabalho Final');
   });
 
-  it('cenário invalid-credentials: aviso, "Entrar de novo" leva a /login?reauth=1 e o novo login limpa o aviso', async () => {
+  it('cenário expired-session: aviso de sessão expirada, "Entrar de novo" leva a /login?reauth=1 e o novo login limpa o aviso', async () => {
     await viewport(1440, 900);
-    await mockScenario('invalid-credentials');
+    await mockScenario('expired-session');
     await syncNow();
     await openHome();
-    await wait('[data-shell-banner="invalid-moodle"]');
-    expect(await text('[data-shell-banner="invalid-moodle"]')).toContain('Sua senha não funcionou no Moodle. Entre de novo.');
-    await click('[data-shell-banner="invalid-moodle"] button');
+    await wait('[data-shell-banner="expired-moodle"]');
+    expect(await text('[data-shell-banner="expired-moodle"]')).toContain(
+      'Sua sessão do Moodle expirou. Entre de novo para voltar a sincronizar.',
+    );
+    await click('[data-shell-banner="expired-moodle"] button');
     await wait('#login-matricula');
     await wait(300);
     expect(await evalJs<string>('location.pathname + location.search')).toBe('/login?reauth=1');
@@ -183,7 +185,7 @@ describe('Início', () => {
     await wait('[data-sync-pill]');
     expect(await pathname()).toBe('/app');
     await wait(1000);
-    expect(await count('[data-shell-banner="invalid-moodle"]')).toBe(0);
+    expect(await count('[data-shell-banner="expired-moodle"]')).toBe(0);
   });
 
   it('screenshots nos dois temas e axe sem violações serious ou critical', async () => {

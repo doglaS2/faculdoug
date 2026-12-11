@@ -247,6 +247,8 @@ describe('refresh com 5xx', () => {
     const fake = {
       send: () => Promise.resolve({ status: 503, url: 'x', headers: {}, bytes: new Uint8Array(), text: () => '' }),
       clearCookies: () => Promise.resolve(),
+      exportCookies: async () => '{}',
+      importCookies: async () => {},
     };
     const err = await refreshAccessToken(fake, googleEndpoints(), { ...CLIENT, refreshToken: 'r' }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(GoogleApiError);

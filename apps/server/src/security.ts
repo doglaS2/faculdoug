@@ -32,7 +32,10 @@ export function securityMiddleware(config: SecurityConfig): MiddlewareHandler {
     const forbidden = () => c.json({ error: 'forbidden' }, 403);
     if (!hosts.includes(c.req.header('host') ?? '')) return forbidden();
     if (c.req.path.startsWith('/api/') || c.req.path === '/api') {
-      if (c.req.header('x-faculdoug') !== '1') return forbidden();
+      // O retorno do Google é uma navegação de topo vinda de accounts.google.com, sem `X-Faculdoug` (design §10.3 da change
+      // add-multi-user-sessions); a checagem de Host acima continua valendo para ele.
+      const googleCallback = c.req.method === 'GET' && c.req.path === '/api/google/callback';
+      if (!googleCallback && c.req.header('x-faculdoug') !== '1') return forbidden();
       if (MUTATING.has(c.req.method) && !origins.includes(c.req.header('origin') ?? '')) return forbidden();
     }
     await next();

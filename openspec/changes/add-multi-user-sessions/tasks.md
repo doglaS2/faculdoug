@@ -46,7 +46,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `student-accounts :: One Account Per Matrícula`, `server-operations :: Shared Sync Concurrency`
   - Touch: `apps/server/src/server-context.ts`, `students.ts` (novos), `context.ts`
   - Verify: coberto pelos testes da 1.15
-- [ ] 1.9 App raiz, `createStudentApp`, `studentDispatch`, `cookies.ts`, `client-ip.ts` e isenção do callback no `securityMiddleware`; remoção de `routes/server.ts` (design §7, §8.1, §10.3).
+- [x] 1.9 App raiz, `createStudentApp`, `studentDispatch`, `cookies.ts`, `client-ip.ts` e isenção do callback no `securityMiddleware`; remoção de `routes/server.ts` (design §7, §8.1, §10.3).
   - Covers: `student-accounts :: App Session Cookie`, `One Account Per Matrícula`
   - Touch: `apps/server/src/app.ts`, `student-app.ts`, `cookies.ts`, `client-ip.ts`, `dispatch.ts` (novos), `security.ts`, `routes/server.ts` (removido)
   - Verify: `dispatch.test.ts` da 1.15

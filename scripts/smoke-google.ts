@@ -58,7 +58,7 @@ export const SMOKE_GOOGLE_KEYS = [
 export const CHAT_SAMPLE_SPACES = 5;
 export type SmokeGoogleKey = (typeof SMOKE_GOOGLE_KEYS)[number];
 
-export const NO_GOOGLE_MESSAGE = 'Sem cliente ou token Google no chaveiro. Conecte a conta Google no app primeiro.';
+export const NO_GOOGLE_MESSAGE = 'Sem cliente ou token Google no cofre. Conecte a conta Google no app primeiro.';
 
 /** `chave=valor` só para chaves da allowlist e valores number | boolean | 'ok' | 'fail'. */
 export function formatSmokeGoogleLine(key: SmokeGoogleKey, value: number | boolean | 'ok' | 'fail'): string {

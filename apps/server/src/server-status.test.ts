@@ -268,7 +268,9 @@ describe('checkServerAlerts', () => {
     const day1 = Date.parse('2026-12-04T15:00:00Z') / 1000;
     await checkServerAlerts(registry, FAILED, day1);
     await checkServerAlerts(registry, FAILED, day1 + 86_400);
-    expect(await listServerAlerts(registry, 50)).toEqual([{ title: 'Atualização automática falhou', body: expect.stringContaining('aaaaaaa') as string, createdAt: day1 }]);
+    const alerts = await listServerAlerts(registry, 50);
+    expect(alerts.map((a) => [a.title, a.createdAt])).toEqual([['Atualização automática falhou', day1]]);
+    expect(alerts[0]!.body).toContain('aaaaaaa');
     await checkServerAlerts(registry, { enabled: false }, day1);
     expect(await listServerAlerts(registry, 50)).toHaveLength(1);
     registry.close();
@@ -279,7 +281,7 @@ describe('checkServerAlerts', () => {
     const failedState = stateFile({ at: '2026-12-04T14:00:00.000Z', inProgress: null, failedSha: SHA, step: 'build' });
     const server = await createServerContext({
       config,
-      logger: createLogger({ write: () => undefined } as never),
+      logger: createLogger({ write: () => undefined }),
       masterKey: randomBytes(32),
       startSchedulers: false,
       serverStatusDeps: deps(failedState),

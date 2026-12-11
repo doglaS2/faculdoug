@@ -47,8 +47,8 @@ export class Students {
       { id: user.id, matricula: user.matricula },
       {
         syncRunner: this.opts.syncRunner,
-        createMoodleClient: this.server.createMoodleClient,
-        createGuriClient: this.server.createGuriClient,
+        createMoodleClient: () => this.server.createMoodleClient(),
+        createGuriClient: () => this.server.createGuriClient(),
         google: this.opts.google,
       },
     );

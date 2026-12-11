@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { createFetchHttpClient, GuriClient, MoodleClient, setMeta } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
-import { createApp } from '../app';
 import { loadConfig, REPO_ROOT } from '../config';
-import { createContext, type AppContext } from '../context';
+import { type AppContext } from '../context';
+import { createTestApp, type TestApp } from '../test-support/context';
 import { createLogger } from '../security';
 import { MAX_UPLOAD_BYTES, uploadLimit } from './assignments';
 
@@ -20,7 +20,8 @@ const CMID = 5011;
 let mock: RunningMock;
 let dataDir: string;
 let ctx: AppContext;
-let app: ReturnType<typeof createApp>;
+let app: TestApp['app'];
+let t: TestApp;
 
 const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
 const scenario = (name: string) =>
@@ -56,16 +57,16 @@ beforeEach(async () => {
     dataDir,
     moodleBaseUrl: `${mock.url}/moodle`,
     guriBaseUrl: `${mock.url}/guri/`,
-    credentials: 'memory' as const,
     webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank'),
   };
-  ctx = await createContext({
+  t = await createTestApp({
     config,
     logger: createLogger({ write: () => undefined }),
     createMoodleClient: () => new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
     createGuriClient: () => new GuriClient({ baseUrl: config.guriBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
   });
-  app = createApp(ctx);
+  ctx = t.ctx;
+  app = t.app;
   await setMeta(ctx.db, 'current_term', '2026-2');
   await setMeta(ctx.db, 'current_term_source', 'guri');
   const login = await req('/api/session', {
@@ -80,7 +81,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await ctx.scheduler.stop();
-  ctx.db.close();
+  await t.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
 

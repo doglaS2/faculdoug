@@ -88,7 +88,7 @@ export function parseClientJson(json: string, publicOrigin: string | null): Goog
   if (typeof client_id !== 'string' || !client_id.endsWith('.apps.googleusercontent.com') || client_id.length <= '.apps.googleusercontent.com'.length) return null;
   if (typeof client_secret !== 'string' || client_secret === '') return null;
   if (!Array.isArray(redirect_uris) || !redirect_uris.every((u) => typeof u === 'string')) return null;
-  const uris = redirect_uris as string[];
+  const uris: string[] = redirect_uris;
   const ok = publicOrigin !== null ? uris.includes(`${publicOrigin}${CALLBACK_PATH}`) : uris.some((u) => u.endsWith(CALLBACK_PATH));
   return ok ? { clientId: client_id, clientSecret: client_secret } : null;
 }

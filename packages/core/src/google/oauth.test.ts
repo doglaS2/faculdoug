@@ -25,7 +25,7 @@ import {
 let mock: RunningMock;
 const http = createFetchHttpClient({ userAgent: 'test' });
 const CLIENT = { clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'mock-secret' };
-const REDIRECT = 'http://127.0.0.1:51999';
+const REDIRECT = 'http://127.0.0.1:51999/api/google/callback';
 
 beforeAll(async () => {
   mock = await startMock({ port: 0 });

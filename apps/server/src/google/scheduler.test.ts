@@ -6,9 +6,9 @@ import { getMeta, type SyncStatus } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectMockGoogle } from '../../../../packages/mock-unipampa/src/google-data';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
-import { createApp } from '../app';
 import { loadConfig, REPO_ROOT, type Config } from '../config';
-import { createContext, type AppContext } from '../context';
+import { type AppContext } from '../context';
+import { createTestApp, type TestApp, type TestServerOptions } from '../test-support/context';
 import { FIRST_RUN_DELAY_MS } from '../scheduler';
 import { createLogger } from '../security';
 
@@ -20,6 +20,7 @@ const CLIENT = { clientId: 'mock-client.apps.googleusercontent.com', clientSecre
 let mock: RunningMock;
 let dataDir: string;
 let ctx: AppContext;
+let t: TestApp;
 
 function config(over: Partial<Config> = {}): Config {
   return {
@@ -29,7 +30,6 @@ function config(over: Partial<Config> = {}): Config {
     moodleBaseUrl: `${mock.url}/moodle`,
     guriBaseUrl: `${mock.url}/guri/`,
     googleBaseUrl: `${mock.url}/google`,
-    credentials: 'memory',
     webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank'),
     ...over,
   };
@@ -48,14 +48,15 @@ function slowRunner(runs: number[], ms = 1000) {
     });
 }
 
-async function build(google?: Parameters<typeof createContext>[0]['google'], over: Partial<Config> = {}) {
-  ctx = await createContext({ config: config(over), logger: createLogger({ write: () => true }), syncRunner: () => Promise.resolve(), google });
+async function build(google?: TestServerOptions['google'], over: Partial<Config> = {}) {
+  t = await createTestApp({ config: config(over), logger: createLogger({ write: () => true }), syncRunner: () => Promise.resolve(), google });
+  ctx = t.ctx;
 }
 
 async function connectToken() {
-  const t = await connectMockGoogle(mock.url);
-  ctx.google.saveClient(CLIENT);
-  ctx.google.store.token.save({ refreshToken: t.refreshToken, scopes: t.scopes, email: 'aluno.teste@unipampa.edu.br', sub: '100000000000000000001' });
+  const token = await connectMockGoogle(mock.url);
+  t.server.googleClient.save(CLIENT);
+  ctx.google.token.save({ refreshToken: token.refreshToken, scopes: token.scopes, email: 'aluno.teste@unipampa.edu.br', sub: '100000000000000000001' });
 }
 
 beforeAll(async () => {
@@ -72,7 +73,7 @@ afterEach(async () => {
   vi.useRealTimers();
   await ctx.google.scheduler.stop();
   await ctx.scheduler.stop();
-  ctx.db.close();
+  await t.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -81,7 +82,7 @@ describe('agendador Google (executor simulado)', () => {
     vi.useFakeTimers();
     const runs: number[] = [];
     await build({ syncRunner: slowRunner(runs) }, { googleSyncIntervalMs: 300000 });
-    ctx.google.saveClient(CLIENT);
+    t.server.googleClient.save(CLIENT);
     ctx.google.scheduler.start();
     await vi.advanceTimersByTimeAsync(300000 * 2);
     expect(runs).toEqual([]);
@@ -132,7 +133,7 @@ describe('agendador Google (executor simulado)', () => {
   it('POST /api/sync dispara o Google sem mudar a resposta da Unipampa', async () => {
     const runs: number[] = [];
     await build({ syncRunner: slowRunner(runs, 10) });
-    const app = createApp(ctx);
+    const app = t.app;
     const res1 = await app.request(`${ORIGIN}/api/sync`, { method: 'POST', headers: MUT });
     // sem credencial da Unipampa, a resposta é a de sempre (409); o Google não muda isso
     expect(res1.status).toBe(409);
@@ -151,7 +152,7 @@ describe('agendador Google contra o mock', () => {
     await connectToken();
     expect(ctx.google.scheduler.trigger('manual')).toBe(true);
     await ctx.google.scheduler.idle();
-    const status = (await (await createApp(ctx).request(`${ORIGIN}/api/sync/status`, { headers: { 'X-Faculdoug': '1', Host: `127.0.0.1:${PORT}` } })).json()) as SyncStatus;
+    const status = (await (await t.app.request(`${ORIGIN}/api/sync/status`, { headers: { 'X-Faculdoug': '1', Host: `127.0.0.1:${PORT}` } })).json()) as SyncStatus;
     expect(status.lastRun.google).toMatchObject({ ok: true, errorCode: null });
     expect(status.lastRun.google!.finishedAt).not.toBeNull();
     expect((await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM google_events'))!.n).toBe(4);
@@ -170,7 +171,7 @@ describe('agendador Google contra o mock', () => {
     expect(ctx.google.scheduler.trigger('manual')).toBe(false);
     expect((await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM google_events'))!.n).toBe(4);
     // a pausa sobrevive a um reinício do servidor
-    ctx.db.close();
+    await t.close();
     await build();
     expect(ctx.google.problem).toBe('reconnect_required');
   });

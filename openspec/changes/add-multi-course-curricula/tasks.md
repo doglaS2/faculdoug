@@ -21,7 +21,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Covers: `course-curriculum :: GURI Course And Unknown Labels Logged`, `ACG Minimums Per Course`
   - Touch: `packages/core/src/domain/hour-groups.ts`, `hour-groups.test.ts` (novos), `packages/core/src/index.ts`
   - Verify: `pnpm vitest run packages/core/src/domain/hour-groups.test.ts`
-- [ ] 1.4 Curso em `meta`, `deleteMeta`, `course` na consulta e no tipo da API (design §5.4, §5.5).
+- [x] 1.4 Curso em `meta`, `deleteMeta`, `course` na consulta e no tipo da API (design §5.4, §5.5).
   - Covers: `course-curriculum :: Course Read From Integralização`
   - Touch: `packages/core/src/db/repositories/meta.ts`, `repositories/academic.ts`, `packages/core/src/queries/academic.ts`, `packages/core/src/api-types.ts`, `apps/server/src/routes/academic-routes.test.ts`
   - Verify: `pnpm vitest run apps/server/src/routes/academic-routes.test.ts` com `course` e as asserções de `:52-54`, `:121`, `:183` e `:187` de design §8.1

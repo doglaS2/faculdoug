@@ -26,7 +26,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `student-accounts :: One Account Per Matrícula`, `App Session Cookie`, `Login Rate Limit`
   - Touch: `apps/server/src/registry/*` (novos)
   - Verify: `pnpm vitest run apps/server/src/registry/registry.test.ts` com os casos de §5.3
-- [ ] 1.4 `semaphore.ts` e `Scheduler.start(firstRunDelayMs)` (design §6.4, §6.6).
+- [x] 1.4 `semaphore.ts` e `Scheduler.start(firstRunDelayMs)` (design §6.4, §6.6).
   - Covers: `server-operations :: Shared Sync Concurrency`
   - Touch: `apps/server/src/semaphore.ts`, `semaphore.test.ts` (novos), `scheduler.ts`
   - Verify: `pnpm vitest run apps/server/src/semaphore.test.ts`

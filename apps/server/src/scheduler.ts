@@ -49,16 +49,17 @@ export class Scheduler {
     return this.nextAt;
   }
 
-  start(): void {
+  /** Inicia os timers; a primeira execução (com credencial) sai depois de `firstRunDelayMs` (design §6.4 da change add-multi-user-sessions). */
+  start(firstRunDelayMs = FIRST_RUN_DELAY_MS): void {
     this.stopTimers();
     const started = this.now();
     if (this.opts.hasCredential()) {
-      this.nextAt = started + FIRST_RUN_DELAY_MS;
+      this.nextAt = started + firstRunDelayMs;
       this.timeout = setTimeout(() => {
         this.timeout = null;
         this.nextAt = started + this.intervalMs;
         this.trigger('auto');
-      }, FIRST_RUN_DELAY_MS);
+      }, firstRunDelayMs);
     } else {
       this.nextAt = started + this.intervalMs;
     }

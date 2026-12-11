@@ -30,7 +30,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `server-operations :: Shared Sync Concurrency`
   - Touch: `apps/server/src/semaphore.ts`, `semaphore.test.ts` (novos), `scheduler.ts`
   - Verify: `pnpm vitest run apps/server/src/semaphore.test.ts`
-- [ ] 1.5 Termos no core; TOTP e contas de admin (design §8.3, §9.1 sem a CLI, §9.2, §19).
+- [x] 1.5 Termos no core; TOTP e contas de admin (design §8.3, §9.1 sem a CLI, §9.2, §19).
   - Covers: `student-accounts :: Terms Accepted Before Any Data`, `admin-console :: Admin Account Created By CLI`
   - Touch: `packages/core/src/terms.ts` (novo), `packages/core/src/index.ts`, `apps/server/src/admin/totp.ts`, `admin/accounts.ts` e testes (novos)
   - Verify: `pnpm vitest run apps/server/src/admin` com os vetores SHA1 da RFC 6238 e os casos de `accounts.test.ts` de §16.3

@@ -1,7 +1,7 @@
 ## 0. Aprovação e branch
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design e delta specs antes de qualquer código.
-- [ ] 0.2 Criar a branch `feat-multi-user` a partir de `origin/dev` (design §2).
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design e delta specs antes de qualquer código.
+- [x] 0.2 Criar a branch `feat-multi-user` a partir de `origin/dev` (design §2).
 
 Regra do executor: se algo do design não puder ser feito como escrito, pare e registre `PARKED_SPEC_DRIFT` com arquivo, linha e motivo. Não escolha alternativa por conta própria.
 

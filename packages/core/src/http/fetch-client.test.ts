@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { SessionExpired } from '../errors';
 import { createFetchHttpClient } from './fetch-client';
 import { startTestServer, type TestServer } from './test-server';
 import { HttpTransportError, userAgentFor } from './types';
@@ -282,5 +283,26 @@ describe('createFetchHttpClient', () => {
     const res = await client.send({ method: 'GET', url: srv.base });
     expect(res.status).toBe(500);
     expect(res.headers['x-thing']).toBe('y');
+  });
+
+  it('exportCookies e importCookies levam o cookie para outro cliente', async () => {
+    srv = await startTestServer((req, res) => {
+      if (req.url === '/set') res.writeHead(200, { 'set-cookie': 'a=1; Path=/' });
+      else res.writeHead(200);
+      res.end();
+    });
+    const clientA = createFetchHttpClient({ userAgent: ua });
+    await clientA.send({ method: 'GET', url: `${srv.base}/set` });
+    const s = await clientA.exportCookies();
+    const clientB = createFetchHttpClient({ userAgent: ua });
+    await clientB.importCookies(s);
+    await clientB.send({ method: 'GET', url: `${srv.base}/check` });
+    expect(srv.hits[1]?.cookie).toBe('a=1');
+  });
+
+  it('importCookies com JSON inválido lança SessionExpired', async () => {
+    const client = createFetchHttpClient({ userAgent: ua });
+    await expect(client.importCookies('not-json')).rejects.toBeInstanceOf(SessionExpired);
+    await expect(client.importCookies('{}')).rejects.toBeInstanceOf(SessionExpired);
   });
 });

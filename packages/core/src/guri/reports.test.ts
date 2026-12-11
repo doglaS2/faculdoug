@@ -39,6 +39,8 @@ function recording(
   const requests: HttpRequest[] = [];
   const http: HttpClient = {
     clearCookies: () => inner.clearCookies(),
+    exportCookies: () => inner.exportCookies(),
+    importCookies: (s) => inner.importCookies(s),
     send: async (req) => {
       requests.push(req);
       hooks.before?.(req);

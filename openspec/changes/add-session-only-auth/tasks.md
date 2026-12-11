@@ -1,13 +1,13 @@
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design e spec antes de qualquer código.
-- [ ] 0.2 Criar a branch `session-only` a partir da `dev` atualizada. Todo o trabalho desta change vai nela.
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design e spec antes de qualquer código.
+- [x] 0.2 Criar a branch `session-only` a partir da `dev` atualizada. Todo o trabalho desta change vai nela.
 
 Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <arquivos>` na raiz do repositório. Cada task termina com o `Verify` dela verde e com `pnpm typecheck` verde, exceto onde a task diz o contrário. Commits em Conventional Commits, um por task, sem atribuição a ferramenta.
 
 ## 1. Core
 
-- [ ] 1.1 HTTP: `exportCookies` e `importCookies` (design §2).
+- [x] 1.1 HTTP: `exportCookies` e `importCookies` (design §2).
   - Covers: `unipampa-session :: Sessions Survive Restart`
   - Touch: `packages/core/src/http/types.ts`, `http/fetch-client.ts`, `http/throttle.ts`, os testes listados em design §2.2
   - Verify: `pnpm exec vitest run packages/core/src/http` com os dois testes novos de design §9.1; `pnpm typecheck`

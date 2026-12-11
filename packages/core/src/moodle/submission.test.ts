@@ -361,6 +361,8 @@ describe('falha de transporte no meio do fluxo (§16: erro com o passo)', () => 
         return real.send(req);
       },
       clearCookies: () => real.clearCookies(),
+      exportCookies: () => real.exportCookies(),
+      importCookies: (s: string) => real.importCookies(s),
     };
     const m = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http });
     await m.login('0000000000', 'senha-teste');
@@ -382,6 +384,8 @@ describe('falha de transporte no meio do fluxo (§16: erro com o passo)', () => 
         return res;
       },
       clearCookies: () => real.clearCookies(),
+      exportCookies: () => real.exportCookies(),
+      importCookies: (s: string) => real.importCookies(s),
     };
     const m = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http });
     await m.login('0000000000', 'senha-teste');

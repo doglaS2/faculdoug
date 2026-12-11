@@ -95,6 +95,8 @@ function spyTransport(pages: { edit?: string; status?: string }) {
       return real.send(req);
     },
     clearCookies: () => real.clearCookies(),
+    exportCookies: () => real.exportCookies(),
+    importCookies: (s) => real.importCookies(s),
   };
   return { http, log };
 }

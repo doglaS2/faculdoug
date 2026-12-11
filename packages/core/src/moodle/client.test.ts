@@ -109,6 +109,8 @@ function fakeHttp(responder: (n: number) => string, finalUrl = 'https://m.test/m
       return res;
     },
     clearCookies: async () => {},
+    exportCookies: async () => '{}',
+    importCookies: async () => {},
   };
 }
 

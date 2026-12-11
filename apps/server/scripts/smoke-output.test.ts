@@ -143,6 +143,8 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     const guri: HttpClient = {
       send: (req) => (/\/pta\/diario\/?$/.test(req.url) ? Promise.reject(new HttpTransportError('timeout', 'lento')) : real.send(req)),
       clearCookies: () => real.clearCookies(),
+      exportCookies: () => real.exportCookies(),
+      importCookies: (s) => real.importCookies(s),
     };
     const lines: string[] = [];
     const code = await runSmoke({

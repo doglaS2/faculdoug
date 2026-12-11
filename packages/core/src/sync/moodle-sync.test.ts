@@ -29,6 +29,8 @@ function countingHttp(): HttpClient {
       return inner.send(req);
     },
     clearCookies: () => inner.clearCookies(),
+    exportCookies: () => inner.exportCookies(),
+    importCookies: (s) => inner.importCookies(s),
   };
 }
 

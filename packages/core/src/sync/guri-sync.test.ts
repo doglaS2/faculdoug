@@ -32,6 +32,8 @@ function countingHttp(): HttpClient {
       return inner.send(req);
     },
     clearCookies: () => inner.clearCookies(),
+    exportCookies: () => inner.exportCookies(),
+    importCookies: (s) => inner.importCookies(s),
   };
 }
 
@@ -195,6 +197,8 @@ describe('termo atual do GURI e a data do relógio', () => {
         return { ...res, text: () => '<html><body>outra página</body></html>' };
       },
       clearCookies: () => real.clearCookies(),
+      exportCookies: () => real.exportCookies(),
+      importCookies: (s) => real.importCookies(s),
     };
     moodle = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http: broken });
     const r = await sync({ now: later });
@@ -215,6 +219,8 @@ describe('termo atual do GURI e a data do relógio', () => {
           ? Promise.reject(new HttpTransportError('timeout', 'lento'))
           : real.send(req),
       clearCookies: () => real.clearCookies(),
+      exportCookies: () => real.exportCookies(),
+      importCookies: (s) => real.importCookies(s),
     };
     moodle = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http: failing });
     const r = await sync({ now: later });
@@ -245,6 +251,8 @@ describe('syncGuri: falha só em meusHorarios', () => {
       http: {
         send: (req) => (req.url.includes('meusHorarios') ? Promise.reject(new HttpTransportError('timeout', 'lento')) : http.send(req)),
         clearCookies: () => http.clearCookies(),
+        exportCookies: () => http.exportCookies(),
+        importCookies: (s) => http.importCookies(s),
       },
     });
     const r = await sync({ sources: ['guri'] });
@@ -469,6 +477,8 @@ describe('runSync: fontes independentes e pausas', () => {
           return res;
         },
         clearCookies: () => http.clearCookies(),
+        exportCookies: () => http.exportCookies(),
+        importCookies: (s) => http.importCookies(s),
       },
     });
     const r = await sync({ sources: ['guri'], signal: controller.signal });

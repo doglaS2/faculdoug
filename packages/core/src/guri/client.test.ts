@@ -52,6 +52,8 @@ describe('GuriClient (contra o mock)', () => {
   it('GURI fora do ar (HTTP 500, corpo vazio) lança login_unexpected, não invalid_credentials', async () => {
     const down = {
       clearCookies: async () => {},
+      exportCookies: async () => '{}',
+      importCookies: async () => {},
       send: async (req: { url: string }) => ({
         status: 500,
         url: req.url,

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig, REPO_ROOT } from './config';
+import { NotAuthenticated } from './students';
 import { createTestApp, type TestApp } from './test-support/context';
 
 const PORT = 4317;
@@ -76,6 +77,13 @@ describe('despacho das rotas de aluno', () => {
     rmSync(ctx.dataDir, { recursive: true, force: true });
     expect((await req('/api/courses', { headers: { ...API, cookie: `faculdoug_session=${cookie}` } })).status).toBe(401);
     expect(existsSync(ctx.dataDir)).toBe(false);
+  });
+
+  it('NotAuthenticated ao abrir o app do aluno responde 401', async () => {
+    vi.spyOn(t.server.students, 'app').mockRejectedValueOnce(new NotAuthenticated());
+    const res = await req('/api/courses', { headers: API });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'not_authenticated' });
   });
 
   it("rota de aluno que lança devolve 500 {error:'internal'} em JSON", async () => {

@@ -220,6 +220,19 @@ describe('Sair e apagar', () => {
     expect(await findUserByMatricula(t.server.registry, TEST_STUDENT.username)).toBeNull();
   });
 
+  it('conta excluída durante o login responde 401 e não recria users/<id>/', async () => {
+    const dir = t.ctx.dataDir;
+    await scenario('slow'); // o login fica esperando o mock
+    const login = loginRaw(TEST_STUDENT);
+    await new Promise((r) => setTimeout(r, 300));
+    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    const res = await login;
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'not_authenticated' });
+    expect(existsSync(dir)).toBe(false);
+    expect(t.server.students.open()).toHaveLength(0);
+  }, 30000);
+
   it('as duas rotas exigem aluno autenticado', async () => {
     t.setCookie(null);
     expect((await req('/api/session/logout', { method: 'POST', headers: MUT })).status).toBe(401);

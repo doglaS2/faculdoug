@@ -6,7 +6,7 @@ import { createFetchHttpClient, GuriClient, getMeta, MoodleClient, setMeta, type
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT, type Config } from './config';
-import { type AppContext } from './context';
+import { performSync, type AppContext } from './context';
 import { findUserById } from './registry/users';
 import { createTestApp, type TestApp } from './test-support/context';
 import { FIRST_RUN_DELAY_MS, Scheduler, SYNC_INTERVAL_MS, type SyncRunner } from './scheduler';
@@ -268,6 +268,38 @@ describe('rotas de sincronização', () => {
   it('POST /api/sync/resume responde 404', async () => {
     const res = await req('/api/sync/resume', { method: 'POST', headers: MUT, body: '{"source":"guri"}' });
     expect(res.status).toBe(404);
+  });
+});
+
+describe('vagas globais de sincronização (design §6.6 da change add-multi-user-sessions)', () => {
+  const runs = async () => (await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_runs'))!.n;
+
+  it('com as duas vagas ocupadas, a sincronização espera uma liberação', async () => {
+    expect((await login()).status).toBe(200);
+    await ctx.scheduler.idle();
+    const before = await runs();
+    const held = [await t.server.unipampaSlots.acquire(), await t.server.unipampaSlots.acquire()];
+    const pending = performSync(ctx, { signal: new AbortController().signal });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(await runs()).toBe(before);
+    held[0]!();
+    await pending;
+    expect(await runs()).toBeGreaterThan(before);
+    held[1]!();
+  });
+
+  it('abortada na fila, não sincroniza nem consome vaga', async () => {
+    expect((await login()).status).toBe(200);
+    await ctx.scheduler.idle();
+    const before = await runs();
+    const held = [await t.server.unipampaSlots.acquire(), await t.server.unipampaSlots.acquire()];
+    const controller = new AbortController();
+    const pending = performSync(ctx, { signal: controller.signal });
+    controller.abort();
+    await pending;
+    expect(await runs()).toBe(before);
+    held.forEach((release) => release!());
+    expect(await t.server.unipampaSlots.acquire()).toBeTypeOf('function');
   });
 });
 

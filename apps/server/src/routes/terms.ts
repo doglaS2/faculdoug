@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { authenticateStudent } from '../dispatch';
 import { acceptTerms } from '../registry/users';
 import type { ServerContext } from '../server-context';
+import { NotAuthenticated } from '../students';
 
 const TermsBody = z.object({ version: z.string() });
 
@@ -15,7 +16,13 @@ export function termsRoutes(server: ServerContext) {
     const parsed = TermsBody.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success || parsed.data.version !== TERMS_VERSION) return c.json({ error: 'invalid_body' }, 400);
     await acceptTerms(server.registry, auth.user.id, TERMS_VERSION, Math.floor(Date.now() / 1000));
-    const ctx = await server.students.get(auth.user.id);
+    let ctx;
+    try {
+      ctx = await server.students.get(auth.user.id);
+    } catch (err) {
+      if (!(err instanceof NotAuthenticated)) throw err;
+      return c.json({ error: 'not_authenticated' }, 401);
+    }
     await server.students.startIfAllowed(ctx);
     server.logger.info({ event: 'terms_accepted' }, 'termos aceitos');
     return c.body(null, 204);

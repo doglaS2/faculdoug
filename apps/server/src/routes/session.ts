@@ -170,39 +170,42 @@ export function sessionRoutes(server: ServerContext) {
         if (wantsTerms && user.termsVersion !== TERMS_VERSION) await acceptTerms(registry, user.id, TERMS_VERSION, now);
         await touchUser(registry, user.id, now);
 
-        let ctx;
-        try {
-          ctx = await students.get(user.id);
-        } catch (err) {
-          if (!(err instanceof NotAuthenticated)) throw err;
+        // Contexto aberto, troca dos clientes e sessão do app sob o lock do aluno: uma exclusão da conta (design §8.8)
+        // não cai no meio e não deixa cookies da Unipampa num diretório já apagado.
+        const userId = user.id;
+        const opened = await students.withLock(userId, async (ctx) => {
+          if (ctx === null) return null;
+          await ctx.syncGate.lockAndWait();
+          await ctx.google.scheduler.lockAndWait();
+          try {
+            ctx.moodle.forget();
+            ctx.guri.forget();
+            ctx.moodle = moodle;
+            ctx.guri = guri;
+            ctx.sessions.save({
+              username,
+              moodle: mResult === 'ok' ? await moodle.http.exportCookies() : null,
+              guri: gResult === 'ok' ? await guri.http.exportCookies() : null,
+              savedAt: nowSeconds(),
+            });
+            await setMeta(ctx.db, 'username', username);
+            ctx.authProblem = { moodle: problemFor(mResult), guri: problemFor(gResult) };
+            await saveAuthProblem(ctx);
+          } finally {
+            ctx.syncGate.unlock();
+            ctx.google.scheduler.unlock();
+          }
+          const previousToken = readCookie(c, STUDENT_COOKIE);
+          if (previousToken) await deleteAppSession(registry, previousToken);
+          const token = await createAppSession(registry, { userId }, nowSeconds(), STUDENT_SESSION_TTL);
+          return { ctx, token };
+        });
+        if (opened === null) {
+          // Conta excluída no meio do login.
           await cleanupOk();
           return c.json({ error: 'not_authenticated' }, 401);
         }
-
-        await ctx.syncGate.lockAndWait();
-        await ctx.google.scheduler.lockAndWait();
-        try {
-          ctx.moodle.forget();
-          ctx.guri.forget();
-          ctx.moodle = moodle;
-          ctx.guri = guri;
-          ctx.sessions.save({
-            username,
-            moodle: mResult === 'ok' ? await moodle.http.exportCookies() : null,
-            guri: gResult === 'ok' ? await guri.http.exportCookies() : null,
-            savedAt: nowSeconds(),
-          });
-          await setMeta(ctx.db, 'username', username);
-          ctx.authProblem = { moodle: problemFor(mResult), guri: problemFor(gResult) };
-          await saveAuthProblem(ctx);
-        } finally {
-          ctx.syncGate.unlock();
-          ctx.google.scheduler.unlock();
-        }
-
-        const previousToken = readCookie(c, STUDENT_COOKIE);
-        if (previousToken) await deleteAppSession(registry, previousToken);
-        const token = await createAppSession(registry, { userId: user.id }, nowSeconds(), STUDENT_SESSION_TTL);
+        const { ctx, token } = opened;
 
         await clearAttempts(registry, 'matricula', username);
         await releaseAttempts(registry, [ipReservation]);

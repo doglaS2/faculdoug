@@ -202,6 +202,7 @@ export class GoogleAccount {
     }
     if (!params.code) return fail('missing_code');
     const secret = this.client.load();
+    // O admin removeu o cliente no meio do fluxo: sem cliente não há troca, e o motivo do log é o da troca.
     if (!secret) return fail('token_exchange_failed');
     let exchanged: Awaited<ReturnType<typeof exchangeCode>>;
     try {

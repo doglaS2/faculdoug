@@ -147,6 +147,20 @@ describe('agendador Google (executor simulado)', () => {
 });
 
 describe('agendador Google contra o mock', () => {
+  it('com as duas vagas Google ocupadas, a sincronização espera uma liberação', async () => {
+    await build();
+    await connectToken();
+    const google = async () => (await ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sync_runs WHERE source = 'google'"))!.n;
+    const held = [await t.server.googleSlots.acquire(), await t.server.googleSlots.acquire()];
+    const pending = ctx.google.sync(new AbortController().signal);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(await google()).toBe(0);
+    held[0]!();
+    await pending;
+    expect(await google()).toBe(1);
+    held[1]!();
+  });
+
   it('execução real grava lastRun.google em /api/sync/status', async () => {
     await build();
     await connectToken();

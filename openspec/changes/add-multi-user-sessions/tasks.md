@@ -58,7 +58,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `admin-console :: Server Status Only For Admin`, `server-operations :: No Student Data Backup`
   - Touch: `apps/server/src/server-status.ts`, `server-status.test.ts`, `server-context.ts`, `backup.ts` e `backup.test.ts` (removidos), `packages/core/src/api-types.ts`, `packages/core/src/domain/notification-rules.ts` e teste, `deploy/vps/faculdoug-backup.service` e `.timer` (removidos), `scripts/deploy.test.ts` (só as asserções de backup)
   - Verify: teste novo em `server-status.test.ts`: deploy falho gera linha em `server_alerts` e nenhuma notificação em base de aluno; status sem `backup`
-- [ ] 1.12 RU global e biblioteca compartilhada; contador `ruMenuRequests` no mock (design §11).
+- [x] 1.12 RU global e biblioteca compartilhada; contador `ruMenuRequests` no mock (design §11).
   - Covers: `student-accounts :: Shared Public Data`
   - Touch: `apps/server/src/ru-menu.ts`, `ru-menu.test.ts`, `server-context.ts`, `context.ts`, `packages/mock-unipampa/src/scenarios.ts`, `server.ts`
   - Verify: `ru-menu.test.ts` da 1.15, com o teste de dois alunos e uma busca

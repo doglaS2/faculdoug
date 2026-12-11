@@ -131,6 +131,8 @@ export interface MockState {
     guriLoginPosts: number;
     moodleLogouts: number;
     guriLogouts: number;
+    /** Todo GET em /guri/run/publico/ (cardápio do RU, design §11.1 da change add-multi-user-sessions). */
+    ruMenuRequests: number;
     /** Todo POST em /moodle/* fora o login, aceito ou não (inclui o AJAX de leitura da sincronização). */
     writes: number;
     uploads: number;
@@ -264,6 +266,7 @@ export function createState(): MockState {
       guriLoginPosts: 0,
       moodleLogouts: 0,
       guriLogouts: 0,
+      ruMenuRequests: 0,
       writes: 0,
       uploads: 0,
       draftDeletes: 0,

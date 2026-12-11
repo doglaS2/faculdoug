@@ -313,7 +313,10 @@ export function createMockApp(state: MockState = createState()) {
     return c.redirect(`${guriBase(c)}ptl/sistema/showLoginAluno`, 302);
   });
 
-  app.get('/guri/run/publico/', (c) => latin1(c, ruMenuHtml(state.clockNow ?? Date.now())));
+  app.get('/guri/run/publico/', (c) => {
+    state.counters.ruMenuRequests++;
+    return latin1(c, ruMenuHtml(state.clockNow ?? Date.now()));
+  });
 
   app.post('/guri/ptl/sistema/login', async (c) => {
     state.counters.guriLoginPosts++;

@@ -44,7 +44,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
 
 ## 2. Mock
 
-- [ ] 2.1 Alunos por curso, sessão do GURI com a matrícula, Integralização por aluno e cenário `guri-unknown-labels` (design §7.1).
+- [x] 2.1 Alunos por curso, sessão do GURI com a matrícula, Integralização por aluno e cenário `guri-unknown-labels` (design §7.1).
   - Covers: `course-curriculum :: Known Course Data`, `Unknown Course Fallback`, `GURI Course And Unknown Labels Logged`
   - Touch: `packages/mock-unipampa/src/scenarios.ts`, `server.ts`, `guri-data.ts` (`guri-data.ts` recebe o slug do curso e não importa `scenarios.ts` além do tipo que já importa)
   - Verify: `pnpm vitest run packages/mock-unipampa` com os testes existentes verdes; depois, o Verify da 1.7 de novo

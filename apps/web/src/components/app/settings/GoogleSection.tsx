@@ -240,7 +240,7 @@ export function GoogleSection() {
           <div className="space-y-1">
             <HtmlAlertTitle className="text-[16px] font-semibold">Desconectar a conta Google?</HtmlAlertTitle>
             <HtmlAlertDescription className="text-[13px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              Os eventos, e-mails e conversas guardados neste computador serão apagados.
+              Os eventos, e-mails e conversas guardados no faculdoug serão apagados.
             </HtmlAlertDescription>
           </div>
         </div>

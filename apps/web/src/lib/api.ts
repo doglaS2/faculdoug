@@ -99,7 +99,6 @@ export const getNotifications = (unread: boolean) =>
 export const markNotificationsRead = (target: number[] | 'all') =>
   request<void>('POST', '/api/notifications/read', target === 'all' ? { all: true } : { ids: target });
 
-/** Estado do servidor na VPS (change add-server-status); no modo local, `{ enabled: false }`. */
 export const getHours = () => request<HoursResponse>('GET', '/api/hours');
 
 export const getAcademic = () => request<AcademicRecordResponse>('GET', '/api/academic');

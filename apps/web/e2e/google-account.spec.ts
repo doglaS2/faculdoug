@@ -144,7 +144,7 @@ describe('Conta Google em Configurações', () => {
     await click('[data-google-disconnect]');
     await wait('[data-google-confirm-disconnect]');
     expect(await evalJs<string>("document.querySelector('[role=alertdialog]').innerText")).toMatch(
-      /Desconectar a conta Google\?\s+Os eventos, e-mails e conversas guardados neste computador serão apagados\./,
+      /Desconectar a conta Google\?\s+Os eventos, e-mails e conversas guardados no faculdoug serão apagados\./,
     );
     const revokes = ((await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { googleRevokes: number } }).counters.googleRevokes;
     await click('[data-google-confirm-disconnect]');

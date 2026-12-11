@@ -17,7 +17,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Covers: `course-curriculum :: Course Read From Integralização`, `Unipampa Na Comunidade Counted As ACEE`, `GURI Course And Unknown Labels Logged`
   - Touch: `packages/core/src/guri/types.ts`, `packages/core/src/guri/parsers/integralizacao.ts`, `integralizacao.test.ts`, `packages/core/src/db/migrations.test.ts` (só `:196-198`)
   - Verify: `pnpm vitest run packages/core/src/guri/parsers/integralizacao.test.ts packages/core/src/db/migrations.test.ts` com os casos e as asserções de design §8.1, inclusive `capLabels`, a categoria de 200 caracteres cortada em 80, o `ch: 0` de `AL0325` e o título novo de `:74`
-- [ ] 1.3 `classifyHourGroup` (design §5.3).
+- [x] 1.3 `classifyHourGroup` (design §5.3).
   - Covers: `course-curriculum :: GURI Course And Unknown Labels Logged`, `ACG Minimums Per Course`
   - Touch: `packages/core/src/domain/hour-groups.ts`, `hour-groups.test.ts` (novos), `packages/core/src/index.ts`
   - Verify: `pnpm vitest run packages/core/src/domain/hour-groups.test.ts`

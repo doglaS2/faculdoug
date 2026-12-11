@@ -26,7 +26,7 @@ import {
 } from '@/components/app/HtmlDialog';
 import { GoogleSection } from '@/components/app/settings/GoogleSection';
 import { ServerSection } from '@/components/app/settings/ServerSection';
-import { ApiError, logout, putLink, startSync } from '@/lib/api';
+import { ApiError, logout, logoutKeep, putLink, startSync } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
 import { queryKeys, useCourses, useLinks, useSession, useSyncStatus } from '@/lib/queries';
 
@@ -41,18 +41,31 @@ function AccountSection() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<null | 'keep' | 'wipe'>(null);
   const username = session?.username ?? '—';
+
+  const signOutKeep = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await logoutKeep();
+      queryClient.clear();
+      await navigate('/login', { replace: true });
+    } catch {
+      setFailed('keep');
+      setBusy(false);
+    }
+  };
 
   const signOut = async () => {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await logout();
       queryClient.clear();
       await navigate('/login', { replace: true });
     } catch {
-      setFailed(true);
+      setFailed('wipe');
       setBusy(false);
       setOpen(false);
     }
@@ -105,6 +118,17 @@ function AccountSection() {
       <div className="space-y-3">
         <button
           type="button"
+          data-sign-out-keep
+          disabled={busy}
+          onClick={() => void signOutKeep()}
+          className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
+          style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+        >
+          <LogOut className="h-4 w-4" />
+          <span>Sair</span>
+        </button>
+        <button
+          type="button"
           data-sign-out
           onClick={() => setOpen(true)}
           className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
@@ -113,9 +137,9 @@ function AccountSection() {
           <LogOut className="h-4 w-4" />
           <span>Sair e apagar dados</span>
         </button>
-        {failed ? (
+        {failed !== null ? (
           <p role="alert" className="text-[13px]" style={{ color: 'var(--danger)' }}>
-            Não consegui apagar os dados. Tente de novo.
+            {failed === 'keep' ? 'Não consegui sair. Tente de novo.' : 'Não consegui apagar os dados. Tente de novo.'}
           </p>
         ) : null}
       </div>
@@ -137,8 +161,8 @@ function AccountSection() {
           <div className="space-y-1">
             <HtmlAlertTitle className="text-[16px] font-semibold">Sair e apagar dados?</HtmlAlertTitle>
             <HtmlAlertDescription className="text-[13px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              Sua sessão será encerrada e os dados salvos localmente neste navegador serão removidos. Você pode entrar novamente com
-              sua matrícula quando quiser.
+              Isso apaga tudo o que o faculdoug guardou: os dados copiados do GURI e do Moodle, suas anotações, links e a conexão com
+              o Google. Nada muda no GURI, no Moodle ou no Google. Você pode entrar de novo com sua matrícula quando quiser.
             </HtmlAlertDescription>
           </div>
         </div>

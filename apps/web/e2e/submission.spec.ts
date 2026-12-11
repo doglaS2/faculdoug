@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ab, APP_URL, attr, axe, click, count, fill, MOCK_URL, open, REPO_ROOT, text, theme, toBrowserPath, upload, viewport, wait } from './support/ab';
-import { mockScenario } from './support/fixture';
+import { mockScenario, apiFetch } from './support/fixture';
 
 const CMID = 5011;
 const ONLINE_TEXT_CMID = 5031;
@@ -61,7 +61,7 @@ async function submitViaApi(name: string) {
   const fd = new FormData();
   fd.append('confirm', 'true');
   fd.append('file', new File([new Uint8Array(1000)], name, { type: 'application/pdf' }));
-  const res = await fetch(`${APP_URL}/api/assignments/${CMID}/submission`, { method: 'POST', headers: { Origin: APP_URL, 'X-Faculdoug': '1' }, body: fd });
+  const res = await apiFetch(`/api/assignments/${CMID}/submission`, { method: 'POST', headers: { Origin: APP_URL, 'X-Faculdoug': '1' }, body: fd });
   if (res.status !== 200) throw new Error(`envio via API respondeu ${res.status}`);
 }
 

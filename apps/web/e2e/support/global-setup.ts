@@ -1,9 +1,14 @@
 // globalSetup do Vitest E2E: sobe o mock e o servidor em modo mock (design.md §10 e §10.1).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createAdmin } from '../../../server/src/admin/accounts';
+import { totpCode } from '../../../server/src/admin/totp';
+import { openRegistry } from '../../../server/src/registry/db';
 import { APP_URL, MOCK_URL, REPO_ROOT } from './ab';
+import { ADMIN_COOKIE_FILE, DATA_DIR_FILE, E2E_ADMIN } from './admin';
 
 const API_HEADERS = { 'X-Faculdoug': '1' };
 
@@ -48,19 +53,38 @@ export function assertMockGoogle(base: string | undefined): void {
 }
 
 /**
- * Estado do servidor do E2E (design §10 da change add-server-status): um `state.json` `ok` e um backup de hoje numa
- * pasta temporária. Sem vigia (`FACULDOUG_SERVER_WATCH=off`) e sem `FACULDOUG_SYSTEMD_UNIT` (o E2E não roda sob
- * systemd), nenhum aviso entra no banco compartilhado.
+ * Estado do servidor do E2E (design §10 da change add-server-status): um `state.json` `ok` numa pasta temporária.
+ * Sem vigia (`FACULDOUG_SERVER_WATCH=off`) e sem `FACULDOUG_SYSTEMD_UNIT` (o E2E não roda sob systemd), nenhum aviso
+ * entra no registro.
  */
-export function createServerStatusFixture(dir: string, now: Date = new Date()): { deployState: string; backupDir: string } {
+export function createServerStatusFixture(dir: string, now: Date = new Date()): { deployState: string } {
   const deployDir = join(dir, 'deploy');
-  const backupDir = join(dir, 'backup');
   mkdirSync(deployDir, { recursive: true });
-  mkdirSync(backupDir, { recursive: true });
   const deployState = join(deployDir, 'state.json');
   writeFileSync(deployState, JSON.stringify({ failedSha: null, step: null, at: now.toISOString(), inProgress: null }));
-  writeFileSync(join(backupDir, `faculdoug-${now.toISOString().slice(0, 10)}.db`), '');
-  return { deployState, backupDir };
+  return { deployState };
+}
+
+/** Admin de teste no registro, antes de o servidor subir (design §17.1 da change add-multi-user-sessions). */
+async function createE2EAdmin(dataDir: string, masterKey: Buffer): Promise<void> {
+  const registry = await openRegistry(dataDir);
+  try {
+    await createAdmin(registry, masterKey, E2E_ADMIN, Math.floor(Date.now() / 1000));
+  } finally {
+    registry.close();
+  }
+}
+
+/** Um login de admin para a suíte inteira; o cookie vai para um arquivo lido por `adminCookie()`. */
+async function loginE2EAdmin(): Promise<string> {
+  const res = await fetch(`${APP_URL}/api/admin/session`, {
+    method: 'POST',
+    headers: { ...API_HEADERS, Origin: APP_URL, 'content-type': 'application/json' },
+    body: JSON.stringify({ username: E2E_ADMIN.username, password: E2E_ADMIN.password, code: totpCode(E2E_ADMIN.totpSecret, Date.now()) }),
+  });
+  const cookie = res.headers.getSetCookie().find((c) => c.startsWith('faculdoug_admin='));
+  if (res.status !== 204 || !cookie) throw new Error(`login do admin do E2E respondeu ${res.status}`);
+  return cookie.split(';')[0]!.slice('faculdoug_admin='.length);
 }
 
 export default async function setup() {
@@ -73,13 +97,22 @@ export default async function setup() {
   const dataDir = mkdtempSync(join(tmpdir(), 'faculdoug-e2e-'));
   const serverDir = mkdtempSync(join(tmpdir(), 'faculdoug-e2e-server-'));
   const serverStatus = createServerStatusFixture(serverDir);
+  const masterKey = randomBytes(32);
+  const masterKeyFile = join(serverDir, 'master.key');
+  writeFileSync(masterKeyFile, masterKey.toString('hex'), { mode: 0o600 });
   const webDist = webDistForE2E();
   const children: ChildProcess[] = [];
   const teardown = () => {
     for (const c of children) killTree(c);
     rmSync(dataDir, { recursive: true, force: true });
     rmSync(serverDir, { recursive: true, force: true });
+    rmSync(ADMIN_COOKIE_FILE, { force: true });
+    rmSync(DATA_DIR_FILE, { force: true });
   };
+  // O servidor não herda variáveis da versão de um aluno só.
+  const inherited = { ...process.env };
+  delete inherited.FACULDOUG_CREDENTIALS;
+  delete inherited.FACULDOUG_BACKUP_DIR;
 
   try {
     // Mesmo comando de `pnpm mock`, chamado direto no node para o teardown encerrar o processo certo.
@@ -90,15 +123,16 @@ export default async function setup() {
       }),
     );
     await waitFor(`${MOCK_URL}/__state`, {}, 30000, 'mock');
+    await createE2EAdmin(dataDir, masterKey);
 
     children.push(
       spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], {
         cwd: join(REPO_ROOT, 'apps', 'server'),
         stdio: 'ignore',
         env: {
-          ...process.env,
+          ...inherited,
           FACULDOUG_PORT: '4317',
-          FACULDOUG_CREDENTIALS: 'memory',
+          FACULDOUG_MASTER_KEY_FILE: masterKeyFile,
           FACULDOUG_DATA_DIR: dataDir,
           FACULDOUG_WEB_DIST: webDist,
           FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS: '0',
@@ -109,7 +143,6 @@ export default async function setup() {
           // Origem pública para a suíte inteira (design §12 da change add-vps-hosting); o navegador segue em 127.0.0.1.
           FACULDOUG_PUBLIC_ORIGIN: E2E_PUBLIC_ORIGIN,
           FACULDOUG_DEPLOY_STATE: serverStatus.deployState,
-          FACULDOUG_BACKUP_DIR: serverStatus.backupDir,
           FACULDOUG_SERVER_WATCH: 'off',
           FACULDOUG_RU_MENU_SYNC_INTERVAL_MS: '5000',
           NODE_ENV: 'production',
@@ -117,6 +150,8 @@ export default async function setup() {
       }),
     );
     await waitFor(`${APP_URL}/api/health`, API_HEADERS, 30000, 'servidor');
+    writeFileSync(ADMIN_COOKIE_FILE, await loginE2EAdmin(), { mode: 0o600 });
+    writeFileSync(DATA_DIR_FILE, dataDir);
   } catch (err) {
     teardown();
     throw err;

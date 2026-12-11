@@ -109,7 +109,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
 
 ## 5. E2E
 
-- [ ] 5.1 Infraestrutura: chave mestra e admin no `global-setup`, `admin.ts`, cookie na fixture, `apiFetch`, os 24 `fetch` dos specs e as 7 chamadas com host literal (`attendance`, `home`, `mail`), `support/registry.ts`, `MOCK_CLIENT_JSON` Web e `connectGoogle` novo (design §17.1).
+- [x] 5.1 Infraestrutura: chave mestra e admin no `global-setup`, `admin.ts`, cookie na fixture, `apiFetch`, os 24 `fetch` dos specs e as 7 chamadas com host literal (`attendance`, `home`, `mail`), `support/registry.ts`, `MOCK_CLIENT_JSON` Web e `connectGoogle` novo (design §17.1).
   - Touch: `apps/web/e2e/support/global-setup.ts`, `support/fixture.ts`, `support/admin.ts` e `support/registry.ts` (novos), os 9 specs citados em §17.1, `attendance.spec.ts`, `home.spec.ts`, `mail.spec.ts` e os specs que entram pela tela (chamada a `captureBrowserCookie`)
   - Verify: `FACULDOUG_PHASE=m1 pnpm e2e login settings`
 - [ ] 5.2 Specs novos `terms`, `admin` e `multi-user`; ajustes em `login`, `settings`, `google-account`, `journey`, `shell` e `landing`; `server-status.spec.ts` removido (design §17.2).

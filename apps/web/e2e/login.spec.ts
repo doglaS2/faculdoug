@@ -1,12 +1,13 @@
 // F5.5: login no modal da landing e em /login (design.md §13.4 item 8; mensagens de §8.5).
 import { describe, expect, it } from 'vitest';
 import { axe, click, count, evalJs, fill, open, press, reducedMotion, reload, shot, text, theme, viewport, wait } from './support/ab';
-import { logoutViaApi, mockScenario, TEST_USER } from './support/fixture';
+import { signOutViaApi, mockScenario, TEST_USER } from './support/fixture';
 
 const pathname = () => evalJs<string>('location.pathname');
 
 async function openModalLoggedOut() {
-  expect((await logoutViaApi()).status).toBe(204);
+  // 401: a sessão já tinha saído (segunda chamada no mesmo teste).
+  expect([204, 401]).toContain((await signOutViaApi()).status);
   await open('/');
   await wait('[data-open-login]');
   await click('[data-open-login]');
@@ -104,7 +105,7 @@ describe('login no modal da landing', () => {
 describe('/login em página cheia', () => {
   it('visitante vê o mesmo painel; login válido leva a /app', async () => {
     await viewport(1440, 900);
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     await open('/login');
     await wait('#login-matricula');
     expect(await count('[data-login-page] [data-login-panel]')).toBe(1);
@@ -134,7 +135,7 @@ describe('/login em página cheia', () => {
   it('com reducedMotion(), as palavras do painel aparecem sem animação', async () => {
     await viewport(1440, 900);
     await reducedMotion();
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     await open('/login');
     await wait('#login-matricula');
     const anim = await evalJs<string[]>(
@@ -147,7 +148,7 @@ describe('/login em página cheia', () => {
 
   it('login com o GURI fora mostra o aviso e Continuar leva a /app', async () => {
     await viewport(1440, 900);
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     await mockScenario('guri-down');
     await open('/login');
     await wait('#login-matricula');
@@ -164,7 +165,7 @@ describe('/login em página cheia', () => {
 
   it('login com o Moodle fora mostra o aviso', async () => {
     await viewport(1440, 900);
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     await mockScenario('moodle-down');
     await open('/login');
     await wait('#login-matricula');
@@ -180,7 +181,7 @@ describe('/login em página cheia', () => {
   });
 
   it('screenshots de /login nos dois temas, em 1440 e 390 px, e axe', async () => {
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     for (const [w, h, suffix] of [
       [1440, 900, ''],
       [390, 844, '-390'],

@@ -1,12 +1,11 @@
 // Início (design.md §8.5 e, a partir da F5.9, §13.4 item 12: inicio-v2/inicio.html).
 import { describe, expect, it } from 'vitest';
 import { attr, axe, click, count, evalJs, fill, open, reload, snap, text, theme, viewport, wait } from './support/ab';
-import { loginViaApi, logoutViaApi, mockScenario, syncNow, waitSyncIdle } from './support/fixture';
+import { loginViaApi, logoutViaApi, mockScenario, syncNow, waitSyncIdle, apiFetch } from './support/fixture';
 
-const API = 'http://127.0.0.1:4317';
-const MUT = { Origin: API, 'X-Faculdoug': '1', 'content-type': 'application/json' };
+const MUT = { 'X-Faculdoug': '1', 'content-type': 'application/json' };
 const pathname = () => evalJs<string>('location.pathname');
-const getApi = async <T>(path: string) => (await (await fetch(`${API}${path}`, { headers: { 'X-Faculdoug': '1' } })).json()) as T;
+const getApi = async <T>(path: string) => (await (await apiFetch(path, { headers: { 'X-Faculdoug': '1' } })).json()) as T;
 
 async function openHome() {
   await open('/app');
@@ -88,7 +87,7 @@ describe('Início', () => {
     await viewport(1440, 900);
     await openHome();
     const day = (await attr('[data-day-tile][aria-pressed="true"]', 'data-day-tile'))!;
-    const res = await fetch(`${API}/api/notes`, {
+    const res = await apiFetch('/api/notes', {
       method: 'POST',
       headers: MUT,
       body: JSON.stringify({ text: 'Revisar a lista 4\nsegunda linha', color: 'amarelo', x: 100, y: 100, courseId: 101, dueDate: day }),

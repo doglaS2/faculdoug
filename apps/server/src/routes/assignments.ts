@@ -3,6 +3,7 @@ import {
   getMeta,
   HttpTransportError,
   saveAssignmentView,
+  SessionExpired,
   SubmissionError,
   type AssignView,
   type SubmissionFormResponse,
@@ -12,7 +13,7 @@ import {
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
-import type { AppContext } from '../context';
+import { saveAuthProblem, type AppContext } from '../context';
 
 /** Teto do servidor local para o upload (design.md §12). */
 export const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
@@ -37,20 +38,21 @@ const ERROR_STATUS: Record<SubmissionError['code'], 400 | 409 | 502> = {
   step_failed: 502,
 };
 
-/** Sessão do Moodle no cliente do contexto: faz login só quando ainda não há sessão. */
-async function ensureMoodle(ctx: AppContext): Promise<boolean> {
-  if (ctx.moodle.currentSession) return true;
-  const cred = ctx.credentials.load();
-  if (!cred) return false;
-  await ctx.moodle.login(cred.username, cred.password);
-  return true;
+/** Sessão do Moodle no cliente do contexto: restaura pelos cookies quando ainda não há sessão em memória. */
+async function ensureMoodle(ctx: AppContext): Promise<void> {
+  if (!ctx.moodle.currentSession) await ctx.moodle.restore();
 }
 
 /**
  * Erro do Moodle como resposta. `step` é o passo de §12 da leitura que antecede o fluxo
  * (`validate`), para o erro sempre sair com o passo (§16); na leitura avulsa do formulário, nenhum.
  */
-function failure(c: Context, err: unknown, step: 'validate' | 'submit' | null) {
+async function failure(ctx: AppContext, c: Context, err: unknown, step: 'validate' | 'submit' | null) {
+  if (err instanceof SessionExpired) {
+    ctx.authProblem = { ...ctx.authProblem, moodle: 'session_expired' };
+    await saveAuthProblem(ctx);
+    return c.json(step ? { error: 'session_expired', source: 'moodle', step } : { error: 'session_expired', source: 'moodle' }, 401);
+  }
   if (err instanceof SubmissionError) return c.json({ error: err.code, step: err.step }, ERROR_STATUS[err.code]);
   const error = err instanceof AuthError ? 'moodle_auth' : err instanceof HttpTransportError ? 'moodle_unreachable' : 'moodle_unexpected';
   return c.json(step ? { error, step } : { error }, 502);
@@ -64,10 +66,10 @@ export function assignmentsRoutes(ctx: AppContext) {
       const cmid = parseCmid(c.req.param('cmid'));
       if (cmid === null) return c.json({ error: 'not_found' }, 404);
       try {
-        if (!(await ensureMoodle(ctx))) return c.json({ error: 'not_authenticated' }, 401);
+        await ensureMoodle(ctx);
         return c.json<SubmissionFormResponse>(await ctx.moodle.getSubmissionForm(cmid));
       } catch (err) {
-        return failure(c, err, null);
+        return await failure(ctx, c, err, null);
       }
     })
     .post(
@@ -82,7 +84,7 @@ export function assignmentsRoutes(ctx: AppContext) {
         const file = body.file;
         if (!(file instanceof File) || file.name === '') return c.json({ error: 'invalid_body' }, 400);
         try {
-          if (!(await ensureMoodle(ctx))) return c.json({ error: 'not_authenticated' }, 401);
+          await ensureMoodle(ctx);
           // Só leitura até aqui: o formulário decide a declaração e o limite antes de qualquer escrita.
           const form = await ctx.moodle.getSubmissionForm(cmid);
           if (!form.supported) return c.json({ error: 'unsupported', step: 'validate' }, 400);
@@ -95,7 +97,7 @@ export function assignmentsRoutes(ctx: AppContext) {
           );
           return c.json<SubmissionResult>({ status: await record(cmid, view) });
         } catch (err) {
-          return failure(c, err, 'validate');
+          return await failure(ctx, c, err, 'validate');
         }
       },
     )
@@ -104,10 +106,10 @@ export function assignmentsRoutes(ctx: AppContext) {
       const cmid = parseCmid(c.req.param('cmid'));
       if (cmid === null) return c.json({ error: 'not_found' }, 404);
       try {
-        if (!(await ensureMoodle(ctx))) return c.json({ error: 'not_authenticated' }, 401);
+        await ensureMoodle(ctx);
         return c.json<SubmitForGradingFormResponse>(await ctx.moodle.getSubmitForGradingForm(cmid));
       } catch (err) {
-        return failure(c, err, 'submit');
+        return await failure(ctx, c, err, 'submit');
       }
     })
     .post('/api/assignments/:cmid/submit-for-grading', async (c) => {
@@ -119,11 +121,11 @@ export function assignmentsRoutes(ctx: AppContext) {
       const parsed = GradingBody.safeParse(raw);
       if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
       try {
-        if (!(await ensureMoodle(ctx))) return c.json({ error: 'not_authenticated' }, 401);
+        await ensureMoodle(ctx);
         const view = await ctx.moodle.submitForGrading(cmid, { acceptStatement: parsed.data.acceptStatement });
         return c.json<SubmissionResult>({ status: await record(cmid, view) });
       } catch (err) {
-        return failure(c, err, 'submit');
+        return await failure(ctx, c, err, 'submit');
       }
     });
 }

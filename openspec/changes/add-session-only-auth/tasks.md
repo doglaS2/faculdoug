@@ -34,7 +34,7 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
   - Covers: `unipampa-session :: Password Never Persisted`, `Login Opens Both Sessions`, `Sessions Survive Restart`, `No Background Login`, `Sign Out Keeps Data`
   - Touch: `apps/server/src/credentials.ts`, `file-vault.ts`, `context.ts`, `main.ts`, `scheduler.ts`, `routes/session.ts`, `routes/sync.ts`, `app.test.ts`, `sync.test.ts`, `file-vault.test.ts`, `moodle-proxy.test.ts`, `ru-menu.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/app.test.ts apps/server/src/sync.test.ts apps/server/src/file-vault.test.ts apps/server/src/moodle-proxy.test.ts apps/server/src/ru-menu.test.ts`, com os testes de design §9.2 para esses arquivos
-- [ ] 2.2 Entrega: `ensureMoodle` com `restore`, `failure` com 401 `session_expired` e pausa (design §6.5).
+- [x] 2.2 Entrega: `ensureMoodle` com `restore`, `failure` com 401 `session_expired` e pausa (design §6.5).
   - Covers: `unipampa-session :: Submission Re-login Keeps The File`
   - Touch: `apps/server/src/routes/assignments.ts`, `routes/assignments.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/routes/assignments.test.ts` com o teste novo de design §9.2

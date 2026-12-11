@@ -90,7 +90,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
 
 ## 4. Front
 
-- [ ] 4.1 API: `login` com `acceptTerms`, `acceptTerms()`, remoções, `onAuthFailure`, `query-client.ts` e `admin-api.ts` (design §12.1).
+- [x] 4.1 API: `login` com `acceptTerms`, `acceptTerms()`, remoções, `onAuthFailure`, `query-client.ts` e `admin-api.ts` (design §12.1).
   - Covers: `student-accounts :: App Session Cookie`
   - Touch: `apps/web/src/lib/api.ts`, `lib/query-client.ts`, `lib/admin-api.ts` (novos), `main.tsx`
   - Verify: teste unitário de `onAuthFailure` (401 `not_authenticated` e 403 `terms_required` invalidam `queryKeys.session`; 401 `invalid_credentials` não invalida); gate do servidor

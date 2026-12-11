@@ -7,6 +7,7 @@ import {
   deployFailedNotification,
   diskFullNotification,
   serverAlertNotifications,
+  syncErrorNotification,
 } from './notification-rules';
 
 const SHA = '0123456789abcdef0123456789abcdef01234567';
@@ -148,5 +149,33 @@ describe('serverAlertNotifications', () => {
       NOW,
     ).map((n) => n.dedupe_key);
     expect(keys).toEqual([`deploy:${SHA}`, 'backup:2026-12-04', 'disk:2026-12-04', `restart:${Date.parse('2026-12-04T10:00:00.000Z') / 1000}`]);
+  });
+});
+
+describe('syncErrorNotification', () => {
+  it('gera título e corpo corretos para session_expired, captcha_required e invalid_credentials', () => {
+    expect(syncErrorNotification('moodle', 'session_expired', NOW)).toMatchObject({
+      kind: 'sync_error',
+      title: 'Sessão do Moodle expirou',
+      body: 'Entre de novo no faculdoug para voltar a sincronizar.',
+      dedupe_key: 'err:moodle:2026-12-04',
+    });
+    expect(syncErrorNotification('guri', 'session_expired', NOW)).toMatchObject({
+      title: 'Sessão do GURI expirou',
+      body: 'Entre de novo no faculdoug para voltar a sincronizar.',
+      dedupe_key: 'err:guri:2026-12-04',
+    });
+    expect(syncErrorNotification('guri', 'captcha_required', NOW)).toMatchObject({
+      title: 'GURI pediu captcha',
+      body: 'Entre uma vez em guri.unipampa.edu.br pelo navegador e depois entre de novo no faculdoug.',
+    });
+    expect(syncErrorNotification('moodle', 'invalid_credentials', NOW)).toMatchObject({
+      title: 'O Moodle recusou a senha',
+      body: 'Entre de novo no faculdoug com a senha atual.',
+    });
+    expect(syncErrorNotification('guri', 'invalid_credentials', NOW)).toMatchObject({
+      title: 'O GURI recusou a senha',
+      body: 'Entre de novo no faculdoug com a senha atual.',
+    });
   });
 });

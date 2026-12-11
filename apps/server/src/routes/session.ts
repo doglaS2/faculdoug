@@ -1,4 +1,13 @@
-import { AuthError, HttpTransportError, getMeta, setMeta } from '@faculdoug/core';
+import {
+  AuthError,
+  HttpTransportError,
+  getMeta,
+  setMeta,
+  type AuthCode,
+  type SessionCreated,
+  type SessionResponse,
+  type SourceLogin,
+} from '@faculdoug/core';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { saveAuthProblem, wipeData, type AppContext } from '../context';
@@ -8,16 +17,33 @@ const SessionBody = z.object({
   password: z.string().min(1).max(200),
 });
 
+function classify(r: PromiseSettledResult<unknown>): SourceLogin {
+  if (r.status === 'fulfilled') return 'ok';
+  const err: unknown = r.reason;
+  if (err instanceof AuthError && err.code === 'invalid_credentials') return 'invalid_credentials';
+  if (err instanceof AuthError && err.code === 'captcha_required') return 'captcha_required';
+  if (err instanceof AuthError && err.code === 'login_unexpected') return 'unavailable';
+  if (err instanceof HttpTransportError) return 'unavailable';
+  throw err;
+}
+
+function problemFor(result: SourceLogin): AuthCode | null {
+  if (result === 'ok') return null;
+  if (result === 'unavailable') return 'session_expired';
+  return result;
+}
+
 export function sessionRoutes(ctx: AppContext) {
   return new Hono()
     .get('/api/session', async (c) => {
-      const cred = ctx.credentials.load();
+      const saved = ctx.sessions.load();
+      const username = await getMeta(ctx.db, 'username');
       const firstName = await getMeta(ctx.db, 'first_name');
-      return c.json({
-        authenticated: cred !== null,
-        ...(cred ? { username: cred.username } : {}),
-        ...(cred && firstName ? { firstName } : {}),
-        keyring: ctx.credentials.keyring,
+      const authenticated = saved !== null && username !== null;
+      return c.json<SessionResponse>({
+        authenticated,
+        ...(authenticated ? { username } : {}),
+        ...(authenticated && firstName ? { firstName } : {}),
         authProblem: ctx.authProblem,
       });
     })
@@ -27,44 +53,74 @@ export function sessionRoutes(ctx: AppContext) {
       const { username, password } = parsed.data;
 
       const moodle = ctx.createMoodleClient();
-      try {
-        await moodle.login(username, password);
-      } catch (err) {
-        if (err instanceof AuthError && err.code === 'invalid_credentials') {
+      const guri = ctx.createGuriClient();
+      const [m, g] = await Promise.allSettled([moodle.login(username, password), guri.login(username, password)]);
+      const mResult = classify(m);
+      const gResult = classify(g);
+
+      const cleanupOk = async () => {
+        if (mResult === 'ok') await moodle.logout();
+        if (gResult === 'ok') await guri.logout();
+      };
+
+      if (mResult === 'invalid_credentials') {
+        await cleanupOk();
+        return c.json({ error: 'invalid_credentials' }, 401);
+      }
+      if (mResult !== 'ok' && gResult !== 'ok') {
+        if (gResult === 'invalid_credentials') {
+          await cleanupOk();
           return c.json({ error: 'invalid_credentials' }, 401);
         }
-        if (err instanceof AuthError && err.code === 'login_unexpected') {
-          return c.json({ error: 'moodle_unexpected' }, 502);
+        if (gResult === 'captcha_required') {
+          await cleanupOk();
+          return c.json({ error: 'captcha_required' }, 401);
         }
-        if (err instanceof HttpTransportError) return c.json({ error: 'moodle_unreachable' }, 502);
-        throw err;
+        return c.json({ error: 'unipampa_unreachable' }, 502);
       }
 
       const previous = await getMeta(ctx.db, 'username');
       if (previous !== null && previous !== username) await wipeData(ctx);
 
-      // Aborta e espera uma sincronização em curso com a credencial antiga: ela não pode regravar a
-      // pausa depois deste login. A execução nova é disparada logo abaixo.
       await ctx.syncGate.lockAndWait();
       try {
-        const before = ctx.credentials.load();
-        // Senha nova: a sessão do GURI em memória é da credencial antiga; a próxima execução refaz o login.
-        if (!before || before.username !== username || before.password !== password) ctx.guri.forget();
-        ctx.credentials.save({ username, password });
+        ctx.moodle.forget();
+        ctx.guri.forget();
         ctx.moodle = moodle;
+        ctx.guri = guri;
+        ctx.sessions.save({
+          username,
+          moodle: mResult === 'ok' ? await moodle.http.exportCookies() : null,
+          guri: gResult === 'ok' ? await guri.http.exportCookies() : null,
+          savedAt: Math.floor(Date.now() / 1000),
+        });
         await setMeta(ctx.db, 'username', username);
-        ctx.authProblem = {
-          moodle: null,
-          guri: ctx.authProblem.guri === 'invalid_credentials' ? null : ctx.authProblem.guri,
-        };
+        ctx.authProblem = { moodle: problemFor(mResult), guri: problemFor(gResult) };
         await saveAuthProblem(ctx);
       } finally {
         ctx.syncGate.unlock();
       }
-      ctx.logger.info({ event: 'session_created' }, 'login no Moodle aceito');
-      // Login aceito encerra a pausa do Moodle e dispara uma execução imediata (design.md §6.11).
+
+      ctx.logger.info({ event: 'session_created', moodle: mResult, guri: gResult }, 'login aceito');
       ctx.scheduler.trigger('session');
-      return c.json({ authenticated: true, firstName: await getMeta(ctx.db, 'first_name') });
+      return c.json<SessionCreated>({
+        authenticated: true,
+        firstName: await getMeta(ctx.db, 'first_name'),
+        sources: { moodle: mResult, guri: gResult },
+      });
+    })
+    .post('/api/session/logout', async (c) => {
+      await ctx.syncGate.lockAndWait();
+      try {
+        if (ctx.sessions.load() !== null) await Promise.all([ctx.moodle.logout(), ctx.guri.logout()]);
+        ctx.sessions.clear();
+        ctx.authProblem = { moodle: 'session_expired', guri: 'session_expired' };
+        await saveAuthProblem(ctx);
+      } finally {
+        ctx.syncGate.unlock();
+      }
+      ctx.logger.info({ event: 'session_ended' }, 'sessões encerradas');
+      return c.body(null, 204);
     })
     .delete('/api/session', async (c) => {
       await wipeData(ctx);

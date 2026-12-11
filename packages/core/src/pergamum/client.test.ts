@@ -11,6 +11,8 @@ function fakeHttp(respond: (req: HttpRequest) => HttpResponse | Promise<HttpResp
       return respond(req);
     },
     clearCookies: () => Promise.resolve(),
+    exportCookies: async () => '{}',
+    importCookies: async () => {},
   };
 }
 

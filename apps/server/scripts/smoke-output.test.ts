@@ -1,14 +1,15 @@
-import { createFetchHttpClient, HttpTransportError, type HttpClient } from '@faculdoug/core';
+import { createFetchHttpClient, GuriClient, HttpTransportError, MoodleClient, type HttpClient } from '@faculdoug/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
+import type { UnipampaSessions } from '../src/credentials';
 import { formatSmokeLine, SMOKE_KEYS } from './smoke-output';
-import { NO_CREDENTIAL_MESSAGE, runSmoke } from './smoke-live';
+import { NO_SESSION_MESSAGE, runSmoke } from './smoke-live';
 
 describe('formatSmokeLine (allowlist do smoke:live)', () => {
-  it('allowlist da Fase 2: login, contagens do Moodle, rótulos por campo, firstName, GURI e vínculos', () => {
+  it('allowlist da Fase 2: sessões, contagens do Moodle, rótulos por campo, firstName, GURI e vínculos', () => {
     expect(SMOKE_KEYS).toEqual([
-      'moodle.login',
-      'guri.login',
+      'moodle.session',
+      'guri.session',
       'moodle.courses.all',
       'moodle.courses.current',
       'moodle.deadlines',
@@ -33,14 +34,14 @@ describe('formatSmokeLine (allowlist do smoke:live)', () => {
       'links.auto',
       'links.pending',
     ]);
-    expect(formatSmokeLine('moodle.login', 'ok')).toBe('moodle.login=ok');
+    expect(formatSmokeLine('moodle.session', 'ok')).toBe('moodle.session=ok');
     for (const bad of ['moodle.username', 'moodle.firstName', 'moodle.assign.matchedLabels.x', '']) {
       expect(() => formatSmokeLine(bad, 1)).toThrow(/allowlist/);
     }
   });
 
   it("aceita só valores number, boolean, 'ok' ou 'fail'", () => {
-    expect(formatSmokeLine('guri.login', 'fail')).toBe('guri.login=fail');
+    expect(formatSmokeLine('guri.session', 'fail')).toBe('guri.session=fail');
     expect(formatSmokeLine('moodle.courses.all', 3)).toBe('moodle.courses.all=3');
     expect(formatSmokeLine('moodle.firstName.found', true)).toBe('moodle.firstName.found=true');
     for (const bad of ['ALUNO TESTE', 'Aluno', '0000000000', '<html>', null, undefined, {}, [], Number.NaN, Infinity]) {
@@ -61,10 +62,23 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     await fetch(`${mock.url}/__reset`, { method: 'POST' });
   });
 
-  const run = async (credential: { username: string; password: string } | null) => {
+  const mockSessions = async (): Promise<UnipampaSessions> => {
+    const m = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http: createFetchHttpClient({ userAgent: 't' }) });
+    const g = new GuriClient({ baseUrl: `${mock.url}/guri/`, http: createFetchHttpClient({ userAgent: 't' }) });
+    await m.login('0000000000', 'senha-teste');
+    await g.login('0000000000', 'senha-teste');
+    return {
+      username: '0000000000',
+      moodle: await m.http.exportCookies(),
+      guri: await g.http.exportCookies(),
+      savedAt: 0,
+    };
+  };
+
+  const run = async (sessions: UnipampaSessions | null) => {
     const lines: string[] = [];
     const code = await runSmoke({
-      credential,
+      sessions,
       moodleBaseUrl: `${mock.url}/moodle`,
       guriBaseUrl: `${mock.url}/guri/`,
       print: (l) => lines.push(l),
@@ -75,14 +89,14 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     return { code, lines };
   };
 
-  it('sem credencial imprime a mensagem e sai com 2', async () => {
-    expect(await run(null)).toEqual({ code: 2, lines: [NO_CREDENTIAL_MESSAGE] });
+  it('sem sessões imprime "Sem sessão salva. Entre no app primeiro." e sai com 2', async () => {
+    expect(await run(null)).toEqual({ code: 2, lines: [NO_SESSION_MESSAGE] });
   });
 
-  it('credencial válida: contagens das Fases 1 e 2, só chaves da allowlist, sai com 0', async () => {
-    const { code, lines } = await run({ username: '0000000000', password: 'senha-teste' });
+  it('sessões válidas: contagens das Fases 1 e 2, só chaves da allowlist, sai com 0', async () => {
+    const { code, lines } = await run(await mockSessions());
     expect(lines).toEqual([
-      'moodle.login=ok',
+      'moodle.session=ok',
       'moodle.courses.all=10',
       'moodle.courses.current=4',
       'moodle.deadlines=3',
@@ -98,7 +112,7 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
       'moodle.assign.matchedLabels.grade=1',
       'moodle.assign.matchedLabels.feedbackText=1',
       'moodle.firstName.found=true',
-      'guri.login=ok',
+      'guri.session=ok',
       'guri.term.found=true',
       'guri.classes.all=6',
       'guri.classes.current=4',
@@ -118,7 +132,7 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
   it('termo do GURI define as cadeiras atuais do Moodle, mesmo com o relógio em 2027', async () => {
     const lines: string[] = [];
     const code = await runSmoke({
-      credential: { username: '0000000000', password: 'senha-teste' },
+      sessions: await mockSessions(),
       moodleBaseUrl: `${mock.url}/moodle`,
       guriBaseUrl: `${mock.url}/guri/`,
       print: (l) => lines.push(l),
@@ -129,31 +143,34 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     expect(code).toBe(0);
   });
 
-  it('GURI recusando login: guri.login=fail, sem chaves do GURI, e AC2.1 falha (sai com 1)', async () => {
-    await fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name: 'captcha' }), headers: { 'content-type': 'application/json' } });
-    const { code, lines } = await run({ username: '0000000000', password: 'senha-teste' });
-    expect(lines.at(-1)).toBe('guri.login=fail');
+  it('sem sessão do GURI: guri.session=fail, sem chaves do GURI, sai com 1', async () => {
+    const sessions = { ...(await mockSessions()), guri: null };
+    const { code, lines } = await run(sessions);
+    expect(lines.at(-1)).toBe('guri.session=fail');
     expect(lines).toContain('moodle.courses.current=4');
     expect(lines.some((l) => l.startsWith('guri.term') || l.startsWith('links.'))).toBe(false);
     expect(code).toBe(1);
   });
 
   it('erro numa página do GURI só omite as chaves dela: as outras saem e AC2.1 falha (sai com 1)', async () => {
+    const sessions = await mockSessions();
     const real = createFetchHttpClient({ userAgent: 't' });
     const guri: HttpClient = {
       send: (req) => (/\/pta\/diario\/?$/.test(req.url) ? Promise.reject(new HttpTransportError('timeout', 'lento')) : real.send(req)),
       clearCookies: () => real.clearCookies(),
+      exportCookies: () => real.exportCookies(),
+      importCookies: (s) => real.importCookies(s),
     };
     const lines: string[] = [];
     const code = await runSmoke({
-      credential: { username: '0000000000', password: 'senha-teste' },
+      sessions,
       moodleBaseUrl: `${mock.url}/moodle`,
       guriBaseUrl: `${mock.url}/guri/`,
       print: (l) => lines.push(l),
       http: { moodle: createFetchHttpClient({ userAgent: 't' }), guri },
       now: new Date('2026-11-26T15:00:00Z'),
     });
-    expect(lines).toContain('guri.login=ok');
+    expect(lines).toContain('guri.session=ok');
     expect(lines).toContain('guri.term.found=true');
     expect(lines).toContain('guri.hours.groups=3');
     expect(lines.some((l) => l.startsWith('guri.classes.') || l.startsWith('guri.diary.') || l.startsWith('links.'))).toBe(false);
@@ -161,10 +178,10 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
   });
 
   it('sem cadeira no termo atual (sem GURI e relógio em 2030): asserção da fase falha e sai com 1', async () => {
-    await fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name: 'captcha' }), headers: { 'content-type': 'application/json' } });
+    const sessions = { ...(await mockSessions()), guri: null };
     const lines: string[] = [];
     const code = await runSmoke({
-      credential: { username: '0000000000', password: 'senha-teste' },
+      sessions,
       moodleBaseUrl: `${mock.url}/moodle`,
       guriBaseUrl: `${mock.url}/guri/`,
       print: (l) => lines.push(l),
@@ -175,10 +192,11 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     expect(code).toBe(1);
   });
 
-  it('credencial recusada imprime fail e sai com código diferente de 0, sem vazar a senha', async () => {
-    const { code, lines } = await run({ username: '0000000000', password: 'senha-errada' });
-    expect(code).toBe(1);
-    expect(lines).toEqual(['moodle.login=fail', 'guri.login=fail']);
-    expect(lines.join('\n')).not.toContain('senha-errada');
+  it('sessão do Moodle morta imprime moodle.session=fail e sai com código diferente de 0', async () => {
+    const sessions = await mockSessions();
+    await fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name: 'expired-session' }), headers: { 'content-type': 'application/json' } });
+    const { code, lines } = await run(sessions);
+    expect(code).not.toBe(0);
+    expect(lines).toContain('moodle.session=fail');
   });
 });

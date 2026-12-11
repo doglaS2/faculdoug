@@ -37,6 +37,8 @@ describe('withThrottle', () => {
         return { status: 200, url: r.url, headers: {}, bytes: new Uint8Array(), text: () => '' };
       },
       clearCookies: async () => {},
+      exportCookies: async () => '{}',
+      importCookies: async () => {},
     };
     const client = withThrottle(fake, { minIntervalMs: 400 });
     const t0 = Date.now();
@@ -57,11 +59,29 @@ describe('withThrottle', () => {
       clearCookies: async () => {
         cleared = true;
       },
+      exportCookies: async () => '{}',
+      importCookies: async () => {},
     };
     const client = withThrottle(fake, { minIntervalMs: 10 });
     await expect(client.send({ method: 'GET', url: 'http://a.test/' })).rejects.toThrow('falhou');
     await expect(client.send({ method: 'GET', url: 'http://a.test/' })).resolves.toMatchObject({ status: 200 });
     await client.clearCookies();
     expect(cleared).toBe(true);
+  });
+
+  it('repassa exportCookies e importCookies ao cliente interno', async () => {
+    let imported = '';
+    const fake: HttpClient = {
+      send: async (r) => ({ status: 200, url: r.url, headers: {}, bytes: new Uint8Array(), text: () => '' }),
+      clearCookies: async () => {},
+      exportCookies: async () => '[{"key":"a","value":"1"}]',
+      importCookies: async (s) => {
+        imported = s;
+      },
+    };
+    const client = withThrottle(fake, { minIntervalMs: 10 });
+    expect(await client.exportCookies()).toBe('[{"key":"a","value":"1"}]');
+    await client.importCookies('[{"key":"b","value":"2"}]');
+    expect(imported).toBe('[{"key":"b","value":"2"}]');
   });
 });

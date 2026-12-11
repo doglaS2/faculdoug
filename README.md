@@ -40,7 +40,7 @@ pnpm start
 O app abre em `http://127.0.0.1:4317`. Entre com a sua matrícula e a sua senha da Unipampa.
 
 O [guia de configuração](docs/guia-de-configuracao.md) explica todo o resto: onde ficam os seus dados e
-a sua senha, como conectar a conta Google, como rodar numa VPS e como desenvolver e testar.
+o que fica guardado, como conectar a conta Google, como rodar numa VPS e como desenvolver e testar.
 
 ## Contribuindo
 

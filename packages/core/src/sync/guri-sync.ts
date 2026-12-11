@@ -18,7 +18,7 @@ import { autoLinks } from '../domain/linking';
 import { attendanceRiskNotification, newAbsenceNotification } from '../domain/notification-rules';
 import { isSameTerm, termKey, toTerm } from '../domain/semester';
 import { displayCourseName } from '../domain/text';
-import { ParseError } from '../errors';
+import { ParseError, SessionExpired } from '../errors';
 import { HttpTransportError } from '../http/types';
 import type { GuriClient } from '../guri/client';
 import { parseCurrentTerm } from '../guri/parsers/current-term';
@@ -37,7 +37,6 @@ export interface GuriSyncOptions {
   guri: GuriClient;
   /** Segundos Unix UTC. */
   now: number;
-  credentials: { username: string; password: string };
   signal?: AbortSignal;
 }
 
@@ -52,7 +51,7 @@ export interface GuriSyncResult {
 }
 
 export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
-  const { db, guri, now, credentials, signal } = opts;
+  const { db, guri, now, signal } = opts;
   const check = () => {
     if (signal?.aborted) throw new SyncAborted();
   };
@@ -74,9 +73,9 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
     partialErrorCode ??= `parse_${err.page}`;
   };
 
-  // 1. Sessão: login só quando ainda não há sessão nesta instância (o PHPSESSID dura 4 h).
+  // 1. Sessão: sem sessão salva não há o que sincronizar (o login só acontece em POST /api/session).
   check();
-  if (!guri.loggedIn) await guri.login(credentials.username, credentials.password);
+  if (!guri.hasSession) throw new SessionExpired();
   check();
 
   // 2. Termo atual. Se a leitura falhar (rede ou estrutura), mantém o valor anterior e segue.

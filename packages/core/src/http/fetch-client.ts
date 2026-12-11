@@ -1,4 +1,5 @@
 import { CookieJar } from 'tough-cookie';
+import { SessionExpired } from '../errors';
 import { HttpTransportError, type HttpClient, type HttpRequest, type HttpResponse } from './types';
 
 export interface FetchHttpClientOptions {
@@ -105,6 +106,30 @@ export function createFetchHttpClient({ userAgent, timeoutMs = 20000, fetch = gl
     async clearCookies() {
       jar = new CookieJar();
       return Promise.resolve();
+    },
+    async exportCookies() {
+      const { cookies } = await jar.serialize();
+      return JSON.stringify(
+        cookies.map(({ key, value, domain, path, expires, secure, httpOnly, hostOnly }) => ({
+          key,
+          value,
+          domain,
+          path,
+          expires: expires ?? 'Infinity',
+          secure: secure ?? false,
+          httpOnly: httpOnly ?? false,
+          hostOnly: hostOnly ?? false,
+        })),
+      );
+    },
+    async importCookies(serialized) {
+      try {
+        const cookies = JSON.parse(serialized) as unknown;
+        if (!Array.isArray(cookies)) throw new Error('not an array');
+        jar = await CookieJar.deserialize({ rejectPublicSuffixes: true, cookies });
+      } catch {
+        throw new SessionExpired();
+      }
     },
   };
 }

@@ -1,9 +1,15 @@
+import { join } from 'node:path';
 import { Entry } from '@napi-rs/keyring';
 import type { Config } from './config';
+import { secureDelete } from './file-vault';
 
-export interface Credential {
+export interface UnipampaSessions {
   username: string;
-  password: string;
+  /** `HttpClient.exportCookies()` do Moodle, ou `null` sem sessão. */
+  moodle: string | null;
+  guri: string | null;
+  /** Segundos Unix. */
+  savedAt: number;
 }
 
 export interface KeyringEntry {
@@ -14,34 +20,34 @@ export interface KeyringEntry {
 
 export type EntryFactory = () => KeyringEntry;
 
-export const defaultEntryFactory: EntryFactory = () => new Entry('faculdoug', 'unipampa');
+export const SESSIONS_ENTRY = 'unipampa-sessions';
+export const LEGACY_PASSWORD_ENTRY = 'unipampa';
+export const defaultEntryFactory: EntryFactory = () => new Entry('faculdoug', SESSIONS_ENTRY);
 
 /**
- * Credencial no chaveiro do SO (`faculdoug`/`unipampa`) ou, no modo `file` (change add-vps-hosting), no cofre
- * cifrado `<dataDir>/credentials/unipampa.enc`, pelos mesmos caminhos. Se o chaveiro ou o cofre falhar ao ler ou
- * gravar, passa ao modo `memory` e informa `keyring: 'unavailable'`. A senha nunca vai para arquivo em texto puro,
- * banco, log ou variável de ambiente.
+ * Sessões no chaveiro do SO (`faculdoug`/`unipampa-sessions`) ou, no modo `file`, no cofre cifrado
+ * `<dataDir>/credentials/unipampa-sessions.enc`, pelos mesmos caminhos. Se o chaveiro ou o cofre falhar
+ * ao ler ou gravar, passa ao modo `memory`. A senha nunca é guardada.
  */
-export class CredentialStore {
-  private memory: Credential | null = null;
+export class SessionStore {
+  private memory: UnipampaSessions | null = null;
   private entry: KeyringEntry | null;
   private keyringOk: boolean;
   private readonly configured: Config['credentials'];
   private readonly factory: EntryFactory;
-  /** A leitura inicial do chaveiro funcionou: o chaveiro existe e pode guardar uma credencial. */
+  /** A leitura inicial do chaveiro funcionou: o chaveiro existe e pode guardar sessões. */
   private readOk = false;
 
   constructor(mode: Config['credentials'], factory: EntryFactory = defaultEntryFactory) {
     this.configured = mode;
     this.factory = factory;
-    // `file` (cofre em arquivo, change add-vps-hosting) segue os mesmos caminhos do chaveiro.
     this.keyringOk = mode !== 'memory';
     this.entry = null;
     if (this.keyringOk) {
       try {
         this.entry = factory();
         const raw = this.entry.getPassword();
-        if (raw) this.memory = parseCredential(raw);
+        if (raw) this.memory = parseSessions(raw);
         this.readOk = true;
       } catch {
         this.fallBack();
@@ -57,15 +63,15 @@ export class CredentialStore {
     return this.keyringOk ? 'available' : 'unavailable';
   }
 
-  load(): Credential | null {
+  load(): UnipampaSessions | null {
     return this.memory;
   }
 
-  save(credential: Credential): void {
-    this.memory = { ...credential };
+  save(s: UnipampaSessions): void {
+    this.memory = { ...s };
     if (!this.keyringOk || !this.entry) return;
     try {
-      this.entry.setPassword(JSON.stringify({ username: credential.username, password: credential.password }));
+      this.entry.setPassword(JSON.stringify(s));
     } catch {
       this.fallBack();
     }
@@ -74,9 +80,8 @@ export class CredentialStore {
   /**
    * Apaga da memória e do chaveiro. Entrada inexistente devolve `false` (não é erro).
    * Uma falha real ao apagar é relançada sempre que o chaveiro já respondeu (leitura inicial ok),
-   * inclusive depois de `save()` cair para `memory`: "Sair e apagar dados" nunca responde sucesso
-   * com a credencial viva. Só quando a leitura inicial falhou (chaveiro nunca disponível, como no
-   * Linux sem Secret Service) o erro é ignorado, para não travar o logout.
+   * inclusive depois de `save()` cair para `memory`. Só quando a leitura inicial falhou (chaveiro
+   * nunca disponível) o erro é ignorado, para não travar o logout.
    */
   clear(): void {
     this.memory = null;
@@ -98,13 +103,34 @@ export class CredentialStore {
   }
 }
 
-function parseCredential(raw: string): Credential | null {
+function parseSessions(raw: string): UnipampaSessions | null {
   try {
-    const v = JSON.parse(raw) as Partial<Credential>;
-    return typeof v.username === 'string' && typeof v.password === 'string'
-      ? { username: v.username, password: v.password }
+    const v = JSON.parse(raw) as Partial<UnipampaSessions> | null;
+    if (!v || typeof v !== 'object') return null;
+    return typeof v.username === 'string' &&
+      (typeof v.moodle === 'string' || v.moodle === null) &&
+      (typeof v.guri === 'string' || v.guri === null) &&
+      typeof v.savedAt === 'number'
+      ? { username: v.username, moodle: v.moodle, guri: v.guri, savedAt: v.savedAt }
       : null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Apaga a senha guardada por versões anteriores. Modo `keyring`: `deletePassword()` da entrada `faculdoug/unipampa`.
+ * Modo `file`: `secureDelete(<dataDir>/credentials/unipampa.enc)`. Modo `memory`: nada. Devolve `true` se apagou algo.
+ */
+export function removeLegacyPassword(config: Pick<Config, 'credentials' | 'dataDir'>, opts: { touchKeyring: boolean }): boolean {
+  if (config.credentials === 'memory') return false;
+  if (config.credentials === 'file') {
+    return secureDelete(join(config.dataDir, 'credentials', `${LEGACY_PASSWORD_ENTRY}.enc`));
+  }
+  if (!opts.touchKeyring) return false;
+  try {
+    return new Entry('faculdoug', LEGACY_PASSWORD_ENTRY).deletePassword();
+  } catch {
+    return false;
   }
 }

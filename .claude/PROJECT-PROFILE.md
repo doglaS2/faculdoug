@@ -23,7 +23,7 @@
 
 ## Ambientes
 
-- **Produção acessível para verificação?** não (aplicação local). Verificação real = `pnpm smoke:live` contra Moodle/GURI reais, read-only, com credencial lida do chaveiro do sistema.
+- **Produção acessível para verificação?** não (aplicação local). Verificação real = `pnpm smoke:live` contra Moodle/GURI reais, read-only, com as sessões salvas pelo app (sem senha).
 
 ## Inspeção de dados (read-only)
 

@@ -1,7 +1,7 @@
 import { AuthError, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { withThrottle } from '../http/throttle';
-import type { HttpClient, HttpRequest } from '../http/types';
+import { HttpTransportError, type HttpClient, type HttpRequest } from '../http/types';
 import type { GuriPage } from './types';
 
 export const GURI_DEFAULT_BASE_URL = 'https://guri.unipampa.edu.br/';
@@ -25,7 +25,7 @@ export function isGuriSessionExpired(page: GuriPage): boolean {
 export class GuriClient {
   readonly baseUrl: string;
   readonly http: HttpClient;
-  private credential: { username: string; password: string } | null = null;
+  hasSession = false;
 
   constructor({ baseUrl = GURI_DEFAULT_BASE_URL, userAgent = 'faculdoug', http }: GuriClientOptions = {}) {
     this.baseUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
@@ -49,7 +49,7 @@ export class GuriClient {
     if (body.startsWith('Location:')) {
       const target = new URL(body.slice('Location:'.length).trim(), res.url).toString();
       await this.http.send({ method: 'GET', url: target });
-      this.credential = { username, password };
+      this.hasSession = true;
       return;
     }
     if (body.toLowerCase().includes('captcha')) throw new AuthError('captcha_required');
@@ -58,49 +58,56 @@ export class GuriClient {
     throw new AuthError('invalid_credentials');
   }
 
-  private async fetch(req: HttpRequest): Promise<GuriPage> {
-    const res = await this.http.send(req);
-    return { url: res.url, html: res.text('iso-8859-1') };
+  /** Sessão expirada marca `hasSession = false` e lança `SessionExpired`. Nunca faz login. */
+  private async withSessionCheck(request: () => HttpRequest): Promise<GuriPage> {
+    const res = await this.http.send(request());
+    if (res.status >= 500) throw new HttpTransportError('network', `guri_${res.status}`);
+    const page = { url: res.url, html: res.text('iso-8859-1') };
+    if (isGuriSessionExpired(page)) {
+      this.hasSession = false;
+      throw new SessionExpired();
+    }
+    return page;
   }
 
-  /** Sessão expirada faz re-login uma vez e repete a chamada uma vez; sem credencial, `SessionExpired`. */
-  private async withRelogin(request: () => HttpRequest): Promise<GuriPage> {
-    const first = await this.fetch(request());
-    if (!isGuriSessionExpired(first)) return first;
-    if (!this.credential) throw new SessionExpired();
-    await this.login(this.credential.username, this.credential.password);
-    const second = await this.fetch(request());
-    if (isGuriSessionExpired(second)) throw new SessionExpired();
-    return second;
-  }
-
-  /** GET de uma página do GURI, com a regra de re-login. */
+  /** GET de uma página do GURI. */
   page(path: string): Promise<GuriPage> {
-    return this.withRelogin(() => ({ method: 'GET', url: this.url(path) }));
+    return this.withSessionCheck(() => ({ method: 'GET', url: this.url(path) }));
   }
 
   /**
-   * POST AJAX de formulário multipart, com a regra de re-login. O corpo vem da fábrica `form`, recriado
-   * a cada tentativa (design.md §4.1 de add-academic-record).
+   * POST AJAX de formulário multipart. O corpo vem da fábrica `form`.
    */
   postForm(path: string, form: () => FormData): Promise<GuriPage> {
-    return this.withRelogin(() => ({ method: 'POST', url: this.url(path), headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: form() }));
+    return this.withSessionCheck(() => ({ method: 'POST', url: this.url(path), headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: form() }));
   }
 
   /**
-   * GET numa URL absoluta, com a regra de re-login. Só para URL já validada pelo chamador. `timeoutMs`
+   * GET numa URL absoluta. Só para URL já validada pelo chamador. `timeoutMs`
    * substitui o prazo padrão do cliente só nesta chamada.
    */
   pageAt(url: string, timeoutMs?: number): Promise<GuriPage> {
-    return this.withRelogin(() => (timeoutMs === undefined ? { method: 'GET', url } : { method: 'GET', url, timeoutMs }));
+    return this.withSessionCheck(() => (timeoutMs === undefined ? { method: 'GET', url } : { method: 'GET', url, timeoutMs }));
   }
 
-  /** Há login feito nesta instância? O cookie `PHPSESSID` é reaproveitado entre sincronizações. */
-  get loggedIn(): boolean {
-    return this.credential !== null;
+  /** Restaura os cookies salvos. A validade é conferida na primeira página. */
+  async restore(serialized: string): Promise<void> {
+    await this.http.importCookies(serialized);
+    this.hasSession = true;
+  }
+
+  /** Encerra a sessão no GURI (melhor esforço) e limpa os cookies. */
+  async logout(): Promise<void> {
+    try {
+      await this.http.send({ method: 'GET', url: this.url('/ptl/sistema/logout') });
+    } catch {
+      // rede fora: nada a fazer
+    }
+    this.hasSession = false;
+    await this.http.clearCookies();
   }
 
   forget(): void {
-    this.credential = null;
+    this.hasSession = false;
   }
 }

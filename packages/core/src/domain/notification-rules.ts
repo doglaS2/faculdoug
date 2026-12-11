@@ -98,13 +98,19 @@ export function moodleNotification(
 }
 
 export function syncErrorNotification(source: 'moodle' | 'guri', code: AuthCode, now: number): NewNotification {
-  const captcha = source === 'guri' && code === 'captcha_required';
+  const name = source === 'moodle' ? 'Moodle' : 'GURI';
+  const text: Record<AuthCode, { title: string; body: string }> = {
+    session_expired: { title: `Sessão do ${name} expirou`, body: 'Entre de novo no faculdoug para voltar a sincronizar.' },
+    captcha_required: {
+      title: 'GURI pediu captcha',
+      body: 'Entre uma vez em guri.unipampa.edu.br pelo navegador e depois entre de novo no faculdoug.',
+    },
+    invalid_credentials: { title: `O ${name} recusou a senha`, body: 'Entre de novo no faculdoug com a senha atual.' },
+  };
   return {
     kind: 'sync_error',
-    title: captcha ? 'GURI pediu captcha' : `Não consegui entrar no ${source === 'moodle' ? 'Moodle' : 'GURI'}`,
-    body: captcha
-      ? 'Entre uma vez em guri.unipampa.edu.br pelo navegador e clique em Tentar de novo.'
-      : 'Entre de novo com sua senha para voltar a sincronizar.',
+    title: text[code].title,
+    body: text[code].body,
     url: null,
     course_id: null,
     dedupe_key: `err:${source}:${formatTz(now * 1000, 'yyyy-MM-dd')}`,

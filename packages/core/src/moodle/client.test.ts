@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { AuthError, MoodleAjaxError, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
-import type { HttpClient, HttpResponse } from '../http/types';
+import { HttpTransportError, type HttpClient, type HttpResponse } from '../http/types';
 import { MoodleClient } from './client';
 
 let mock: RunningMock;
@@ -59,16 +59,6 @@ describe('MoodleClient (contra o mock)', () => {
     await expect(client().login('0000000000', 'senha-teste')).rejects.toMatchObject({ code: 'login_unexpected' });
   });
 
-  it('expired-session: servicerequireslogin leva a um re-login e a repetição tem sucesso', async () => {
-    const m = client();
-    await m.login('0000000000', 'senha-teste');
-    await scenario('expired-session');
-    const before = mock.state.counters.moodleLoginPosts;
-    const data = await m.withSession(() => m.ajax<{ courses: unknown[] }>(COURSES, coursesArgs));
-    expect(data.courses).toHaveLength(10);
-    expect(mock.state.counters.moodleLoginPosts - before).toBe(1);
-  });
-
   it('erro AJAX que não é de sessão vira MoodleAjaxError', async () => {
     const m = client();
     await m.login('0000000000', 'senha-teste');
@@ -85,11 +75,56 @@ describe('MoodleClient (contra o mock)', () => {
     await expect(m.page('/user/profile.php')).rejects.toBeInstanceOf(SessionExpired);
   });
 
-  it('sem sessão, ajax e page lançam SessionExpired e withSession sem credencial repassa', async () => {
+  it('restore com cookie válido devolve sesskey e userId do login', async () => {
     const m = client();
-    await expect(m.ajax(COURSES, {})).rejects.toBeInstanceOf(SessionExpired);
-    await expect(m.page('/')).rejects.toBeInstanceOf(SessionExpired);
-    await expect(m.withSession(() => m.ajax(COURSES, {}))).rejects.toBeInstanceOf(SessionExpired);
+    const s = await m.login('0000000000', 'senha-teste');
+    m.forget();
+    expect(m.currentSession).toBeNull();
+    const restored = await m.restore();
+    expect(restored).toEqual(s);
+    expect(m.currentSession).toEqual(s);
+  });
+
+  it('restore sem sessão no mock lança SessionExpired', async () => {
+    const m = client();
+    await m.login('0000000000', 'senha-teste');
+    await scenario('expired-session');
+    await expect(m.restore()).rejects.toBeInstanceOf(SessionExpired);
+  });
+
+  it('withSession restaura uma vez e nunca faz POST de login', async () => {
+    const m = client();
+    await m.login('0000000000', 'senha-teste');
+    const postsAfterLogin = mock.state.counters.moodleLoginPosts;
+    await scenario('moodle-ajax-reject-once');
+    const data = await m.withSession(() => m.ajax<{ courses: unknown[] }>(COURSES, coursesArgs));
+    expect(data.courses).toHaveLength(10);
+    expect(mock.state.counters.moodleLoginPosts).toBe(postsAfterLogin);
+  });
+
+  it('ajax com resposta 502 HTML lança HttpTransportError', async () => {
+    const m = client();
+    await m.login('0000000000', 'senha-teste');
+    await scenario('moodle-ajax-502-once');
+    const err = await m.ajax(COURSES, coursesArgs).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HttpTransportError);
+    expect((err as HttpTransportError).kind).toBe('network');
+  });
+
+  it('logout sem sessão em memória restaura e chama logout.php', async () => {
+    const m = client();
+    await m.login('0000000000', 'senha-teste');
+    m.forget();
+    await m.logout();
+    expect(mock.state.counters.moodleLogouts).toBe(1);
+    await expect(m.restore()).rejects.toBeInstanceOf(SessionExpired);
+  });
+
+  it('forget não limpa cookies', async () => {
+    const m = client();
+    await m.login('0000000000', 'senha-teste');
+    m.forget();
+    await expect(m.restore()).resolves.toMatchObject({ userId: 2 });
   });
 });
 
@@ -109,6 +144,8 @@ function fakeHttp(responder: (n: number) => string, finalUrl = 'https://m.test/m
       return res;
     },
     clearCookies: async () => {},
+    exportCookies: async () => '{}',
+    importCookies: async () => {},
   };
 }
 
@@ -116,29 +153,13 @@ describe('MoodleClient (unidade)', () => {
   const loginPages = (n: number) =>
     n === 1 ? '<input type="hidden" name="logintoken" value="t">' : '<script>M.cfg = {"sesskey":"abc","userId":7};</script>';
 
-  it('resposta AJAX que não é JSON vira SessionExpired', async () => {
+  it('resposta AJAX que não é JSON vira HttpTransportError network', async () => {
     const m = new MoodleClient({
       baseUrl: 'https://m.test/moodle',
       http: fakeHttp((n) => (n <= 2 ? loginPages(n) : '<html>login</html>')),
     });
     await m.login('u', 'p');
-    await expect(m.ajax('x', {})).rejects.toBeInstanceOf(SessionExpired);
-  });
-
-  it('withSession repete uma vez só: a segunda SessionExpired chega ao chamador', async () => {
-    const m = new MoodleClient({
-      baseUrl: 'https://m.test/moodle',
-      http: fakeHttp((n) => (n % 3 === 0 ? '[{"error":true,"exception":{"errorcode":"invalidsesskey"}}]' : loginPages(((n - 1) % 3) + 1))),
-    });
-    await m.login('u', 'p');
-    let calls = 0;
-    await expect(
-      m.withSession(() => {
-        calls++;
-        return m.ajax('x', {});
-      }),
-    ).rejects.toBeInstanceOf(SessionExpired);
-    expect(calls).toBe(2);
+    await expect(m.ajax('x', {})).rejects.toMatchObject({ name: 'HttpTransportError', kind: 'network' });
   });
 
   it('usa data-userid quando M.cfg não tem userId', async () => {
@@ -161,14 +182,6 @@ describe('MoodleClient (unidade)', () => {
     await expect(bad.login('u', 'p')).rejects.toMatchObject({ code: 'invalid_credentials' });
     const noToken = new MoodleClient({ baseUrl: 'https://m.test/moodle', http: fakeHttp(() => '<html></html>') });
     await expect(noToken.login('u', 'p')).rejects.toMatchObject({ code: 'login_unexpected' });
-  });
-
-  it('forget limpa sessão e credencial', async () => {
-    const m = new MoodleClient({ baseUrl: 'https://m.test/moodle', http: fakeHttp(loginPages) });
-    await m.login('u', 'p');
-    m.forget();
-    expect(m.currentSession).toBeNull();
-    await expect(m.withSession(() => m.ajax('x', {}))).rejects.toBeInstanceOf(SessionExpired);
   });
 
   it('cria cliente HTTP próprio quando nenhum é passado', () => {

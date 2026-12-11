@@ -196,9 +196,9 @@ Estados da pill:
 
 `apps/web/src/components/app/ShellBanners.tsx` mostra, no topo, faixas com `role="alert"`, raio de 14 px e fundo `--surface`:
 
-- senha rejeitada no Moodle ou no GURI, com o botão "Entrar de novo" (leva a `/login?reauth=1`);
-- captcha pedido pelo GURI, com o botão "Tentar de novo";
-- chaveiro indisponível e avisos da integração Google.
+- sessão expirada ou senha recusada no Moodle ou no GURI, com o botão "Entrar de novo" (leva a `/login?reauth=1`);
+- captcha pedido pelo GURI, com o botão "Entrar de novo";
+- avisos da integração Google.
 
 Notificações novas também aparecem em toast (`NotificationToaster.tsx`, sobre o `sonner`).
 

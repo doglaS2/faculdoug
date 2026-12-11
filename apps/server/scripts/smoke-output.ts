@@ -14,8 +14,8 @@ export const ASSIGN_FIELDS = [
 ] as const;
 
 export const SMOKE_KEYS = [
-  'moodle.login',
-  'guri.login',
+  'moodle.session',
+  'guri.session',
   'moodle.courses.all',
   'moodle.courses.current',
   'moodle.deadlines',
@@ -52,7 +52,7 @@ export function formatSmokeLine(key: string, value: unknown): string {
 // Modo `--submission-form <cmid>` (spike F4.1, §12): estrutura do formulário de entrega.
 // Além dos valores acima, aceita listas de nomes de campo e de tipos aceitos, item a item validados.
 export const SUBMISSION_FORM_KEYS = [
-  'moodle.login',
+  'moodle.session',
   'submission_form.page.read',
   'submission_form.form.found',
   'submission_form.form.hidden_fields',

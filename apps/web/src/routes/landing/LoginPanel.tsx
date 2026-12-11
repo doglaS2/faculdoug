@@ -3,7 +3,7 @@ import { AlertCircle, Eye, EyeOff, Lock, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { login } from '@/lib/api';
-import { loginErrorMessage } from '@/lib/login-error';
+import { loginErrorMessage, partialLoginMessage } from '@/lib/login-error';
 import { queryKeys } from '@/lib/queries';
 
 // Painel de login do modal da landing (docs/designs/landing/landingpage.html, "APPLE LIQUID GLASS + ANIMATED
@@ -18,6 +18,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [partial, setPartial] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -36,16 +37,29 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
     return () => clearTimeout(id);
   }, []);
 
+  const enterApp = async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.session });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
+    await navigate('/app', { replace: true });
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password.trim()) return;
     setBusy(true);
     setError(null);
+    setPartial(null);
     try {
-      await login(username.trim(), password);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.session });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
-      await navigate('/app', { replace: true });
+      const created = await login(username.trim(), password);
+      const notice = partialLoginMessage(created.sources);
+      if (notice !== null) {
+        // Não invalida a sessão aqui: /login e / redirecionariam para /app e o aviso não apareceria.
+        setPartial(notice);
+        setPassword('');
+        setBusy(false);
+        return;
+      }
+      await enterApp();
     } catch (err) {
       setError(loginErrorMessage(err));
       setPassword('');
@@ -137,7 +151,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
 
         <p className="mt-4 flex items-center gap-2 text-xs text-white/65">
           <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          Sua senha fica só no chaveiro deste computador.
+          Sua senha não é guardada: ela só é usada agora, para entrar no Moodle e no GURI.
         </p>
 
         {error ? (
@@ -147,6 +161,26 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
           >
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span data-login-error>{error}</span>
+          </div>
+        ) : null}
+
+        {partial ? (
+          <div data-login-partial className="mt-4 space-y-3">
+            <div
+              role="status"
+              className="p-3.5 rounded-2xl bg-amber-500/20 border border-amber-400/35 text-amber-100 text-xs sm:text-sm flex items-center gap-2.5"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span data-login-partial-text>{partial}</span>
+            </div>
+            <button
+              type="button"
+              data-login-continue
+              onClick={() => void enterApp()}
+              className="w-full py-3.5 rounded-2xl bg-white text-ink font-semibold text-sm hover:bg-lavender-100 active:scale-[0.99] transition-all shadow-lg shadow-white/10"
+            >
+              Continuar
+            </button>
           </div>
         ) : null}
       </div>

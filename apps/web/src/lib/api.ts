@@ -64,11 +64,11 @@ export const login = (username: string, password: string) =>
 
 export const logout = () => request<void>('DELETE', '/api/session');
 
+export const logoutKeep = () => request<void>('POST', '/api/session/logout');
+
 export const getSyncStatus = () => request<SyncStatus>('GET', '/api/sync/status');
 
 export const startSync = () => request<{ started: true }>('POST', '/api/sync');
-
-export const resumeSync = (source: 'guri') => request<{ started: true }>('POST', '/api/sync/resume', { source });
 
 export const getDashboard = () => request<DashboardResponse>('GET', '/api/dashboard');
 

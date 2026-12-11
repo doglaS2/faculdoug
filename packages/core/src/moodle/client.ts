@@ -1,7 +1,7 @@
 import { AuthError, MoodleAjaxError, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { withThrottle } from '../http/throttle';
-import type { HttpClient, HttpResponse } from '../http/types';
+import { HttpTransportError, type HttpClient, type HttpResponse } from '../http/types';
 import type { SubmissionFormResponse, SubmitForGradingFormResponse } from '../api-types';
 import { getSubmissionForm, getSubmitForGradingForm, submitFile, submitForGrading, type SubmissionFile, type SubmitFileOptions } from './submission';
 import type { AssignView, MoodleSession } from './types';
@@ -17,11 +17,17 @@ export interface MoodleClientOptions {
   http?: HttpClient;
 }
 
+/** Sessão a partir do HTML de uma página logada (dashboard ou /my/). `null` se faltar sesskey ou userId. */
+export function parseMoodleSession(html: string): MoodleSession | null {
+  const sesskey = /"sesskey":"([^"]+)"/.exec(html)?.[1];
+  const userId = /"userId":(\d+)/.exec(html)?.[1] ?? /data-userid="(\d+)"/.exec(html)?.[1];
+  return sesskey && userId ? { sesskey, userId: Number(userId) } : null;
+}
+
 export class MoodleClient {
   readonly baseUrl: string;
   readonly http: HttpClient;
   private session: MoodleSession | null = null;
-  private credential: { username: string; password: string } | null = null;
 
   constructor({ baseUrl = MOODLE_DEFAULT_BASE_URL, userAgent = 'faculdoug', http }: MoodleClientOptions = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
@@ -49,18 +55,28 @@ export class MoodleClient {
       body: new URLSearchParams({ username, password, logintoken, anchor: '' }),
     });
     const html = res.text();
-    const sesskey = /"sesskey":"([^"]+)"/.exec(html)?.[1];
-    const userId = /"userId":(\d+)/.exec(html)?.[1] ?? /data-userid="(\d+)"/.exec(html)?.[1];
-    if (!sesskey || !userId) {
+    const session = parseMoodleSession(html);
+    if (!session) {
       const onLoginPage = new URL(res.url).pathname.endsWith('/login/index.php');
       if (onLoginPage && (html.includes('id="loginerrormessage"') || html.includes('alert-danger'))) {
         throw new AuthError('invalid_credentials');
       }
       throw new AuthError('login_unexpected');
     }
-    this.session = { sesskey, userId: Number(userId) };
-    this.credential = { username, password };
+    this.session = session;
     return this.session;
+  }
+
+  /** Recupera a sessão só com os cookies: GET /my/. */
+  async restore(): Promise<MoodleSession> {
+    this.session = null;
+    const res = await this.http.send({ method: 'GET', url: this.url('/my/') });
+    if (new URL(res.url).pathname.endsWith('/login/index.php')) throw new SessionExpired();
+    if (res.status >= 400) throw new HttpTransportError('network', `moodle_restore_${res.status}`);
+    const session = parseMoodleSession(res.text());
+    if (!session) throw new SessionExpired();
+    this.session = session;
+    return session;
   }
 
   async ajax<T>(methodname: string, args: Record<string, unknown>): Promise<T> {
@@ -71,14 +87,15 @@ export class MoodleClient {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify([{ index: 0, methodname, args }]),
     });
+    if (res.status >= 500) throw new HttpTransportError('network', `moodle_ajax_${res.status}`);
     let parsed: unknown;
     try {
       parsed = JSON.parse(res.text());
     } catch {
-      throw new SessionExpired();
+      throw new HttpTransportError('network', 'moodle_ajax_not_json');
     }
     const first = Array.isArray(parsed) ? (parsed[0] as AjaxResult<T> | undefined) : undefined;
-    if (!first) throw new SessionExpired();
+    if (!first) throw new HttpTransportError('network', 'moodle_ajax_empty');
     if (first.error) {
       const code = first.exception?.errorcode ?? 'unknown';
       if (SESSION_ERRORS.has(code)) throw new SessionExpired();
@@ -92,18 +109,33 @@ export class MoodleClient {
     if (!this.session) throw new SessionExpired();
     const res = await this.http.send({ method: 'GET', url: this.url(path) });
     if (new URL(res.url).pathname.endsWith('/login/index.php')) throw new SessionExpired();
+    if (res.status >= 500) throw new HttpTransportError('network', `moodle_page_${res.status}`);
     return res;
   }
 
-  /** Em `SessionExpired`, faz login uma única vez com a credencial em memória e repete `fn` uma vez. */
+  /** Em `SessionExpired`, restaura a sessão pelos cookies uma vez e repete `fn` uma vez. Nunca faz login. */
   async withSession<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (err) {
-      if (!(err instanceof SessionExpired) || !this.credential) throw err;
-      await this.login(this.credential.username, this.credential.password);
+      if (!(err instanceof SessionExpired)) throw err;
+      await this.restore();
       return fn();
     }
+  }
+
+  /** Encerra a sessão no Moodle (melhor esforço) e limpa os cookies. */
+  async logout(): Promise<void> {
+    try {
+      if (!this.session) await this.restore();
+      if (this.session) {
+        await this.http.send({ method: 'GET', url: this.url(`/login/logout.php?sesskey=${encodeURIComponent(this.session.sesskey)}`) });
+      }
+    } catch {
+      // sessão já inexistente ou rede fora: nada a encerrar
+    }
+    this.session = null;
+    await this.http.clearCookies();
   }
 
   /** Formulário de entrega e página de status, só leitura (design.md §12). */
@@ -128,7 +160,6 @@ export class MoodleClient {
 
   forget(): void {
     this.session = null;
-    this.credential = null;
   }
 }
 

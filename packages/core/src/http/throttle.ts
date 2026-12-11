@@ -32,5 +32,7 @@ export function withThrottle(client: HttpClient, { minIntervalMs }: ThrottleOpti
       return run;
     },
     clearCookies: () => client.clearCookies(),
+    exportCookies: () => client.exportCookies(),
+    importCookies: (s) => client.importCookies(s),
   };
 }

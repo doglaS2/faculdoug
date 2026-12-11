@@ -138,6 +138,67 @@ describe('mock Moodle', () => {
     expect(res.text()).not.toContain('sesskey');
     expect(res.text()).not.toContain('loginerrormessage');
   });
+
+  it('GET /moodle/my/ logado devolve o dashboard e deslogado redireciona para o login', async () => {
+    const anon = await http.send({ method: 'GET', url: `${mock.url}/moodle/my/` });
+    expect(new URL(anon.url).pathname).toBe('/moodle/login/index.php');
+    await moodleLogin('0000000000', 'senha-teste');
+    const logged = await http.send({ method: 'GET', url: `${mock.url}/moodle/my/` });
+    expect(logged.url).toBe(`${mock.url}/moodle/my/`);
+    expect(logged.text()).toMatch(/"sesskey":"[^"]+"/);
+    expect(logged.text()).toContain('"userId":2');
+  });
+
+  it('logout.php com o sesskey certo apaga a sessão e conta 1', async () => {
+    const dash = await moodleLogin('0000000000', 'senha-teste');
+    const sesskey = /"sesskey":"([^"]+)"/.exec(dash.text())?.[1] ?? '';
+    await http.send({ method: 'GET', url: `${mock.url}/moodle/login/logout.php?sesskey=${sesskey}` });
+    expect(mock.state.counters.moodleLogouts).toBe(1);
+    const after = await http.send({ method: 'GET', url: `${mock.url}/moodle/my/` });
+    expect(new URL(after.url).pathname).toBe('/moodle/login/index.php');
+  });
+
+  it('moodle-down responde 503 no POST de login', async () => {
+    await scenario('moodle-down');
+    const res = await moodleLogin('0000000000', 'senha-teste');
+    expect(res.status).toBe(503);
+  });
+
+  it('moodle-ajax-reject-once responde servicerequireslogin uma vez e a chamada seguinte funciona', async () => {
+    const dash = await moodleLogin('0000000000', 'senha-teste');
+    const sesskey = /"sesskey":"([^"]+)"/.exec(dash.text())?.[1] ?? '';
+    await scenario('moodle-ajax-reject-once');
+    const call = () =>
+      http.send({
+        method: 'POST',
+        url: `${mock.url}/moodle/lib/ajax/service.php?sesskey=${sesskey}&info=core_course_get_enrolled_courses_by_timeline_classification`,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify([{ index: 0, methodname: 'core_course_get_enrolled_courses_by_timeline_classification', args: {} }]),
+      });
+    const first = JSON.parse((await call()).text()) as { error: boolean; exception?: { errorcode: string } }[];
+    expect(first[0]?.exception?.errorcode).toBe('servicerequireslogin');
+    const second = JSON.parse((await call()).text()) as { error: boolean; data?: { courses: unknown[] } }[];
+    expect(second[0]?.error).toBe(false);
+    expect(second[0]?.data?.courses).toHaveLength(10);
+  });
+
+  it('moodle-ajax-502-once responde 502 HTML uma vez', async () => {
+    const dash = await moodleLogin('0000000000', 'senha-teste');
+    const sesskey = /"sesskey":"([^"]+)"/.exec(dash.text())?.[1] ?? '';
+    await scenario('moodle-ajax-502-once');
+    const call = () =>
+      http.send({
+        method: 'POST',
+        url: `${mock.url}/moodle/lib/ajax/service.php?sesskey=${sesskey}&info=core_course_get_enrolled_courses_by_timeline_classification`,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify([{ index: 0, methodname: 'core_course_get_enrolled_courses_by_timeline_classification', args: {} }]),
+      });
+    const first = await call();
+    expect(first.status).toBe(502);
+    expect(first.text()).toContain('Bad Gateway');
+    const second = await call();
+    expect(second.status).toBe(200);
+  });
 });
 
 describe('mock GURI', () => {
@@ -178,6 +239,21 @@ describe('mock GURI', () => {
     await guriLogin('0000000000', 'senha-teste');
     const second = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/painel` });
     expect(second.url).toBe(`${mock.url}/guri/pta/painel`);
+  });
+
+  it('ptl/sistema/logout desloga e conta 1', async () => {
+    await guriLogin('0000000000', 'senha-teste');
+    const res = await http.send({ method: 'GET', url: `${mock.url}/guri/ptl/sistema/logout` });
+    expect(res.url).toBe(`${mock.url}/guri/ptl/sistema/showLoginAluno`);
+    expect(mock.state.counters.guriLogouts).toBe(1);
+    const after = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/painel` });
+    expect(after.url).toContain('/guri/ptl/sistema/mensagemNaoLogado');
+  });
+
+  it('guri-down responde 503 no POST de login', async () => {
+    await scenario('guri-down');
+    const res = await guriLogin('0000000000', 'senha-teste');
+    expect(res.status).toBe(503);
   });
 });
 

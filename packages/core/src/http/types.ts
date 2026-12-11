@@ -22,6 +22,10 @@ export interface HttpResponse {
 export interface HttpClient {
   send(req: HttpRequest): Promise<HttpResponse>;
   clearCookies(): Promise<void>;
+  /** Cookies do jar no formato compacto da seção 2.2, como string JSON. */
+  exportCookies(): Promise<string>;
+  /** Substitui o jar pelo de `serialized`. JSON inválido lança `SessionExpired`. */
+  importCookies(serialized: string): Promise<void>;
 }
 
 /** Erro de transporte (rede ou timeout). Erros HTTP (4xx/5xx) não lançam: chegam como resposta. */

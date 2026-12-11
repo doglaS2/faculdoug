@@ -107,7 +107,7 @@ function fakeClient(responses: { status: number; body?: unknown }[], sleeps: num
       const text = r.body === undefined ? '' : JSON.stringify(r.body);
       return Promise.resolve({ status: r.status, url: req.url, headers: {}, bytes: new TextEncoder().encode(text), text: () => text });
     },
-    clearCookies: () => Promise.resolve(),
+    clearCookies: () => Promise.resolve(), exportCookies: async () => '{}', importCookies: async () => {},
   };
   const client = new GoogleClient({
     ...CLIENT,
@@ -162,7 +162,7 @@ describe('GoogleClient: tradução de erros', () => {
         const r = req.url.endsWith('/token') ? { status: 200, text: '{"access_token":"t","expires_in":3600}' } : { status: 429, text: '' };
         return Promise.resolve({ status: r.status, url: req.url, headers: {}, bytes: new TextEncoder().encode(r.text), text: () => r.text });
       },
-      clearCookies: () => Promise.resolve(),
+      clearCookies: () => Promise.resolve(), exportCookies: async () => '{}', importCookies: async () => {},
     };
     const ac = new AbortController();
     const waits: number[] = [];
@@ -189,7 +189,7 @@ describe('GoogleClient: tradução de erros', () => {
         const text = req.url.endsWith('/token') ? '{"access_token":"t","expires_in":3600}' : '';
         return Promise.resolve({ status: req.url.endsWith('/token') ? 200 : 429, url: req.url, headers: {}, bytes: new TextEncoder().encode(text), text: () => text });
       },
-      clearCookies: () => Promise.resolve(),
+      clearCookies: () => Promise.resolve(), exportCookies: async () => '{}', importCookies: async () => {},
     };
     const ac = new AbortController();
     const client = new GoogleClient({ ...CLIENT, refreshToken: 'r', http: singleGoogleHttp(fake), endpoints: googleEndpoints('http://g.test') });
@@ -228,7 +228,7 @@ describe('GoogleClient: tradução de erros', () => {
             ? { status: 200, url: req.url, headers: {}, bytes: new Uint8Array(1), text: () => '{"access_token":"t","expires_in":3600}' }
             : { status: 200, url: req.url, headers: {}, bytes: new Uint8Array(1), text: () => '<html>' },
         ),
-      clearCookies: () => Promise.resolve(),
+      clearCookies: () => Promise.resolve(), exportCookies: async () => '{}', importCookies: async () => {},
     };
     const c = new GoogleClient({ ...CLIENT, refreshToken: 'r', http: singleGoogleHttp(notJson), endpoints: googleEndpoints('http://g.test') });
     expect(((await errorOf(c.getJson('calendar', 'http://g.test/x'))) as GoogleApiError).code).toBe('unexpected_status');

@@ -35,7 +35,7 @@ function recordingPhotos(): HttpClient & { sent: HttpRequest[] } {
       sent.push(req);
       return inner.send(req);
     },
-    clearCookies: () => inner.clearCookies(),
+    clearCookies: () => inner.clearCookies(), exportCookies: () => inner.exportCookies(), importCookies: (s) => inner.importCookies(s),
   };
 }
 
@@ -139,7 +139,7 @@ describe('participantes (§6.1)', () => {
         if (!req.url.includes('/members')) return res;
         return { ...res, bytes: new TextEncoder().encode(body), text: () => body };
       },
-      clearCookies: () => inner.clearCookies(),
+      clearCookies: () => inner.clearCookies(), exportCookies: () => inner.exportCookies(), importCookies: (s) => inner.importCookies(s),
     };
     const client = await googleClient({ chat });
     await syncChat(db, client, NOW);
@@ -155,7 +155,7 @@ describe('participantes (§6.1)', () => {
         if (req.url.includes('/members')) ac.abort();
         return res;
       },
-      clearCookies: () => inner.clearCookies(),
+      clearCookies: () => inner.clearCookies(), exportCookies: () => inner.exportCookies(), importCookies: (s) => inner.importCookies(s),
     };
     const client = await googleClient({ chat });
     await syncChat(db, client, NOW);
@@ -215,7 +215,7 @@ describe('fotos (§6.2)', () => {
         const bytes = new TextEncoder().encode(body);
         return { ...res, bytes, text: () => body };
       },
-      clearCookies: () => inner.clearCookies(),
+      clearCookies: () => inner.clearCookies(), exportCookies: () => inner.exportCookies(), importCookies: (s) => inner.importCookies(s),
     };
     const client = await googleClient({ people });
     await fetchPeoplePhotos(db, client, recordingPhotos(), [COLEGA.name, COLEGA_DOIS.name], NOW);
@@ -277,7 +277,7 @@ describe('fotos (§6.2)', () => {
         ac.abort();
         return res;
       },
-      clearCookies: () => inner.clearCookies(),
+      clearCookies: () => inner.clearCookies(), exportCookies: () => inner.exportCookies(), importCookies: (s) => inner.importCookies(s),
     };
     const client = await googleClient({ people });
     await expect(fetchPeoplePhotos(db, client, recordingPhotos(), [UNKNOWN, COLEGA_DOIS.name], NOW, ac.signal)).rejects.toBeInstanceOf(SyncAborted);
@@ -371,7 +371,7 @@ describe('download da foto (§6.3)', () => {
           errors.push(e);
           throw e;
         }),
-      clearCookies: () => inner.clearCookies(),
+      clearCookies: () => inner.clearCookies(), exportCookies: () => inner.exportCookies(), importCookies: (s) => inner.importCookies(s),
     };
     expect(await downloadPhoto(photos, endpoints, `${mock.url}/google/photos/redireciona=s200`)).toBeNull();
     expect(errors).toHaveLength(1);
@@ -382,7 +382,7 @@ describe('download da foto (§6.3)', () => {
 
   it('404 e erro de rede também viram recusa, sem lançar', async () => {
     expect(await downloadPhoto(recordingPhotos(), endpoints, `${mock.url}/google/photos/outra=s200`)).toBeNull();
-    const down: HttpClient = { send: () => Promise.reject(new Error('rede')), clearCookies: () => Promise.resolve() };
+    const down: HttpClient = { send: () => Promise.reject(new Error('rede')), clearCookies: () => Promise.resolve(), exportCookies: async () => '{}', importCookies: async () => {} };
     expect(await downloadPhoto(down, endpoints, `${mock.url}/google/photos/colega=s200`)).toBeNull();
   });
 });

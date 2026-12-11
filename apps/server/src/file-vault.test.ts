@@ -1,9 +1,10 @@
 // Cofre em arquivo (design §5 e §12 da change add-vps-hosting). Tudo roda num diretório temporário, com chave gerada no
 // teste; o chaveiro real continua bloqueado por test-support/keyring-guard.ts.
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Writable } from 'node:stream';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { createApp } from './app';
@@ -198,40 +199,66 @@ describe('modo file no servidor', () => {
 
   const credentialsDir = () => join(dataDir, 'credentials');
 
-  it('CredentialStore(file) sobrevive a um novo createContext, e unipampa.enc não contém a senha', async () => {
+  it('SessionStore(file) sobrevive a um novo createContext, e unipampa-sessions.enc não contém cookies nem senha em claro', async () => {
     const first = await start();
     const login = await first.app.request(`${ORIGIN}/api/session`, { method: 'POST', headers: MUT, body: JSON.stringify({ username: '0000000000', password: MOCK_PASSWORD }) });
     expect(login.status).toBe(200);
-    expect(readFileSync(join(credentialsDir(), 'unipampa.enc'), 'utf8')).not.toContain(MOCK_PASSWORD);
+    const savedBefore = first.ctx.sessions.load()!;
+    const rawEnc = readFileSync(join(credentialsDir(), 'unipampa-sessions.enc'), 'utf8');
+    expect(rawEnc).not.toContain(MOCK_PASSWORD);
+    expect(rawEnc).not.toContain('MoodleSession');
+    expect(rawEnc).not.toContain('PHPSESSID');
     const second = await start();
-    expect(second.ctx.credentials.load()).toEqual({ username: '0000000000', password: MOCK_PASSWORD });
-    expect(second.ctx.credentials.keyring).toBe('available');
-    const session = (await (await second.app.request(`${ORIGIN}/api/session`, { headers: API })).json()) as { keyring: string; username: string | null };
-    expect(session.keyring).toBe('available');
+    expect(second.ctx.sessions.load()).toEqual(savedBefore);
+    expect(second.ctx.sessions.keyring).toBe('available');
   });
 
-  it('com outra chave: credenciais em memory, keyring unavailable, e o servidor segue respondendo', async () => {
+  it('com outra chave: sessões em memory, keyring unavailable, e o servidor segue respondendo', async () => {
     const first = await start();
-    first.ctx.credentials.save({ username: '0000000000', password: SECRET });
+    first.ctx.sessions.save({ username: '0000000000', moodle: '[{"key":"MoodleSession","value":"x"}]', guri: null, savedAt: 0 });
     first.ctx.google.saveClient({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'segredo-ficticio' });
     newKey();
     const second = await start();
-    expect(second.ctx.credentials.load()).toBeNull();
-    expect(second.ctx.credentials.keyring).toBe('unavailable');
+    expect(second.ctx.sessions.load()).toBeNull();
+    expect(second.ctx.sessions.keyring).toBe('unavailable');
     expect(second.ctx.google.store.keyring).toBe('unavailable');
     expect((await second.app.request(`${ORIGIN}/api/health`, { headers: API })).status).toBe(200);
     // Os arquivos antigos ficam no disco (design §11).
-    expect(existsSync(join(credentialsDir(), 'unipampa.enc'))).toBe(true);
+    expect(existsSync(join(credentialsDir(), 'unipampa-sessions.enc'))).toBe(true);
   });
 
-  it('"Sair e apagar dados" apaga unipampa.enc, google-client.enc e google-token.enc', async () => {
+  it('"Sair e apagar dados" apaga unipampa-sessions.enc, google-client.enc e google-token.enc', async () => {
     const { ctx: c, app } = await start();
-    c.credentials.save({ username: '0000000000', password: SECRET });
+    c.sessions.save({ username: '0000000000', moodle: '[]', guri: null, savedAt: 0 });
     c.google.saveClient({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'segredo-ficticio' });
     c.google.store.token.save({ refreshToken: 'rt-ficticio', scopes: ['openid'], email: 'aluno@exemplo.edu', sub: '1' });
-    for (const n of ['unipampa', 'google-client', 'google-token']) expect(existsSync(join(credentialsDir(), `${n}.enc`))).toBe(true);
+    for (const n of ['unipampa-sessions', 'google-client', 'google-token']) expect(existsSync(join(credentialsDir(), `${n}.enc`))).toBe(true);
     expect((await app.request(`${ORIGIN}/api/session`, { method: 'DELETE', headers: MUT })).status).toBe(204);
-    for (const n of ['unipampa', 'google-client', 'google-token']) expect(existsSync(join(credentialsDir(), `${n}.enc`))).toBe(false);
+    for (const n of ['unipampa-sessions', 'google-client', 'google-token']) expect(existsSync(join(credentialsDir(), `${n}.enc`))).toBe(false);
+  });
+
+  it('unipampa.enc antigo é sobrescrito e apagado no createContext e o log tem legacy_password_removed', async () => {
+    mkdirSync(credentialsDir(), { recursive: true });
+    const legacy = join(credentialsDir(), 'unipampa.enc');
+    writeFileSync(legacy, 'v1:conteudo-antigo-da-senha');
+    const logs: string[] = [];
+    const logger = createLogger(
+      new Writable({
+        write(chunk: Buffer, _enc, cb) {
+          logs.push(chunk.toString('utf8'));
+          cb();
+        },
+      }),
+    );
+    const c = await createContext({ config: fileConfig(), logger, syncRunner: () => Promise.resolve(), google: { syncRunner: () => Promise.resolve() } });
+    try {
+      expect(existsSync(legacy)).toBe(false);
+      expect(logs.some((l) => l.includes('legacy_password_removed'))).toBe(true);
+    } finally {
+      await c.scheduler.stop();
+      await c.google.scheduler.stop();
+      c.db.close();
+    }
   });
 
   it('desconectar e apagar os dados Google apaga google-token.enc e google-client.enc', async () => {

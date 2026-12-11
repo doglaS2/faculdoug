@@ -95,6 +95,14 @@ describe('uploadLimit', () => {
 });
 
 describe('GET /api/assignments/:cmid/submission-form', () => {
+  it('com expired-session no mock responde 401 session_expired e pausa o Moodle', async () => {
+    await scenario('expired-session');
+    const res = await req(`/api/assignments/${CMID}/submission-form`, { headers: API });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'session_expired', source: 'moodle' });
+    expect(ctx.authProblem.moodle).toBe('session_expired');
+  });
+
   it('formato de §12', async () => {
     const res = await req(`/api/assignments/${CMID}/submission-form`, { headers: API });
     expect(res.status).toBe(200);

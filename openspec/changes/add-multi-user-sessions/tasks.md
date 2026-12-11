@@ -22,7 +22,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `student-accounts :: Encrypted Per-Student Vault`
   - Touch: `apps/server/src/file-vault.ts`, `file-vault.test.ts`
   - Verify: `pnpm vitest run apps/server/src/file-vault.test.ts` com os casos de §4.3
-- [ ] 1.3 Registro: `registry/migrations.ts`, `db.ts` e as funções de `users`, `app-sessions`, `login-attempts`, `admins` e `server-alerts` (design §5).
+- [x] 1.3 Registro: `registry/migrations.ts`, `db.ts` e as funções de `users`, `app-sessions`, `login-attempts`, `admins` e `server-alerts` (design §5).
   - Covers: `student-accounts :: One Account Per Matrícula`, `App Session Cookie`, `Login Rate Limit`
   - Touch: `apps/server/src/registry/*` (novos)
   - Verify: `pnpm vitest run apps/server/src/registry/registry.test.ts` com os casos de §5.3

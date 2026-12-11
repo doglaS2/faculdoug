@@ -15,6 +15,7 @@ import {
   type AdminStudent,
 } from '@/lib/admin-api';
 import { ApiError } from '@/lib/api';
+import { cn } from '@/lib/utils';
 import { ServerSection } from './ServerSection';
 
 // Área do administrador (design §9 e §12.4 da change add-multi-user-sessions), fora de /app e sem o shell do aluno:
@@ -51,7 +52,7 @@ const LOAD_ERROR = 'Não consegui carregar. Recarregue a página.';
 
 const SECTION = 'glass-surface space-y-5 rounded-[14px] p-6';
 const H2 = 'text-[18px] font-semibold tracking-[-0.015em]';
-const BTN = 'focus-ring inline-flex h-10 items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 disabled:opacity-50';
+const BTN = 'focus-ring inline-flex min-h-[44px] sm:h-10 sm:min-h-0 items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 disabled:opacity-50';
 const INPUT = 'focus-ring block h-10 w-full rounded-[10px] px-3 text-[16px] sm:text-[14px]';
 const FIELD = { backgroundColor: 'var(--surface-2)', color: 'var(--text)' };
 const PRIMARY = { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' };
@@ -189,7 +190,7 @@ function StudentsSection({ wrap }: { wrap: Wrap }) {
                       setFailed(false);
                       setTarget(s);
                     }}
-                    className={`${BTN} h-9 px-3 text-[13px]`}
+                    className={cn(BTN, 'px-3 text-[13px] sm:h-9')}
                     style={{ ...SECONDARY, color: 'var(--danger)' }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -208,7 +209,7 @@ function StudentsSection({ wrap }: { wrap: Wrap }) {
           if (!open) setTarget(null);
         }}
         backdropClassName="modal-backdrop open fixed inset-0 z-50 flex items-center justify-center p-4"
-        backdropStyle={{ background: 'rgba(8, 8, 16, 0.62)', backdropFilter: 'blur(8px)' }}
+        backdropStyle={{ background: 'var(--scrim)', backdropFilter: 'blur(8px)' }}
         panelClassName="modal-panel glass-surface relative w-full max-w-[420px] space-y-5 rounded-[14px] p-6"
       >
         <div className="space-y-1">

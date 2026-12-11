@@ -21,7 +21,7 @@ export function DeleteAccountDialog({
       open={open}
       onOpenChange={onOpenChange}
       backdropClassName="modal-backdrop open fixed inset-0 z-50 flex items-center justify-center p-4"
-      backdropStyle={{ background: 'rgba(8, 8, 16, 0.62)', backdropFilter: 'blur(8px)' }}
+      backdropStyle={{ background: 'var(--scrim)', backdropFilter: 'blur(8px)' }}
       panelClassName="modal-panel glass-surface relative w-full max-w-[420px] space-y-5 rounded-[14px] p-6"
     >
       <div className="flex items-start gap-3">
@@ -41,7 +41,7 @@ export function DeleteAccountDialog({
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2.5">
         <HtmlAlertCancel
-          className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
+          className="focus-ring min-h-[44px] sm:h-10 sm:min-h-0 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
           style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
         >
           Cancelar
@@ -53,7 +53,7 @@ export function DeleteAccountDialog({
             e.preventDefault();
             onConfirm();
           }}
-          className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90"
+          className="focus-ring min-h-[44px] sm:h-10 sm:min-h-0 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90"
           style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}
         >
           Sair e apagar dados

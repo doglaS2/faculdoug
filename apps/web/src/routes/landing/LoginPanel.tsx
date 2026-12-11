@@ -173,8 +173,8 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
           <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           Sua senha não é guardada: ela só é usada agora, para entrar no Moodle e no GURI.
         </p>
-        <p className="mt-2 text-xs text-white/65">
-          <Link data-terms-link to="/termos" className="underline underline-offset-2 hover:text-white">
+        <p className="mt-2 text-xs opacity-65" style={{ color: 'var(--primary-fg)' }}>
+          <Link data-terms-link to="/termos" className="underline underline-offset-2 hover:opacity-100">
             Termos de uso
           </Link>
         </p>
@@ -217,7 +217,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
           setTermsOpen(open);
         }}
         backdropClassName="modal-backdrop open fixed inset-0 z-[60] flex items-center justify-center p-4"
-        backdropStyle={{ background: 'rgba(8, 8, 16, 0.62)', backdropFilter: 'blur(8px)' }}
+        backdropStyle={{ background: 'var(--scrim)', backdropFilter: 'blur(8px)' }}
         panelClassName="modal-panel glass-surface relative w-full max-w-[560px] space-y-5 rounded-[14px] p-6 text-left"
         contentProps={{ 'data-terms-dialog': '', 'aria-describedby': undefined }}
       >
@@ -237,7 +237,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
               setTermsOpen(false);
               setPassword('');
             }}
-            className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
+            className="focus-ring min-h-[44px] sm:h-10 sm:min-h-0 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
             style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
           >
             Cancelar
@@ -247,7 +247,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
             data-terms-submit
             disabled={!termsChecked || busy}
             onClick={() => void send(TERMS_VERSION)}
-            className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+            className="focus-ring min-h-[44px] sm:h-10 sm:min-h-0 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
             style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
           >
             Aceitar e entrar

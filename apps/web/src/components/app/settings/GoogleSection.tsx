@@ -230,7 +230,7 @@ export function GoogleSection() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         backdropClassName="modal-backdrop open fixed inset-0 z-50 flex items-center justify-center p-4"
-        backdropStyle={{ background: 'rgba(8, 8, 16, 0.62)', backdropFilter: 'blur(8px)' }}
+        backdropStyle={{ background: 'var(--scrim)', backdropFilter: 'blur(8px)' }}
         panelClassName="modal-panel glass-surface relative w-full max-w-[420px] space-y-5 rounded-[14px] p-6"
       >
         <div className="flex items-start gap-3">

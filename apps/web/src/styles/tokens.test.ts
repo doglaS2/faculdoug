@@ -92,7 +92,7 @@ describe('tokens de cor e contraste WCAG AA (refactor-ui-mobile-theme)', () => {
     }
   }
 
-  it('tokens.css é espelho idêntico de tokens.ts (15 TOKEN_NAMES + 13 GLASS_TOKEN_NAMES)', () => {
+  it('tokens.css é espelho idêntico de tokens.ts (15 TOKEN_NAMES + 14 GLASS_TOKEN_NAMES)', () => {
     const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
     const block = (selector: string) => {
       const start = css.indexOf(`${selector} {`);

@@ -100,6 +100,7 @@ Definidos em `tokens.ts` (`GLASS_TOKEN_NAMES`) e espelhados em `tokens.css`, nos
 - `--glass-btn-shadow`, `--glass-primary-shadow`, `--glass-card-shadow`
 - `--glass-nav-active`, `--glass-nav-active-shadow`, `--glass-nav-hover`
 - `--hero-tint`, `--card-warn-tint`, `--card-danger-tint`, `--card-ok-tint`
+- `--scrim`: fundo escurecido atrás dos diálogos, igual nos dois temas (`rgba(8, 8, 16, 0.62)`)
 
 Os valores globais são os de `inicio.html`. Cada tela pode ter valores próprios no seu HTML (por exemplo, o `--glass-bg` claro é 0.72 em `inicio.html` e 0.76 em `calendario.html`). Esses valores entram como override em `design-screens.css`. Variável que o HTML da tela não define usa o valor global.
 

@@ -67,7 +67,7 @@ export default function TermsPage() {
                 data-terms-page-accept
                 disabled={!checked || busy}
                 onClick={() => void accept()}
-                className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="focus-ring min-h-[44px] sm:h-10 sm:min-h-0 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
                 style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
               >
                 Aceitar e continuar
@@ -77,7 +77,7 @@ export default function TermsPage() {
                 data-terms-decline
                 disabled={busy}
                 onClick={() => setConfirm(true)}
-                className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
+                className="focus-ring min-h-[44px] sm:h-10 sm:min-h-0 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
                 style={{ backgroundColor: 'var(--surface-2)', color: 'var(--danger)' }}
               >
                 Recusar e apagar meus dados

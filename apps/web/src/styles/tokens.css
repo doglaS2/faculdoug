@@ -28,6 +28,7 @@
   --card-warn-tint: linear-gradient(160deg, rgba(254, 243, 199, 0.52) 0%, rgba(255, 255, 255, 0.90) 58%);
   --card-danger-tint: linear-gradient(160deg, rgba(190, 18, 60, 0.10) 0%, rgba(255, 255, 255, 0.90) 58%);
   --card-ok-tint: linear-gradient(160deg, rgba(185, 252, 1, 0.22) 0%, rgba(255, 255, 255, 0.90) 58%);
+  --scrim: rgba(8, 8, 16, 0.62);
 }
 
 .dark {
@@ -59,4 +60,5 @@
   --card-warn-tint: linear-gradient(160deg, rgba(161, 81, 0, 0.22) 0%, rgba(10, 22, 66, 0.80) 58%);
   --card-danger-tint: linear-gradient(160deg, rgba(251, 113, 133, 0.22) 0%, rgba(10, 22, 66, 0.80) 58%);
   --card-ok-tint: linear-gradient(160deg, rgba(185, 252, 1, 0.16) 0%, rgba(10, 22, 66, 0.80) 58%);
+  --scrim: rgba(8, 8, 16, 0.62);
 }

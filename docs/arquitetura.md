@@ -170,7 +170,7 @@ Rotas (`routes/`, todas sob `/api`):
 | Arquivo | Rotas |
 |---|---|
 | `health.ts` | `GET /health` |
-| `session.ts` | `GET`, `POST`, `DELETE /session` |
+| `session.ts` | `GET`, `POST`, `DELETE /session`, `POST /session/logout` |
 | `sync.ts` | `GET /sync/status`, `POST /sync` |
 | `dashboard.ts` | `GET /dashboard` |
 | `courses.ts` | `GET /courses`, `GET /courses/:id` |
@@ -203,14 +203,14 @@ O servidor escuta só em `127.0.0.1`. Mesmo assim, valida cada requisição:
 
 `AppContext` reúne config, logger, `SessionStore`, banco, clientes Moodle e GURI, estado de pausa de autenticação, `Scheduler` principal, `GoogleAccount`, agendador do RU, `LibraryService` e o vigia do servidor.
 
-`DELETE /api/session` chama `wipeData`: trava os agendadores, fecha o banco, apaga os arquivos do banco, apaga a credencial da Unipampa e as do Google (com revogação de melhor esforço), limpa cookies e caches, zera as pausas, reabre um banco novo e destrava. Um login com matrícula diferente da anterior dispara a mesma limpeza.
+`DELETE /api/session` chama `wipeData`: trava os agendadores, encerra as sessões no Moodle e no GURI (quando há sessão salva), fecha o banco, apaga os arquivos do banco, apaga as sessões da Unipampa e as credenciais do Google (com revogação de melhor esforço), limpa cookies e caches, zera as pausas, reabre um banco novo e destrava. Um login com matrícula diferente da anterior dispara a mesma limpeza.
 
 ### 5.5 Agendador e sincronização (`scheduler.ts`)
 
 `Scheduler` é genérico e serve a quatro usos (Unipampa, Google, RU, e o gate de `wipeData`):
 
 - Primeira execução 5 s depois de iniciar, depois a cada `intervalMs` (padrão 30 min).
-- Uma execução por vez. Pedido durante uma execução entra em fila e roda depois.
+- Uma execução por vez. Pedido durante uma execução é descartado; o manual responde `already_running`.
 - Sincronização manual tem intervalo mínimo (60 s por padrão) e responde `409` (`already_running`) ou `429` (`too_soon`).
 - `lockAndWait` trava, aborta a execução em curso e espera. É contado, então quem trava solta só a própria trava.
 - Sem credencial, o ciclo não faz nada.

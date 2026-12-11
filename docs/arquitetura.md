@@ -172,7 +172,7 @@ Rotas (`routes/`, todas sob `/api`):
 | `session.ts` | `GET`, `POST`, `DELETE /session`, `POST /session/logout` (globais) |
 | `terms.ts` | `POST /terms/accept` (global) |
 | `google-callback.ts` | `GET /google/callback` (global) |
-| `admin.ts` | `/admin/session`, `/admin/students`, `/admin/server/status`, `/admin/alerts`, `/admin/google/client` (globais) |
+| `admin.ts` | `/admin/session`, `/admin/students`, `/admin/server/status`, `/admin/server/alerts`, `/admin/google/client` (globais) |
 | `sync.ts` | `GET /sync/status`, `POST /sync` |
 | `dashboard.ts` | `GET /dashboard` |
 | `courses.ts` | `GET /courses`, `GET /courses/:id` |

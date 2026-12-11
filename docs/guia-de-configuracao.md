@@ -268,8 +268,8 @@ sudo rm /var/lib/faculdoug-deploy/state.json
 sudo systemctl start faculdoug-deploy
 ```
 
-Com as variáveis da unidade `faculdoug.service` (`FACULDOUG_DEPLOY_STATE` e `FACULDOUG_SYSTEMD_UNIT`),
-A área do admin (`/admin`) mostra o estado do servidor: a atualização automática, a carga, a RAM, o disco e quantas vezes
+A área do admin (`/admin`) mostra o estado do servidor, lido com as variáveis da unidade `faculdoug.service`
+(`FACULDOUG_DEPLOY_STATE` e `FACULDOUG_SYSTEMD_UNIT`): a atualização automática, a carga, a RAM, o disco e quantas vezes
 o app reiniciou sozinho. O sino da área do admin avisa quando uma atualização falha, o disco passa de 90% ou o app reinicia sozinho.
 
 Mudanças na própria unidade ou no timer não são instaladas sozinhas: repita o `cp` e o `daemon-reload` acima.
@@ -280,7 +280,7 @@ O administrador cuida do servidor: lista e exclui contas, vê o estado do servid
 Google. Ele não vê nenhum dado dos alunos. A conta é criada só pela linha de comando, na VM:
 
 ```bash
-sudo cat /etc/faculdoug/master.key | sudo -u faculdoug-app env FACULDOUG_DATA_DIR=/var/lib/faculdoug pnpm -C /opt/faculdoug --filter @faculdoug/server admin create <usuário> --key-stdin
+sudo cat /etc/faculdoug/master.key | sudo -u faculdoug-app sh -c 'cd /opt/faculdoug/apps/server && FACULDOUG_DATA_DIR=/var/lib/faculdoug exec node --import tsx scripts/admin.ts --key-stdin create <username>'
 ```
 
 O comando pede a senha duas vezes, sem eco (mínimo de 12 caracteres), imprime o endereço `otpauth://` do

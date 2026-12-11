@@ -1,8 +1,11 @@
+import { TERMS_VERSION } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, Eye, EyeOff, Lock, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
-import { login } from '@/lib/api';
+import { Link, useNavigate } from 'react-router';
+import { HtmlDialog, HtmlDialogTitle } from '@/components/app/HtmlDialog';
+import { TermsText } from '@/components/app/TermsText';
+import { ApiError, login } from '@/lib/api';
 import { loginErrorMessage, partialLoginMessage } from '@/lib/login-error';
 import { queryKeys } from '@/lib/queries';
 
@@ -20,6 +23,9 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
   const [error, setError] = useState<string | null>(null);
   const [partial, setPartial] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Matrícula nova ou termos desatualizados (409 terms_required): o mesmo login volta com o aceite (design §12.2).
+  const [termsOpen, setTermsOpen] = useState(false);
+  const [termsChecked, setTermsChecked] = useState(false);
 
   useEffect(() => {
     if (initialUsername) setUsername(initialUsername);
@@ -43,14 +49,13 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
     await navigate('/app', { replace: true });
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!username.trim() || !password.trim()) return;
+  const send = async (acceptTerms?: string) => {
     setBusy(true);
     setError(null);
     setPartial(null);
     try {
-      const created = await login(username.trim(), password);
+      const created = await login(username.trim(), password, acceptTerms);
+      setTermsOpen(false);
       const notice = partialLoginMessage(created.sources);
       if (notice !== null) {
         // Não invalida a sessão aqui: /login e / redirecionariam para /app e o aviso não apareceria.
@@ -61,10 +66,24 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
       }
       await enterApp();
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && err.code === 'terms_required') {
+        // A senha fica só no estado do formulário até o aceite.
+        setTermsChecked(false);
+        setTermsOpen(true);
+        setBusy(false);
+        return;
+      }
+      setTermsOpen(false);
       setError(loginErrorMessage(err));
       setPassword('');
       setBusy(false);
     }
+  };
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!username.trim() || !password.trim()) return;
+    void send();
   };
 
   return (
@@ -92,7 +111,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
           Acesse sua conta para sincronizar seu GURI e Moodle em uma só interface.
         </p>
 
-        <form id="login-form" className="mt-7 space-y-4" onSubmit={(e) => void submit(e)}>
+        <form id="login-form" className="mt-7 space-y-4" onSubmit={submit}>
           <div>
             <label htmlFor="login-matricula" className="block text-xs font-medium text-white/80 mb-1.5">
               Matrícula
@@ -153,6 +172,11 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
           <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           Sua senha não é guardada: ela só é usada agora, para entrar no Moodle e no GURI.
         </p>
+        <p className="mt-2 text-xs text-white/65">
+          <Link data-terms-link to="/termos" className="underline underline-offset-2 hover:text-white">
+            Termos de uso
+          </Link>
+        </p>
 
         {error ? (
           <div
@@ -184,6 +208,51 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
           </div>
         ) : null}
       </div>
+
+      <HtmlDialog
+        open={termsOpen}
+        onOpenChange={(open) => {
+          if (!open) setPassword('');
+          setTermsOpen(open);
+        }}
+        backdropClassName="modal-backdrop open fixed inset-0 z-[60] flex items-center justify-center p-4"
+        backdropStyle={{ background: 'rgba(8, 8, 16, 0.62)', backdropFilter: 'blur(8px)' }}
+        panelClassName="modal-panel glass-surface relative w-full max-w-[560px] space-y-5 rounded-[14px] p-6 text-left"
+        contentProps={{ 'data-terms-dialog': '', 'aria-describedby': undefined }}
+      >
+        <HtmlDialogTitle className="text-[18px] font-semibold">Termos de uso do faculdoug</HtmlDialogTitle>
+        <div data-terms-text className="max-h-[45vh] space-y-3 overflow-y-auto pr-1" style={{ color: 'var(--text)' }}>
+          <TermsText />
+        </div>
+        <label className="flex items-center gap-2.5 text-[14px]">
+          <input data-terms-accept type="checkbox" checked={termsChecked} onChange={(e) => setTermsChecked(e.target.checked)} />
+          Li e aceito os termos de uso
+        </label>
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
+          <button
+            type="button"
+            data-terms-cancel
+            onClick={() => {
+              setTermsOpen(false);
+              setPassword('');
+            }}
+            className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
+            style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            data-terms-submit
+            disabled={!termsChecked || busy}
+            onClick={() => void send(TERMS_VERSION)}
+            className="focus-ring h-10 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+            style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
+          >
+            Aceitar e entrar
+          </button>
+        </div>
+      </HtmlDialog>
 
       {/* RIGHT COLUMN: GPU-Accelerated Flowing Iridescent Ribbons + Animated Floating Typography */}
       <div className="hidden md:block md:col-span-6 p-3.5">

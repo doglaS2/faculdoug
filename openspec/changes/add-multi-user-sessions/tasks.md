@@ -94,7 +94,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `student-accounts :: App Session Cookie`
   - Touch: `apps/web/src/lib/api.ts`, `lib/query-client.ts`, `lib/admin-api.ts` (novos), `main.tsx`
   - Verify: teste unitário de `onAuthFailure` (401 `not_authenticated` e 403 `terms_required` invalidam `queryKeys.session`; 401 `invalid_credentials` não invalida); gate do servidor
-- [ ] 4.2 Termos: diálogo no `LoginPanel`, página `/termos`, `RequireSession`, texto de 429 e link do rodapé (design §12.2).
+- [x] 4.2 Termos: diálogo no `LoginPanel`, página `/termos`, `RequireSession`, texto de 429 e link do rodapé (design §12.2).
   - Covers: `student-accounts :: Terms Accepted Before Any Data`, `Login Rate Limit`
   - Touch: `apps/web/src/routes/landing/LoginPanel.tsx`, `lib/login-error.ts` e teste, `routes/terms/TermsPage.tsx` (novo), `components/app/RequireSession.tsx`, `router.tsx`
   - Verify: teste unitário de `login-error` com 429; E2E da 5.2

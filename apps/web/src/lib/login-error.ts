@@ -8,6 +8,7 @@ export function loginErrorMessage(err: unknown): string {
       return 'O GURI pediu captcha. Entre uma vez em guri.unipampa.edu.br pelo navegador e tente de novo.';
     }
     if (err.status === 502 && err.code === 'unipampa_unreachable') return 'O Moodle e o GURI não responderam. Tente de novo em alguns minutos.';
+    if (err.status === 429 && err.code === 'too_many_attempts') return 'Muitas tentativas. Espere 15 minutos e tente de novo.';
   }
   return 'Algo deu errado. Tente de novo.';
 }

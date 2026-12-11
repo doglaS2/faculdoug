@@ -19,6 +19,7 @@ import SettingsPage from '@/routes/app/SettingsPage';
 // Landing e login em chunks próprios, carregados por React.lazy (design.md §13.4 item 7).
 const LandingPage = lazy(() => import('@/routes/landing/LandingPage'));
 const LoginPage = lazy(() => import('@/routes/login/LoginPage'));
+const TermsPage = lazy(() => import('@/routes/terms/TermsPage'));
 
 const fallback = <div className="min-h-svh bg-bg" aria-busy="true" />;
 
@@ -46,6 +47,14 @@ export const router = createBrowserRouter([
     element: (
       <Suspense fallback={fallback}>
         <LoginPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/termos',
+    element: (
+      <Suspense fallback={fallback}>
+        <TermsPage />
       </Suspense>
     ),
   },

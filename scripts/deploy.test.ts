@@ -34,10 +34,11 @@ describe('deploy/vps: unidades systemd', () => {
       User: 'faculdoug-app',
       WorkingDirectory: '/opt/faculdoug/apps/server',
       Environment:
-        'NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_CREDENTIALS=file FACULDOUG_CREDENTIALS_KEY_FILE=%d/faculdoug-key' +
-        ' FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json FACULDOUG_BACKUP_DIR=/var/lib/faculdoug-backup FACULDOUG_SYSTEMD_UNIT=faculdoug',
+        'NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_MASTER_KEY_FILE=%d/master-key' +
+        ' FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json FACULDOUG_SYSTEMD_UNIT=faculdoug',
       EnvironmentFile: '-/etc/faculdoug/env',
-      LoadCredential: 'faculdoug-key:/etc/faculdoug/credentials.key',
+      LoadCredential: 'master-key:/etc/faculdoug/master.key',
+      TimeoutStopSec: '30',
       StateDirectory: 'faculdoug',
       Restart: 'on-failure',
       NoNewPrivileges: 'yes',
@@ -49,10 +50,9 @@ describe('deploy/vps: unidades systemd', () => {
   });
 
   // S1.4 (change add-server-status, design §1): as variáveis que ativam a seção Servidor.
-  it('faculdoug.service traz FACULDOUG_DEPLOY_STATE, FACULDOUG_BACKUP_DIR e FACULDOUG_SYSTEMD_UNIT na linha Environment=', () => {
+  it('faculdoug.service traz FACULDOUG_DEPLOY_STATE e FACULDOUG_SYSTEMD_UNIT na linha Environment=', () => {
     const env = (one(app, 'Environment') ?? '').split(' ');
     expect(env).toContain('FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json');
-    expect(env).toContain('FACULDOUG_BACKUP_DIR=/var/lib/faculdoug-backup');
     expect(env).toContain('FACULDOUG_SYSTEMD_UNIT=faculdoug');
     // Uma linha Environment= só, sem FACULDOUG_SERVER_WATCH (o vigia fica ligado na VPS).
     expect(app.get('Environment')).toHaveLength(1);

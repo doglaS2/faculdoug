@@ -83,7 +83,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
 
 ## 3. Operação
 
-- [ ] 3.1 Unidade systemd com a chave mestra e `TimeoutStopSec=30`; instalação local removida (design §13.3, §13.4).
+- [x] 3.1 Unidade systemd com a chave mestra e `TimeoutStopSec=30`; instalação local removida (design §13.3, §13.4).
   - Covers: `server-operations :: Server Only Installation`
   - Touch: `deploy/vps/faculdoug.service`, `scripts/deploy.test.ts`, `apps/server/src/service/` e `apps/server/scripts/service.ts` (removidos), `apps/server/package.json`, `package.json` (raiz)
   - Verify: `pnpm vitest run scripts/deploy.test.ts`; gate do servidor

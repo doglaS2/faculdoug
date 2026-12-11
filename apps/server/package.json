@@ -8,9 +8,6 @@
     "dev": "node --import tsx --watch src/dev.ts",
     "smoke:live": "node --import tsx scripts/smoke-live.ts",
     "admin": "node --import tsx scripts/admin.ts",
-    "service:install": "node --import tsx scripts/service.ts install",
-    "service:uninstall": "node --import tsx scripts/service.ts uninstall",
-    "service:status": "node --import tsx scripts/service.ts status",
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {

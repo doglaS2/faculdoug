@@ -7,7 +7,6 @@ import { HtmlDialog, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { TermsText } from '@/components/app/TermsText';
 import { ApiError, login } from '@/lib/api';
 import { loginErrorMessage, partialLoginMessage } from '@/lib/login-error';
-import { queryKeys } from '@/lib/queries';
 
 // Painel de login do modal da landing (docs/designs/landing/landingpage.html, "APPLE LIQUID GLASS + ANIMATED
 // SPLIT LOGIN MODAL"), com o envio real de design.md §13.4 item 8. Serve ao modal e à página /login.
@@ -43,9 +42,8 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
     return () => clearTimeout(id);
   }, []);
 
+  // O cache já foi limpo em `send`: `/app` monta observers novos, que buscam a sessão e o resto do zero.
   const enterApp = async () => {
-    await queryClient.invalidateQueries({ queryKey: queryKeys.session });
-    await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
     await navigate('/app', { replace: true });
   };
 

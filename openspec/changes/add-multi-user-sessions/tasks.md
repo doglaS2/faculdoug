@@ -42,7 +42,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `google-connection :: One-Click Student Connection`
   - Touch: `apps/server/src/google/account.ts`, `google/redirect.ts` (novo), `google/loopback.ts` e `loopback.test.ts` (removidos), `routes/google.ts`, `packages/core/src/api-types.ts`
   - Verify: coberto pelos testes de Google da 1.15
-- [ ] 1.8 `ServerContext`, `openStudentContext`, `closeStudentContext`, `AppContext` novo, `Students` e `performSync` com vaga (design §6.1–§6.4, §6.6); remoção de `createContext`, `wipeData` e companhia (§6.2).
+- [x] 1.8 `ServerContext`, `openStudentContext`, `closeStudentContext`, `AppContext` novo, `Students` e `performSync` com vaga (design §6.1–§6.4, §6.6); remoção de `createContext`, `wipeData` e companhia (§6.2).
   - Covers: `student-accounts :: One Account Per Matrícula`, `server-operations :: Shared Sync Concurrency`
   - Touch: `apps/server/src/server-context.ts`, `students.ts` (novos), `context.ts`
   - Verify: coberto pelos testes da 1.15

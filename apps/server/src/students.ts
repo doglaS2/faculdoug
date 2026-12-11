@@ -1,0 +1,117 @@
+// Contextos abertos dos alunos (design §6.4 da change add-multi-user-sessions): um contexto e um app Hono por aluno,
+// abertos sob demanda e sob o lock daquele aluno.
+import { createLock, TERMS_VERSION } from '@faculdoug/core';
+import type { Hono } from 'hono';
+import { closeStudentContext, openStudentContext, type AppContext } from './context';
+import { findUserById, listUsersWithTerms } from './registry/users';
+import { FIRST_RUN_DELAY_MS } from './scheduler';
+import type { ServerContext, ServerContextOptions } from './server-context';
+import { createStudentApp } from './student-app';
+
+export class NotAuthenticated extends Error {
+  override readonly name = 'NotAuthenticated';
+}
+
+/** Atraso da primeira sincronização do i-ésimo aluno aberto na inicialização. */
+const STARTUP_FIRST_DELAY_MS = 5000;
+const STARTUP_SPREAD_MS = 20000;
+
+export class Students {
+  private readonly entries = new Map<string, { ctx: AppContext; app: Hono }>();
+  private readonly locks = new Map<string, ReturnType<typeof createLock>>();
+
+  constructor(
+    private readonly server: ServerContext,
+    private readonly opts: ServerContextOptions,
+  ) {}
+
+  private lockFor(userId: string): ReturnType<typeof createLock> {
+    let lock = this.locks.get(userId);
+    if (!lock) {
+      lock = createLock();
+      this.locks.set(userId, lock);
+    }
+    return lock;
+  }
+
+  /** Supõe o lock tomado: devolve a entrada aberta ou abre o contexto do aluno. Sem linha em `users`: `NotAuthenticated`. */
+  private async openLocked(userId: string, firstRunDelayMs?: number): Promise<{ ctx: AppContext; app: Hono }> {
+    const existing = this.entries.get(userId);
+    if (existing) return existing;
+    const user = await findUserById(this.server.registry, userId);
+    if (user === null) throw new NotAuthenticated();
+    const ctx = await openStudentContext(
+      this.server,
+      { id: user.id, matricula: user.matricula },
+      {
+        syncRunner: this.opts.syncRunner,
+        createMoodleClient: this.server.createMoodleClient,
+        createGuriClient: this.server.createGuriClient,
+        google: this.opts.google,
+      },
+    );
+    const entry = { ctx, app: createStudentApp(ctx) };
+    this.entries.set(userId, entry);
+    await this.startIfAllowed(ctx, firstRunDelayMs);
+    return entry;
+  }
+
+  /** Contexto aberto do aluno, abrindo se preciso, sob o lock do aluno. Sem linha em `users`: `NotAuthenticated`. */
+  async get(userId: string): Promise<AppContext> {
+    return (await this.lockFor(userId)(() => this.openLocked(userId))).ctx;
+  }
+
+  /** App Hono do aluno (seção 7.2), criado uma vez junto do contexto. */
+  async app(userId: string): Promise<Hono> {
+    return (await this.lockFor(userId)(() => this.openLocked(userId))).app;
+  }
+
+  /** Cópia da lista de contextos abertos. */
+  open(): AppContext[] {
+    return [...this.entries.values()].map((e) => e.ctx);
+  }
+
+  /** Inicia os agendadores do aluno se `startSchedulers` e os termos estão aceitos na versão atual. */
+  async startIfAllowed(ctx: AppContext, firstRunDelayMs?: number): Promise<void> {
+    if (this.opts.startSchedulers !== true) return;
+    const user = await findUserById(this.server.registry, ctx.userId);
+    if (user?.termsVersion !== TERMS_VERSION || ctx.scheduler.nextRunAt !== null) return;
+    ctx.scheduler.start(firstRunDelayMs ?? FIRST_RUN_DELAY_MS);
+    ctx.google.scheduler.start();
+  }
+
+  /** Roda `fn` com o lock do aluno tomado e o contexto aberto (ou `null` se não há linha em `users`). */
+  withLock<T>(userId: string, fn: (ctx: AppContext | null) => Promise<T>): Promise<T> {
+    return this.lockFor(userId)(async () => {
+      let ctx: AppContext | null;
+      try {
+        ctx = (await this.openLocked(userId)).ctx;
+      } catch (err) {
+        if (!(err instanceof NotAuthenticated)) throw err;
+        ctx = null;
+      }
+      return fn(ctx);
+    });
+  }
+
+  /** Tira do mapa e fecha. Supõe o lock tomado. */
+  async closeLocked(userId: string): Promise<void> {
+    const entry = this.entries.get(userId);
+    if (!entry) return;
+    // Sai do mapa antes de fechar: o RU e o vigia não gravam numa base em fechamento.
+    this.entries.delete(userId);
+    await closeStudentContext(entry.ctx);
+  }
+
+  async closeAll(): Promise<void> {
+    for (const userId of [...this.entries.keys()]) await this.lockFor(userId)(() => this.closeLocked(userId));
+  }
+
+  /** Abre na inicialização todos os usuários com termos atuais, por `created_at`, com atraso 5000 + i × 20000 ms. */
+  async openAllAtStartup(): Promise<void> {
+    const users = await listUsersWithTerms(this.server.registry, TERMS_VERSION);
+    for (const [i, user] of users.entries()) {
+      await this.lockFor(user.id)(() => this.openLocked(user.id, STARTUP_FIRST_DELAY_MS + i * STARTUP_SPREAD_MS));
+    }
+  }
+}

@@ -15,7 +15,7 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
   - Covers: suporte aos cenários de `unipampa-session`
   - Touch: `packages/mock-unipampa/src/server.ts`, `scenarios.ts`, `server.test.ts`
   - Verify: testes novos em `packages/mock-unipampa/src/server.test.ts`: `GET /moodle/my/` logado devolve o dashboard e deslogado redireciona para o login; `logout.php` com o `sesskey` certo apaga a sessão e conta 1; `ptl/sistema/logout` desloga e conta 1; `guri-down` e `moodle-down` respondem 503 no POST de login; `moodle-ajax-reject-once` responde `servicerequireslogin` uma vez e a chamada seguinte com o mesmo cookie funciona; `moodle-ajax-502-once` responde 502 HTML uma vez. `pnpm exec vitest run packages/mock-unipampa`
-- [ ] 1.3 `MoodleClient` sem senha: `parseMoodleSession`, `restore`, `ajax`/`page` com `HttpTransportError`, `withSession`, `logout`, `forget` (design §3).
+- [x] 1.3 `MoodleClient` sem senha: `parseMoodleSession`, `restore`, `ajax`/`page` com `HttpTransportError`, `withSession`, `logout`, `forget` (design §3).
   - Covers: `unipampa-session :: No Background Login`, `Sessions Survive Restart`, `Sign Out Keeps Data`
   - Touch: `packages/core/src/moodle/client.ts`, `moodle/client.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/moodle/client.test.ts` com os testes listados em design §9.1 (precisa dos cenários do mock da task 1.2, inclusive `moodle-ajax-reject-once` e `moodle-ajax-502-once`). O typecheck pode ficar vermelho só nos chamadores de `credentials` em `sync/` e em `apps/server`, corrigidos nas tasks 1.5 e 2.x.

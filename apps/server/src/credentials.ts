@@ -1,8 +1,5 @@
-import { join } from 'node:path';
-import { Entry } from '@napi-rs/keyring';
-import type { Config } from './config';
-import { secureDelete } from './file-vault';
-
+// Sessões da Unipampa no cofre cifrado do aluno, `users/<id>/vault/unipampa-sessions.enc` (design §4.4 da change
+// add-multi-user-sessions). A senha nunca é guardada.
 export interface UnipampaSessions {
   username: string;
   /** `HttpClient.exportCookies()` do Moodle, ou `null` sem sessão. */
@@ -18,88 +15,29 @@ export interface KeyringEntry {
   deletePassword(): boolean;
 }
 
-export type EntryFactory = () => KeyringEntry;
-
 export const SESSIONS_ENTRY = 'unipampa-sessions';
-export const LEGACY_PASSWORD_ENTRY = 'unipampa';
-export const defaultEntryFactory: EntryFactory = () => new Entry('faculdoug', SESSIONS_ENTRY);
 
-/**
- * Sessões no chaveiro do SO (`faculdoug`/`unipampa-sessions`) ou, no modo `file`, no cofre cifrado
- * `<dataDir>/credentials/unipampa-sessions.enc`, pelos mesmos caminhos. Se o chaveiro ou o cofre falhar
- * ao ler ou gravar, passa ao modo `memory`. A senha nunca é guardada.
- */
+/** Sessões numa entrada do cofre, com cópia em memória. Cofre ilegível vira `null`; gravar e apagar deixam o erro subir. */
 export class SessionStore {
   private memory: UnipampaSessions | null = null;
-  private entry: KeyringEntry | null;
-  private keyringOk: boolean;
-  private readonly configured: Config['credentials'];
-  private readonly factory: EntryFactory;
-  /** A leitura inicial do chaveiro funcionou: o chaveiro existe e pode guardar sessões. */
-  private readOk = false;
-
-  constructor(mode: Config['credentials'], factory: EntryFactory = defaultEntryFactory) {
-    this.configured = mode;
-    this.factory = factory;
-    this.keyringOk = mode !== 'memory';
-    this.entry = null;
-    if (this.keyringOk) {
-      try {
-        this.entry = factory();
-        const raw = this.entry.getPassword();
-        if (raw) this.memory = parseSessions(raw);
-        this.readOk = true;
-      } catch {
-        this.fallBack();
-      }
+  constructor(private readonly entry: KeyringEntry) {
+    try {
+      const raw = entry.getPassword();
+      this.memory = raw ? parseSessions(raw) : null;
+    } catch {
+      this.memory = null; // cofre ilegível: o aluno entra de novo
     }
   }
-
-  get mode(): 'keyring' | 'memory' {
-    return this.keyringOk ? 'keyring' : 'memory';
-  }
-
-  get keyring(): 'available' | 'unavailable' {
-    return this.keyringOk ? 'available' : 'unavailable';
-  }
-
   load(): UnipampaSessions | null {
     return this.memory;
   }
-
   save(s: UnipampaSessions): void {
-    this.memory = { ...s };
-    if (!this.keyringOk || !this.entry) return;
-    try {
-      this.entry.setPassword(JSON.stringify(s));
-    } catch {
-      this.fallBack();
-    }
+    this.entry.setPassword(JSON.stringify(s));
+    this.memory = s;
   }
-
-  /**
-   * Apaga da memória e do chaveiro. Entrada inexistente devolve `false` (não é erro).
-   * Uma falha real ao apagar é relançada sempre que o chaveiro já respondeu (leitura inicial ok),
-   * inclusive depois de `save()` cair para `memory`. Só quando a leitura inicial falhou (chaveiro
-   * nunca disponível) o erro é ignorado, para não travar o logout.
-   */
   clear(): void {
     this.memory = null;
-    if (this.configured === 'memory') return;
-    if (this.readOk) {
-      (this.entry ?? this.factory()).deletePassword();
-      return;
-    }
-    try {
-      this.factory().deletePassword();
-    } catch {
-      // chaveiro nunca disponível: no próximo início a leitura também falha, e nada é carregado
-    }
-  }
-
-  private fallBack(): void {
-    this.keyringOk = false;
-    this.entry = null;
+    this.entry.deletePassword();
   }
 }
 
@@ -115,22 +53,5 @@ function parseSessions(raw: string): UnipampaSessions | null {
       : null;
   } catch {
     return null;
-  }
-}
-
-/**
- * Apaga a senha guardada por versões anteriores. Modo `keyring`: `deletePassword()` da entrada `faculdoug/unipampa`.
- * Modo `file`: `secureDelete(<dataDir>/credentials/unipampa.enc)`. Modo `memory`: nada. Devolve `true` se apagou algo.
- */
-export function removeLegacyPassword(config: Pick<Config, 'credentials' | 'dataDir'>, opts: { touchKeyring: boolean }): boolean {
-  if (config.credentials === 'memory') return false;
-  if (config.credentials === 'file') {
-    return secureDelete(join(config.dataDir, 'credentials', `${LEGACY_PASSWORD_ENTRY}.enc`));
-  }
-  if (!opts.touchKeyring) return false;
-  try {
-    return new Entry('faculdoug', LEGACY_PASSWORD_ENTRY).deletePassword();
-  } catch {
-    return false;
   }
 }

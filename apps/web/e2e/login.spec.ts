@@ -1,12 +1,13 @@
 // F5.5: login no modal da landing e em /login (design.md §13.4 item 8; mensagens de §8.5).
 import { describe, expect, it } from 'vitest';
 import { axe, click, count, evalJs, fill, open, press, reducedMotion, reload, shot, text, theme, viewport, wait } from './support/ab';
-import { logoutViaApi, mockScenario, TEST_USER } from './support/fixture';
+import { apiFetch, signOutViaApi, mockScenario, TEST_USER } from './support/fixture';
 
 const pathname = () => evalJs<string>('location.pathname');
 
 async function openModalLoggedOut() {
-  expect((await logoutViaApi()).status).toBe(204);
+  // 401: a sessão já tinha saído (segunda chamada no mesmo teste).
+  expect([204, 401]).toContain((await signOutViaApi()).status);
   await open('/');
   await wait('[data-open-login]');
   await click('[data-open-login]');
@@ -101,10 +102,40 @@ describe('login no modal da landing', () => {
   });
 });
 
+describe('limite de tentativas (design §17.2 da change add-multi-user-sessions)', () => {
+  it('depois de 5 senhas erradas para uma matrícula, o painel mostra a mensagem do 429', async () => {
+    await viewport(1440, 900);
+    // 0000000002 não é TEST_USER nem TEST_STUDENT_2 e não tem conta no mock.
+    const WRONG = { username: '0000000002', password: 'errada' };
+    for (let i = 0; i < 5; i++) {
+      const res = await apiFetch('/api/session', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ...WRONG, acceptTerms: '1' }),
+      });
+      expect(res.status).toBe(401);
+    }
+    await openModalLoggedOut();
+    await fill('#login-matricula', WRONG.username);
+    await fill('#login-password', WRONG.password);
+    await click('#login-form button[type="submit"]');
+    // Matrícula nova: o diálogo dos termos pode vir antes do 429.
+    await expect
+      .poll(() => evalJs<number>("document.querySelectorAll('[data-terms-dialog], [data-login-error]').length"), { timeout: 15000 })
+      .toBeGreaterThan(0);
+    if ((await count('[data-terms-dialog]')) > 0) {
+      await click('[data-terms-accept]');
+      await click('[data-terms-submit]');
+    }
+    await wait('[data-login-error]');
+    expect(await text('[data-login-error]')).toBe('Muitas tentativas. Espere 15 minutos e tente de novo.');
+  });
+});
+
 describe('/login em página cheia', () => {
   it('visitante vê o mesmo painel; login válido leva a /app', async () => {
     await viewport(1440, 900);
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     await open('/login');
     await wait('#login-matricula');
     expect(await count('[data-login-page] [data-login-panel]')).toBe(1);
@@ -134,7 +165,7 @@ describe('/login em página cheia', () => {
   it('com reducedMotion(), as palavras do painel aparecem sem animação', async () => {
     await viewport(1440, 900);
     await reducedMotion();
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     await open('/login');
     await wait('#login-matricula');
     const anim = await evalJs<string[]>(
@@ -147,7 +178,7 @@ describe('/login em página cheia', () => {
 
   it('login com o GURI fora mostra o aviso e Continuar leva a /app', async () => {
     await viewport(1440, 900);
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     await mockScenario('guri-down');
     await open('/login');
     await wait('#login-matricula');
@@ -164,7 +195,7 @@ describe('/login em página cheia', () => {
 
   it('login com o Moodle fora mostra o aviso', async () => {
     await viewport(1440, 900);
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     await mockScenario('moodle-down');
     await open('/login');
     await wait('#login-matricula');
@@ -180,7 +211,7 @@ describe('/login em página cheia', () => {
   });
 
   it('screenshots de /login nos dois temas, em 1440 e 390 px, e axe', async () => {
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     for (const [w, h, suffix] of [
       [1440, 900, ''],
       [390, 844, '-390'],

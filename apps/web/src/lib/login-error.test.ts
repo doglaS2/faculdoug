@@ -6,6 +6,7 @@ import { loginErrorMessage, partialLoginMessage } from './login-error';
 describe('mensagens de erro do login', () => {
   it.each([
     [new ApiError(401, 'invalid_credentials'), 'Matrícula ou senha incorretas.'],
+    [new ApiError(429, 'too_many_attempts'), 'Muitas tentativas. Espere 15 minutos e tente de novo.'],
     [new ApiError(401, 'captcha_required'), 'O GURI pediu captcha. Entre uma vez em guri.unipampa.edu.br pelo navegador e tente de novo.'],
     [new ApiError(502, 'unipampa_unreachable'), 'O Moodle e o GURI não responderam. Tente de novo em alguns minutos.'],
     [new ApiError(500, null), 'Algo deu errado. Tente de novo.'],

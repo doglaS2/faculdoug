@@ -6,9 +6,9 @@ import { join } from 'node:path';
 import { createFetchHttpClient, GuriClient, MoodleClient } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
-import { createApp } from '../app';
 import { loadConfig, REPO_ROOT } from '../config';
-import { createContext, performSync, type AppContext } from '../context';
+import { performSync, type AppContext } from '../context';
+import { createTestApp, type TestApp } from '../test-support/context';
 import { createLogger } from '../security';
 
 const PORT = 4317;
@@ -19,7 +19,8 @@ const MUT = { ...API, Origin: ORIGIN, 'content-type': 'application/json' };
 let mock: RunningMock;
 let dataDir: string;
 let ctx: AppContext;
-let app: ReturnType<typeof createApp>;
+let app: TestApp['app'];
+let t: TestApp;
 
 const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
 const category = async (id: string) => ctx.db.get<{ category: string; course_id: number | null }>('SELECT category, course_id FROM mail_messages WHERE id = ?', [id]);
@@ -41,22 +42,23 @@ afterAll(async () => {
 beforeEach(async () => {
   await fetch(`${mock.url}/__reset`, { method: 'POST' });
   dataDir = mkdtempSync(join(tmpdir(), 'faculdoug-mail-rules-'));
-  const config = { ...loadConfig({}), port: PORT, dataDir, moodleBaseUrl: `${mock.url}/moodle`, guriBaseUrl: `${mock.url}/guri/`, googleBaseUrl: `${mock.url}/google`, credentials: 'memory' as const, webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank') };
-  ctx = await createContext({
+  const config = { ...loadConfig({}), port: PORT, dataDir, moodleBaseUrl: `${mock.url}/moodle`, guriBaseUrl: `${mock.url}/guri/`, googleBaseUrl: `${mock.url}/google`, webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank') };
+  t = await createTestApp({
     config,
     logger: createLogger({ write: () => undefined }),
     createMoodleClient: () => new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
     createGuriClient: () => new GuriClient({ baseUrl: config.guriBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
   });
+  ctx = t.ctx;
   ctx.moodle = ctx.createMoodleClient();
-  app = createApp(ctx);
+  app = t.app;
   expect((await req('/api/session', { method: 'POST', headers: MUT, body: JSON.stringify({ username: '0000000000', password: 'senha-teste' }) })).status).toBe(200);
   await ctx.scheduler.idle();
 });
 afterEach(async () => {
   await ctx.scheduler.stop();
   await ctx.google.scheduler.stop();
-  ctx.db.close();
+  await t.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
 

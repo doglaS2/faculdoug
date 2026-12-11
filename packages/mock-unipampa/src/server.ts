@@ -55,7 +55,7 @@ import {
   pergamumCopies,
   searchPergamumCatalog,
 } from './pergamum-data';
-import { applyScenario, createState, isScenario, resetState, TEST_STUDENT, type MockState } from './scenarios';
+import { applyScenario, createState, isScenario, isTestStudent, resetState, TEST_STUDENT, type MockState } from './scenarios';
 
 const fixturesDir = fileURLToPath(new URL('../fixtures/', import.meta.url));
 const fixture = (path: string) => readFileSync(fixturesDir + path, 'utf8');
@@ -151,8 +151,7 @@ export function createMockApp(state: MockState = createState()) {
       state.scenario !== 'invalid-credentials' &&
       current?.s !== undefined &&
       form.logintoken === current.s.logintoken &&
-      form.username === TEST_STUDENT.username &&
-      form.password === TEST_STUDENT.password;
+      isTestStudent(form.username, form.password);
     if (!ok) return c.redirect(`${wwwroot(c)}/login/index.php?errorcode=3`, 303);
     state.moodleSessions.delete(current.id);
     const id = token();
@@ -313,7 +312,10 @@ export function createMockApp(state: MockState = createState()) {
     return c.redirect(`${guriBase(c)}ptl/sistema/showLoginAluno`, 302);
   });
 
-  app.get('/guri/run/publico/', (c) => latin1(c, ruMenuHtml(state.clockNow ?? Date.now())));
+  app.get('/guri/run/publico/', (c) => {
+    state.counters.ruMenuRequests++;
+    return latin1(c, ruMenuHtml(state.clockNow ?? Date.now()));
+  });
 
   app.post('/guri/ptl/sistema/login', async (c) => {
     state.counters.guriLoginPosts++;
@@ -325,8 +327,7 @@ export function createMockApp(state: MockState = createState()) {
     }
     const ok =
       state.scenario !== 'invalid-credentials' &&
-      form.login === TEST_STUDENT.username &&
-      form.senha === TEST_STUDENT.password;
+      isTestStudent(form.login, form.senha);
     if (!ok) return latin1(c, 'Usuário ou senha inválidos.');
     s.authenticated = true;
     return latin1(c, `Location:${guriBase(c)}pta/painel`);
@@ -380,15 +381,15 @@ export function createMockApp(state: MockState = createState()) {
   app.get('/google/oauth/auth', (c) => {
     const q = c.req.query();
     const redirect = q.redirect_uri ?? '';
-    const loopback = /^http:\/\/127\.0\.0\.1:\d+$/.test(redirect);
-    if (!q.client_id || !loopback || !q.code_challenge || q.code_challenge_method !== 'S256' || !q.state) {
+    const okRedirect = /^https?:\/\/[^/]+\/api\/google\/callback$/.test(redirect);
+    if (!q.client_id || !okRedirect || !q.code_challenge || q.code_challenge_method !== 'S256' || !q.state) {
       return c.text('invalid_request', 400);
     }
     const stateParam = encodeURIComponent(q.state);
-    if (state.google.denied) return c.redirect(`${redirect}/?error=access_denied&state=${stateParam}`, 302);
+    if (state.google.denied) return c.redirect(`${redirect}?error=access_denied&state=${stateParam}`, 302);
     const code = `mock-code-${++state.google.codeSeq}`;
     state.google.codes.set(code, { clientId: q.client_id, redirectUri: redirect, challenge: q.code_challenge, scopes: (q.scope ?? '').split(' ').filter(Boolean) });
-    return c.redirect(`${redirect}/?code=${code}&state=${stateParam}`, 302);
+    return c.redirect(`${redirect}?code=${code}&state=${stateParam}`, 302);
   });
 
   app.post('/google/oauth/token', async (c) => {

@@ -164,6 +164,9 @@ export interface SessionResponse {
   authenticated: boolean;
   username?: string;
   firstName?: string;
+  /** `false` quando a conta aceitou uma versão antiga dos termos (design §8.2 da change add-multi-user-sessions). */
+  termsAccepted?: boolean;
+  termsVersion: string;
   authProblem: AuthProblemState;
 }
 
@@ -235,15 +238,10 @@ export interface GoogleStatus {
   client: 'missing' | 'present';
   connected: boolean;
   email: string | null;
-  connecting: boolean;
-  connectError: string | null;
-  /** `paste` com origem pública (change add-vps-hosting, design §6): a tela mostra o campo para colar o endereço. */
-  connectMode: 'loopback' | 'paste';
   problem: 'reconnect_required' | null;
   implementedFeatures: GoogleFeature[];
   grantedFeatures: GoogleFeature[];
   missingFeatures: GoogleFeature[];
-  keyring: 'available' | 'unavailable';
   lastRun: SyncRun | null;
 }
 
@@ -256,7 +254,6 @@ export type ServerStatus =
   | {
       enabled: true;
       deploy: { state: DeployState; failedSha: string | null; step: string | null; at: string | null } | null;
-      backup: { lastAt: string | null; stale: boolean } | null;
       resources: {
         cpuPercent: number;
         cores: number;

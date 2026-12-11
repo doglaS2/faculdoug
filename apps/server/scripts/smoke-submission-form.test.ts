@@ -103,15 +103,16 @@ function spyTransport(pages: { edit?: string; status?: string }) {
 }
 
 describe('parseSmokeArgs', () => {
-  it('sem argumentos: modo da fase', () => {
-    expect(parseSmokeArgs([])).toEqual({ mode: 'phase' });
+  const U = ['--user', '0000000000'];
+  it('só --user: modo da fase', () => {
+    expect(parseSmokeArgs(U)).toEqual({ mode: 'phase', user: '0000000000', keyStdin: false });
   });
   it('--submission-form <cmid> numérico', () => {
-    expect(parseSmokeArgs(['--submission-form', '5011'])).toEqual({ mode: 'submission-form', cmid: 5011 });
+    expect(parseSmokeArgs([...U, '--submission-form', '5011'])).toEqual({ mode: 'submission-form', user: '0000000000', keyStdin: false, cmid: 5011 });
   });
   it('cmid ausente, não numérico, zero ou argumento desconhecido: erro de uso', () => {
     for (const bad of [['--submission-form'], ['--submission-form', 'abc'], ['--submission-form', '0'], ['--submission-form', '1e3'], ['--x']]) {
-      expect(parseSmokeArgs(bad)).toEqual({ mode: 'usage' });
+      expect(parseSmokeArgs([...U, ...bad])).toEqual({ mode: 'usage' });
     }
   });
 });

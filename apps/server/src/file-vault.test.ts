@@ -1,41 +1,31 @@
-// Cofre em arquivo (design §5 e §12 da change add-vps-hosting). Tudo roda num diretório temporário, com chave gerada no
-// teste; o chaveiro real continua bloqueado por test-support/keyring-guard.ts.
+// Cofre em arquivo (design §4.3 da change add-multi-user-sessions). Tudo roda num diretório temporário, com chave
+// aleatória gerada no teste.
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Writable } from 'node:stream';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
-import { createApp } from './app';
-import { loadConfig, REPO_ROOT, type Config } from './config';
-import { createContext, type AppContext } from './context';
-import { fileEntryFactory } from './file-vault';
-import { createLogger } from './security';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createVault, openString, sealString, secureDeleteTree } from './file-vault';
 
 const POSIX = process.platform !== 'win32';
 const SECRET = 'senha-teste-cofre';
-/** A senha que o mock aceita no login. */
-const MOCK_PASSWORD = 'senha-teste';
 
 let root: string;
 let dir: string;
-let keyFile: string;
+let key: Buffer;
 
-const newKey = (path = keyFile) => writeFileSync(path, `  ${randomBytes(32).toString('hex')}\n`);
-const vault = () => fileEntryFactory({ dir, keyFile });
+const vault = (k = key) => createVault({ dir, key: k });
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'faculdoug-vault-'));
-  dir = join(root, 'credentials');
-  keyFile = join(root, 'credentials.key');
-  newKey();
+  dir = join(root, 'vault');
+  key = randomBytes(32);
 });
 afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('fileEntryFactory', () => {
+describe('createVault', () => {
   it('ida e volta: o que foi gravado volta igual, inclusive depois de uma fábrica nova', () => {
     vault()('unipampa').setPassword(SECRET);
     expect(vault()('unipampa').getPassword()).toBe(SECRET);
@@ -68,8 +58,7 @@ describe('fileEntryFactory', () => {
 
   it('chave errada lança', () => {
     vault()('unipampa').setPassword(SECRET);
-    newKey();
-    expect(() => vault()('unipampa').getPassword()).toThrow();
+    expect(() => vault(randomBytes(32))('unipampa').getPassword()).toThrow('cofre ilegível');
   });
 
   it('arquivo adulterado lança', () => {
@@ -95,24 +84,8 @@ describe('fileEntryFactory', () => {
     expect(() => vault()('unipampa').getPassword()).toThrow();
   });
 
-  it('chave ausente ou inválida lança na leitura e na gravação, sem a chave na mensagem', () => {
-    rmSync(keyFile);
-    expect(() => vault()('unipampa').getPassword()).toThrow();
-    expect(() => vault()('unipampa').setPassword(SECRET)).toThrow();
-    for (const bad of ['abc', 'z'.repeat(64), 'ab'.repeat(31), 'ab'.repeat(33)]) {
-      writeFileSync(keyFile, bad);
-      const err = (() => {
-        try {
-          vault()('unipampa').getPassword();
-        } catch (e) {
-          return e as Error;
-        }
-        return null;
-      })();
-      expect(err).toBeInstanceOf(Error);
-      expect(err?.message).not.toContain(bad);
-      expect(err?.message).not.toContain(keyFile);
-    }
+  it('chave de 16 bytes lança chave do cofre inválida', () => {
+    expect(() => createVault({ dir, key: randomBytes(16) })).toThrow('chave do cofre inválida');
   });
 
   it('deletePassword apaga o arquivo e devolve true; arquivo inexistente devolve false', () => {
@@ -120,19 +93,6 @@ describe('fileEntryFactory', () => {
     expect(vault()('unipampa').deletePassword()).toBe(true);
     expect(existsSync(join(dir, 'unipampa.enc'))).toBe(false);
     expect(vault()('unipampa').deletePassword()).toBe(false);
-  });
-
-  it('deletePassword não precisa da chave', () => {
-    vault()('unipampa').setPassword(SECRET);
-    rmSync(keyFile);
-    expect(vault()('unipampa').deletePassword()).toBe(true);
-  });
-
-  it('a chave é lida a cada criação de entrada', () => {
-    const factory = vault();
-    factory('unipampa').setPassword(SECRET);
-    newKey();
-    expect(() => factory('unipampa').getPassword()).toThrow();
   });
 
   it('recusa nome de entrada fora do formato', () => {
@@ -146,129 +106,30 @@ describe('fileEntryFactory', () => {
   });
 });
 
-describe('modo file no servidor', () => {
-  let mock: RunningMock;
-  let dataDir: string;
-  let ctx: AppContext | undefined;
-  const PORT = 4317;
-  const ORIGIN = `http://127.0.0.1:${PORT}`;
-  const MUT = { 'X-Faculdoug': '1', Host: `127.0.0.1:${PORT}`, Origin: ORIGIN, 'content-type': 'application/json' };
-  const API = { 'X-Faculdoug': '1', Host: `127.0.0.1:${PORT}` };
-
-  beforeAll(async () => {
-    mock = await startMock({ port: 0 });
-  });
-  afterAll(async () => {
-    await mock.close();
-  });
-  beforeEach(async () => {
-    await fetch(`${mock.url}/__reset`, { method: 'POST' });
-    dataDir = join(root, 'data');
-  });
-  afterEach(async () => {
-    if (ctx) {
-      await ctx.scheduler.stop();
-      await ctx.google.scheduler.stop();
-      ctx.db.close();
-      ctx = undefined;
-    }
+describe('sealString/openString', () => {
+  it('ida e volta', () => {
+    const sealed = sealString(key, 'totp', SECRET);
+    expect(sealed.startsWith('v1:')).toBe(true);
+    expect(sealed).not.toContain(SECRET);
+    expect(openString(key, 'totp', sealed)).toBe(SECRET);
   });
 
-  function fileConfig(over: Partial<Config> = {}): Config {
-    return {
-      ...loadConfig({ FACULDOUG_CREDENTIALS: 'file', FACULDOUG_CREDENTIALS_KEY_FILE: keyFile }),
-      port: PORT,
-      dataDir,
-      moodleBaseUrl: `${mock.url}/moodle`,
-      guriBaseUrl: `${mock.url}/guri/`,
-      googleBaseUrl: `${mock.url}/google`,
-      webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank'),
-      ...over,
-    };
-  }
-
-  async function start(over: Partial<Config> = {}) {
-    if (ctx) {
-      await ctx.scheduler.stop();
-      await ctx.google.scheduler.stop();
-      ctx.db.close();
-    }
-    ctx = await createContext({ config: fileConfig(over), logger: createLogger({ write: () => undefined }), syncRunner: () => Promise.resolve(), google: { syncRunner: () => Promise.resolve() } });
-    return { ctx, app: createApp(ctx) };
-  }
-
-  const credentialsDir = () => join(dataDir, 'credentials');
-
-  it('SessionStore(file) sobrevive a um novo createContext, e unipampa-sessions.enc não contém cookies nem senha em claro', async () => {
-    const first = await start();
-    const login = await first.app.request(`${ORIGIN}/api/session`, { method: 'POST', headers: MUT, body: JSON.stringify({ username: '0000000000', password: MOCK_PASSWORD }) });
-    expect(login.status).toBe(200);
-    const savedBefore = first.ctx.sessions.load()!;
-    const rawEnc = readFileSync(join(credentialsDir(), 'unipampa-sessions.enc'), 'utf8');
-    expect(rawEnc).not.toContain(MOCK_PASSWORD);
-    expect(rawEnc).not.toContain('MoodleSession');
-    expect(rawEnc).not.toContain('PHPSESSID');
-    const second = await start();
-    expect(second.ctx.sessions.load()).toEqual(savedBefore);
-    expect(second.ctx.sessions.keyring).toBe('available');
+  it('openString com outra chave lança cofre ilegível', () => {
+    const sealed = sealString(key, 'totp', SECRET);
+    expect(() => openString(randomBytes(32), 'totp', sealed)).toThrow('cofre ilegível');
+    expect(() => openString(key, 'outro', sealed)).toThrow('cofre ilegível');
+    expect(() => openString(key, 'totp', 'v2:abc')).toThrow('cofre ilegível');
   });
+});
 
-  it('com outra chave: sessões em memory, keyring unavailable, e o servidor segue respondendo', async () => {
-    const first = await start();
-    first.ctx.sessions.save({ username: '0000000000', moodle: '[{"key":"MoodleSession","value":"x"}]', guri: null, savedAt: 0 });
-    first.ctx.google.saveClient({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'segredo-ficticio' });
-    newKey();
-    const second = await start();
-    expect(second.ctx.sessions.load()).toBeNull();
-    expect(second.ctx.sessions.keyring).toBe('unavailable');
-    expect(second.ctx.google.store.keyring).toBe('unavailable');
-    expect((await second.app.request(`${ORIGIN}/api/health`, { headers: API })).status).toBe(200);
-    // Os arquivos antigos ficam no disco (design §11).
-    expect(existsSync(join(credentialsDir(), 'unipampa-sessions.enc'))).toBe(true);
-  });
-
-  it('"Sair e apagar dados" apaga unipampa-sessions.enc, google-client.enc e google-token.enc', async () => {
-    const { ctx: c, app } = await start();
-    c.sessions.save({ username: '0000000000', moodle: '[]', guri: null, savedAt: 0 });
-    c.google.saveClient({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'segredo-ficticio' });
-    c.google.store.token.save({ refreshToken: 'rt-ficticio', scopes: ['openid'], email: 'aluno@exemplo.edu', sub: '1' });
-    for (const n of ['unipampa-sessions', 'google-client', 'google-token']) expect(existsSync(join(credentialsDir(), `${n}.enc`))).toBe(true);
-    expect((await app.request(`${ORIGIN}/api/session`, { method: 'DELETE', headers: MUT })).status).toBe(204);
-    for (const n of ['unipampa-sessions', 'google-client', 'google-token']) expect(existsSync(join(credentialsDir(), `${n}.enc`))).toBe(false);
-  });
-
-  it('unipampa.enc antigo é sobrescrito e apagado no createContext e o log tem legacy_password_removed', async () => {
-    mkdirSync(credentialsDir(), { recursive: true });
-    const legacy = join(credentialsDir(), 'unipampa.enc');
-    writeFileSync(legacy, 'v1:conteudo-antigo-da-senha');
-    const logs: string[] = [];
-    const logger = createLogger(
-      new Writable({
-        write(chunk: Buffer, _enc, cb) {
-          logs.push(chunk.toString('utf8'));
-          cb();
-        },
-      }),
-    );
-    const c = await createContext({ config: fileConfig(), logger, syncRunner: () => Promise.resolve(), google: { syncRunner: () => Promise.resolve() } });
-    try {
-      expect(existsSync(legacy)).toBe(false);
-      expect(logs.some((l) => l.includes('legacy_password_removed'))).toBe(true);
-    } finally {
-      await c.scheduler.stop();
-      await c.google.scheduler.stop();
-      c.db.close();
-    }
-  });
-
-  it('desconectar e apagar os dados Google apaga google-token.enc e google-client.enc', async () => {
-    const { ctx: c, app } = await start();
-    c.google.saveClient({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'segredo-ficticio' });
-    c.google.store.token.save({ refreshToken: 'rt-ficticio', scopes: ['openid'], email: 'aluno@exemplo.edu', sub: '1' });
-    expect((await app.request(`${ORIGIN}/api/google/connection`, { method: 'DELETE', headers: MUT })).status).toBe(204);
-    expect(existsSync(join(credentialsDir(), 'google-token.enc'))).toBe(false);
-    expect(existsSync(join(credentialsDir(), 'google-client.enc'))).toBe(true);
-    expect((await app.request(`${ORIGIN}/api/google/client`, { method: 'DELETE', headers: MUT })).status).toBe(204);
-    expect(existsSync(join(credentialsDir(), 'google-client.enc'))).toBe(false);
+describe('secureDeleteTree', () => {
+  it('apaga a árvore e não falha sem diretório', () => {
+    mkdirSync(join(dir, 'sub', 'mais'), { recursive: true });
+    writeFileSync(join(dir, 'a.enc'), 'x');
+    writeFileSync(join(dir, 'sub', 'b.db'), 'y'.repeat(100));
+    writeFileSync(join(dir, 'sub', 'mais', 'c'), '');
+    secureDeleteTree(dir);
+    expect(existsSync(dir)).toBe(false);
+    expect(() => secureDeleteTree(dir)).not.toThrow();
   });
 });

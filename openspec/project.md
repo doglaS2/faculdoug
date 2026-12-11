@@ -36,7 +36,7 @@ Uma branch por mudança, PR para `dev`; `dev` vai para `main` por PR, e a `main`
 - Frequência mínima exigida: 75%.
 
 ## Important Constraints
-- A senha da Unipampa nunca é guardada: existe só durante o login, em memória. O servidor guarda só as sessões, no chaveiro do sistema ou, na VPS, no cofre cifrado em arquivo.
+- A senha da Unipampa nunca é guardada: existe só durante o login, em memória. Sessões e tokens ficam só no cofre por aluno, cifrado com uma chave derivada da chave mestra.
 - Testes automáticos jamais escrevem no Moodle/GURI reais.
 - Educado com os servidores da universidade: requisições sequenciais, pausa mínima, sincronização a cada 30 minutos.
 - Windows e Linux suportados.

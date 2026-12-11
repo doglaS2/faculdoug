@@ -6,22 +6,23 @@ import { setMeta, type MailDetail, type MailListResponse, type MailRule } from '
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { MOCK_MAILS } from '../../../../packages/mock-unipampa/src/gmail-data';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
-import { createApp } from '../app';
 import { loadConfig, REPO_ROOT } from '../config';
-import { createContext, type AppContext } from '../context';
+import { type AppContext } from '../context';
+import { createTestApp, type TestApp } from '../test-support/context';
 import { createLogger } from '../security';
 
 const PORT = 4317;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const API = { 'X-Faculdoug': '1', Host: `127.0.0.1:${PORT}` };
 const MUT = { ...API, Origin: ORIGIN, 'content-type': 'application/json' };
-const CLIENT_JSON = JSON.stringify({ installed: { client_id: 'mock-client.apps.googleusercontent.com', client_secret: 'mock-secret' } });
+const CLIENT = { clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'mock-secret' };
 const M = (n: number) => MOCK_MAILS[n - 1]!.id;
 
 let mock: RunningMock;
 let dataDir: string;
 let ctx: AppContext;
-let app: ReturnType<typeof createApp>;
+let app: TestApp['app'];
+let t: TestApp;
 let logs: string[];
 
 const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
@@ -33,12 +34,13 @@ const scenario = (name: string) => fetch(`${mock.url}/__scenario`, { method: 'PO
 const putRules = (rules: unknown) => req('/api/mail/rules', { method: 'PUT', headers: MUT, body: JSON.stringify({ rules }) });
 const unreadOf = async (id: string) => (await ctx.db.get<{ unread: number }>('SELECT unread FROM mail_messages WHERE id = ?', [id]))?.unread;
 
-/** Conecta pela rota (listener + mock) e espera a sincronização Google disparada pelo callback. */
+/** Conecta pela rota (mock + /api/google/callback) e espera a sincronização Google disparada pelo retorno. */
 async function connect() {
-  await req('/api/google/client', { method: 'PUT', headers: MUT, body: JSON.stringify({ json: CLIENT_JSON }) });
+  t.server.googleClient.save(CLIENT);
   const { authUrl } = (await (await req('/api/google/connect', { method: 'POST', headers: MUT })).json()) as { authUrl: string };
   const res = await fetch(authUrl, { redirect: 'manual' });
-  await (await fetch(res.headers.get('location')!)).text();
+  // O mock devolve para /api/google/callback; a volta passa pelo app com o cookie do aluno.
+  await app.request(res.headers.get('location')!, { headers: API });
   await ctx.google.scheduler.idle();
 }
 
@@ -52,12 +54,13 @@ beforeEach(async () => {
   await fetch(`${mock.url}/__reset`, { method: 'POST' });
   dataDir = mkdtempSync(join(tmpdir(), 'faculdoug-mail-routes-'));
   logs = [];
-  ctx = await createContext({
-    config: { ...loadConfig({}), port: PORT, dataDir, moodleBaseUrl: `${mock.url}/moodle`, guriBaseUrl: `${mock.url}/guri/`, googleBaseUrl: `${mock.url}/google`, credentials: 'memory', webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank') },
+  t = await createTestApp({
+    config: { ...loadConfig({}), port: PORT, dataDir, moodleBaseUrl: `${mock.url}/moodle`, guriBaseUrl: `${mock.url}/guri/`, googleBaseUrl: `${mock.url}/google`, webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank') },
     logger: createLogger({ write: (s: string) => void logs.push(s) }),
     syncRunner: () => Promise.resolve(),
   });
-  app = createApp(ctx);
+  ctx = t.ctx;
+  app = t.app;
   // cadeiras do termo atual, para "assunto cita uma cadeira" casar como no design §9
   await setMeta(ctx.db, 'current_term', '2026-2');
   await setMeta(ctx.db, 'current_term_source', 'guri');
@@ -66,10 +69,9 @@ beforeEach(async () => {
   }
 });
 afterEach(async () => {
-  await ctx.google.cancelConnect();
   await ctx.google.scheduler.stop();
   await ctx.scheduler.stop();
-  ctx.db.close();
+  await t.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
 

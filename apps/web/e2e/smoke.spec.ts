@@ -1,8 +1,8 @@
 // Smoke da infraestrutura E2E. As asserções valem tanto para a fixture blank quanto para o front real.
 import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { APP_URL, axe, open, snap } from './support/ab';
-import { lastFixture } from './support/fixture';
+import { axe, open, snap } from './support/ab';
+import { lastFixture, apiFetch } from './support/fixture';
 
 describe('smoke E2E', () => {
   it('a fixture de reset, logout e login via API funciona (login no mock retorna 200)', () => {
@@ -10,7 +10,7 @@ describe('smoke E2E', () => {
   });
 
   it('GET / responde 200 com HTML', async () => {
-    const res = await fetch(`${APP_URL}/`);
+    const res = await apiFetch('/');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toMatch(/text\/html/);
     expect(await res.text()).toMatch(/<html/i);

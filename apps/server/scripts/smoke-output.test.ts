@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import type { UnipampaSessions } from '../src/credentials';
 import { formatSmokeLine, SMOKE_KEYS } from './smoke-output';
-import { NO_SESSION_MESSAGE, runSmoke } from './smoke-live';
+import { NO_SESSION_MESSAGE, parseSmokeArgs, runSmoke } from './smoke-live';
 
 describe('formatSmokeLine (allowlist do smoke:live)', () => {
   it('allowlist da Fase 2: sessões, contagens do Moodle, rótulos por campo, firstName, GURI e vínculos', () => {
@@ -198,5 +198,32 @@ describe('runSmoke (contra o mock, nunca contra os sistemas reais)', () => {
     const { code, lines } = await run(sessions);
     expect(code).not.toBe(0);
     expect(lines).toContain('moodle.session=fail');
+  });
+});
+
+describe('parseSmokeArgs (--user e --key-stdin, design §15 da change add-multi-user-sessions)', () => {
+  it('sem argumentos: uso', () => {
+    expect(parseSmokeArgs([])).toEqual({ mode: 'usage' });
+  });
+  it('--user válido: modo da fase', () => {
+    expect(parseSmokeArgs(['--user', '0000000000'])).toEqual({ mode: 'phase', user: '0000000000', keyStdin: false });
+  });
+  it('opções em qualquer ordem, com --key-stdin e --submission-form', () => {
+    expect(parseSmokeArgs(['--key-stdin', '--user', '0000000000', '--submission-form', '5011'])).toEqual({
+      mode: 'submission-form',
+      user: '0000000000',
+      keyStdin: true,
+      cmid: 5011,
+    });
+  });
+  it('matrícula fora do padrão: uso', () => {
+    expect(parseSmokeArgs(['--user', 'abc'])).toEqual({ mode: 'usage' });
+  });
+  it('opção repetida: uso', () => {
+    expect(parseSmokeArgs(['--user', '0000000000', '--user', '0000000001'])).toEqual({ mode: 'usage' });
+    expect(parseSmokeArgs(['--key-stdin', '--key-stdin', '--user', '0000000000'])).toEqual({ mode: 'usage' });
+  });
+  it('--user sem valor: uso', () => {
+    expect(parseSmokeArgs(['--user'])).toEqual({ mode: 'usage' });
   });
 });

@@ -1,17 +1,23 @@
 // Textos da seção Conta Google (design §12.2 da change add-google-workspace-integration).
 import type { GoogleFeature, GoogleStatus } from '@faculdoug/core';
 
-export const GUIDE_GOOGLE_URL = 'https://github.com/doglaS2/faculdoug/blob/main/docs/guia-de-configuracao.md#conta-google';
-
 export const FEATURE_LABEL: Record<GoogleFeature, string> = { agenda: 'Agenda', email: 'E-mail', chat: 'Chat', pessoas: 'Nomes e fotos no Chat' };
 
 const API_NAME: Record<GoogleFeature, string> = { agenda: 'Google Calendar', email: 'Gmail', chat: 'Google Chat', pessoas: 'People' };
 
-/** Mensagem do `connectError` (item 7). */
-export function connectErrorText(code: string): string {
-  if (code === 'access_denied') return 'Você cancelou a conexão.';
-  if (code === 'admin_policy_enforced' || code === 'org_internal') return 'A Unipampa bloqueou este app para a sua conta.';
-  return 'Não deu para conectar. Tente de novo.';
+/** Sem cliente OAuth no servidor (design §12.3 da change add-multi-user-sessions). */
+export const NO_CLIENT_TEXT = 'O administrador ainda não configurou o Google neste servidor.';
+
+const CONNECT_RESULT_TEXT: Record<string, string> = {
+  conectado: 'Conta Google conectada.',
+  cancelado: 'Conexão cancelada.',
+  bloqueado: 'A Unipampa bloqueou este app para a sua conta.',
+  erro: 'Não consegui conectar. Tente de novo.',
+};
+
+/** Texto do `?google=<resultado>` da volta do Google (design §12.3); valor desconhecido ou ausente, `null`. */
+export function connectResultText(result: string | null): string | null {
+  return result !== null && Object.hasOwn(CONNECT_RESULT_TEXT, result) ? CONNECT_RESULT_TEXT[result]! : null;
 }
 
 /** Aviso de API desligada no projeto do aluno, a partir do último `errorCode` (item 6). */
@@ -47,20 +53,4 @@ export function featureScopeWarning(status: Pick<GoogleStatus, 'connected' | 'mi
 export function inboxDefaultTab(status: Pick<GoogleStatus, 'grantedFeatures'> | undefined): '/app/caixa/email' | '/app/caixa/chat' {
   const granted = status?.grantedFeatures ?? [];
   return granted.includes('chat') && !granted.includes('email') ? '/app/caixa/chat' : '/app/caixa/email';
-}
-
-// ---- Conexão colando o endereço (design §6 da change add-vps-hosting) ----
-
-export const PASTE_CALLBACK_TEXT = 'Depois de autorizar, o Google abre uma página que não carrega. Copie o endereço dessa página e cole aqui.';
-
-/** O campo para colar aparece só no modo `paste` (servidor com origem pública) e enquanto a conexão está em andamento. */
-export function showPasteField(status: Pick<GoogleStatus, 'connectMode' | 'connecting'> | undefined): boolean {
-  return status?.connectMode === 'paste' && status.connecting;
-}
-
-/** Erro de `POST /api/google/connect/callback`, pelo código da API. */
-export function callbackErrorText(code: string | null): string {
-  if (code === 'invalid_callback_url') return 'Esse endereço não é o da página de retorno. Copie o endereço inteiro, que começa com http://127.0.0.1.';
-  if (code === 'no_connect_in_progress') return 'A conexão expirou. Clique em Conectar de novo.';
-  return 'Não deu para concluir a conexão. Tente de novo.';
 }

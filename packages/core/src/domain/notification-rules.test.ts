@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { ServerStatus } from '../api-types';
 import {
   appRestartNotification,
-  backupStaleNotification,
   deployFailedNotification,
   diskFullNotification,
   serverAlertNotifications,
@@ -42,30 +41,6 @@ describe('deploy falhou: casos fora do design', () => {
     expect(deployFailedNotification({ failedSha: SHA, step: null }, NOW).body).toBe(
       'O commit 0123456 falhou em um passo desconhecido. O servidor tentou voltar para a versão anterior.',
     );
-  });
-});
-
-describe('backup atrasado', () => {
-  it('com a data do último backup, no fuso de São Paulo, e a chave do dia', () => {
-    expect(backupStaleNotification('2026-12-02T07:00:00.000Z', NOW)).toEqual({
-      ...COMMON,
-      title: 'Backup do banco atrasado',
-      body: 'O último backup é de 02/12 às 04:00.',
-      dedupe_key: 'backup:2026-12-04',
-    });
-  });
-
-  it('sem nenhum backup', () => {
-    expect(backupStaleNotification(null, NOW)).toEqual({
-      ...COMMON,
-      title: 'Backup do banco atrasado',
-      body: 'Nenhum backup encontrado.',
-      dedupe_key: 'backup:2026-12-04',
-    });
-  });
-
-  it('a chave usa o dia de São Paulo: 01:00 UTC ainda é o dia anterior', () => {
-    expect(backupStaleNotification(null, Date.parse('2026-12-05T01:00:00Z') / 1000).dedupe_key).toBe('backup:2026-12-04');
   });
 });
 
@@ -113,7 +88,6 @@ describe('serverAlertNotifications', () => {
   const healthy: Extract<ServerStatus, { enabled: true }> = {
     enabled: true,
     deploy: { state: 'ok', failedSha: null, step: null, at: '2026-12-04T14:00:00.000Z' },
-    backup: { lastAt: '2026-12-04T04:00:00.000Z', stale: false },
     resources: { cpuPercent: 10, cores: 2, memUsed: GB, memTotal: 2 * GB, diskUsed: 10 * GB, diskTotal: 30 * GB },
     app: { restarts: 0, startedAt: '2026-12-04T10:00:00.000Z' },
   };
@@ -124,7 +98,7 @@ describe('serverAlertNotifications', () => {
   });
 
   it('partes nulas não geram aviso', () => {
-    expect(serverAlertNotifications({ enabled: true, deploy: null, backup: null, resources: null, app: null }, NOW)).toEqual([]);
+    expect(serverAlertNotifications({ enabled: true, deploy: null, resources: null, app: null }, NOW)).toEqual([]);
   });
 
   it('failed sem failedSha não avisa', () => {
@@ -137,18 +111,17 @@ describe('serverAlertNotifications', () => {
     }
   });
 
-  it('tudo errado: as quatro chaves de dedupe, na ordem deploy, backup, disco, reinício', () => {
+  it('tudo errado: as três chaves de dedupe, na ordem deploy, disco, reinício', () => {
     const keys = serverAlertNotifications(
       {
         enabled: true,
         deploy: { state: 'failed', failedSha: SHA, step: 'health', at: '2026-12-04T14:00:00.000Z' },
-        backup: { lastAt: null, stale: true },
         resources: { ...healthy.resources!, diskUsed: 29 * GB },
         app: { restarts: 2, startedAt: '2026-12-04T10:00:00.000Z' },
       },
       NOW,
     ).map((n) => n.dedupe_key);
-    expect(keys).toEqual([`deploy:${SHA}`, 'backup:2026-12-04', 'disk:2026-12-04', `restart:${Date.parse('2026-12-04T10:00:00.000Z') / 1000}`]);
+    expect(keys).toEqual([`deploy:${SHA}`, 'disk:2026-12-04', `restart:${Date.parse('2026-12-04T10:00:00.000Z') / 1000}`]);
   });
 });
 

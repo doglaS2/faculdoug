@@ -1,13 +1,13 @@
 // F2.5: frequência no Início, nos cards de Cadeiras e no Detalhe; aviso de captcha do GURI (F2.3).
 import { describe, expect, it } from 'vitest';
 import { axe, click, count, evalJs, fill, open, reload, snap, text, theme, viewport, wait } from './support/ab';
-import { mockScenario, TEST_USER } from './support/fixture';
+import { mockScenario, TEST_USER, apiFetch } from './support/fixture';
 
 describe('Frequência', () => {
   it('Início (F5.9): "Cadeiras do semestre" mostra 86,4% em 9 blocos para Estruturas de Dados II, e a pílula do status', async () => {
     await viewport(1440, 900);
     await theme('light');
-    const res = await fetch('http://127.0.0.1:4317/api/courses?scope=current', { headers: { 'X-Faculdoug': '1' } });
+    const res = await apiFetch('/api/courses?scope=current', { headers: { 'X-Faculdoug': '1' } });
     const courses = (await res.json()) as { id: string; attendance: { guriPlanoId: number } | null }[];
     const idOf = (plano: number) => courses.find((c) => c.attendance?.guriPlanoId === plano)!.id;
     await open('/app');

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attr, axe, click, count, evalJs, open, press, reducedMotion, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
-import { logoutViaApi } from './support/fixture';
+import { signOutViaApi } from './support/fixture';
 
 const display = (sel: string) =>
   evalJs<string>(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); return el ? getComputedStyle(el).display : 'ausente'; })()`);
@@ -46,7 +46,7 @@ describe('shell de /app', () => {
 
   it('/app sem sessão redireciona para /login', async () => {
     await viewport(1440, 900);
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     await open('/app');
     await wait('#login-matricula');
     expect(await evalJs<string>('location.pathname')).toBe('/login');

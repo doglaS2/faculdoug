@@ -17,9 +17,9 @@ import {
 } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
-import { createApp } from '../app';
 import { loadConfig, REPO_ROOT } from '../config';
-import { createContext, type AppContext } from '../context';
+import { type AppContext } from '../context';
+import { createTestApp, type TestApp } from '../test-support/context';
 import { createLogger } from '../security';
 
 const PORT = 4317;
@@ -30,7 +30,8 @@ const MUT = { ...API, Origin: ORIGIN, 'content-type': 'application/json' };
 let mock: RunningMock;
 let dataDir: string;
 let ctx: AppContext;
-let app: ReturnType<typeof createApp>;
+let app: TestApp['app'];
+let t: TestApp;
 let logs: string[];
 
 const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
@@ -56,10 +57,9 @@ async function setupContext(createPergamumClient?: () => PergamumClient) {
     moodleBaseUrl: `${mock.url}/moodle`,
     guriBaseUrl: `${mock.url}/guri/`,
     pergamumBaseUrl: `${mock.url}/pergamum/`,
-    credentials: 'memory' as const,
     webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank'),
   };
-  ctx = await createContext({
+  t = await createTestApp({
     config,
     logger: captureLogger(),
     createMoodleClient: () => new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
@@ -73,7 +73,8 @@ async function setupContext(createPergamumClient?: () => PergamumClient) {
           randomId: () => randomInt(1_000_000, 2_000_000_000),
         })),
   });
-  app = createApp(ctx);
+  ctx = t.ctx;
+  app = t.app;
 }
 
 const loginAndSync = async () => {
@@ -110,8 +111,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await ctx.scheduler.stop();
-  await ctx.ruMenu.stop();
-  ctx.db.close();
+  await t.server.ruMenu.stop();
+  await t.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -295,8 +296,8 @@ describe('Rotas da Biblioteca (/api/library/*)', () => {
 
   it('7b. ParseError vira 502 pergamum_unexpected com log library_failed reason=ParseError', async () => {
     await ctx.scheduler.stop();
-    await ctx.ruMenu.stop();
-    ctx.db.close();
+    await t.server.ruMenu.stop();
+    await t.close();
     rmSync(dataDir, { recursive: true, force: true });
 
     await setupContext(
@@ -318,36 +319,16 @@ describe('Rotas da Biblioteca (/api/library/*)', () => {
     expect(failed).toMatchObject({ event: 'library_failed', route: 'search', reason: 'ParseError' });
   });
 
-  it('8. depois de DELETE /api/session o cache é limpo; com pergamum-slow a bibliografia iniciada antes da limpeza termina sem gravar course:* e devolve listas vazias', async () => {
+  it('8. a exclusão de um aluno não limpa o cache compartilhado da biblioteca (design §11.2 da change add-multi-user-sessions)', async () => {
     await loginAndSync();
     expect((await req('/api/library/bibliography', { headers: API })).status).toBe(200);
-    const countAfterFirst = mock.state.pergamumRequests.length;
-    expect(countAfterFirst).toBe(4);
+    expect(mock.state.pergamumRequests.length).toBe(4);
     expect(ctx.library.cacheSize).toBe(4);
 
-    // "Sair e apagar dados" limpa o cache
+    // "Sair e apagar dados" apaga só a conta: o cache é do servidor e fica para os outros alunos.
     expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
-    expect(ctx.library.cacheSize).toBe(0);
-
-    // Novo login + sync + bibliografia vai ao mock novamente (não usou cache)
-    await loginAndSync();
-    expect((await req('/api/library/bibliography', { headers: API })).status).toBe(200);
-    expect(mock.state.pergamumRequests.length).toBe(countAfterFirst + 4);
-
-    // Cenário pergamum-slow: limpa cache antes de iniciar bibliografia de 3 turmas e dispara DELETE no meio
-    await ctx.library.forget();
-    await ctx.db.run("DELETE FROM guri_classes WHERE code = 'AL9999'");
-    await setScenario('pergamum-slow');
-
-    const bibPromise = req('/api/library/bibliography', { headers: API });
-    await new Promise((r) => setTimeout(r, 100));
-    const wipeRes = await req('/api/session', { method: 'DELETE', headers: MUT });
-    expect(wipeRes.status).toBe(204);
-
-    const bibRes = await bibPromise;
-    expect(bibRes.status).toBe(200);
-    expect(await bibRes.json()).toEqual({ courses: [], missing: [] });
-    expect(ctx.library.cacheSize).toBe(0);
+    expect(t.server.library.cacheSize).toBe(4);
+    expect(ctx.library).toBe(t.server.library);
   });
 
   it('9. resposta sem turma atual não usa cache: depois do sync das turmas, o pedido seguinte já traz as cadeiras', async () => {

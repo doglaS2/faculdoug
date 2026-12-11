@@ -1,16 +1,16 @@
-// Estado do servidor na VPS (design §2 da change add-server-status): atualização automática, último backup, recursos e
-// reinícios automáticos do app. Cada leitura acontece a cada chamada, sem cache, com as dependências injetáveis para
+// Estado do servidor na VPS (design §2 da change add-server-status): atualização automática, recursos e reinícios
+// automáticos do app. Só o admin vê (design §13.1 da change add-multi-user-sessions). Cada leitura acontece a cada chamada, sem cache, com as dependências injetáveis para
 // os testes não tocarem em disco nem em systemd reais. Nenhum caminho ou mensagem de erro do sistema sai daqui.
 import { execFile } from 'node:child_process';
 import { readdir, readFile, stat, statfs } from 'node:fs/promises';
 import { cpus, freemem, loadavg, totalmem } from 'node:os';
-import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { insertNotification, serverAlertNotifications, type DbAdapter, type ServerStatus } from '@faculdoug/core';
+import { serverAlertNotifications, type DbAdapter, type ServerStatus } from '@faculdoug/core';
 import type { Logger } from 'pino';
 import type { Config } from './config';
+import { insertServerAlert } from './registry/server-alerts';
 
-export type ServerStatusConfig = Pick<Config, 'dataDir' | 'deployStateFile' | 'backupDir' | 'systemdUnit'>;
+export type ServerStatusConfig = Pick<Config, 'dataDir' | 'deployStateFile' | 'systemdUnit'>;
 type Enabled = Extract<ServerStatus, { enabled: true }>;
 
 export interface ServerStatusDeps {
@@ -28,11 +28,7 @@ export interface ServerStatusDeps {
   startedAt: number;
 }
 
-/** Mesmo padrão de nome do `backup.ts`. */
-const BACKUP_NAME = /^faculdoug-\d{4}-\d{2}-\d{2}\.db$/;
 const SHA = /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/;
-/** 24 h do timer, mais a margem do `Persistent=true` e da duração do backup. */
-const BACKUP_STALE_MS = 26 * 3_600_000;
 const SYSTEMCTL = '/usr/bin/systemctl';
 
 const execFileAsync = promisify(execFile);
@@ -54,9 +50,9 @@ export function nodeServerStatusDeps(startedAt: number): ServerStatusDeps {
   };
 }
 
-/** Ativo quando pelo menos uma das três variáveis da VPS está definida (design §1). */
+/** Ativo quando pelo menos uma das duas variáveis da VPS está definida (design §13.1 da change add-multi-user-sessions). */
 export function isServerStatusActive(config: ServerStatusConfig): boolean {
-  return config.deployStateFile !== null || config.backupDir !== null || config.systemdUnit !== null;
+  return config.deployStateFile !== null || config.systemdUnit !== null;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -78,22 +74,6 @@ async function readDeploy(path: string, deps: ServerStatusDeps): Promise<Enabled
     return { state: 'failed', failedSha: raw.failedSha, step: typeof raw.step === 'string' ? raw.step : null, at };
   }
   return { state: 'ok', failedSha: null, step: null, at };
-}
-
-/** Último backup pelo `mtime` mais novo dos arquivos no padrão (§2.2). */
-async function readBackup(dir: string, deps: ServerStatusDeps): Promise<Enabled['backup']> {
-  let latest: number | null = null;
-  try {
-    const names = (await deps.readdir(dir)).filter((name) => BACKUP_NAME.test(name));
-    // Um arquivo podado pelo backup.ts entre o readdir e o stat não apaga os outros.
-    const stats = await Promise.allSettled(names.map((name) => deps.stat(join(dir, name))));
-    const mtimes = stats.flatMap((s) => (s.status === 'fulfilled' ? [s.value.mtimeMs] : []));
-    if (mtimes.length > 0) latest = Math.max(...mtimes);
-  } catch {
-    latest = null;
-  }
-  if (latest === null) return { lastAt: null, stale: true };
-  return { lastAt: new Date(latest).toISOString(), stale: deps.now() - latest > BACKUP_STALE_MS };
 }
 
 /** Carga, RAM e disco do banco, na conta do `df` (§2.3). Qualquer falha devolve `null`. */
@@ -131,29 +111,24 @@ async function readApp(unit: string, deps: ServerStatusDeps): Promise<Enabled['a
   return { restarts: Number(restarts[1]), startedAt: new Date(deps.startedAt).toISOString() };
 }
 
-/** `ServerStatus` do §2.5, com as quatro leituras em paralelo. */
+/** `ServerStatus` do §2.5, com as três leituras em paralelo. */
 export async function readServerStatus(config: ServerStatusConfig, deps: ServerStatusDeps): Promise<ServerStatus> {
   if (!isServerStatusActive(config)) return { enabled: false };
-  const [deploy, backup, resources, app] = await Promise.all([
+  const [deploy, resources, app] = await Promise.all([
     config.deployStateFile !== null ? readDeploy(config.deployStateFile, deps) : null,
-    config.backupDir !== null ? readBackup(config.backupDir, deps) : null,
     readResources(config.dataDir, deps),
     config.systemdUnit !== null ? readApp(config.systemdUnit, deps) : null,
   ]);
-  return { enabled: true, deploy, backup, resources, app };
+  return { enabled: true, deploy, resources, app };
 }
 
-// ---------- Avisos no sino (design §4) ----------
+// ---------- Avisos do servidor (design §13.1 da change add-multi-user-sessions) ----------
 
-/** Insere os avisos `server_alert` do estado numa única transação; a chave repetida é ignorada. Devolve quantos entraram. */
-export function checkServerAlerts(db: DbAdapter, status: ServerStatus, now: number): Promise<number> {
-  const notifications = serverAlertNotifications(status, now);
-  if (notifications.length === 0) return Promise.resolve(0);
-  return db.transaction(async (tx) => {
-    let created = 0;
-    for (const n of notifications) if (await insertNotification(tx, n)) created++;
-    return created;
-  });
+/** Grava no registro uma linha de `server_alerts` por aviso que o estado pede; a chave repetida é ignorada. Nada vai para base de aluno. */
+export async function checkServerAlerts(registry: DbAdapter, status: ServerStatus, now: number): Promise<void> {
+  for (const n of serverAlertNotifications(status, now)) {
+    await insertServerAlert(registry, { dedupeKey: n.dedupe_key, title: n.title, body: n.body, createdAt: n.created_at });
+  }
 }
 
 /** O vigia só liga com o estado ativo e sem `FACULDOUG_SERVER_WATCH=off`. */

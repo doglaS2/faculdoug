@@ -66,6 +66,19 @@ export const TEST_STUDENT = {
   moodleUserId: 2,
 } as const;
 
+/** Segundo aluno fictício (design §14 da change add-multi-user-sessions): mesmos dados servidos, outra conta. */
+export const TEST_STUDENT_2 = {
+  username: '0000000001',
+  password: 'senha-teste-2',
+  fullName: 'ALUNO TESTE DOIS',
+  moodleUserId: 3,
+} as const;
+
+/** A matrícula e a senha são de um dos dois alunos de teste. */
+export function isTestStudent(username: unknown, password: unknown): boolean {
+  return [TEST_STUDENT, TEST_STUDENT_2].some((s) => s.username === username && s.password === password);
+}
+
 export interface MockPergamumRequest {
   method: string;
   path: string;
@@ -131,6 +144,8 @@ export interface MockState {
     guriLoginPosts: number;
     moodleLogouts: number;
     guriLogouts: number;
+    /** Todo GET em /guri/run/publico/ (cardápio do RU, design §11.1 da change add-multi-user-sessions). */
+    ruMenuRequests: number;
     /** Todo POST em /moodle/* fora o login, aceito ou não (inclui o AJAX de leitura da sincronização). */
     writes: number;
     uploads: number;
@@ -264,6 +279,7 @@ export function createState(): MockState {
       guriLoginPosts: 0,
       moodleLogouts: 0,
       guriLogouts: 0,
+      ruMenuRequests: 0,
       writes: 0,
       uploads: 0,
       draftDeletes: 0,

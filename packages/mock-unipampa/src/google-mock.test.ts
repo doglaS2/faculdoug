@@ -6,7 +6,7 @@ import { startMock, type RunningMock } from './server';
 
 let mock: RunningMock;
 let G: string;
-const REDIRECT = 'http://127.0.0.1:51234';
+const REDIRECT = 'http://127.0.0.1:4317/api/google/callback';
 const CLIENT = 'mock-client.apps.googleusercontent.com';
 const SCOPES = 'openid email https://www.googleapis.com/auth/calendar.readonly';
 
@@ -66,11 +66,11 @@ const api = (path: string, access?: string) =>
 const idPayload = (idToken: string) => JSON.parse(Buffer.from(idToken.split('.')[1]!, 'base64url').toString()) as Record<string, unknown>;
 
 describe('mock Google: OAuth', () => {
-  it('auth redireciona para o loopback com code e state; recusa redirect que não é loopback', async () => {
+  it('auth redireciona para /api/google/callback com code e state; recusa redirect sem /api/google/callback', async () => {
     const { status, location } = await authorize(pkce().challenge, 'abc/123');
     expect(status).toBe(302);
-    expect(location.origin).toBe(REDIRECT);
-    expect(location.pathname).toBe('/');
+    expect(location.origin).toBe('http://127.0.0.1:4317');
+    expect(location.pathname).toBe('/api/google/callback');
     expect(location.searchParams.get('code')).toMatch(/^mock-code-\d+$/);
     expect(location.searchParams.get('state')).toBe('abc/123');
     const bad = await fetch(`${G}/oauth/auth?client_id=x&redirect_uri=https://exemplo.org&code_challenge=c&code_challenge_method=S256&state=s`, { redirect: 'manual' });

@@ -35,16 +35,16 @@ describe('Guia: Rodar numa VPS (opcional)', () => {
     expect(readme.slice(readme.indexOf('## O que fica guardado') + 1, start)).not.toMatch(/\n## /);
   });
 
-  it('diz que é opcional, cita MOODLE_PROXY_URL e avisa que o app não tem login', () => {
+  it('diz que é opcional, cita MOODLE_PROXY_URL e que cada aluno entra com a própria matrícula', () => {
     expect(flat(vps)).toContain('Esta parte é **opcional**.');
     expect(vps).toContain('MOODLE_PROXY_URL=http://127.0.0.1:1056');
-    expect(flat(vps)).toContain('**O app não tem login próprio.** Na VPS, quem está na sua rede Tailscale acessa tudo');
-    expect(flat(vps)).toContain('A rede Tailscale é a única fronteira de acesso.');
+    expect(flat(vps)).toContain('Cada aluno entra com a própria matrícula, e o app guarda só as sessões, nunca a senha.');
+    expect(flat(vps)).toContain('A rede Tailscale continua sendo a fronteira de rede, e cada aluno só vê os próprios dados.');
   });
 
-  it('o risco residual cita a rede Tailscale, e a senha não é guardada', () => {
-    expect(flat(stored)).toContain('Na VPS, qualquer dispositivo da sua rede Tailscale acessa o app, que não tem login próprio.');
-    expect(flat(stored)).toContain('Com `FACULDOUG_CREDENTIALS=file`');
+  it('o risco residual cita a rede Tailscale e a chave mestra, e a senha não é guardada', () => {
+    expect(flat(stored)).toContain('Na VPS, quem está na rede Tailscale chega à tela de login, mas só vê dados depois de entrar com a própria matrícula.');
+    expect(flat(stored)).toContain('Os cofres de cada aluno são cifrados com uma chave derivada da chave mestra (`FACULDOUG_MASTER_KEY_FILE`).');
     expect(flat(stored)).toContain('**A sua senha não é guardada.**');
     expect(flat(stored)).toContain('Nunca vai para arquivo, banco, log ou variável de ambiente.');
   });
@@ -98,17 +98,42 @@ describe('README: resumo com link para o guia', () => {
   });
 });
 
-// S1.4 (change add-server-status, design §7): o parágrafo da seção "Servidor" na subseção "Atualização automática".
+// S1.4 (change add-server-status, design §7; change add-multi-user-sessions, design §18.1): o parágrafo do estado do
+// servidor, agora na área do admin, na subseção "Atualização automática".
 describe('Guia: seção Servidor', () => {
   const start = readme.indexOf('## Rodar numa VPS (opcional)');
   const vps = readme.slice(start, readme.indexOf('\n## ', start + 1));
   const auto = flat(vps.slice(vps.indexOf('### Atualização automática')));
 
-  it('cita a seção Servidor, o aviso no sino, o disco e o reinício automático', () => {
-    expect(auto).toContain('Configurações mostra a seção **Servidor**');
-    expect(auto).toContain(
-      'O sino avisa quando uma atualização falha, o backup atrasa, o disco passa de 90% ou o app reinicia sozinho.',
-    );
-    expect(auto).toContain('`FACULDOUG_DEPLOY_STATE`, `FACULDOUG_BACKUP_DIR` e `FACULDOUG_SYSTEMD_UNIT`');
+  it('cita a área do admin, o aviso no sino, o disco e o reinício automático', () => {
+    expect(auto).toContain('A área do admin (`/admin`) mostra o estado do servidor');
+    expect(auto).toContain('O sino da área do admin avisa quando uma atualização falha, o disco passa de 90% ou o app reinicia sozinho.');
+    expect(auto).toContain('`FACULDOUG_DEPLOY_STATE` e `FACULDOUG_SYSTEMD_UNIT`');
+  });
+});
+
+// Change add-multi-user-sessions, design §18.1: as seções de operação do servidor multiusuário.
+describe('Guia: multiusuário', () => {
+  const sectionOf = (title: string) => {
+    const start = readme.indexOf(`\n${title}\n`);
+    return start < 0 ? '' : readme.slice(start, readme.indexOf('\n## ', start + 1));
+  };
+
+  it('tem as seções Administrador, Chave mestra e Homologação', () => {
+    for (const title of ['## Administrador', '## Chave mestra', '## Homologação']) expect(readme.split('\n')).toContain(title);
+  });
+
+  it('Administrador traz o comando de criação', () => {
+    expect(sectionOf('## Administrador')).toContain('pnpm --filter @faculdoug/server admin create <usuário>');
+  });
+
+  it('Chave mestra traz o comando e o aviso da cópia', () => {
+    const key = sectionOf('## Chave mestra');
+    expect(key).toContain('openssl rand -hex 32 > /etc/faculdoug/master.key');
+    expect(flat(key)).toContain('Sem a chave mestra, os dados dos alunos não podem ser lidos. Guarde uma cópia fora da VPS.');
+  });
+
+  it('Homologação avisa que o Google só conecta contas institucionais', () => {
+    expect(flat(sectionOf('## Homologação'))).toContain('O Google só conecta contas @unipampa.edu.br.');
   });
 });

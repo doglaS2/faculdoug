@@ -2,17 +2,18 @@
 import { describe, expect, it } from 'vitest';
 import { addMonthsKey, displayDate, monthLabel, moveDays, todayKey } from '../src/lib/date-picker';
 import { APP_URL, attr, axe, click, count, evalJs, focus, open, press, shot, text, theme, viewport, wait } from './support/ab';
+import { apiFetch } from './support/fixture';
 
 const MUT = { Origin: APP_URL, 'X-Faculdoug': '1', 'content-type': 'application/json' };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function createNote(text: string): Promise<{ id: number }> {
-  const res = await fetch(`${APP_URL}/api/notes`, { method: 'POST', headers: MUT, body: JSON.stringify({ text, color: 'amarelo', x: 120, y: 120 }) });
+  const res = await apiFetch('/api/notes', { method: 'POST', headers: MUT, body: JSON.stringify({ text, color: 'amarelo', x: 120, y: 120 }) });
   return (await res.json()) as { id: number };
 }
 
 async function getNote(id: number): Promise<{ dueDate: string | null }> {
-  const res = await fetch(`${APP_URL}/api/notes`, { headers: { 'X-Faculdoug': '1' } });
+  const res = await apiFetch('/api/notes', { headers: { 'X-Faculdoug': '1' } });
   return ((await res.json()) as { id: number; dueDate: string | null }[]).find((n) => n.id === id)!;
 }
 

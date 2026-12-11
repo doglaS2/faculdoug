@@ -23,16 +23,16 @@ describe('Guia: Conta Google (G5)', () => {
   });
 });
 
-// V1.7 (change add-vps-hosting, design §9): a seção da VPS, opcional, depois de "Onde fica a sua senha".
+// V1.7 (change add-vps-hosting, design §9): a seção da VPS, opcional, depois de "O que fica guardado".
 describe('Guia: Rodar numa VPS (opcional)', () => {
   const start = readme.indexOf('## Rodar numa VPS (opcional)');
   const vps = readme.slice(start, readme.indexOf('\n## ', start + 1));
-  const password = readme.slice(readme.indexOf('## Onde fica a sua senha'), start);
+  const stored = readme.slice(readme.indexOf('## O que fica guardado'), start);
 
-  it('a seção existe logo depois de "Onde fica a sua senha"', () => {
-    expect(start).toBeGreaterThan(readme.indexOf('## Onde fica a sua senha'));
-    expect(readme.indexOf('## Onde fica a sua senha')).toBeGreaterThan(-1);
-    expect(readme.slice(readme.indexOf('## Onde fica a sua senha') + 1, start)).not.toMatch(/\n## /);
+  it('a seção existe logo depois de "O que fica guardado"', () => {
+    expect(start).toBeGreaterThan(readme.indexOf('## O que fica guardado'));
+    expect(readme.indexOf('## O que fica guardado')).toBeGreaterThan(-1);
+    expect(readme.slice(readme.indexOf('## O que fica guardado') + 1, start)).not.toMatch(/\n## /);
   });
 
   it('diz que é opcional, cita MOODLE_PROXY_URL e avisa que o app não tem login', () => {
@@ -42,10 +42,11 @@ describe('Guia: Rodar numa VPS (opcional)', () => {
     expect(flat(vps)).toContain('A rede Tailscale é a única fronteira de acesso.');
   });
 
-  it('o risco residual cita a rede Tailscale, e a senha pode ficar num arquivo cifrado, nunca em texto puro', () => {
-    expect(flat(password)).toContain('Na VPS, qualquer dispositivo da sua rede Tailscale acessa o app, que não tem login próprio.');
-    expect(flat(password)).toContain('Com `FACULDOUG_CREDENTIALS=file`');
-    expect(flat(password)).toContain('nunca é gravada em texto puro, no banco, em log ou em variável de ambiente.');
+  it('o risco residual cita a rede Tailscale, e a senha não é guardada', () => {
+    expect(flat(stored)).toContain('Na VPS, qualquer dispositivo da sua rede Tailscale acessa o app, que não tem login próprio.');
+    expect(flat(stored)).toContain('Com `FACULDOUG_CREDENTIALS=file`');
+    expect(flat(stored)).toContain('**A sua senha não é guardada.**');
+    expect(flat(stored)).toContain('Nunca vai para arquivo, banco, log ou variável de ambiente.');
   });
 
   it('os exemplos usam só o host fictício e 127.0.0.1', () => {

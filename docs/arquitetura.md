@@ -35,7 +35,7 @@ Princípios:
         |    +-- Scheduler do RU (6 h)                      |
         |    +-- LibraryService (cache em memória)          |
         |    +-- vigia do estado do servidor                |
-        |    +-- CredentialStore (chaveiro/cofre/memória)   |
+        |    +-- SessionStore (chaveiro/cofre/memória)      |
         |    +-- NodeDb (better-sqlite3, WAL)               |
         +----+--------+---------+---------+-----------------+
              |        |         |         |
@@ -171,7 +171,7 @@ Rotas (`routes/`, todas sob `/api`):
 |---|---|
 | `health.ts` | `GET /health` |
 | `session.ts` | `GET`, `POST`, `DELETE /session` |
-| `sync.ts` | `GET /sync/status`, `POST /sync`, `POST /sync/resume` |
+| `sync.ts` | `GET /sync/status`, `POST /sync` |
 | `dashboard.ts` | `GET /dashboard` |
 | `courses.ts` | `GET /courses`, `GET /courses/:id` |
 | `calendar.ts` | `GET /calendar` |
@@ -201,7 +201,7 @@ O servidor escuta só em `127.0.0.1`. Mesmo assim, valida cada requisição:
 
 ### 5.4 Contexto e ciclo de vida (`context.ts`)
 
-`AppContext` reúne config, logger, `CredentialStore`, banco, clientes Moodle e GURI, estado de pausa de autenticação, `Scheduler` principal, `GoogleAccount`, agendador do RU, `LibraryService` e o vigia do servidor.
+`AppContext` reúne config, logger, `SessionStore`, banco, clientes Moodle e GURI, estado de pausa de autenticação, `Scheduler` principal, `GoogleAccount`, agendador do RU, `LibraryService` e o vigia do servidor.
 
 `DELETE /api/session` chama `wipeData`: trava os agendadores, fecha o banco, apaga os arquivos do banco, apaga a credencial da Unipampa e as do Google (com revogação de melhor esforço), limpa cookies e caches, zera as pausas, reabre um banco novo e destrava. Um login com matrícula diferente da anterior dispara a mesma limpeza.
 
@@ -215,14 +215,14 @@ O servidor escuta só em `127.0.0.1`. Mesmo assim, valida cada requisição:
 - `lockAndWait` trava, aborta a execução em curso e espera. É contado, então quem trava solta só a própria trava.
 - Sem credencial, o ciclo não faz nada.
 
-`performSync` roda `runSync` do core com as credenciais atuais. Depois do Moodle, reclassifica os e-mails guardados, sem rede. Quando há proxy e o Moodle falha por rede, registra um evento sem a URL do proxy.
+`performSync` roda `runSync` do core com as sessões salvas. Depois do Moodle, reclassifica os e-mails guardados, sem rede. Quando há proxy e o Moodle falha por rede, registra um evento sem a URL do proxy.
 
 Pausa de autenticação (`authProblem`):
 
-- Códigos: `invalid_credentials` e `captcha_required`, por fonte (`moodle`, `guri`).
+- Códigos: `invalid_credentials`, `captcha_required` e `session_expired`, por fonte (`moodle`, `guri`).
 - Ficam em `meta` (`auth_problem_moodle`, `auth_problem_guri`) e sobrevivem a reinício.
-- Fonte pausada é pulada, para não repetir senha errada e bloquear a conta.
-- Login novo bem-sucedido limpa a pausa do Moodle. `POST /api/sync/resume { source: 'guri' }` limpa a do GURI.
+- Fonte pausada é pulada até um login novo aceito para ela.
+- Login novo aceito para a fonte limpa a pausa dela.
 - `login_unexpected` não pausa: conta como erro de rede.
 - Cada execução grava `sync_runs` (fonte, início, fim, ok, `error_code`). Falha cria notificação `sync_error`.
 
@@ -266,17 +266,14 @@ Com `MOODLE_PROXY_URL`, o cliente Moodle usa um `fetch` do pacote `undici` com `
 
 `runBackup` usa `VACUUM INTO` (retrato consistente com o app gravando em WAL), grava `faculdoug-AAAA-MM-DD.db` com modo 0600 num temporário e renomeia. Mantém os 7 mais recentes. Roda como script (`node --import tsx src/backup.ts`) e é chamado pelo timer de backup.
 
-## 6. Credenciais hoje
+## 6. Sessões da Unipampa
 
-Esta seção descreve o estado atual e deve ser reescrita quando o armazenamento mudar.
-
-- `credentials.ts`: `CredentialStore` guarda a matrícula e a senha da Unipampa como um JSON numa entrada do chaveiro do sistema (serviço `faculdoug`, entrada `unipampa`), via `@napi-rs/keyring`. Há uma cópia em memória.
-- Modo `memory`: sem chaveiro (ou com `FACULDOUG_CREDENTIALS=memory`), a credencial vive só na memória e se perde ao reiniciar. Falha ao ler ou gravar no chaveiro faz o armazenamento cair para `memory` e `GET /api/session` informa `keyring: 'unavailable'`.
-- Modo `file`: para servidor sem chaveiro. `file-vault.ts` grava cada entrada em `<dataDir>/credentials/<nome>.enc`, cifrada com AES-256-GCM (prefixo `v1:`, IV de 12 bytes, tag de 16, nome da entrada como AAD). A chave de 32 bytes (64 hexadecimais) vem de um arquivo fora do diretório de dados (`FACULDOUG_CREDENTIALS_KEY_FILE`; na VPS, entregue pelo systemd com `LoadCredential`). Diretório 0700, arquivos 0600, escrita por temporário e rename.
-- A conta Google usa o mesmo mecanismo, com as entradas `google-client` e `google-token`.
-- A senha nunca vai para arquivo em texto puro, banco, log ou variável de ambiente.
-- O app tem uma única credencial da Unipampa por instalação.
-- `DELETE /api/session` apaga as entradas. Falha real ao apagar é relançada, para a rota nunca responder sucesso com a credencial viva.
+- A senha da Unipampa existe só durante `POST /api/session` (`routes/session.ts`), numa variável local. O login entra no Moodle e no GURI em paralelo e é aceito quando o Moodle não recusa a senha e pelo menos uma fonte responde.
+- `credentials.ts`: `SessionStore` guarda `UnipampaSessions` (`username`, os cookies do Moodle e do GURI no formato compacto de `HttpClient.exportCookies()` e `savedAt`) na entrada `unipampa-sessions`. Modo `keyring`: chaveiro do sistema (serviço `faculdoug`). Modo `file`: `<dataDir>/credentials/unipampa-sessions.enc`, com o cofre de `file-vault.ts` (AES-256-GCM, prefixo `v1:`, chave em `FACULDOUG_CREDENTIALS_KEY_FILE`). Modo `memory`: só no processo.
+- `context.ts`: `restoreSessions` devolve os cookies aos clientes na inicialização; `persistSessions` regrava as sessões depois de cada sincronização não abortada.
+- Não há login em segundo plano. Sessão recusada pelo servidor pausa a fonte com `session_expired` até um novo login aceito para ela; falha de transporte vira `network` e não pausa.
+- `POST /api/session/logout` encerra as sessões nos dois sistemas e mantém os dados; `DELETE /api/session` apaga tudo.
+- A senha guardada por versões antigas (`unipampa`) é apagada na inicialização (`removeLegacyPassword`).
 
 ## 7. Banco de dados
 
@@ -402,3 +399,5 @@ Regras gerais:
 - O Google sincroniza a cada 5 min, e o RU a cada 6 h.
 - O `User-Agent` é identificável (`userAgent()` em `config.ts`).
 - Os dados ficam só na máquina do aluno. O app não envia dados para terceiros além dos sistemas citados acima.
+
+A arquitetura multiusuário substituirá as seções 5.4, 6 e 10 quando a change correspondente for concluída.

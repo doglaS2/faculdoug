@@ -114,25 +114,29 @@ Todos os dados sincronizados (cadeiras, prazos, notificações, frequência, eve
 
 Para usar outro diretório, defina a variável de ambiente `FACULDOUG_DATA_DIR` antes de `pnpm start`.
 
-O botão "Sair e apagar dados", em Configurações, apaga o banco, a credencial da Unipampa e as
-entradas Google do chaveiro (`google-client` e `google-token`).
+O botão "Sair", em Configurações, encerra as sessões do Moodle e do GURI e mantém os dados. "Sair e apagar dados" apaga o banco, as sessões e as entradas Google do chaveiro (`google-client` e `google-token`).
 
-## Onde fica a sua senha
+## O que fica guardado
 
-A matrícula e a senha ficam **só no chaveiro do sistema operacional** (Gerenciador de Credenciais
-no Windows; Secret Service, como o GNOME Keyring, no Linux), com o serviço `faculdoug` e a conta
-`unipampa`. Com `FACULDOUG_CREDENTIALS=file` (o modo da VPS, veja "Rodar numa VPS (opcional)"), elas
-ficam só num arquivo cifrado com AES-256-GCM, com a chave guardada fora do diretório de dados. A senha
-nunca é gravada em texto puro, no banco, em log ou em variável de ambiente.
+**A sua senha não é guardada.** Ela é usada só no momento em que você entra, para abrir uma sessão no
+Moodle e no GURI, e é descartada logo depois. Nunca vai para arquivo, banco, log ou variável de
+ambiente.
+
+O que fica guardado são essas sessões (os cookies do Moodle e do GURI), na entrada `unipampa-sessions`
+do chaveiro do sistema operacional (serviço `faculdoug`). Com `FACULDOUG_CREDENTIALS=file` (o modo da
+VPS, veja "Rodar numa VPS (opcional)"), elas ficam num arquivo cifrado com AES-256-GCM, com a chave
+guardada fora do diretório de dados. As sessões expiram sozinhas depois de algumas horas sem uso; a
+sincronização a cada 30 minutos as mantém ativas. Quando uma expira, o faculdoug avisa no sino e no topo
+da tela e pede que você entre de novo.
 
 A conta Google usa mais duas entradas no mesmo serviço `faculdoug`: `google-client` (ID e segredo do
 seu cliente OAuth) e `google-token` (o token de atualização da sua conta). O token de acesso fica só
 na memória. O chaveiro é do usuário do sistema, não da cópia do repositório: duas cópias do faculdoug
 na mesma máquina compartilham essas entradas.
 
-Se o chaveiro não estiver disponível (por exemplo, Linux sem Secret Service), a senha fica só na
-memória do processo, e o app pede a senha de novo sempre que o faculdoug iniciar. A conta Google,
-nesse caso, é desconectada quando o faculdoug fecha.
+Se o chaveiro não estiver disponível (por exemplo, Linux sem Secret Service), as sessões ficam só na
+memória do processo, e o app pede login de novo sempre que o faculdoug iniciar. A conta Google, nesse
+caso, é desconectada quando o faculdoug fecha.
 
 **Risco residual:** a API local exige os headers `X-Faculdoug` e `Origin`, o que barra páginas
 abertas no navegador, mas não outro programa rodando no mesmo computador. Use o faculdoug num
@@ -211,7 +215,7 @@ Tailscale é o `tailscale serve`, com certificado válido. Nenhuma porta do app 
    ```
 
    A chave fica fora do diretório de dados, com dono `root` e modo `0600`. O serviço só a lê pelo
-   diretório de credenciais do systemd (`LoadCredential`). Com ela, a senha da Unipampa e a conta Google
+   diretório de credenciais do systemd (`LoadCredential`). Com ela, as sessões da Unipampa e a conta Google
    ficam num arquivo cifrado, e não no chaveiro, que a VM não tem.
 7. Instale as unidades e ative o serviço e o backup diário:
 
@@ -259,7 +263,7 @@ versão anterior continua rodando.
 
 O backup roda todo dia às 04:00 UTC e guarda os 7 mais recentes em `/var/lib/faculdoug-backup`, com
 modo `0600`. Para gerar um na hora: `sudo systemctl start faculdoug-backup`. O backup do banco não
-contém a senha nem os tokens do Google, que ficam no cofre cifrado.
+contém as sessões nem os tokens do Google, que ficam no cofre cifrado.
 
 ### Levar os dados do computador para a VPS
 
@@ -277,7 +281,7 @@ contém a senha nem os tokens do Google, que ficam no cofre cifrado.
    ```
 
 3. Abra o endereço da VPS e entre de novo com a matrícula e a senha. Envie o JSON do cliente Google e
-   conecte colando o endereço, como na seção acima: a senha e a conta Google não vão junto com o banco.
+   conecte colando o endereço, como na seção acima: as sessões e a conta Google não vão junto com o banco.
 4. Confira que tudo sincroniza pela VPS e só então apague o faculdoug do computador: a pasta do
    repositório, o diretório de dados e as entradas `faculdoug` do chaveiro do sistema.
 

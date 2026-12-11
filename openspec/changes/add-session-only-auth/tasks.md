@@ -74,7 +74,7 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
 
 ## 4. Documentação
 
-- [ ] 4.1 Guia, `guia.test.ts`, README, `docs/arquitetura.md`, `docs/design-system.md`, `.claude/PROJECT-PROFILE.md`, `openspec/project.md` (design §10).
+- [x] 4.1 Guia, `guia.test.ts`, README, `docs/arquitetura.md`, `docs/design-system.md`, `.claude/PROJECT-PROFILE.md`, `openspec/project.md` (design §10).
   - Touch: os arquivos citados em design §10
   - Verify: `pnpm exec vitest run scripts/guia.test.ts`; `git grep -n -e 'sync/resume' -e 'CredentialStore' -e 'GURI, com o botão "Tentar de novo"' -e 'credenciais atuais' -- docs README.md` não encontra nada
 

@@ -2,11 +2,9 @@ import { useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { useTheme } from '@/lib/theme';
 
-// Shader de nuvens em WebGL dos `.html` de Início, Cadeiras, Calendário e Horas (`#cloud-shader-canvas` com a
-// `.cloud-mask`; design.md §13.4 item 9): mesmo shader, escala 0.4 da resolução, máscara e troca de tema do `.html`.
-// Em todas as rotas /app/* desde a emenda F5.9, com a linha colLight rosa-lilás do aprovador no tema claro.
-// Pausa com a aba oculta, durante a onda de troca de tema e com um pop-up aberto (`pauseCloud`); com movimento
-// reduzido desenha um quadro só e expõe `data-shader-speed="0"`.
+// Shader de nuvens em WebGL nas rotas `/app/*` (`#cloud-shader-canvas`, tela inteira `fixed inset-0`).
+// Paleta global #0131CD (Klein Blue) + #FFFFFF + #B9FC01 (Acid Lime) em claro e escuro.
+// Suspende o loop requestAnimationFrame quando pausado/oculto/theme-switching.
 
 const VS = `attribute vec2 a_pos; void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
 const FS = `
@@ -27,23 +25,53 @@ const FS = `
   }
   void main(){
     vec2 p = (gl_FragCoord.xy - 0.5*u_res.xy)/min(u_res.x, u_res.y);
-    float t = u_time * 0.06;
-    vec2 q = vec2(fbm(p*1.5 + vec2(t, t*0.2)), fbm(p*1.5 + vec2(5.2,1.3) - t*0.4));
-    float cloud = smoothstep(0.28, 0.88, fbm(p*2.0 + 2.2*q + vec2(t*0.35, -t*0.15)));
-    vec3 colLight = mix(vec3(0.97,0.94,0.99), vec3(0.91,0.66,0.88), cloud*0.7);
-    vec3 colDark = mix(vec3(0.03,0.03,0.06), vec3(0.25,0.16,0.48), cloud*0.75);
+    float t = u_time * 0.065;
+    vec2 q = vec2(fbm(p*1.4 + vec2(t, t*0.22)), fbm(p*1.4 + vec2(5.2,1.3) - t*0.38));
+    float cloud = smoothstep(0.22, 0.86, fbm(p*1.85 + 2.3*q + vec2(t*0.35, -t*0.18)));
+    float wisp = smoothstep(0.35, 0.92, fbm(p*2.8 - vec2(t*0.42, -t*0.22)));
+    float band = smoothstep(0.42, 0.90, fbm(p*1.3 + q*1.6 - vec2(t*0.25, t*0.30)));
+
+    vec3 limeWhite = vec3(0.992, 0.996, 1.000);
+    vec3 kleinBlue = vec3(0.004, 0.192, 0.804);
+    vec3 acidLime = vec3(0.725, 0.988, 0.004);
+    float lightBlueMask = smoothstep(0.22, 0.80, cloud) * 0.44 + smoothstep(0.35, 0.86, band) * 0.16;
+    float lightLimeMask = smoothstep(0.30, 0.86, wisp) * 0.66;
+    vec3 colLight = mix(limeWhite, kleinBlue, clamp(lightBlueMask, 0.0, 0.56));
+    colLight = mix(colLight, acidLime, lightLimeMask);
+
+    vec3 darkKleinBase = vec3(0.016, 0.043, 0.141);
+    float limeGlow = smoothstep(0.42, 0.90, wisp);
+    vec3 colDark = mix(darkKleinBase, kleinBlue, cloud * 0.80);
+    colDark = mix(colDark, acidLime, limeGlow * 0.62);
+
     gl_FragColor = vec4(mix(colLight, colDark, u_dark), 1.0);
   }
 `;
 
 let pauses = 0;
-/** Pausa o shader enquanto `active` (os pop-ups de Calendário e Horas fazem isso no `.html`). */
+const pauseListeners = new Set<() => void>();
+function notifyPauseListeners() {
+  for (const listener of pauseListeners) listener();
+}
+
+/** Pausa síncrona imediata do shader (antes de iniciar animações pesadas como a sidebar). */
+export function pauseCloudSync() {
+  pauses += 1;
+  notifyPauseListeners();
+}
+
+export function resumeCloudSync() {
+  pauses = Math.max(0, pauses - 1);
+  notifyPauseListeners();
+}
+
+/** Pausa o shader enquanto `active` (suspende o RAF até retomar). */
 export function usePauseCloud(active: boolean) {
   useEffect(() => {
     if (!active) return;
-    pauses += 1;
+    pauseCloudSync();
     return () => {
-      pauses -= 1;
+      resumeCloudSync();
     };
   }, [active]);
 }
@@ -66,9 +94,11 @@ export function CloudBackdrop() {
       gl.compileShader(sh);
       return sh;
     };
+    const vs = mk(gl.VERTEX_SHADER, VS);
+    const fs = mk(gl.FRAGMENT_SHADER, FS);
     const prog = gl.createProgram();
-    gl.attachShader(prog, mk(gl.VERTEX_SHADER, VS));
-    gl.attachShader(prog, mk(gl.FRAGMENT_SHADER, FS));
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
     gl.linkProgram(prog);
     gl.useProgram(prog);
     const buf = gl.createBuffer();
@@ -80,13 +110,16 @@ export function CloudBackdrop() {
     const uRes = gl.getUniformLocation(prog, 'u_res');
     const uTime = gl.getUniformLocation(prog, 'u_time');
     const uDark = gl.getUniformLocation(prog, 'u_dark');
-    let lastElapsed = 0;
+
+    let elapsed = 0;
+    let lastNow: number | null = null;
     let targetDark = document.documentElement.classList.contains('dark') ? 1 : 0;
     let currentDark = targetDark;
+    let raf = 0;
 
     const draw = (dark: number) => {
       gl.uniform2f(uRes, canvas.width, canvas.height);
-      gl.uniform1f(uTime, lastElapsed);
+      gl.uniform1f(uTime, elapsed);
       gl.uniform1f(uDark, dark);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
@@ -106,25 +139,66 @@ export function CloudBackdrop() {
     };
     setReady(true);
 
-    let raf = 0;
-    if (!reduced) {
-      const start = performance.now();
-      const loop = (now: number) => {
-        const switching = document.documentElement.classList.contains('theme-switching');
-        if (pauses === 0 && !switching && !document.hidden) {
-          lastElapsed = (now - start) * 0.001;
-          currentDark += (targetDark - currentDark) * 0.16;
-          draw(currentDark);
-        }
-        raf = requestAnimationFrame(loop);
-      };
+    const canRun = () =>
+      !reduced &&
+      pauses === 0 &&
+      !document.hidden &&
+      !document.documentElement.classList.contains('theme-switching');
+
+    const stopLoop = () => {
+      if (raf !== 0) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      lastNow = null;
+    };
+
+    const loop = (now: number) => {
+      raf = 0;
+      if (!canRun()) {
+        lastNow = null;
+        return;
+      }
+      if (lastNow !== null) {
+        elapsed += Math.min((now - lastNow) * 0.001, 0.05);
+      }
+      lastNow = now;
+      currentDark += (targetDark - currentDark) * 0.16;
+      draw(currentDark);
       raf = requestAnimationFrame(loop);
+    };
+
+    const syncLoop = () => {
+      if (canRun()) {
+        if (raf === 0) raf = requestAnimationFrame(loop);
+      } else {
+        stopLoop();
+      }
+    };
+
+    const onVisibility = () => syncLoop();
+    const classObserver = new MutationObserver(() => syncLoop());
+    if (!reduced) {
+      pauseListeners.add(syncLoop);
+      document.addEventListener('visibilitychange', onVisibility);
+      classObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      syncLoop();
     }
+
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
+      pauseListeners.delete(syncLoop);
+      document.removeEventListener('visibilitychange', onVisibility);
+      classObserver.disconnect();
       window.removeEventListener('resize', resize);
       renderOnce.current = null;
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      gl.deleteBuffer(buf);
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      queueMicrotask(() => {
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
+      });
     };
   }, [reduced]);
 
@@ -139,7 +213,7 @@ export function CloudBackdrop() {
       aria-hidden="true"
       data-cloud-backdrop
       data-shader-speed={reduced ? '0' : '1'}
-      className="cloud-mask pointer-events-none absolute inset-x-0 top-0 h-[340px] w-full"
+      className="pointer-events-none fixed inset-0 z-0 h-full w-full"
     />
   );
 }

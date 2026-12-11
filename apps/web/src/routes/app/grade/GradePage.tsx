@@ -389,16 +389,27 @@ export default function GradePage() {
     }
   }, []);
 
-  // "spring focus pop" do .html: reinicia a animação nas cadeiras da cadeia a cada seleção
+  // "spring focus pop": reinicia a animação em lote via RAF (sem forced synchronous reflow em loop)
   useLayoutEffect(() => {
     if (popTick === 0) return;
+    const targets: HTMLElement[] = [];
     for (const [id, el] of nodeEls.current) {
       el.classList.remove('just-popped');
       if (id === selectedId || ancestors.has(id) || descendants.has(id)) {
-        void el.offsetWidth;
-        el.classList.add('just-popped');
+        targets.push(el);
       }
     }
+    if (targets.length === 0) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        for (const el of targets) el.classList.add('just-popped');
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [popTick]);
 
@@ -499,7 +510,7 @@ export default function GradePage() {
             data-area-filter="all"
             aria-pressed={areaFilter === 'all'}
             onClick={() => setAreaFilter('all')}
-            className="focus-ring rounded-[999px] px-3.5 py-1.5 text-[12px] font-semibold transition-colors"
+            className="focus-ring inline-flex min-h-[44px] items-center rounded-[999px] px-4 py-1.5 text-[12px] font-semibold transition-colors sm:min-h-0 sm:px-3.5"
             style={{
               backgroundColor: areaFilter === 'all' ? 'var(--primary)' : 'var(--surface)',
               color: areaFilter === 'all' ? 'var(--primary-fg)' : 'var(--text-muted)',
@@ -517,7 +528,7 @@ export default function GradePage() {
                 aria-pressed={active}
                 title={meta.label}
                 onClick={() => setAreaFilter(active ? 'all' : key)}
-                className="focus-ring inline-flex items-center gap-2 rounded-[999px] px-3 py-1.5 text-[12px] font-medium transition-colors"
+                className="focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[999px] px-3.5 py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:px-3"
                 style={{
                   backgroundColor: active ? 'var(--accent)' : 'var(--surface)',
                   color: active ? 'var(--accent-2)' : 'var(--text-muted)',
@@ -532,7 +543,7 @@ export default function GradePage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="hidden xl:flex items-center gap-3 rounded-[999px] px-3.5 py-1.5 text-[12px]"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[14px] px-3.5 py-2 text-[12px] xl:rounded-[999px] xl:py-1.5"
             style={{ backgroundColor: 'var(--surface)' }}
           >
             <span

@@ -74,7 +74,7 @@ describe('shell de /app', () => {
     expect(titles.indexOf('Configurações')).toBe(titles.indexOf('Notificações') + 1);
   });
 
-  it('"Abrir menu" mostra a sidebar com a camada de desfoque e o foco preso; Esc fecha e o foco volta ao botão', async () => {
+  it('"Abrir menu" mostra a sidebar com a camada escurecida e o foco preso; Esc fecha e o foco volta ao botão', async () => {
     await viewport(1440, 900);
     await openApp('/app/cadeiras');
     expect(await attr('[data-sidebar-open]', 'aria-expanded')).toBe('false');
@@ -82,7 +82,7 @@ describe('shell de /app', () => {
     await wait('[data-shell-drawer]');
     await sleep(300);
     expect(await attr('[data-sidebar-open]', 'aria-expanded')).toBe('true');
-    expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-sidebar-backdrop]')).backdropFilter")).toContain('blur');
+    expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-sidebar-backdrop]')).backgroundColor")).not.toBe('rgba(0, 0, 0, 0)');
     const labels = await evalJs<string[]>("[...document.querySelectorAll('[data-shell-drawer] nav a')].map(a => a.querySelector('span span').textContent.trim())");
     expect(labels).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário', 'Caixa de entrada', 'Horas', 'Anotações', 'Biblioteca', 'Notificações', 'Configurações']);
     expect(await text('[data-shell-drawer] [data-sidebar-name]')).toBe('Aluno');

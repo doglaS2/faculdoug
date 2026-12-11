@@ -125,7 +125,7 @@ export default function CoursesPage() {
                 data-tab={t.id}
                 aria-selected={active}
                 onClick={() => setTab(t.id)}
-                className="focus-ring relative z-10 inline-flex h-10 items-center justify-center gap-1.5 rounded-[999px] px-3.5 text-[13.5px] font-semibold transition-colors sm:h-auto sm:px-4 sm:py-2 sm:text-[14px]"
+                className="focus-ring relative z-10 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[999px] px-3.5 text-[13.5px] font-semibold transition-colors sm:h-auto sm:min-h-0 sm:px-4 sm:py-2 sm:text-[14px]"
                 style={{ color: active ? 'var(--primary-fg)' : 'var(--text-muted)' }}
               >
                 <span className="truncate">{t.label}</span>

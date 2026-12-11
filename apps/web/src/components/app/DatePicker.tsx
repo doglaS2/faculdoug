@@ -18,8 +18,8 @@ import {
 // e o clique fora fecham só o painel. Os estados dos dias não existem nos `.html` e seguem §13.4 item 5.
 
 const WEEKDAYS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const;
-const NAV_BTN = 'meta-glass-control focus-ring flex h-8 w-8 items-center justify-center rounded-[999px]';
-const TEXT_BTN = 'focus-ring rounded-[8px] px-2 py-1 text-[13px] font-semibold transition-opacity hover:opacity-85';
+const NAV_BTN = 'meta-glass-control focus-ring flex h-11 w-11 items-center justify-center rounded-[999px] sm:h-8 sm:w-8';
+const TEXT_BTN = 'focus-ring inline-flex min-h-[44px] items-center rounded-[8px] px-3 py-1 text-[13px] font-semibold transition-opacity hover:opacity-85 sm:min-h-0 sm:px-2';
 
 export function DatePicker({
   id,
@@ -88,7 +88,7 @@ export function DatePicker({
           type="button"
           data-date-picker-trigger
           data-value={value ?? ''}
-          className="focus-ring flex h-10 w-full items-center justify-between gap-2 rounded-[10px] px-3 text-left text-[14px] font-medium"
+          className="focus-ring flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[10px] px-3 text-left text-[14px] font-medium sm:h-10 sm:min-h-0"
           style={{ backgroundColor: 'var(--surface-2)', color: value ? 'var(--text)' : 'var(--text-muted)' }}
         >
           <span className="tabular-nums">{value ? displayDate(value) : 'Escolha uma data'}</span>
@@ -106,7 +106,7 @@ export function DatePicker({
             e.preventDefault();
             focusCell(value ?? todayKey());
           }}
-          className="glass-surface z-[60] max-h-[min(85dvh,var(--radix-popover-content-available-height))] w-[284px] max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto rounded-[14px] p-3 outline-none"
+          className="glass-surface z-[60] max-h-[min(85dvh,var(--radix-popover-content-available-height))] w-[min(328px,calc(100vw-1rem))] space-y-3 overflow-y-auto rounded-[14px] p-3 outline-none sm:w-[300px]"
           style={{ color: 'var(--text)' }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -163,7 +163,7 @@ export function DatePicker({
                       aria-selected={selected}
                       tabIndex={key === focused ? 0 : -1}
                       onClick={() => pick(key)}
-                      className={`focus-ring flex h-9 w-9 cursor-pointer items-center justify-center rounded-[999px] text-[13px] font-semibold tabular-nums transition-colors${selected ? '' : ' hover:bg-[var(--glass-nav-hover)]'}`}
+                      className={`focus-ring flex aspect-square w-full cursor-pointer items-center justify-center rounded-[999px] text-[13px] font-semibold tabular-nums transition-colors${selected ? '' : ' hover:bg-[var(--glass-nav-hover)]'}`}
                       style={{
                         ...(selected
                           ? { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }

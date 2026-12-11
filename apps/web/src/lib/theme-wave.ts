@@ -1,11 +1,12 @@
-// Troca de tema com a onda circular dos designs (docs/designs/<tela>/<tela>.html: `waveSwitch`), via View
-// Transitions, com a duração de cada .html (420, 460 ou 540 ms). Sem suporte no navegador ou com movimento reduzido,
-// aplica sem animação (design.md §13.4 item 3).
+// Troca de tema com onda circular via View Transitions, sem trava de transição em cliques rápidos.
+// Sem suporte no navegador ou com movimento reduzido, aplica sem animação.
 import type { MouseEvent } from 'react';
 
 type ViewTransitionDocument = Document & {
   startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> };
 };
+
+let activeTransitionId = 0;
 
 export function triggerWaveThemeChange(
   event: MouseEvent<HTMLButtonElement>,
@@ -24,6 +25,7 @@ export function triggerWaveThemeChange(
   const y = rect.top + rect.height / 2;
   const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
 
+  const id = ++activeTransitionId;
   document.documentElement.classList.add('theme-switching');
   const transition = doc.startViewTransition(apply);
 
@@ -36,7 +38,11 @@ export function triggerWaveThemeChange(
     })
     .catch(() => {});
 
-  void transition.finished.finally(() => {
-    document.documentElement.classList.remove('theme-switching');
-  });
+  void transition.finished
+    .catch(() => {})
+    .finally(() => {
+      if (id === activeTransitionId) {
+        document.documentElement.classList.remove('theme-switching');
+      }
+    });
 }

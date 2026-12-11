@@ -7,6 +7,16 @@ const groupSel = `[data-hour-group="${GROUP}"]`;
 // O total do topo fica em dois spans (número e rótulo), como no design.
 const hoursTotal = () =>
   evalJs<string>("[...document.querySelector('[data-hours-total]').children].map(e => e.textContent).join(' ')");
+// Os números de horas sobem animados (NumberTicker): espera o valor final em vez de ler no meio da animação.
+async function settled(read: () => Promise<string>, expected: string): Promise<string> {
+  let last = '';
+  for (let i = 0; i < 40; i++) {
+    last = await read();
+    if (last === expected) return last;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return last;
+}
 
 describe('Horas', () => {
   it('mostra o grupo do GURI, a solicitação e o link para lançar horas', async () => {
@@ -15,11 +25,14 @@ describe('Horas', () => {
     await open('/app/horas');
     await wait(groupSel);
     // No design, o card mostra o total aprovado e as solicitadas, sem meta nem barra (design §5).
-    expect(await text(`${groupSel} [data-hour-approved]`)).toBe('60 h');
+    // O NumberTicker só anima quando entra na tela: rola o card até a viewport antes de ler.
+    await evalJs(`document.querySelector('${groupSel} [data-hour-approved]').scrollIntoView({ block: 'center' })`);
+    expect(await settled(() => text(`${groupSel} [data-hour-approved]`), '60 h')).toBe('60 h');
     expect(await text(`${groupSel} [data-hour-requested]`)).toBe('60 h solicitadas');
     expect(await count(`${groupSel} [data-hour-progress]`)).toBe(0);
     // O topo soma os 3 grupos do mock: 60 + 20 + 0, sem barra empilhada nem texto de metas.
-    expect(await hoursTotal()).toBe('80 h aprovadas');
+    await evalJs("document.querySelector('[data-hours-total]').scrollIntoView({ block: 'center' })");
+    expect(await settled(hoursTotal, '80 h aprovadas')).toBe('80 h aprovadas');
     expect(await count('#stacked-bar')).toBe(0);
     expect(await evalJs<string>('document.body.innerText')).not.toContain('As metas ficam em Configurações.');
     const row = await evalJs<string[]>(

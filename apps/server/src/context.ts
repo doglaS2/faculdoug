@@ -30,6 +30,7 @@ import { deriveKey } from './master-key';
 import { Scheduler, type SyncRunner } from './scheduler';
 import type { Semaphore } from './semaphore';
 import type { ServerContext } from './server-context';
+import { errorForLog } from './security';
 
 export type AuthProblem = { moodle: AuthCode | null; guri: AuthCode | null };
 
@@ -208,7 +209,7 @@ async function buildStudentContext(
     hasCredential: () => ctx.sessions.load() !== null,
     manualMinIntervalMs: config.manualSyncMinIntervalMs,
     onError: (err) =>
-      logger.error({ err: { name: (err as Error).name, message: (err as Error).message } }, 'erro na sincronização'),
+      logger.error({ err: errorForLog(err) }, 'erro na sincronização'),
   });
   ctx.syncGate = ctx.scheduler;
   ctx.google = new GoogleAccount({

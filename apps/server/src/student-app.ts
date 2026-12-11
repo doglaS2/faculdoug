@@ -16,6 +16,7 @@ import { mailRoutes } from './routes/mail';
 import { notesRoutes } from './routes/notes';
 import { notificationsRoutes } from './routes/notifications';
 import { syncRoutes } from './routes/sync';
+import { errorForLog } from './security';
 
 export function createStudentApp(ctx: AppContext): Hono {
   const app = new Hono();
@@ -35,7 +36,7 @@ export function createStudentApp(ctx: AppContext): Hono {
   app.route('/', libraryRoutes(ctx));
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
   app.onError((err, c) => {
-    ctx.logger.error({ err: { name: err.name, message: err.message } }, 'erro não tratado');
+    ctx.logger.error({ err: errorForLog(err) }, 'erro não tratado');
     return c.json({ error: 'internal' }, 500);
   });
   return app;

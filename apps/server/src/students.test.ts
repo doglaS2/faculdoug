@@ -11,7 +11,7 @@ import { createVault } from './file-vault';
 import { deriveKey } from './master-key';
 import { openRegistry } from './registry/db';
 import { acceptTerms, insertUser } from './registry/users';
-import { createLogger } from './security';
+import { createLogger, errorForLog } from './security';
 import { closeServerContext, createServerContext, type ServerContext } from './server-context';
 
 let dataDir: string;
@@ -86,5 +86,38 @@ describe('Students.openAllAtStartup', () => {
     expect(server.students.open().map((c) => c.userId)).toEqual([good]);
     expect(logs.join('')).toContain('"event":"student_open_failed"');
     expect(logs.join('')).not.toContain(bad);
+  });
+});
+
+describe('Students: falha ao iniciar os agendadores', () => {
+  it('não deixa o contexto aberto no mapa quando a leitura do registro falha depois de abrir a base', async () => {
+    const registry = await openRegistry(dataDir);
+    const id = 'f'.repeat(32);
+    await insertUser(registry, { id, matricula: '0000000005', now: 1 });
+    await acceptTerms(registry, id, TERMS_VERSION, 1);
+    registry.close();
+    server = await createServerContext({
+      config: { ...loadConfig({}), dataDir, webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank') },
+      logger: createLogger({ write: () => undefined }),
+      masterKey,
+      startSchedulers: true,
+      syncRunner: () => Promise.resolve(),
+    });
+    const students = server.students;
+    const original = students.startIfAllowed.bind(students);
+    students.startIfAllowed = () => Promise.reject(new Error('registro indisponível'));
+    await expect(students.get(id)).rejects.toThrow('registro indisponível');
+    expect(students.open()).toEqual([]);
+    students.startIfAllowed = original;
+    // A próxima abertura funciona: a base anterior foi fechada.
+    expect((await students.get(id)).userId).toBe(id);
+  });
+});
+
+describe('errorForLog', () => {
+  it('troca ids de 32 caracteres hexadecimais por :id e mantém o resto da mensagem', () => {
+    const err = new Error(`ENOSPC: no space left on device, open '/var/lib/faculdoug/users/${'ab'.repeat(16)}/vault/x.tmp'`);
+    expect(errorForLog(err)).toEqual({ name: 'Error', message: "ENOSPC: no space left on device, open '/var/lib/faculdoug/users/:id/vault/x.tmp'" });
+    expect(errorForLog('texto')).toEqual({ name: 'Error', message: 'texto' });
   });
 });

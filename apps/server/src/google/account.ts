@@ -32,6 +32,7 @@ import { userAgent, type Config } from '../config';
 import { Scheduler } from '../scheduler';
 import type { Semaphore } from '../semaphore';
 import type { GoogleClientSecret, GoogleTokenRecord, JsonSlot } from './credentials';
+import { errorForLog } from '../security';
 
 const BLOCKED_ERRORS = new Set(['admin_policy_enforced', 'org_internal']);
 
@@ -89,7 +90,7 @@ export class GoogleAccount {
       hasCredential: () => this.canSync,
       manualMinIntervalMs: 0,
       intervalMs: opts.config.googleSyncIntervalMs,
-      onError: (err) => this.host.logger.error({ err: { name: (err as Error).name, message: (err as Error).message } }, 'erro na sincronização Google'),
+      onError: (err) => this.host.logger.error({ err: errorForLog(err) }, 'erro na sincronização Google'),
     });
   }
 

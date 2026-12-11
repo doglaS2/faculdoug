@@ -42,6 +42,15 @@ export function securityMiddleware(config: SecurityConfig): MiddlewareHandler {
   };
 }
 
+/**
+ * `{ name, message }` de um erro para o log, com os ids hexadecimais de 32 caracteres (o `userId` nos caminhos de
+ * `users/<userId>/…`) trocados por `:id` (design §18.2 da change add-multi-user-sessions: nenhum log contém `userId`).
+ */
+export function errorForLog(err: unknown): { name: string; message: string } {
+  const e = err instanceof Error ? err : new Error(String(err));
+  return { name: e.name, message: e.message.replace(/\b[0-9a-f]{32}\b/gi, ':id') };
+}
+
 export const LOG_REDACT = [
   'password',
   'senha',

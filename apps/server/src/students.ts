@@ -54,7 +54,14 @@ export class Students {
     );
     const entry = { ctx, app: createStudentApp(ctx) };
     this.entries.set(userId, entry);
-    await this.startIfAllowed(ctx, firstRunDelayMs);
+    try {
+      await this.startIfAllowed(ctx, firstRunDelayMs);
+    } catch (err) {
+      // Sem a entrada no mapa, uma falha aqui não deixa a base aberta para trás (por exemplo, numa exclusão).
+      this.entries.delete(userId);
+      await closeStudentContext(ctx);
+      throw err;
+    }
     return entry;
   }
 

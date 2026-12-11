@@ -98,7 +98,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
         type="button"
         aria-label="Fechar login"
         onClick={onClose}
-        className="absolute top-4 right-4 md:top-7 md:right-7 z-20 w-10 h-10 md:w-9 md:h-9 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 backdrop-blur-md text-white flex items-center justify-center transition-all"
+        className="absolute top-4 right-4 md:top-7 md:right-7 z-20 w-10 h-10 md:w-9 md:h-9 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 backdrop-blur-md text-white flex items-center justify-center transition-[transform,opacity,background-color,border-color,color,box-shadow]"
       >
         <X className="w-4 h-4" />
       </button>
@@ -163,7 +163,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
           <button
             type="submit"
             disabled={busy}
-            className="w-full mt-6! py-3.5 rounded-2xl bg-white text-ink font-semibold text-sm hover:bg-lavender-100 active:scale-[0.99] transition-all shadow-lg shadow-white/10"
+            className="w-full mt-6! py-3.5 rounded-2xl bg-white text-ink font-semibold text-sm hover:bg-lavender-100 active:scale-[0.99] transition-[transform,opacity,background-color,border-color,color,box-shadow] shadow-lg shadow-white/10"
           >
             {busy ? 'Entrando…' : 'Entrar'}
           </button>
@@ -202,7 +202,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
               type="button"
               data-login-continue
               onClick={() => void enterApp()}
-              className="w-full py-3.5 rounded-2xl bg-white text-ink font-semibold text-sm hover:bg-lavender-100 active:scale-[0.99] transition-all shadow-lg shadow-white/10"
+              className="w-full py-3.5 rounded-2xl bg-white text-ink font-semibold text-sm hover:bg-lavender-100 active:scale-[0.99] transition-[transform,opacity,background-color,border-color,color,box-shadow] shadow-lg shadow-white/10"
             >
               Continuar
             </button>
@@ -262,7 +262,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
           <div className="silk-ribbon silk-r2" aria-hidden="true" />
           <div className="silk-ribbon silk-r3" aria-hidden="true" />
           <div className="silk-ribbon silk-r4" aria-hidden="true" />
-          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#0D0A24]/75 via-transparent to-transparent" />
+          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#0B1221]/80 via-transparent to-transparent" />
           <div ref={ribbonTextRef} id="login-ribbon-text" className="relative z-10 text-left select-none">
             <p className="font-display text-3xl lg:text-[34px] font-extrabold tracking-tight leading-[1.08] text-white drop-shadow-[0_4px_20px_rgba(0,0,0,0.45)]">
               <span className="login-ribbon-word rw-1 login-shimmer-text">GURI</span>{' '}
@@ -302,7 +302,7 @@ export function LoginBackdrop({
     >
       {/* Static ambient aurora glow (no per-frame re-blur cost) */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden flex items-center justify-center">
-        <div className="w-[520px] h-[520px] rounded-full bg-linear-to-tr from-rose-500/25 via-violet-600/30 to-sky-400/20 blur-3xl" />
+        <div className="w-[520px] h-[520px] rounded-full bg-linear-to-tr from-[#0131CD]/35 via-[#0131CD]/25 to-[#B9FC01]/25 blur-3xl" />
       </div>
       {children}
     </div>

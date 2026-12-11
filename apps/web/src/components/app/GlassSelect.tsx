@@ -59,7 +59,7 @@ export function GlassSelect<V extends string | number>({
         aria-expanded={open}
         aria-label={`${selected?.label ?? ''}, ${label}`}
         onClick={() => setOpen((o) => !o)}
-        className="glass-select-trigger focus-ring flex h-9 w-full items-center justify-between gap-2 rounded-[10px] px-3 text-[13px] font-medium"
+        className="glass-select-trigger focus-ring flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[10px] px-3 text-[13px] font-medium sm:min-h-[36px] sm:h-9"
       >
         <span className="truncate">{selected?.label ?? ''}</span>
         <ChevronDown className="select-chevron h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
@@ -75,7 +75,7 @@ export function GlassSelect<V extends string | number>({
               aria-selected={active}
               data-option={String(opt.value)}
               onClick={() => pick(opt.value)}
-              className={`glass-select-opt${active ? ' is-selected' : ''}`}
+              className={`glass-select-opt min-h-[44px] sm:min-h-0${active ? ' is-selected' : ''}`}
             >
               <span className="truncate">{opt.label}</span>
               {active ? <Check className="h-4 w-4 shrink-0" style={{ color: 'var(--primary)' }} aria-hidden /> : null}

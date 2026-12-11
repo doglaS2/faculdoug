@@ -83,7 +83,7 @@ function NoteMenu({ note, courseOptions, onMenu }: Pick<NoteProps, 'note' | 'cou
           aria-label="Opções do post-it"
           onPointerDown={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
-          className="note-menu-btn focus-ring flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] hover:bg-black/10"
+          className="note-menu-btn focus-ring -mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] hover:bg-black/10 sm:m-0 sm:h-7 sm:w-7 sm:rounded-[8px]"
         >
           <MoreHorizontal className="h-4 w-4" />
         </button>
@@ -360,7 +360,7 @@ function MobileNoteEditor({
       }}
       backdropClassName="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4"
       backdropStyle={MODAL_BACKDROP_STYLE}
-      panelClassName="mobile-note-sheet relative my-auto w-full max-w-[380px] rounded-[6px_6px_22px_6px] p-5 pt-6 shadow-2xl"
+      panelClassName="mobile-note-sheet relative w-full max-w-[380px] rounded-[6px_6px_22px_6px] p-5 pt-6 shadow-2xl sm:my-auto"
       panelStyle={paper(note.color)}
       contentProps={{ 'data-mobile-note-editor': '' }}
     >
@@ -551,7 +551,7 @@ function StackColorSwatches({ color, onColor }: { color: NoteColor; onColor: (c:
   return (
     <div
       id="stack-colors"
-      className="flex items-center gap-1.5 rounded-[999px] px-2.5 py-1.5 shadow-lg"
+      className="flex items-center gap-0.5 rounded-[999px] px-1.5 py-1 shadow-lg sm:gap-1.5 sm:px-2.5 sm:py-1.5"
       style={{ backgroundColor: 'var(--surface)', boxShadow: 'var(--glass-btn-shadow)' }}
     >
       {COLORS.map((c) => (
@@ -563,12 +563,17 @@ function StackColorSwatches({ color, onColor }: { color: NoteColor; onColor: (c:
           title={c.label}
           data-stack-color={c.id}
           onClick={() => onColor(c.id)}
-          className="focus-ring h-4 w-4 rounded-full transition-transform"
-          style={{
-            backgroundColor: c.swatch,
-            ...(color === c.id ? { transform: 'scale(1.28)', boxShadow: '0 0 0 2px var(--surface), 0 0 0 3.5px var(--primary)' } : {}),
-          }}
-        />
+          className="focus-ring flex h-11 w-11 items-center justify-center rounded-full sm:h-6 sm:w-6"
+        >
+          <span
+            aria-hidden="true"
+            className="h-4 w-4 rounded-full transition-transform"
+            style={{
+              backgroundColor: c.swatch,
+              ...(color === c.id ? { transform: 'scale(1.28)', boxShadow: '0 0 0 2px var(--surface), 0 0 0 3.5px var(--primary)' } : {}),
+            }}
+          />
+        </button>
       ))}
     </div>
   );
@@ -700,7 +705,7 @@ export default function NotesPage() {
           Clique na pilha para colar um post-it no mural. Clique duas vezes para escrever — com foco, setas movem e Enter edita.
         </p>
       ) : (
-        <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div className="flex min-w-0 items-center gap-2">
             <p className="truncate text-[12px] font-medium tabular-nums" style={{ color: 'var(--text-muted)' }}>
               {!notes

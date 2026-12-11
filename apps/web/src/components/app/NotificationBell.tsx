@@ -30,7 +30,7 @@ export function NotificationBell() {
               data-notification-bell
               aria-label={`Notificações, ${count} não lidas`}
               title="Notificações"
-              className="meta-glass-control focus-ring relative flex h-10 w-10 items-center justify-center rounded-[999px]"
+              className="meta-glass-control focus-ring relative flex h-11 w-11 items-center justify-center rounded-[999px] sm:h-10 sm:w-10"
               style={{ color: 'var(--text)' }}
             >
               <Bell className="h-4 w-4" />

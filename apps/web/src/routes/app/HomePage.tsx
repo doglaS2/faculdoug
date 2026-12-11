@@ -9,6 +9,8 @@ import { toast } from 'sonner';
 import { SubmissionDialog } from '@/components/app/SubmissionDialog';
 import { useCourseNames } from '@/components/app/useNoteActions';
 import { useOpenNotification } from '@/components/app/useOpenNotification';
+import { BorderBeam } from '@/components/magicui/border-beam';
+import { NumberTicker } from '@/components/magicui/number-ticker';
 import { getCalendar, patchNote } from '@/lib/api';
 import { ATTENDANCE_STATUS_LABEL, countdownText, shortDateTime } from '@/lib/format';
 import { dayItems, homeCourseRow, homeHours, homeWeek, STATUS_COLORS, weekMonths, type DayItem } from '@/lib/home';
@@ -227,9 +229,10 @@ export default function HomePage() {
       {/* Urgent Spotlight: Vence primeiro */}
       <section
         data-next-deadline={priority?.eventId ?? 'none'}
-        className="glass-surface flex flex-col justify-between gap-3.5 rounded-[18px] p-4 sm:flex-row sm:items-center sm:gap-4 sm:rounded-[14px] sm:px-5"
+        className="glass-surface relative flex flex-col justify-between gap-3.5 overflow-hidden rounded-[18px] p-4 sm:flex-row sm:items-center sm:gap-4 sm:rounded-[14px] sm:px-5"
         style={{ background: 'var(--urgent-glow)' }}
       >
+        {priority ? <BorderBeam size={80} duration={8} /> : null}
         {priority ? (
           <>
             <div className="min-w-0 space-y-1.5 sm:space-y-1">
@@ -317,7 +320,7 @@ export default function HomePage() {
             </div>
             <Link
               to="/app/cadeiras"
-              className="focus-ring inline-flex items-center gap-0.5 rounded-[8px] px-1.5 py-0.5 text-[12px] font-semibold transition-opacity active:opacity-70 lg:hidden"
+              className="focus-ring inline-flex min-h-[44px] items-center gap-0.5 rounded-[8px] px-2 text-[12px] font-semibold transition-opacity active:opacity-70 lg:hidden"
               style={{ color: 'var(--accent-2)' }}
             >
               <span>Ver todas</span>
@@ -404,7 +407,7 @@ export default function HomePage() {
             </div>
             <Link
               to="/app/horas"
-              className="focus-ring inline-flex items-center gap-0.5 rounded-[8px] px-1.5 py-0.5 text-[12px] font-semibold transition-opacity active:opacity-70 lg:hidden"
+              className="focus-ring inline-flex min-h-[44px] items-center gap-0.5 rounded-[8px] px-2 text-[12px] font-semibold transition-opacity active:opacity-70 lg:hidden"
               style={{ color: 'var(--accent-2)' }}
             >
               <span>Detalhes</span>
@@ -434,7 +437,13 @@ export default function HomePage() {
                 </svg>
                 <div className="absolute text-center">
                   <p className="text-[15px] font-semibold leading-none tabular-nums lg:text-[20px]">
-                    {h ? `${h.approved} h` : '—'}
+                    {h ? (
+                      <>
+                        <NumberTicker value={h.approved} /> h
+                      </>
+                    ) : (
+                      '—'
+                    )}
                   </p>
                   <p className="mt-0.5 text-[9.5px] lg:mt-1 lg:text-[11px]" style={{ color: 'var(--text-muted)' }}>
                     aprovadas
@@ -489,7 +498,7 @@ export default function HomePage() {
             </div>
             <Link
               to="/app/calendario"
-              className="focus-ring inline-flex items-center gap-0.5 rounded-[8px] px-1.5 py-0.5 text-[12px] font-semibold transition-opacity active:opacity-70 lg:hidden"
+              className="focus-ring inline-flex min-h-[44px] items-center gap-0.5 rounded-[8px] px-2 text-[12px] font-semibold transition-opacity active:opacity-70 lg:hidden"
               style={{ color: 'var(--accent-2)' }}
             >
               <span>Calendário</span>
@@ -560,7 +569,7 @@ export default function HomePage() {
             </div>
             <Link
               to="/app/notificacoes"
-              className="focus-ring inline-flex items-center gap-0.5 rounded-[8px] px-1.5 py-0.5 text-[12px] font-semibold transition-opacity active:opacity-70 lg:hidden"
+              className="focus-ring inline-flex min-h-[44px] items-center gap-0.5 rounded-[8px] px-2 text-[12px] font-semibold transition-opacity active:opacity-70 lg:hidden"
               style={{ color: 'var(--accent-2)' }}
             >
               <span>Ver todas</span>

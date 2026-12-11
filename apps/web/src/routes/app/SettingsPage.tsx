@@ -100,7 +100,7 @@ function AccountSection() {
               if (session?.username) void navigator.clipboard?.writeText(session.username).catch(() => {});
               toast('Matrícula copiada');
             }}
-            className="focus-ring flex h-9 w-9 items-center justify-center rounded-[10px] transition-opacity hover:opacity-80"
+            className="focus-ring flex h-11 w-11 items-center justify-center rounded-[10px] transition-opacity hover:opacity-80 sm:h-9 sm:w-9"
             style={{ backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }}
           >
             <Copy className="h-4 w-4" />
@@ -114,7 +114,7 @@ function AccountSection() {
           data-sign-out-keep
           disabled={busy}
           onClick={() => void signOutKeep()}
-          className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
+          className="focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 sm:h-10 sm:min-h-0"
           style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
         >
           <LogOut className="h-4 w-4" />
@@ -124,7 +124,7 @@ function AccountSection() {
           type="button"
           data-sign-out
           onClick={() => setOpen(true)}
-          className="focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85"
+          className="focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 sm:h-10 sm:min-h-0"
           style={{ backgroundColor: 'var(--surface-2)', color: 'var(--danger)' }}
         >
           <LogOut className="h-4 w-4" />

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 
-// Shader de nuvens do hero, portado do <script> de docs/designs/landing/landingpage.html ("1. WEBGL VOLUMETRIC
-// CLOUD SHADER"). Pausa fora da viewport (IntersectionObserver) e com o modal aberto; com movimento reduzido,
-// desenha um quadro só e expõe data-shader-speed="0" (design.md §13.4 item 7).
+// Shader de nuvens volumétricas do hero da landing (`#cloud-shader-canvas`).
+// Harmonizado com as paletas claro (#0131CD Klein Blue, #FFFFFF, #B9FC01 Acid Lime) e escuro (#040B24, #0131CD, #B9FC01).
+// Suspende o RAF fora da viewport, com modal aberto, aba oculta ou durante `theme-switching`;
+// libera o contexto WebGL no unmount e expõe `data-shader-speed="0"` em movimento reduzido.
 
 const VS = `
   attribute vec2 a_pos;
@@ -54,25 +55,27 @@ const FS = `
       fbm(p * 1.6 + drift),
       fbm(p * 1.6 + vec2(5.2, 1.3) - drift * 0.6)
     );
-    float f = fbm(p * 2.1 + 2.4 * q + vec2(t * 0.45, -t * 0.2));
-    float cloud = smoothstep(0.28, 0.88, f);
-    float wisp = smoothstep(0.45, 0.95, fbm(p * 3.4 - drift * 1.4));
+    float f = fbm(p * 1.9 + 2.4 * q + vec2(t * 0.45, -t * 0.2));
+    float cloud = smoothstep(0.22, 0.86, f);
+    float wisp = smoothstep(0.35, 0.92, fbm(p * 3.0 - drift * 1.3));
+    float band = smoothstep(0.42, 0.90, fbm(p * 1.35 + q * 1.6 - drift * 0.5));
 
-    vec3 lightSkyTop = vec3(0.85, 0.88, 0.99);
-    vec3 lightSkyBot = vec3(0.97, 0.97, 0.99);
-    vec3 lightSky = mix(lightSkyBot, lightSkyTop, uv.y);
-    vec3 lightCloud = vec3(1.0, 1.0, 1.0);
-    vec3 lightTint = vec3(0.83, 0.77, 0.99);
-    vec3 colLight = mix(lightSky, lightTint, wisp * 0.35);
-    colLight = mix(colLight, lightCloud, cloud * 0.85);
+    // Paleta #0131CD (azul elétrico vivo) + #FFFFFF + #B9FC01 (lima elétrico vivo) em todo o fundo da landing
+    vec3 lightWhite = vec3(0.992, 0.996, 1.000);
+    vec3 kleinBlue = vec3(0.004, 0.192, 0.804);
+    vec3 acidLime = vec3(0.725, 0.988, 0.004);
+    float lightBlueMask = smoothstep(0.22, 0.80, cloud) * 0.44 + smoothstep(0.35, 0.86, band) * 0.16;
+    float lightLimeMask = smoothstep(0.30, 0.86, wisp) * 0.66;
+    vec3 colLight = mix(lightWhite, kleinBlue, clamp(lightBlueMask, 0.0, 0.56));
+    colLight = mix(colLight, acidLime, lightLimeMask);
 
-    vec3 darkSkyTop = vec3(0.05, 0.04, 0.12);
-    vec3 darkSkyBot = vec3(0.03, 0.03, 0.05);
+    // Modo escuro: Klein Midnight #040B24 + nuvens #0131CD + brilho lima vivo #B9FC01
+    vec3 darkSkyTop = vec3(0.024, 0.075, 0.240);
+    vec3 darkSkyBot = vec3(0.016, 0.043, 0.141);
     vec3 darkSky = mix(darkSkyBot, darkSkyTop, uv.y);
-    vec3 darkCloud = vec3(0.26, 0.17, 0.48);
-    vec3 darkGlow = vec3(0.49, 0.31, 0.88);
-    vec3 colDark = mix(darkSky, darkCloud, cloud * 0.82);
-    colDark = mix(colDark, darkGlow, wisp * cloud * 0.52);
+    float limeGlow = smoothstep(0.42, 0.90, wisp);
+    vec3 colDark = mix(darkSky, kleinBlue, cloud * 0.80);
+    colDark = mix(colDark, acidLime, limeGlow * 0.62);
 
     gl_FragColor = vec4(mix(colLight, colDark, u_dark), 1.0);
   }
@@ -80,14 +83,20 @@ const FS = `
 
 export function CloudShader({ dark, paused, reducedMotion }: { dark: boolean; paused: boolean; reducedMotion: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const state = useRef({ targetDark: dark ? 1 : 0, currentDark: dark ? 1 : 0, paused, redraw: () => {} });
+  const state = useRef({
+    targetDark: dark ? 1 : 0,
+    currentDark: dark ? 1 : 0,
+    paused,
+    redraw: () => {},
+    syncLoop: () => {},
+  });
 
   useEffect(() => {
     state.current.paused = paused;
+    state.current.syncLoop();
   }, [paused]);
 
   useEffect(() => {
-    // A troca de tema é instantânea no shader (o design aplica o valor direto e redesenha um quadro).
     state.current.targetDark = dark ? 1 : 0;
     state.current.currentDark = dark ? 1 : 0;
     state.current.redraw();
@@ -107,7 +116,6 @@ export function CloudShader({ dark, paused, reducedMotion }: { dark: boolean; pa
 
     const gl = canvas.getContext('webgl', { alpha: true, antialias: true });
     if (!gl) {
-      // Sem WebGL: o gradiente 2D do design.
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       const draw = () => {
@@ -123,11 +131,13 @@ export function CloudShader({ dark, paused, reducedMotion }: { dark: boolean; pa
           canvas.width * 0.7,
         );
         if (isDark) {
-          grad.addColorStop(0, 'rgba(124, 58, 237, 0.32)');
-          grad.addColorStop(1, 'rgba(7, 7, 12, 0)');
+          grad.addColorStop(0, 'rgba(1, 49, 205, 0.38)');
+          grad.addColorStop(0.55, 'rgba(185, 252, 1, 0.16)');
+          grad.addColorStop(1, 'rgba(4, 11, 36, 0)');
         } else {
-          grad.addColorStop(0, 'rgba(196, 181, 253, 0.45)');
-          grad.addColorStop(1, 'rgba(248, 248, 251, 0)');
+          grad.addColorStop(0, 'rgba(1, 49, 205, 0.16)');
+          grad.addColorStop(0.55, 'rgba(185, 252, 1, 0.22)');
+          grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
         }
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = grad;
@@ -135,6 +145,7 @@ export function CloudShader({ dark, paused, reducedMotion }: { dark: boolean; pa
       };
       draw();
       s.redraw = draw;
+      s.syncLoop = () => {};
       window.addEventListener('resize', draw);
       return () => {
         window.removeEventListener('resize', draw);
@@ -148,9 +159,11 @@ export function CloudShader({ dark, paused, reducedMotion }: { dark: boolean; pa
       gl.compileShader(sh);
       return sh;
     };
+    const vs = compile(gl.VERTEX_SHADER, VS);
+    const fs = compile(gl.FRAGMENT_SHADER, FS);
     const prog = gl.createProgram();
-    gl.attachShader(prog, compile(gl.VERTEX_SHADER, VS));
-    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, FS));
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
     gl.linkProgram(prog);
     gl.useProgram(prog);
 
@@ -167,62 +180,105 @@ export function CloudShader({ dark, paused, reducedMotion }: { dark: boolean; pa
     const uMouse = gl.getUniformLocation(prog, 'u_mouse');
 
     let cloudVisible = true;
-    let lastElapsed = 0;
-    const render = (elapsed: number, darkVal: number) => {
+    let elapsed = 0;
+    let lastNow: number | null = null;
+    let raf = 0;
+
+    const render = (time: number, darkVal: number) => {
       gl.uniform2f(uRes, canvas.width, canvas.height);
-      gl.uniform1f(uTime, elapsed);
+      gl.uniform1f(uTime, time);
       gl.uniform1f(uDark, darkVal);
       gl.uniform2f(uMouse, mouseX, mouseY);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     };
-    s.redraw = () => render(lastElapsed, s.currentDark);
+    s.redraw = () => render(elapsed, s.currentDark);
 
     const resize = () => {
-      // Soft volumetric clouds look identical at 0.42x internal scale while cutting GPU fill-rate by ~90%
       const scale = 0.42;
       canvas.width = Math.max(160, Math.floor(canvas.clientWidth * scale));
       canvas.height = Math.max(100, Math.floor(canvas.clientHeight * scale));
       gl.viewport(0, 0, canvas.width, canvas.height);
-      if (reducedMotion) s.redraw();
+      s.redraw();
     };
     resize();
     window.addEventListener('resize', resize);
     cleanups.push(() => window.removeEventListener('resize', resize));
 
+    const canRun = () =>
+      !reducedMotion &&
+      cloudVisible &&
+      !s.paused &&
+      !document.hidden &&
+      !document.documentElement.classList.contains('theme-switching');
+
+    const stopLoop = () => {
+      if (raf !== 0) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      lastNow = null;
+    };
+
+    const frame = (now: number) => {
+      raf = 0;
+      if (!canRun()) {
+        lastNow = null;
+        return;
+      }
+      if (lastNow !== null) {
+        elapsed += Math.min((now - lastNow) * 0.001, 0.05);
+      }
+      lastNow = now;
+      s.currentDark += (s.targetDark - s.currentDark) * 0.16;
+      render(elapsed, s.currentDark);
+      raf = requestAnimationFrame(frame);
+    };
+
+    const syncLoop = () => {
+      if (canRun()) {
+        if (raf === 0) raf = requestAnimationFrame(frame);
+      } else {
+        stopLoop();
+      }
+    };
+    s.syncLoop = syncLoop;
+
     if (reducedMotion) {
-      // Parado: um quadro só.
       render(0, s.currentDark);
     } else {
       window.addEventListener('pointermove', onPointer);
       cleanups.push(() => window.removeEventListener('pointermove', onPointer));
+      document.addEventListener('visibilitychange', syncLoop);
+      cleanups.push(() => document.removeEventListener('visibilitychange', syncLoop));
+      const classObserver = new MutationObserver(() => syncLoop());
+      classObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      cleanups.push(() => classObserver.disconnect());
       if ('IntersectionObserver' in window) {
         const io = new IntersectionObserver(
           (entries) => {
             cloudVisible = entries[0]?.isIntersecting ?? true;
+            syncLoop();
           },
           { threshold: 0.01 },
         );
         io.observe(canvas);
         cleanups.push(() => io.disconnect());
       }
-      const start = performance.now();
-      let raf = 0;
-      const frame = (now: number) => {
-        if (cloudVisible && !s.paused && !document.hidden) {
-          const elapsed = (now - start) * 0.001;
-          lastElapsed = elapsed;
-          s.currentDark += (s.targetDark - s.currentDark) * 0.16;
-          render(elapsed, s.currentDark);
-        }
-        raf = requestAnimationFrame(frame);
-      };
-      raf = requestAnimationFrame(frame);
-      cleanups.push(() => cancelAnimationFrame(raf));
+      syncLoop();
+      cleanups.push(stopLoop);
     }
 
     return () => {
       for (const c of cleanups) c();
       s.redraw = () => {};
+      s.syncLoop = () => {};
+      gl.deleteBuffer(buf);
+      gl.deleteProgram(prog);
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
+      queueMicrotask(() => {
+        if (!canvas.isConnected) gl.getExtension('WEBGL_lose_context')?.loseContext();
+      });
     };
   }, [reducedMotion]);
 
@@ -232,7 +288,7 @@ export function CloudShader({ dark, paused, reducedMotion }: { dark: boolean; pa
       id="cloud-shader-canvas"
       aria-hidden="true"
       data-shader-speed={reducedMotion ? '0' : '1'}
-      className="cloud-mask absolute inset-x-0 top-0 w-full h-[640px] pointer-events-none"
+      className="pointer-events-none fixed inset-0 z-0 h-full w-full"
     />
   );
 }

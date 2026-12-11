@@ -58,7 +58,7 @@ describe('port dos designs sem dado de exemplo', () => {
 });
 
 describe('CloudBackdrop (§13.4 item 9)', () => {
-  it('a partir da F5.9, o canvas existe nas nove rotas /app/* portadas, na faixa de 340 px do topo, atrás do conteúdo', async () => {
+  it('o canvas existe nas nove rotas /app/* cobrindo toda a viewport atrás do conteúdo', async () => {
     await viewport(1440, 900);
     for (const [path, ready] of SCREENS) {
       await open(path);
@@ -67,7 +67,9 @@ describe('CloudBackdrop (§13.4 item 9)', () => {
       const box = await evalJs<{ top: number; height: number; width: number }>(
         "(() => { const r = document.querySelector('canvas[data-cloud-backdrop]').getBoundingClientRect(); return { top: r.top + scrollY, height: r.height, width: r.width }; })()",
       );
-      expect(box, path).toEqual({ top: 0, height: 340, width: 1440 });
+      expect(box.top, path).toBe(0);
+      expect(box.width, path).toBe(1440);
+      expect(box.height, path).toBeGreaterThanOrEqual(900);
     }
   });
 

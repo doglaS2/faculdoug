@@ -25,6 +25,7 @@
   --color-primary-fg: var(--primary-fg);
   --color-brand-accent: var(--accent);
   --color-accent-2: var(--accent-2);
+  --color-brand-rose: var(--brand-rose);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
@@ -169,24 +170,88 @@ html.theme-switching *::after {
   }
 }
 
-/* Sidebar aberta (design.md §13.4 item 12, emenda F5.9): entra e sai com translateX em 220 ms ease-out; parada com
-   movimento reduzido. Não existe nos .html. */
+/* Sidebar aberta: expansão 72px -> 248px 100% GPU via translate3d inverso (zero clip-path/width/reflow). */
 @keyframes shell-drawer-in {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
+  0% { transform: translate3d(-176px, 0, 0); opacity: 0; }
+  16% { opacity: 1; }
+  100% { transform: translate3d(0, 0, 0); opacity: 1; }
 }
 @keyframes shell-drawer-out {
-  from { transform: translateX(0); }
-  to { transform: translateX(-100%); }
+  0% { transform: translate3d(0, 0, 0); opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translate3d(-176px, 0, 0); opacity: 0; }
+}
+@keyframes shell-drawer-inner-in {
+  from { transform: translate3d(176px, 0, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes shell-drawer-inner-out {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(176px, 0, 0); }
+}
+@keyframes shell-drawer-fade-in {
+  0% { opacity: 0; }
+  25% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes shell-drawer-fade-out {
+  0% { opacity: 1; }
+  55% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes shell-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes shell-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+.shell-backdrop {
+  transform: translateZ(0);
+  will-change: opacity;
+}
+.shell-backdrop[data-state="open"] {
+  animation: shell-backdrop-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.shell-backdrop[data-state="closed"] {
+  animation: shell-backdrop-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.shell-drawer {
+  background: var(--surface) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  contain: layout style paint;
 }
 .shell-drawer[data-state="open"] {
-  animation: shell-drawer-in 220ms ease-out;
+  animation: shell-drawer-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .shell-drawer[data-state="closed"] {
-  animation: shell-drawer-out 220ms ease-out;
+  animation: shell-drawer-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.shell-drawer-inner {
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.shell-drawer-inner[data-state="open"] {
+  animation: shell-drawer-inner-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.shell-drawer-inner[data-state="closed"] {
+  animation: shell-drawer-inner-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.shell-drawer-inner[data-state="open"] .shell-drawer-fade {
+  animation: shell-drawer-fade-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.shell-drawer-inner[data-state="closed"] .shell-drawer-fade {
+  animation: shell-drawer-fade-out 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .shell-drawer[data-state] {
+  .shell-drawer[data-state],
+  .shell-drawer-inner[data-state],
+  .shell-drawer-inner[data-state] .shell-drawer-fade,
+  .shell-backdrop[data-state] {
     animation: none;
   }
 }
@@ -329,37 +394,37 @@ html.theme-switching *::after {
 
 /* Biblioteca (/app/biblioteca): superfícies táteis, estante por cadeira e leitura limpa em claro/escuro. */
 [data-library] {
-  --lib-inset-ring: inset 0 0 0 1px rgba(15, 16, 28, 0.065);
-  --lib-hero-border: rgba(124, 58, 237, 0.14);
-  --lib-hero-spine: rgba(255, 255, 255, 0.92);
-  --lib-hero-spine-ring: inset 0 0 0 1px rgba(15, 16, 28, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  --lib-hero-rail: rgba(15, 16, 28, 0.12);
+  --lib-inset-ring: inset 0 0 0 1px rgba(1, 49, 205, 0.10);
+  --lib-hero-border: color-mix(in srgb, var(--primary) 18%, transparent);
+  --lib-hero-spine: rgba(255, 255, 255, 0.94);
+  --lib-hero-spine-ring: inset 0 0 0 1px rgba(1, 49, 205, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  --lib-hero-rail: rgba(6, 18, 59, 0.12);
   --lib-success-soft: #ECFDF5;
-  --lib-warning-soft: #FFFBEB;
-  --lib-spine-book: #E2E4F3;
-  --lib-spine-book-crease: rgba(15, 16, 28, 0.10);
-  --lib-spine-ebook: #DDD6FE;
-  --lib-spine-ebook-crease: rgba(91, 33, 182, 0.18);
-  --lib-spine-other: #E5E7F2;
-  --lib-spine-other-crease: rgba(15, 16, 28, 0.08);
-  --lib-segment-empty: rgba(15, 16, 28, 0.09);
+  --lib-warning-soft: #F4FECB;
+  --lib-spine-book: #DDE7FF;
+  --lib-spine-book-crease: rgba(1, 49, 205, 0.12);
+  --lib-spine-ebook: #E6FE99;
+  --lib-spine-ebook-crease: rgba(6, 18, 59, 0.16);
+  --lib-spine-other: #EEF3FF;
+  --lib-spine-other-crease: rgba(1, 49, 205, 0.14);
+  --lib-segment-empty: rgba(6, 18, 59, 0.09);
 }
 
 .dark [data-library] {
-  --lib-inset-ring: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  --lib-hero-border: rgba(167, 139, 250, 0.18);
-  --lib-hero-spine: rgba(226, 224, 255, 0.14);
-  --lib-hero-spine-ring: inset 0 0 0 1px rgba(255, 255, 255, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  --lib-hero-rail: rgba(255, 255, 255, 0.14);
+  --lib-inset-ring: inset 0 0 0 1px rgba(185, 252, 1, 0.12);
+  --lib-hero-border: color-mix(in srgb, var(--ring) 26%, transparent);
+  --lib-hero-spine: rgba(244, 247, 255, 0.12);
+  --lib-hero-spine-ring: inset 0 0 0 1px rgba(185, 252, 1, 0.16), inset 0 1px 0 rgba(244, 247, 255, 0.20);
+  --lib-hero-rail: rgba(244, 247, 255, 0.14);
   --lib-success-soft: #0F2A22;
-  --lib-warning-soft: #2B2110;
-  --lib-spine-book: #222238;
-  --lib-spine-book-crease: rgba(255, 255, 255, 0.09);
-  --lib-spine-ebook: #2C2157;
-  --lib-spine-ebook-crease: rgba(196, 181, 253, 0.22);
-  --lib-spine-other: #1F2235;
-  --lib-spine-other-crease: rgba(255, 255, 255, 0.07);
-  --lib-segment-empty: rgba(255, 255, 255, 0.10);
+  --lib-warning-soft: #293610;
+  --lib-spine-book: #15295E;
+  --lib-spine-book-crease: rgba(244, 247, 255, 0.10);
+  --lib-spine-ebook: #2A3F12;
+  --lib-spine-ebook-crease: rgba(185, 252, 1, 0.28);
+  --lib-spine-other: #11225E;
+  --lib-spine-other-crease: rgba(185, 252, 1, 0.20);
+  --lib-segment-empty: rgba(244, 247, 255, 0.10);
 }
 
 [data-library] summary::-webkit-details-marker {
@@ -404,7 +469,7 @@ html.theme-switching *::after {
 
 [data-library] .library-search-box:focus-within {
   background-color: var(--surface);
-  box-shadow: 0 0 0 2px var(--ring), 0 8px 24px -10px rgba(124, 58, 237, 0.24);
+  box-shadow: 0 0 0 2px var(--ring), 0 8px 24px -10px color-mix(in srgb, var(--primary) 24%, transparent);
 }
 
 [data-library] .library-chip {
@@ -475,29 +540,29 @@ html.theme-switching *::after {
 .bottom-nav-active-pill {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--accent) 94%, #ffffff) 0%,
-    color-mix(in srgb, var(--accent) 78%, rgba(255, 255, 255, 0.45)) 100%
+    color-mix(in srgb, var(--accent) 92%, var(--surface)) 0%,
+    color-mix(in srgb, var(--surface-2) 78%, var(--surface)) 100%
   );
   box-shadow:
-    0 6px 16px -6px rgba(124, 58, 237, 0.34),
-    0 2px 6px -2px rgba(15, 16, 28, 0.08),
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.94),
-    inset 0 -1px 0.5px rgba(124, 58, 237, 0.1),
-    inset 0 0 0 1px rgba(124, 58, 237, 0.18);
+    0 6px 16px -6px color-mix(in srgb, var(--primary) 28%, transparent),
+    0 2px 6px -2px rgba(13, 23, 48, 0.08),
+    inset 0 1px 0.5px rgba(255, 253, 247, 0.94),
+    inset 0 -1px 0.5px color-mix(in srgb, var(--brand-rose) 14%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--primary) 16%, transparent);
 }
 
 .dark .bottom-nav-active-pill {
   background: linear-gradient(
     180deg,
-    rgba(139, 92, 246, 0.34) 0%,
-    rgba(109, 40, 217, 0.2) 100%
+    color-mix(in srgb, var(--primary) 42%, transparent) 0%,
+    color-mix(in srgb, var(--brand-rose) 22%, transparent) 100%
   );
   box-shadow:
-    0 8px 20px -6px rgba(124, 58, 237, 0.48),
-    0 2px 8px -2px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.26),
-    inset 0 -1px 0.5px rgba(139, 92, 246, 0.14),
-    inset 0 0 0 1px rgba(167, 139, 250, 0.28);
+    0 8px 20px -6px color-mix(in srgb, var(--primary) 46%, transparent),
+    0 2px 8px -2px rgba(4, 11, 36, 0.50),
+    inset 0 1px 0.5px rgba(244, 247, 255, 0.22),
+    inset 0 -1px 0.5px color-mix(in srgb, var(--brand-rose) 20%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--ring) 32%, transparent);
 }
 
 .bottom-nav-sheen {
@@ -511,32 +576,32 @@ html.theme-switching *::after {
 .dark .bottom-nav-sheen {
   background: radial-gradient(
     68% 58% at 50% 8%,
-    rgba(233, 213, 255, 0.24) 0%,
-    rgba(233, 213, 255, 0) 100%
+    rgba(185, 252, 1, 0.18) 0%,
+    rgba(185, 252, 1, 0) 100%
   );
 }
 
 .bottom-nav-hover-pill {
-  background: rgba(15, 16, 28, 0.055);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  background: rgba(1, 49, 205, 0.06);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
   transition:
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity 160ms ease;
 }
 
 .dark .bottom-nav-hover-pill {
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  background: rgba(185, 252, 1, 0.10);
+  box-shadow: inset 0 1px 0 rgba(185, 252, 1, 0.16);
 }
 
 .bottom-nav-more-open {
-  background: rgba(124, 58, 237, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.16);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent);
 }
 
 .dark .bottom-nav-more-open {
-  background: rgba(167, 139, 250, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(167, 139, 250, 0.22);
+  background: color-mix(in srgb, var(--ring) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ring) 24%, transparent);
 }
 
 .bottom-nav-item {

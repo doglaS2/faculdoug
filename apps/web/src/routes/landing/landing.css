@@ -18,41 +18,41 @@
   --font-display: 'Syne Variable', 'Inter Variable', sans-serif;
   --font-accent: 'Plus Jakarta Sans Variable', 'Inter Variable', sans-serif;
   --font-mono: 'JetBrains Mono Variable', monospace;
-  --color-ink: #09090e;
-  --color-paper: #f8f8fb;
-  --color-lavender-50: #f5f3ff;
-  --color-lavender-100: #ede9fe;
-  --color-lavender-200: #ddd6fe;
-  --color-lavender-300: #c4b5fd;
-  --color-lavender-400: #a78bfa;
-  --color-lavender-500: #8b5cf6;
-  --color-lavender-600: #7c3aed;
+  --color-ink: #06123b;
+  --color-paper: #ffffff;
+  --color-lavender-50: #eef3ff;
+  --color-lavender-100: #dce6ff;
+  --color-lavender-200: #b8ccff;
+  --color-lavender-300: #86a7ff;
+  --color-lavender-400: #b9fc01;
+  --color-lavender-500: #1f50ff;
+  --color-lavender-600: #0131cd;
 }
 
 .landing-root {
-  --bg-page: #F8F8FB;
-  --bg-section-alt: #EFEFF7;
-  --bg-card: rgba(255, 255, 255, 0.78);
+  --bg-page: #FFFFFF;
+  --bg-section-alt: #0131CD;
+  --bg-card: rgba(255, 255, 255, 0.94);
   --bg-card-solid: #FFFFFF;
-  --border-subtle: rgba(15, 23, 42, 0.09);
-  --text-main: #0A0A10;
-  --text-muted: #525266;
-  --accent: #7C3AED;
-  --slash-color: #F43F5E;
-  --spotlight-color: rgba(124, 58, 237, 0.14);
+  --border-subtle: rgba(1, 49, 205, 0.12);
+  --text-main: #06123B;
+  --text-muted: #41517D;
+  --accent: #0131CD;
+  --slash-color: #B9FC01;
+  --spotlight-color: rgba(1, 49, 205, 0.12);
 }
 
 .dark .landing-root {
-  --bg-page: #07070C;
-  --bg-section-alt: #0D0D16;
-  --bg-card: rgba(17, 17, 27, 0.76);
-  --bg-card-solid: #11111B;
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --text-main: #F5F5FA;
-  --text-muted: #9A9AB0;
-  --accent: #A78BFA;
-  --slash-color: #FB7185;
-  --spotlight-color: rgba(167, 139, 250, 0.2);
+  --bg-page: #040B24;
+  --bg-section-alt: #06133D;
+  --bg-card: rgba(10, 22, 66, 0.88);
+  --bg-card-solid: #0A1642;
+  --border-subtle: rgba(185, 252, 1, 0.16);
+  --text-main: #FFFFFF;
+  --text-muted: #9EB2E8;
+  --accent: #B9FC01;
+  --slash-color: #B9FC01;
+  --spotlight-color: rgba(185, 252, 1, 0.18);
 }
 
 .landing-root {
@@ -75,14 +75,14 @@
   font-family: 'Plus Jakarta Sans Variable', 'Inter Variable', sans-serif;
   font-weight: 800;
   letter-spacing: -0.03em;
-  background: linear-gradient(110deg, #7C3AED 0%, #9333EA 48%, #6366F1 100%);
+  background: linear-gradient(110deg, #0131CD 0%, #0131CD 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .dark .purple-highlight {
-  background: linear-gradient(110deg, #C4B5FD 0%, #A78BFA 48%, #818CF8 100%);
+  background: linear-gradient(110deg, #B9FC01 0%, #B9FC01 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -150,14 +150,14 @@
 .morph-new {
   transform: translateY(105%) rotateX(-65deg);
   opacity: 0;
-  background: linear-gradient(125deg, #7C3AED 0%, #9333EA 45%, #4F46E5 100%);
+  background: linear-gradient(125deg, #0131CD 0%, #B9FC01 45%, #0131CD 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .dark .morph-new {
-  background: linear-gradient(125deg, #DDD6FE 0%, #A78BFA 48%, #818CF8 100%);
+  background: linear-gradient(125deg, #B9FC01 0%, #60A5FA 48%, #818CF8 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -203,7 +203,7 @@
 }
 
 .login-shimmer-text {
-  background: linear-gradient(110deg, #FFFFFF 20%, #DDD6FE 48%, #FFFFFF 76%);
+  background: linear-gradient(110deg, #FFFFFF 20%, #B9FC01 48%, #FFFFFF 76%);
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -235,11 +235,11 @@
   inset: -120%;
   z-index: -1;
   background: conic-gradient(
-    rgba(124, 58, 237, 0.18) 0deg,
-    #8B5CF6 90deg,
-    #F43F5E 180deg,
+    rgba(1, 49, 205, 0.18) 0deg,
+    #0131CD 90deg,
+    #B9FC01 180deg,
     #38BDF8 270deg,
-    rgba(124, 58, 237, 0.18) 360deg
+    rgba(1, 49, 205, 0.18) 360deg
   );
   will-change: transform;
   animation: spinBorderGpu 4s linear infinite;
@@ -247,7 +247,7 @@
 
 .uiverse-glow-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 10px 30px -6px rgba(124, 58, 237, 0.45);
+  box-shadow: 0 10px 30px -6px rgba(1, 49, 205, 0.45);
 }
 
 .uiverse-glow-btn-inner {
@@ -291,8 +291,8 @@
 
 .uiverse-theme-btn:hover {
   transform: scale(1.08) rotate(10deg);
-  border-color: rgba(139, 92, 246, 0.5);
-  box-shadow: 0 0 22px rgba(139, 92, 246, 0.35);
+  border-color: rgba(1, 49, 205, 0.5);
+  box-shadow: 0 0 22px rgba(1, 49, 205, 0.35);
 }
 
 .uiverse-theme-btn:active { transform: scale(0.94); }
@@ -353,7 +353,7 @@
 .silk-r3 {
   top: 58%;
   height: 116px;
-  background: linear-gradient(90deg, rgba(196, 181, 253, 0.78) 0%, rgba(124, 58, 237, 0.34) 55%, rgba(251, 146, 60, 0.65) 100%);
+  background: linear-gradient(90deg, rgba(185, 252, 1, 0.72) 0%, rgba(1, 49, 205, 0.38) 55%, rgba(251, 146, 60, 0.65) 100%);
   animation: driftRibbon3 10s ease-in-out infinite alternate;
 }
 
@@ -381,8 +381,8 @@
 
 .apple-glass-input:focus {
   background: rgba(255, 255, 255, 0.11);
-  border-color: rgba(196, 181, 253, 0.7);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border-color: rgba(185, 252, 1, 0.55);
+  box-shadow: 0 0 0 3px rgba(1, 49, 205, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   outline: none;
 }
 
@@ -428,7 +428,7 @@
 
 .spotlight-card:hover::before { opacity: 1; }
 .spotlight-card:hover {
-  border-color: rgba(139, 92, 246, 0.4);
+  border-color: rgba(1, 49, 205, 0.4);
   transform: translateY(-2px);
 }
 
@@ -450,7 +450,8 @@
               transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.reveal.visible {
+.reveal.visible,
+.reveal[data-revealed='true'] {
   opacity: 1;
   transform: translateY(0);
 }
@@ -461,9 +462,9 @@
 }
 
 .sidebar-btn-active {
-  background: linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%);
+  background: linear-gradient(135deg, #0131CD 0%, #0131CD 100%);
   color: #FFFFFF;
-  box-shadow: 0 8px 20px -4px rgba(124, 58, 237, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  box-shadow: 0 8px 20px -4px rgba(1, 49, 205, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 @media (hover: none) {

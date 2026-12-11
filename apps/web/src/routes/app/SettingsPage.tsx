@@ -19,7 +19,6 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { DeleteAccountDialog } from '@/components/app/DeleteAccountDialog';
 import { GoogleSection } from '@/components/app/settings/GoogleSection';
-import { ServerSection } from '@/components/app/settings/ServerSection';
 import { ApiError, logout, logoutKeep, putLink, startSync } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
 import { queryKeys, useCourses, useLinks, useSession, useSyncStatus } from '@/lib/queries';
@@ -477,7 +476,6 @@ export default function SettingsPage() {
         <SyncSection />
       </div>
       <GoogleSection />
-      <ServerSection />
       <LinksSection />
     </main>
   );

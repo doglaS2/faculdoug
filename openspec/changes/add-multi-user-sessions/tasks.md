@@ -98,7 +98,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `student-accounts :: Terms Accepted Before Any Data`, `Login Rate Limit`
   - Touch: `apps/web/src/routes/landing/LoginPanel.tsx`, `lib/login-error.ts` e teste, `routes/terms/TermsPage.tsx` (novo), `components/app/RequireSession.tsx`, `router.tsx`
   - Verify: teste unitário de `login-error` com 429; E2E da 5.2
-- [ ] 4.3 Configurações sem `Servidor`, texto de apagar, `GoogleSection` de um clique com `?google=` (design §12.3).
+- [x] 4.3 Configurações sem `Servidor`, texto de apagar, `GoogleSection` de um clique com `?google=` (design §12.3).
   - Covers: `google-connection :: One-Click Student Connection`, `No client configured`
   - Touch: `apps/web/src/routes/app/SettingsPage.tsx`, `components/app/settings/GoogleSection.tsx`, `lib/queries.ts`, `lib/google.ts`, `lib/server-status.ts` e os testes deles
   - Verify: testes unitários atualizados; E2E da 5.2

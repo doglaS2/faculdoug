@@ -1,4 +1,4 @@
-import { AlertTriangle, Cpu, DatabaseBackup, GitCommitHorizontal, HardDrive, MemoryStick, RotateCcw, Server, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Cpu, GitCommitHorizontal, HardDrive, MemoryStick, RotateCcw, Server, type LucideIcon } from 'lucide-react';
 import { useServerStatus } from '@/lib/queries';
 import { serverRows, type ServerRowKey } from '@/lib/server-status';
 
@@ -7,7 +7,6 @@ import { serverRows, type ServerRowKey } from '@/lib/server-status';
 
 const ROW_ICON: Record<ServerRowKey, LucideIcon> = {
   deploy: GitCommitHorizontal,
-  backup: DatabaseBackup,
   cpu: Cpu,
   ram: MemoryStick,
   disk: HardDrive,
@@ -48,15 +47,6 @@ export function ServerSection() {
               </dt>
               <dd className="mt-1.5 text-[15px] font-semibold tabular-nums">
                 {row.value}
-                {row.note ? (
-                  <span
-                    data-server-note
-                    className="ml-2 inline-flex items-center rounded-[999px] px-2 py-0.5 align-middle text-[12px] font-semibold"
-                    style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-                  >
-                    {row.note}
-                  </span>
-                ) : null}
               </dd>
             </div>
           );

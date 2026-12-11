@@ -34,8 +34,8 @@ export function DeleteAccountDialog({
         <div className="space-y-1">
           <HtmlAlertTitle className="text-[16px] font-semibold">Sair e apagar dados?</HtmlAlertTitle>
           <HtmlAlertDescription className="text-[13px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-            Isso apaga tudo o que o faculdoug guardou: os dados copiados do GURI e do Moodle, suas anotações, links e a conexão com
-            o Google. Nada muda no GURI, no Moodle ou no Google. Você pode entrar de novo com sua matrícula quando quiser.
+            Isso apaga sua conta no faculdoug e tudo o que ele guardou: os dados copiados do GURI e do Moodle, suas anotações, links
+            e a conexão com o Google. Nada muda no GURI, no Moodle ou no Google.
           </HtmlAlertDescription>
         </div>
       </div>

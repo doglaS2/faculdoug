@@ -2,42 +2,24 @@ import type { GoogleStatus } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { AlertTriangle, ArrowUpRight, CalendarDays, Check, FileJson, KeyRound, Loader2, MessageCircle, Mail, RefreshCw, Unplug, UserRound } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { AlertTriangle, CalendarDays, Check, KeyRound, MessageCircle, Mail, RefreshCw, Unplug, UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { HtmlAlertAction, HtmlAlertCancel, HtmlAlertDescription, HtmlAlertDialog, HtmlAlertTitle } from '@/components/app/HtmlDialog';
-import {
-  ApiError,
-  cancelGoogleConnect,
-  connectGoogle,
-  deleteGoogleClient,
-  disconnectGoogle,
-  pasteGoogleCallback,
-  putGoogleClient,
-  startGoogleSync,
-} from '@/lib/api';
-import {
-  apiDisabledText,
-  callbackErrorText,
-  connectErrorText,
-  FEATURE_LABEL,
-  missingFeaturesText,
-  PASTE_CALLBACK_TEXT,
-  GUIDE_GOOGLE_URL,
-  RECONNECT_REQUIRED_TEXT,
-  showPasteField,
-} from '@/lib/google';
+import { connectGoogle, disconnectGoogle, startGoogleSync } from '@/lib/api';
+import { apiDisabledText, connectResultText, FEATURE_LABEL, missingFeaturesText, NO_CLIENT_TEXT, RECONNECT_REQUIRED_TEXT } from '@/lib/google';
 import { queryKeys, useGoogleStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
 // Seção "Conta Google" de Configurações (design §12.2 da change add-google-workspace-integration), com o padrão
-// visual das outras seções (glass-surface, títulos e botões iguais).
+// visual das outras seções (glass-surface, títulos e botões iguais). Conexão de um clique pelo cliente OAuth Web do
+// servidor, configurado pelo admin (design §12.3 da change add-multi-user-sessions).
 
 const FEATURE_ICON = { agenda: CalendarDays, email: Mail, chat: MessageCircle, pessoas: UserRound } as const;
 
 const BTN = 'focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-opacity hover:opacity-85';
 const BTN_PRIMARY = 'focus-ring inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90';
-const LINK = 'focus-ring inline-flex items-center gap-1 rounded-[6px] text-[13px] font-semibold underline-offset-2 hover:underline';
 
 function Notice({
   children,
@@ -66,14 +48,18 @@ function Notice({
 export function GoogleSection() {
   const { data: status } = useGoogleStatus();
   const queryClient = useQueryClient();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [authUrl, setAuthUrl] = useState<string | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  // Conexão colando o endereço (design §6 da change add-vps-hosting).
-  const [pasted, setPasted] = useState('');
-  const [callbackError, setCallbackError] = useState<string | null>(null);
+  // Resultado da volta do Google (`?google=`), lido uma vez ao montar.
+  const [result] = useState(() => connectResultText(new URLSearchParams(location.search).get('google')));
+
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('google')) void navigate(location.pathname, { replace: true });
+    // Só ao montar: o parâmetro sai da URL e não volta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.googleStatus });
   /** Roda a ação com o botão travado; devolve `false` (e mostra o toast) se ela falhou. */
@@ -91,53 +77,20 @@ export function GoogleSection() {
     }
   };
 
-  const loadFile = async (file: File | undefined) => {
-    if (!file) return;
-    setFileError(null);
+  /** Um clique: a aba atual vai ao Google e volta por /api/google/callback. */
+  const connect = async () => {
     setBusy(true);
     try {
-      await putGoogleClient(await file.text());
-      toast('Arquivo do cliente carregado.');
-    } catch (err) {
-      setFileError(
-        err instanceof ApiError && (err.code === 'invalid_client_json' || err.code === 'invalid_body')
-          ? 'Esse arquivo não é um cliente OAuth do tipo App para computador. Baixe o JSON de novo no Google Cloud.'
-          : 'Não consegui carregar o arquivo. Tente de novo.',
-      );
-    } finally {
-      setBusy(false);
-      if (fileInput.current) fileInput.current.value = '';
-      await refresh();
-    }
-  };
-
-  const connect = () => {
-    setPasted('');
-    setCallbackError(null);
-    return run(async () => {
       const { authUrl } = await connectGoogle();
       const url = safeHttpUrl(authUrl);
-      setAuthUrl(url);
-      if (url) window.open(url, '_blank', 'noopener');
-    }, 'Não deu para começar a conexão. Tente de novo.');
-  };
-
-  /** A rota só responde depois da troca do código: na volta, o status já diz se conectou. */
-  const submitCallback = async () => {
-    setCallbackError(null);
-    setBusy(true);
-    try {
-      await pasteGoogleCallback(pasted.trim());
-      setPasted('');
-    } catch (err) {
-      setCallbackError(callbackErrorText(err instanceof ApiError ? err.code : null));
-    } finally {
+      if (url === null) throw new Error('authUrl');
+      window.location.assign(url);
+    } catch {
+      toast('Não deu para começar a conexão. Tente de novo.');
       setBusy(false);
       await refresh();
     }
   };
-
-  const chooseFile = () => fileInput.current?.click();
 
   const s: GoogleStatus | undefined = status;
   const connected = s?.connected === true;
@@ -164,111 +117,14 @@ export function GoogleSection() {
         </span>
       </div>
 
-      <input
-        ref={fileInput}
-        type="file"
-        accept="application/json"
-        data-google-client-file
-        className="sr-only"
-        tabIndex={-1}
-        aria-label="Arquivo do cliente (.json)"
-        onChange={(e) => void loadFile(e.target.files?.[0])}
-      />
-
-      {s?.keyring === 'unavailable' ? (
-        <Notice kind="keyring" tone="muted">
-          Sem chaveiro do sistema: a conta Google será desconectada quando o faculdoug fechar.
-        </Notice>
-      ) : null}
-      {s?.connectError && !s.connecting ? (
-        <Notice kind="connect-error" tone="danger">
-          {connectErrorText(s.connectError)}
-        </Notice>
-      ) : null}
-      {fileError ? (
-        <Notice kind="file-error" tone="danger">
-          {fileError}
-        </Notice>
-      ) : null}
-      {callbackError ? (
-        <Notice kind="callback-error" tone="danger" id="google-callback-error" data-google-callback-error>
-          {callbackError}
-        </Notice>
+      {result ? (
+        <p data-google-result role="status" className="rounded-[12px] p-3 text-[13px]" style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+          {result}
+        </p>
       ) : null}
 
       {!s ? (
         <div aria-busy="true" className="h-16 animate-pulse rounded-[12px]" style={{ backgroundColor: 'var(--surface-2)' }} />
-      ) : s.connecting ? (
-        // Estado 3: tem precedência sobre conectado e funcionalidades novas.
-        <div data-google-state="connecting" className="space-y-3">
-          <p className="flex items-center gap-2 text-[14px]" style={{ color: 'var(--text)' }}>
-            <Loader2 className="h-4 w-4 animate-spin" style={{ color: 'var(--accent-2)' }} aria-hidden />
-            Termine a conexão na aba do Google que abriu…
-          </p>
-          {showPasteField(s) ? (
-            <form
-              className="space-y-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void submitCallback();
-              }}
-            >
-              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--text)' }}>
-                {PASTE_CALLBACK_TEXT}
-              </p>
-              <label htmlFor="google-callback-url" className="block text-[13px] font-medium" style={{ color: 'var(--text)' }}>
-                Endereço da página
-              </label>
-              <div className="flex flex-wrap items-center gap-3">
-                <input
-                  id="google-callback-url"
-                  data-google-callback-url
-                  type="text"
-                  inputMode="url"
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  value={pasted}
-                  onChange={(e) => setPasted(e.target.value)}
-                  aria-invalid={callbackError !== null}
-                  aria-describedby={callbackError ? 'google-callback-error' : undefined}
-                  className="focus-ring block h-10 min-w-0 flex-1 basis-64 rounded-[10px] px-3 text-[16px] sm:text-[14px]"
-                  style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-                />
-                <button
-                  type="submit"
-                  data-google-callback-submit
-                  disabled={busy || pasted.trim() === ''}
-                  className={BTN_PRIMARY}
-                  style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
-                >
-                  Concluir conexão
-                </button>
-              </div>
-            </form>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-3">
-            {authUrl ? (
-              <a href={authUrl} target="_blank" rel="noopener noreferrer" data-google-open-auth className={LINK} style={{ color: 'var(--text)' }}>
-                Abrir a página do Google
-                <ArrowUpRight className="h-4 w-4" />
-              </a>
-            ) : null}
-            <button
-              type="button"
-              data-google-cancel
-              disabled={busy}
-              onClick={() => {
-                setCallbackError(null);
-                void run(cancelGoogleConnect, 'Não consegui cancelar. Tente de novo.');
-              }}
-              className={BTN}
-              style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-            >
-              Cancelar
-            </button>
-          </div>
-        </div>
       ) : connected ? (
         <div data-google-state="connected" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
@@ -354,43 +210,19 @@ export function GoogleSection() {
               <Unplug className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} />
               Desconectar
             </button>
-            <button
-              type="button"
-              data-google-remove-client
-              disabled={busy}
-              onClick={() => void run(deleteGoogleClient, 'Não consegui remover o arquivo do cliente.')}
-              className={BTN}
-              style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-            >
-              Remover arquivo do cliente
-            </button>
           </div>
         </div>
       ) : s.client === 'present' ? (
         <div data-google-state="ready" className="flex flex-wrap items-center gap-4">
           <button type="button" data-google-connect disabled={busy} onClick={() => void connect()} className={BTN_PRIMARY} style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}>
-            Conectar conta Google
-          </button>
-          <button type="button" data-google-change-client disabled={busy} onClick={chooseFile} className={LINK} style={{ color: 'var(--text)' }}>
-            Trocar arquivo do cliente
+            Conectar Google
           </button>
         </div>
       ) : (
-        <div data-google-state="no-client" className="space-y-4">
-          <p className="text-[14px] leading-relaxed" style={{ color: 'var(--text)' }}>
-            Conecte o e-mail, a agenda e o chat da Unipampa. Primeiro crie seu próprio projeto no Google Cloud seguindo o passo a passo do guia de configuração (uns
-            10 minutos).
-          </p>
-          <div className="flex flex-wrap items-center gap-4">
-            <button type="button" data-google-load-client disabled={busy} onClick={chooseFile} className={BTN_PRIMARY} style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}>
-              <FileJson className="h-4 w-4" />
-              Carregar arquivo do cliente (.json)
-            </button>
-            <a href={GUIDE_GOOGLE_URL} target="_blank" rel="noopener noreferrer" data-google-guide className={LINK} style={{ color: 'var(--text)' }}>
-              Ver passo a passo
-              <ArrowUpRight className="h-4 w-4" />
-            </a>
-          </div>
+        <div data-google-state="no-client">
+          <Notice kind="no-client" tone="muted">
+            {NO_CLIENT_TEXT}
+          </Notice>
         </div>
       )}
 

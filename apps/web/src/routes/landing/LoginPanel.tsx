@@ -44,6 +44,8 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
   }, []);
 
   const enterApp = async () => {
+    // Outra conta pode ter usado este navegador: nada do cache anterior aparece para quem entrou agora.
+    queryClient.clear();
     await queryClient.invalidateQueries({ queryKey: queryKeys.session });
     await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
     await navigate('/app', { replace: true });

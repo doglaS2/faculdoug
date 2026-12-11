@@ -23,7 +23,6 @@ import {
   getSyncStatus,
   searchLibrary,
 } from './api';
-import { getAdminServerStatus } from './admin-api';
 
 export const queryKeys = {
   session: ['session'] as const,
@@ -38,7 +37,6 @@ export const queryKeys = {
   links: ['links'] as const,
   notes: ['notes'] as const,
   googleStatus: ['google-status'] as const,
-  serverStatus: ['server-status'] as const,
   mailMessages: (f: MailListFilters) => ['mail', 'messages', f] as const,
   mailMessage: (id: string) => ['mail', 'message', id] as const,
   mailRules: ['mail', 'rules'] as const,
@@ -122,8 +120,6 @@ export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: get
 /** Status da conta Google, a cada 60 s (a conexão volta pela navegação, sem polling rápido). */
 export const useGoogleStatus = () => useQuery({ queryKey: queryKeys.googleStatus, queryFn: getGoogleStatus, refetchInterval: 60_000 });
 
-/** Estado do servidor na VPS, só na área do admin (design §12.4 da change add-multi-user-sessions), a cada 60 s. */
-export const useServerStatus = () => useQuery({ queryKey: queryKeys.serverStatus, queryFn: getAdminServerStatus, refetchInterval: 60_000 });
 
 export const useNotes = () => useQuery({ queryKey: queryKeys.notes, queryFn: getNotes });
 

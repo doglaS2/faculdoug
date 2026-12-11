@@ -1,7 +1,7 @@
 import { formatTz } from '@faculdoug/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LogOut, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import { HtmlAlertAction, HtmlAlertCancel, HtmlAlertDescription, HtmlAlertDialog, HtmlAlertTitle } from '@/components/app/HtmlDialog';
 import {
   adminLogin,
@@ -10,7 +10,6 @@ import {
   deleteStudentAsAdmin,
   getAdminGoogleClient,
   getAdminSession,
-  listServerAlerts,
   listStudents,
   putAdminGoogleClient,
   type AdminStudent,
@@ -24,12 +23,31 @@ import { ServerSection } from './ServerSection';
 const adminKeys = {
   session: ['admin', 'session'] as const,
   students: ['admin', 'students'] as const,
-  alerts: ['admin', 'alerts'] as const,
   google: ['admin', 'google'] as const,
 };
 
+type Wrap = <T>(fn: () => Promise<T>) => () => Promise<T>;
+
+/** Envolve as leituras do admin: um 401 (sessão de 8 h vencida) volta ao formulário de login. */
+function useAdminWrap(): Wrap {
+  const queryClient = useQueryClient();
+  return useCallback(
+    <T,>(fn: () => Promise<T>) =>
+      async () => {
+        try {
+          return await fn();
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 401) void queryClient.invalidateQueries({ queryKey: adminKeys.session });
+          throw err;
+        }
+      },
+    [queryClient],
+  );
+}
+
 const day = (iso: string) => formatTz(Date.parse(iso), 'dd/MM/yyyy');
-const when = (iso: string) => formatTz(Date.parse(iso), "dd/MM/yyyy 'às' HH:mm");
+
+const LOAD_ERROR = 'Não consegui carregar. Recarregue a página.';
 
 const SECTION = 'glass-surface space-y-5 rounded-[14px] p-6';
 const H2 = 'text-[18px] font-semibold tracking-[-0.015em]';
@@ -113,9 +131,9 @@ function LoginForm() {
   );
 }
 
-function StudentsSection() {
+function StudentsSection({ wrap }: { wrap: Wrap }) {
   const queryClient = useQueryClient();
-  const { data: students } = useQuery({ queryKey: adminKeys.students, queryFn: listStudents });
+  const { data: students, isError } = useQuery({ queryKey: adminKeys.students, queryFn: wrap(listStudents) });
   const [target, setTarget] = useState<AdminStudent | null>(null);
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
@@ -141,6 +159,11 @@ function StudentsSection() {
       <h2 id="sec-admin-students" className={H2}>
         Alunos
       </h2>
+      {isError ? (
+        <p role="alert" className="text-[13px]" style={{ color: 'var(--danger)' }}>
+          {LOAD_ERROR}
+        </p>
+      ) : null}
       <div className="overflow-x-auto">
         <table data-admin-students className="w-full text-left text-[14px]">
           <thead style={{ color: 'var(--text-muted)' }}>
@@ -230,37 +253,9 @@ function StudentsSection() {
   );
 }
 
-function AlertsList() {
-  const { data: alerts } = useQuery({ queryKey: adminKeys.alerts, queryFn: listServerAlerts, refetchInterval: 60_000 });
-  return (
-    <section aria-labelledby="sec-admin-alerts" className={SECTION}>
-      <h2 id="sec-admin-alerts" className={H2}>
-        Avisos do servidor
-      </h2>
-      <ul data-admin-alerts className="space-y-3">
-        {(alerts ?? []).length === 0 ? (
-          <li className="text-[14px]" style={{ color: 'var(--text-muted)' }}>
-            Nenhum aviso.
-          </li>
-        ) : (
-          (alerts ?? []).map((a) => (
-            <li key={`${a.createdAt}-${a.title}`} className="rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
-              <p className="text-[14px] font-semibold">{a.title}</p>
-              <p className="mt-0.5 text-[13px]">{a.body}</p>
-              <p className="mt-1 text-[12px]" style={{ color: 'var(--text-muted)' }}>
-                {when(a.createdAt)}
-              </p>
-            </li>
-          ))
-        )}
-      </ul>
-    </section>
-  );
-}
-
-function GoogleClientSection() {
+function GoogleClientSection({ wrap }: { wrap: Wrap }) {
   const queryClient = useQueryClient();
-  const { data } = useQuery({ queryKey: adminKeys.google, queryFn: getAdminGoogleClient });
+  const { data, isError } = useQuery({ queryKey: adminKeys.google, queryFn: wrap(getAdminGoogleClient) });
   const [json, setJson] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -309,9 +304,9 @@ function GoogleClientSection() {
           Remover
         </button>
       </div>
-      {error !== null ? (
+      {error !== null || isError ? (
         <p role="alert" className="text-[13px]" style={{ color: 'var(--danger)' }}>
-          {error}
+          {error ?? LOAD_ERROR}
         </p>
       ) : null}
     </section>
@@ -320,6 +315,7 @@ function GoogleClientSection() {
 
 export default function AdminPage() {
   const queryClient = useQueryClient();
+  const wrap = useAdminWrap();
   const { data: session, isPending } = useQuery({ queryKey: adminKeys.session, queryFn: getAdminSession });
 
   const signOut = async () => {
@@ -343,10 +339,9 @@ export default function AdminPage() {
               Sair
             </button>
           </div>
-          <StudentsSection />
-          <ServerSection />
-          <AlertsList />
-          <GoogleClientSection />
+          <StudentsSection wrap={wrap} />
+          <ServerSection wrap={wrap} />
+          <GoogleClientSection wrap={wrap} />
         </div>
       )}
     </main>

@@ -12,7 +12,7 @@ import { queryKeys, useSession } from '@/lib/queries';
  * qualquer visitante; com a conta em termos desatualizados, também aceitar ou recusar e apagar os dados.
  */
 export default function TermsPage() {
-  const { data: session } = useSession();
+  const { data: session, isPending } = useSession();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [checked, setChecked] = useState(false);
@@ -55,7 +55,7 @@ export default function TermsPage() {
         <div className="space-y-3">
           <TermsText />
         </div>
-        {pending ? (
+        {isPending ? null : pending ? (
           <div className="space-y-4 border-t pt-5" style={{ borderColor: 'var(--border)' }}>
             <label className="flex items-center gap-2.5 text-[14px]">
               <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />

@@ -465,8 +465,8 @@ function LinksSection() {
 }
 
 /**
- * Configurações: conta, sincronização, conta Google (change add-google-workspace-integration §12.2), servidor e
- * vínculos GURI↔Moodle (design.md §8.5 e §13.4 item 10).
+ * Configurações: conta, sincronização, conta Google (change add-google-workspace-integration §12.2) e vínculos
+ * GURI↔Moodle (design.md §8.5 e §13.4 item 10).
  */
 export default function SettingsPage() {
   return (

@@ -1,4 +1,4 @@
-// Textos da seção "Servidor" de Configurações (design §5 da change add-server-status). Puros, para teste.
+// Textos da seção "Servidor" da área do admin (design §5 da change add-server-status). Puros, para teste.
 import { formatBytes, formatTz, type DeployState, type ServerStatus } from '@faculdoug/core';
 
 type Enabled = Extract<ServerStatus, { enabled: true }>;

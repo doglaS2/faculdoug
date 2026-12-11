@@ -7,6 +7,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { TEST_STUDENT, TEST_STUDENT_2 } from '../../../packages/mock-unipampa/src/scenarios';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT } from './config';
+import { existsSync } from 'node:fs';
+import { createAdmin, generateTotpSecret } from './admin/accounts';
+import { totpCode } from './admin/totp';
 import type { AppContext } from './context';
 import { createTestApp, type TestApp } from './test-support/context';
 
@@ -118,5 +121,32 @@ describe('isolamento entre alunos', () => {
     // 4. A sessão responde a matrícula de cada cookie.
     expect(await json<{ username: string }>('/api/session', cookieA)).toMatchObject({ username: TEST_STUDENT.username });
     expect(await json<{ username: string }>('/api/session', cookieB)).toMatchObject({ username: TEST_STUDENT_2.username });
+
+    // 5. O cookie de admin não abre rota de aluno, e o cookie do aluno não abre rota de admin.
+    const totpSecret = generateTotpSecret();
+    await createAdmin(t.server.registry, t.masterKey, { username: 'operador', password: 'senha-de-admin-longa', totpSecret }, 1);
+    const adminLogin = await req('/api/admin/session', {
+      method: 'POST',
+      headers: { ...MUT, cookie: '' },
+      body: JSON.stringify({ username: 'operador', password: 'senha-de-admin-longa', code: totpCode(totpSecret, Date.now()) }),
+    });
+    expect(adminLogin.status).toBe(204);
+    const adminCookie = adminLogin.headers.getSetCookie().find((c) => c.startsWith('faculdoug_admin='))!.split(';')[0]!;
+    expect((await req('/api/courses', { headers: { ...API, cookie: adminCookie } })).status).toBe(401);
+    expect((await req('/api/admin/students', { headers: as(cookieA) })).status).toBe(401);
+
+    // 6. A lista do admin traz só as quatro chaves.
+    const list = (await (await req('/api/admin/students', { headers: { ...API, cookie: adminCookie } })).json()) as Record<string, unknown>[];
+    expect(list).toHaveLength(2);
+    for (const item of list) expect(Object.keys(item).sort()).toEqual(['createdAt', 'id', 'lastSeenAt', 'matricula']);
+
+    // 7. O admin exclui B; as respostas de A não mudam e users/<idB>/ some.
+    const beforeA = await Promise.all(['/api/courses', '/api/notes', '/api/links', '/api/mail/rules'].map((p) => json<unknown>(p, cookieA)));
+    const del = await req(`/api/admin/students/${b.ctx.userId}`, { method: 'DELETE', headers: { ...MUT, cookie: adminCookie } });
+    expect(del.status).toBe(204);
+    expect(existsSync(b.ctx.dataDir)).toBe(false);
+    const afterA = await Promise.all(['/api/courses', '/api/notes', '/api/links', '/api/mail/rules'].map((p) => json<unknown>(p, cookieA)));
+    expect(afterA).toEqual(beforeA);
+    expect((await req('/api/courses', { headers: as(cookieB) })).status).toBe(401);
   }, 60000);
 });

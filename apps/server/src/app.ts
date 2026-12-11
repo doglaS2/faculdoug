@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { studentDispatch } from './dispatch';
+import { adminRoutes } from './routes/admin';
 import { googleCallbackRoute } from './routes/google-callback';
 import { healthRoutes } from './routes/health';
 import { sessionRoutes } from './routes/session';
@@ -20,6 +21,7 @@ export function createApp(server: ServerContext): Hono {
   app.route('/', sessionRoutes(server));
   app.route('/', termsRoutes(server));
   app.route('/', googleCallbackRoute(server));
+  app.route('/', adminRoutes(server));
   app.all('/api/*', studentDispatch(server));
 
   // Front estático, com fallback de SPA para index.html em todo GET fora de /api.

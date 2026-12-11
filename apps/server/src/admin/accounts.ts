@@ -2,9 +2,13 @@
 // funções. Senha com scrypt; segredo TOTP selado com a chave derivada `admin:<id>`.
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import type { DbAdapter } from '@faculdoug/core';
+import type { Context } from 'hono';
+import { ADMIN_COOKIE, readCookie } from '../cookies';
 import { sealString } from '../file-vault';
 import { deriveKey } from '../master-key';
-import { findAdminByUsername, insertAdmin, updateAdminPassword, updateAdminTotp } from '../registry/admins';
+import { findAdminById, findAdminByUsername, insertAdmin, updateAdminPassword, updateAdminTotp, type AdminRow } from '../registry/admins';
+import { findAppSession } from '../registry/app-sessions';
+import type { ServerContext } from '../server-context';
 import { base32Encode } from './totp';
 
 const SCRYPT = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 } as const;
@@ -61,6 +65,16 @@ async function requireAdmin(registry: DbAdapter, username: string) {
 export async function resetAdminTotp(registry: DbAdapter, masterKey: Buffer, username: string, totpSecret: string): Promise<void> {
   const admin = await requireAdmin(registry, username);
   await updateAdminTotp(registry, admin.id, sealString(adminTotpKey(masterKey, admin.id), 'totp', totpSecret));
+}
+
+/** Admin do cookie `faculdoug_admin` (design §9.3): sessão válida com `admin_id` não nulo. O cookie do aluno nunca é lido aqui. */
+export async function authenticateAdmin(server: ServerContext, c: Context): Promise<{ admin: AdminRow; token: string } | null> {
+  const token = readCookie(c, ADMIN_COOKIE);
+  if (!token) return null;
+  const session = await findAppSession(server.registry, token, Math.floor(Date.now() / 1000));
+  if (session === null || session.adminId === null) return null;
+  const admin = await findAdminById(server.registry, session.adminId);
+  return admin === null ? null : { admin, token };
 }
 
 export async function resetAdminPassword(registry: DbAdapter, username: string, password: string): Promise<void> {

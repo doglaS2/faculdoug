@@ -76,7 +76,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
 
 ## 2. Admin
 
-- [ ] 2.1 Rotas de admin, login com TOTP, CLI `admin` (com `askHidden`) e o `accessLog` com `:id`; passos 5, 6 e 7 do teste de isolamento; `routes/admin-routes.test.ts` (design §9, §16.2, §16.3).
+- [x] 2.1 Rotas de admin, login com TOTP, CLI `admin` (com `askHidden`) e o `accessLog` com `:id`; passos 5, 6 e 7 do teste de isolamento; `routes/admin-routes.test.ts` (design §9, §16.2, §16.3).
   - Covers: `admin-console :: Admin Account Created By CLI`, `Admin Login With TOTP`, `Admin Sees No Student Data`, `Server Status Only For Admin`, `google-connection :: Single Web OAuth Client`
   - Touch: `apps/server/src/routes/admin.ts`, `apps/server/scripts/admin.ts`, `routes/admin-routes.test.ts` (novos), `admin/accounts.ts` (`authenticateAdmin`), `apps/server/package.json`, `app.ts`, `security.ts`, `isolation.test.ts`
   - Verify: `pnpm vitest run apps/server/src/routes/admin-routes.test.ts apps/server/src/isolation.test.ts`; gate do servidor

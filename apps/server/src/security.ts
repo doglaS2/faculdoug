@@ -68,6 +68,8 @@ export function createLogger(destination?: DestinationStream): Logger {
 export function accessLog(logger: Logger): MiddlewareHandler {
   return async (c, next) => {
     await next();
-    logger.info({ method: c.req.method, path: c.req.path, status: c.res.status }, 'request');
+    // O id do aluno na área do admin não vai para o log (design §9.4 da change add-multi-user-sessions).
+    const path = c.req.path.replace(/^(\/api\/admin\/students\/)[^/]+/, '$1:id');
+    logger.info({ method: c.req.method, path, status: c.res.status }, 'request');
   };
 }

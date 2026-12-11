@@ -6,7 +6,6 @@ export default defineConfig({
     include: ['packages/**/src/**/*.test.ts', 'apps/**/src/**/*.test.{ts,tsx}', 'apps/**/scripts/**/*.test.ts', 'scripts/**/*.test.ts'],
     exclude: ['**/node_modules/**', 'apps/web/e2e/**'],
     testTimeout: 15000,
-    setupFiles: ['./test-support/keyring-guard.ts'],
     coverage: {
       provider: 'v8',
       include: ['packages/core/src/**/*.ts'],

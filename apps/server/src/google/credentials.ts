@@ -1,16 +1,8 @@
-// Entradas Google no chaveiro do sistema (design §5.1, §5.6 da change add-google-workspace-integration):
-// `faculdoug`/`google-client` com {clientId, clientSecret} e `faculdoug`/`google-token` com
-// {refreshToken, scopes, email, sub}. No modo `file` (change add-vps-hosting), as mesmas entradas ficam no cofre
-// cifrado `<dataDir>/credentials/<nome>.enc`. Mesma política do MVP §7.3: sem chaveiro (ou com o cofre ilegível), o
-// modo é `memory`. Nada disso vai para arquivo em texto puro, SQLite, log ou variável de ambiente.
-import { Entry } from '@napi-rs/keyring';
-import type { Config } from '../config';
+// Entradas Google nos cofres cifrados (design §4.6 e §6.3 da change add-multi-user-sessions): o cliente OAuth Web do
+// servidor fica no cofre global, `<dataDir>/vault/google-client.enc`, com {clientId, clientSecret}; o token de cada
+// aluno fica no cofre dele, `<dataDir>/users/<id>/vault/google-token.enc`, com {refreshToken, scopes, email, sub}.
+// Nada disso vai para arquivo em texto puro, SQLite, log ou variável de ambiente.
 import type { KeyringEntry } from '../credentials';
-
-export type GoogleEntryName = 'google-client' | 'google-token';
-export type GoogleEntryFactory = (name: GoogleEntryName) => KeyringEntry;
-
-export const defaultGoogleEntryFactory: GoogleEntryFactory = (name) => new Entry('faculdoug', name);
 
 export interface GoogleClientSecret {
   clientId: string;
@@ -22,69 +14,6 @@ export interface GoogleTokenRecord {
   scopes: string[];
   email: string;
   sub: string;
-}
-
-/**
- * Um valor JSON numa entrada do chaveiro, com cópia em memória. Se o chaveiro falhar ao ler ou gravar,
- * passa a `memory`. `clear()` relança a falha real de apagar sempre que o chaveiro já respondeu.
- */
-class KeyringSlot<T> {
-  private memory: T | null = null;
-  private entry: KeyringEntry | null = null;
-  private ok: boolean;
-  private readOk = false;
-
-  constructor(
-    private readonly mode: Config['credentials'],
-    private readonly make: () => KeyringEntry,
-    parse: (raw: unknown) => T | null,
-  ) {
-    // `file` (cofre em arquivo, change add-vps-hosting) segue os mesmos caminhos do chaveiro.
-    this.ok = mode !== 'memory';
-    if (!this.ok) return;
-    try {
-      this.entry = make();
-      const raw = this.entry.getPassword();
-      if (raw) this.memory = parseJson(raw, parse);
-      this.readOk = true;
-    } catch {
-      this.ok = false;
-      this.entry = null;
-    }
-  }
-
-  get available(): boolean {
-    return this.ok;
-  }
-
-  load(): T | null {
-    return this.memory;
-  }
-
-  save(value: T): void {
-    this.memory = value;
-    if (!this.ok || !this.entry) return;
-    try {
-      this.entry.setPassword(JSON.stringify(value));
-    } catch {
-      this.ok = false;
-      this.entry = null;
-    }
-  }
-
-  clear(): void {
-    this.memory = null;
-    if (this.mode === 'memory') return;
-    if (this.readOk) {
-      (this.entry ?? this.make()).deletePassword();
-      return;
-    }
-    try {
-      this.make().deletePassword();
-    } catch {
-      // chaveiro nunca disponível: nada foi gravado nele
-    }
-  }
 }
 
 function parseJson<T>(raw: string, parse: (v: unknown) => T | null): T | null {
@@ -109,35 +38,57 @@ function parseToken(v: unknown): GoogleTokenRecord | null {
     : null;
 }
 
-export class GoogleCredentialStore {
-  readonly client: KeyringSlot<GoogleClientSecret>;
-  readonly token: KeyringSlot<GoogleTokenRecord>;
-
-  constructor(mode: Config['credentials'], factory: GoogleEntryFactory = defaultGoogleEntryFactory) {
-    this.client = new KeyringSlot(mode, () => factory('google-client'), parseClient);
-    this.token = new KeyringSlot(mode, () => factory('google-token'), parseToken);
+/** Um valor JSON numa entrada do cofre, com cópia em memória. Leitura ilegível vira `null`; gravar e apagar deixam o erro subir. */
+export class JsonSlot<T> {
+  private memory: T | null = null;
+  constructor(
+    private readonly entry: KeyringEntry,
+    parse: (raw: unknown) => T | null,
+  ) {
+    try {
+      const raw = entry.getPassword();
+      this.memory = raw ? parseJson(raw, parse) : null;
+    } catch {
+      this.memory = null;
+    }
   }
-
-  get keyring(): 'available' | 'unavailable' {
-    return this.client.available && this.token.available ? 'available' : 'unavailable';
+  load(): T | null {
+    return this.memory;
+  }
+  save(value: T): void {
+    this.entry.setPassword(JSON.stringify(value));
+    this.memory = value;
+  }
+  clear(): void {
+    this.memory = null;
+    this.entry.deletePassword();
   }
 }
 
+export const clientSlot = (entry: KeyringEntry) => new JsonSlot(entry, parseClient);
+export const tokenSlot = (entry: KeyringEntry) => new JsonSlot(entry, parseToken);
+
+const CALLBACK_PATH = '/api/google/callback';
+
 /**
- * Lê o JSON do cliente OAuth "App para computador" (design §5.1): exige `installed` (rejeita `web`),
- * `client_id` terminando em `.apps.googleusercontent.com` e `client_secret` não vazio.
+ * Lê o JSON do cliente OAuth Web (design §4.6): exige `web` (rejeita `installed`), `client_id` terminando em
+ * `.apps.googleusercontent.com`, `client_secret` não vazio e `redirect_uris` com o retorno do servidor: com
+ * `publicOrigin`, `${publicOrigin}/api/google/callback`; sem ele, pelo menos um item terminado em `/api/google/callback`.
  */
-export function parseClientJson(json: string): GoogleClientSecret | null {
+export function parseClientJson(json: string, publicOrigin: string | null): GoogleClientSecret | null {
   let v: unknown;
   try {
     v = JSON.parse(json);
   } catch {
     return null;
   }
-  const installed = (v as { installed?: { client_id?: unknown; client_secret?: unknown } } | null)?.installed;
-  if (!installed || typeof installed !== 'object') return null;
-  const { client_id, client_secret } = installed;
+  const web = (v as { web?: { client_id?: unknown; client_secret?: unknown; redirect_uris?: unknown } } | null)?.web;
+  if (!web || typeof web !== 'object') return null;
+  const { client_id, client_secret, redirect_uris } = web;
   if (typeof client_id !== 'string' || !client_id.endsWith('.apps.googleusercontent.com') || client_id.length <= '.apps.googleusercontent.com'.length) return null;
   if (typeof client_secret !== 'string' || client_secret === '') return null;
-  return { clientId: client_id, clientSecret: client_secret };
+  if (!Array.isArray(redirect_uris) || !redirect_uris.every((u) => typeof u === 'string')) return null;
+  const uris = redirect_uris as string[];
+  const ok = publicOrigin !== null ? uris.includes(`${publicOrigin}${CALLBACK_PATH}`) : uris.some((u) => u.endsWith(CALLBACK_PATH));
+  return ok ? { clientId: client_id, clientSecret: client_secret } : null;
 }

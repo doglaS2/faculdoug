@@ -34,7 +34,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `student-accounts :: Terms Accepted Before Any Data`, `admin-console :: Admin Account Created By CLI`
   - Touch: `packages/core/src/terms.ts` (novo), `packages/core/src/index.ts`, `apps/server/src/admin/totp.ts`, `admin/accounts.ts` e testes (novos)
   - Verify: `pnpm vitest run apps/server/src/admin` com os vetores SHA1 da RFC 6238 e os casos de `accounts.test.ts` de §16.3
-- [ ] 1.6 Cofre sem chaveiro: `credentials.ts` (§4.4), `google/credentials.ts` com `JsonSlot`, `clientSlot`, `tokenSlot` e `parseClientJson` Web (§4.6), `config.ts` sem `credentials`, `credentialsKeyFile` e `backupDir` (§4.1), remoção de `@napi-rs/keyring`, `keyring-guard` e `removeLegacyPassword` (§4.5).
+- [x] 1.6 Cofre sem chaveiro: `credentials.ts` (§4.4), `google/credentials.ts` com `JsonSlot`, `clientSlot`, `tokenSlot` e `parseClientJson` Web (§4.6), `config.ts` sem `credentials`, `credentialsKeyFile` e `backupDir` (§4.1), remoção de `@napi-rs/keyring`, `keyring-guard` e `removeLegacyPassword` (§4.5).
   - Covers: `server-operations :: Server Only Installation`, `google-connection :: Single Web OAuth Client`
   - Touch: `apps/server/src/credentials.ts`, `google/credentials.ts`, `config.ts`, `config.test.ts`, `credentials.test.ts` (novo), `apps/server/package.json`, `pnpm-lock.yaml` (pelo `pnpm remove`), `test-support/keyring-guard.ts` (removido), `vitest.config.ts`
   - Verify: `pnpm vitest run apps/server/src/config.test.ts apps/server/src/credentials.test.ts`; `pnpm why @napi-rs/keyring` sem resultado

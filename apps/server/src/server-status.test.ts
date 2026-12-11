@@ -1,7 +1,16 @@
 // S1.1 (change add-server-status, design §2 e §10): a leitura do estado do servidor, com dependências falsas.
-import { countNotifications, runMigrations, type ServerStatus } from '@faculdoug/core';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { countNotifications, type ServerStatus } from '@faculdoug/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openNodeDb } from './db-node';
+import { loadConfig } from './config';
+import { openRegistry } from './registry/db';
+import { listServerAlerts } from './registry/server-alerts';
+import { insertUser } from './registry/users';
+import { createLogger } from './security';
+import { closeServerContext, createServerContext } from './server-context';
 import {
   checkServerAlerts,
   createServerWatch,
@@ -16,13 +25,11 @@ const SHA = 'a'.repeat(40);
 const SHA256 = 'b'.repeat(64);
 const NOW = Date.parse('2026-12-04T15:00:00Z');
 const STARTED = Date.parse('2026-12-04T10:00:00Z');
-const HOUR = 3_600_000;
 const GB = 1024 ** 3;
 
 const CONFIG: ServerStatusConfig = {
   dataDir: '/dados',
   deployStateFile: '/deploy/state.json',
-  backupDir: '/backup',
   systemdUnit: 'faculdoug',
 };
 
@@ -30,7 +37,7 @@ function enoent(): Error {
   return Object.assign(new Error('ENOENT: no such file or directory, open /deploy/state.json'), { code: 'ENOENT' });
 }
 
-/** Dependências falsas: sem arquivo de estado, sem backup, máquina de 2 núcleos e `systemctl` com `NRestarts=0`. */
+/** Dependências falsas: sem arquivo de estado, máquina de 2 núcleos e `systemctl` com `NRestarts=0`. */
 function deps(over: Partial<ServerStatusDeps> = {}): ServerStatusDeps {
   return {
     readFile: () => Promise.reject(enoent()),
@@ -57,11 +64,11 @@ async function read(over: Partial<ServerStatusDeps> = {}, config: ServerStatusCo
 const stateFile = (state: unknown) => ({ readFile: () => Promise.resolve(JSON.stringify(state)) });
 
 describe('ativação (design §1)', () => {
-  it('sem as três variáveis: { enabled: false }, sem tocar em disco nem em systemctl', async () => {
+  it('sem as duas variáveis: { enabled: false }, sem tocar em disco nem em systemctl', async () => {
     const readFile = vi.fn();
     const exec = vi.fn();
     const statfs = vi.fn();
-    const off = { dataDir: '/dados', deployStateFile: null, backupDir: null, systemdUnit: null };
+    const off = { dataDir: '/dados', deployStateFile: null, systemdUnit: null };
     expect(isServerStatusActive(off)).toBe(false);
     expect(await readServerStatus(off, deps({ readFile, exec, statfs }))).toEqual({ enabled: false });
     expect(readFile).not.toHaveBeenCalled();
@@ -69,13 +76,13 @@ describe('ativação (design §1)', () => {
     expect(statfs).not.toHaveBeenCalled();
   });
 
-  it('qualquer uma das três ativa, e as partes sem variável ficam null', async () => {
-    for (const key of ['deployStateFile', 'backupDir', 'systemdUnit'] as const) {
-      const config = { dataDir: '/dados', deployStateFile: null, backupDir: null, systemdUnit: null, [key]: CONFIG[key] };
+  it('qualquer uma das duas ativa, e as partes sem variável ficam null', async () => {
+    for (const key of ['deployStateFile', 'systemdUnit'] as const) {
+      const config = { dataDir: '/dados', deployStateFile: null, systemdUnit: null, [key]: CONFIG[key] };
       expect(isServerStatusActive(config)).toBe(true);
       const status = await read({}, config);
       expect(status.deploy === null).toBe(key !== 'deployStateFile');
-      expect(status.backup === null).toBe(key !== 'backupDir');
+      expect('backup' in status).toBe(false);
       expect(status.app === null).toBe(key !== 'systemdUnit');
       expect(status.resources).not.toBeNull();
     }
@@ -148,66 +155,6 @@ describe('atualização automática (design §2.1)', () => {
     const readFile = vi.fn(() => Promise.reject(enoent()));
     await read({ readFile });
     expect(readFile).toHaveBeenCalledWith('/deploy/state.json');
-  });
-});
-
-describe('backup (design §2.2)', () => {
-  const files = (mtimes: Record<string, number>) => ({
-    readdir: () => Promise.resolve(Object.keys(mtimes)),
-    stat: (path: string) => {
-      const name = path.replace(/^.*[\\/]/, '');
-      return name in mtimes ? Promise.resolve({ mtimeMs: mtimes[name]! }) : Promise.reject(enoent());
-    },
-  });
-
-  it('pega o mtime mais novo e ignora nomes fora do padrão', async () => {
-    const backup = (
-      await read(
-        files({
-          'faculdoug-2026-12-02.db': NOW - 50 * HOUR,
-          'faculdoug-2026-12-04.db': NOW - 11 * HOUR,
-          'faculdoug-2026-12-03.db': NOW - 35 * HOUR,
-          'faculdoug-2026-12-05.db.tmp': NOW - HOUR,
-          'outro.db': NOW,
-          'faculdoug-hoje.db': NOW,
-        }),
-      )
-    ).backup;
-    expect(backup).toEqual({ lastAt: new Date(NOW - 11 * HOUR).toISOString(), stale: false });
-  });
-
-  it('stale com 27 h e não com 25 h', async () => {
-    expect((await read(files({ 'faculdoug-2026-12-03.db': NOW - 25 * HOUR }))).backup?.stale).toBe(false);
-    expect((await read(files({ 'faculdoug-2026-12-03.db': NOW - 27 * HOUR }))).backup).toEqual({
-      lastAt: new Date(NOW - 27 * HOUR).toISOString(),
-      stale: true,
-    });
-  });
-
-  it('pasta vazia: lastAt null e stale', async () => {
-    expect((await read(files({}))).backup).toEqual({ lastAt: null, stale: true });
-  });
-
-  it('pasta ausente ou ilegível: lastAt null e stale', async () => {
-    expect((await read({ readdir: () => Promise.reject(enoent()) })).backup).toEqual({ lastAt: null, stale: true });
-  });
-
-  it('arquivo que some entre a listagem e o stat: os outros valem; sem nenhum, lastAt null e stale', async () => {
-    const pruned = files({ 'faculdoug-2026-12-04.db': NOW - 2 * HOUR });
-    const readdir = () => Promise.resolve(['faculdoug-2026-11-27.db', 'faculdoug-2026-12-04.db']);
-    expect((await read({ ...pruned, readdir })).backup).toEqual({ lastAt: new Date(NOW - 2 * HOUR).toISOString(), stale: false });
-    expect((await read({ readdir: () => Promise.resolve(['faculdoug-2026-12-04.db']) })).backup).toEqual({ lastAt: null, stale: true });
-  });
-
-  it('exatamente 26 h ainda não é atraso; um instante depois, é', async () => {
-    expect((await read(files({ 'faculdoug-2026-12-03.db': NOW - 26 * HOUR }))).backup?.stale).toBe(false);
-    expect((await read(files({ 'faculdoug-2026-12-03.db': NOW - 26 * HOUR - 1 }))).backup?.stale).toBe(true);
-  });
-
-  it('lista a pasta da configuração', async () => {
-    const readdir = vi.fn(() => Promise.resolve([]));
-    await read({ readdir });
-    expect(readdir).toHaveBeenCalledWith('/backup');
   });
 });
 
@@ -296,51 +243,58 @@ describe('contrato (design §2.5)', () => {
     const fail = () => Promise.reject(Object.assign(new Error('EACCES: permission denied, open /deploy/state.json'), { code: 'EACCES' }));
     const status = await read({ readFile: fail, readdir: fail, statfs: fail, exec: fail });
     const json = JSON.stringify(status);
-    expect(json).not.toMatch(/deploy\/state|\/backup|\/dados|EACCES|permission/);
-    expect(status).toEqual({ enabled: true, deploy: { state: 'unknown', failedSha: null, step: null, at: null }, backup: { lastAt: null, stale: true }, resources: null, app: null });
+    expect(json).not.toMatch(/deploy\/state|\/dados|EACCES|permission/);
+    expect(status).toEqual({ enabled: true, deploy: { state: 'unknown', failedSha: null, step: null, at: null }, resources: null, app: null });
   });
 });
 
-// ---------- S1.2: avisos no sino (design §4) ----------
+// ---------- Avisos do servidor no registro (design §13.1 da change add-multi-user-sessions) ----------
 
 describe('checkServerAlerts', () => {
   const FAILED: ServerStatus = {
     enabled: true,
     deploy: { state: 'failed', failedSha: SHA, step: 'build', at: '2026-12-04T14:00:00.000Z' },
-    backup: { lastAt: null, stale: true },
     resources: null,
     app: null,
   };
+  let dir: string;
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'faculdoug-alerts-'));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  async function memoryDb() {
-    const db = openNodeDb(':memory:');
-    await runMigrations(db);
-    return db;
-  }
-
-  it('dois ciclos com o mesmo failedSha geram uma notificação de deploy; o backup atrasado gera uma por dia', async () => {
-    const db = await memoryDb();
+  it('dois ciclos com o mesmo failedSha geram uma linha em server_alerts', async () => {
+    const registry = await openRegistry(dir);
     const day1 = Date.parse('2026-12-04T15:00:00Z') / 1000;
-    expect(await checkServerAlerts(db, FAILED, day1)).toBe(2);
-    expect(await checkServerAlerts(db, FAILED, day1 + 300)).toBe(0);
-    // Dia seguinte em São Paulo: o deploy do mesmo commit não repete, o backup avisa de novo.
-    expect(await checkServerAlerts(db, FAILED, day1 + 86_400)).toBe(1);
-    const rows = await db.all<{ kind: string; title: string; dedupe_key: string; url: string; course_id: number | null }>(
-      'SELECT kind, title, dedupe_key, url, course_id FROM notifications ORDER BY id',
-    );
-    expect(rows).toEqual([
-      { kind: 'server_alert', title: 'Atualização automática falhou', dedupe_key: `deploy:${SHA}`, url: '/app/configuracoes', course_id: null },
-      { kind: 'server_alert', title: 'Backup do banco atrasado', dedupe_key: 'backup:2026-12-04', url: '/app/configuracoes', course_id: null },
-      { kind: 'server_alert', title: 'Backup do banco atrasado', dedupe_key: 'backup:2026-12-05', url: '/app/configuracoes', course_id: null },
-    ]);
-    db.close();
+    await checkServerAlerts(registry, FAILED, day1);
+    await checkServerAlerts(registry, FAILED, day1 + 86_400);
+    const alerts = await listServerAlerts(registry, 50);
+    expect(alerts.map((a) => [a.title, a.createdAt])).toEqual([['Atualização automática falhou', day1]]);
+    expect(alerts[0]!.body).toContain('aaaaaaa');
+    await checkServerAlerts(registry, { enabled: false }, day1);
+    expect(await listServerAlerts(registry, 50)).toHaveLength(1);
+    registry.close();
   });
 
-  it('modo local: nada é gravado', async () => {
-    const db = await memoryDb();
-    expect(await checkServerAlerts(db, { enabled: false }, Date.parse('2026-12-04T15:00:00Z') / 1000)).toBe(0);
-    expect(await countNotifications(db)).toBe(0);
-    db.close();
+  it('deploy falho gera linha em server_alerts e nenhuma notificação em base de aluno; status sem backup', async () => {
+    const config = { ...loadConfig({}), dataDir: dir, deployStateFile: '/deploy/state.json', systemdUnit: null };
+    const failedState = stateFile({ at: '2026-12-04T14:00:00.000Z', inProgress: null, failedSha: SHA, step: 'build' });
+    const server = await createServerContext({
+      config,
+      logger: createLogger({ write: () => undefined }),
+      masterKey: randomBytes(32),
+      startSchedulers: false,
+      serverStatusDeps: deps(failedState),
+    });
+    await insertUser(server.registry, { id: 'a'.repeat(32), matricula: '0000000000', now: 1 });
+    const ctx = await server.students.get('a'.repeat(32));
+    server.serverWatch.start();
+    await server.serverWatch.stop();
+    expect((await listServerAlerts(server.registry, 50)).map((a) => a.title)).toEqual(['Atualização automática falhou']);
+    expect(await countNotifications(ctx.db)).toBe(0);
+    const status = await readServerStatus(config, server.serverStatusDeps);
+    expect(status.enabled && 'backup' in status).toBe(false);
+    await closeServerContext(server);
   });
 });
 
@@ -368,13 +322,13 @@ describe('vigia (createServerWatch)', () => {
   });
 
   it('serverWatchActive: só com o estado ativo e serverWatch ligado', () => {
-    const base = { dataDir: '/dados', deployStateFile: null, backupDir: null, systemdUnit: null, serverWatch: true };
+    const base = { dataDir: '/dados', deployStateFile: null, systemdUnit: null, serverWatch: true };
     expect(serverWatchActive(base)).toBe(false);
-    expect(serverWatchActive({ ...base, backupDir: '/backup' })).toBe(true);
+    expect(serverWatchActive({ ...base, deployStateFile: '/deploy/state.json' })).toBe(true);
     // FACULDOUG_SERVER_WATCH=off: nenhum timer, mesmo com o estado ativo.
-    expect(serverWatchActive({ ...base, backupDir: '/backup', serverWatch: false })).toBe(false);
+    expect(serverWatchActive({ ...base, deployStateFile: '/deploy/state.json', serverWatch: false })).toBe(false);
     const check = vi.fn(() => Promise.resolve());
-    createServerWatch({ active: serverWatchActive({ ...base, backupDir: '/backup', serverWatch: false }), check, logger: logger().log }).start();
+    createServerWatch({ active: serverWatchActive({ ...base, deployStateFile: '/deploy/state.json', serverWatch: false }), check, logger: logger().log }).start();
     expect(vi.getTimerCount()).toBe(0);
     expect(check).not.toHaveBeenCalled();
   });

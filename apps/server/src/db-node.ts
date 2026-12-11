@@ -16,8 +16,14 @@ export function openReadonlyDb(path: string): { all<T>(sql: string, params?: unk
 /** Abre o SQLite com better-sqlite3 (`:memory:` para testes) e devolve um `DbAdapter` serializado. */
 export function openNodeDb(path: string): NodeDb {
   const db = new Database(path);
-  if (path !== ':memory:') db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
+  try {
+    if (path !== ':memory:') db.pragma('journal_mode = WAL');
+    db.pragma('foreign_keys = ON');
+  } catch (err) {
+    // Arquivo que não é SQLite: a conexão fecha em vez de ficar presa ao arquivo.
+    db.close();
+    throw err;
+  }
 
   const adapter = createSerializedAdapter({
     all: <T>(sql: string, params: unknown[] = []) => Promise.resolve(db.prepare(sql).all(...params) as T[]),

@@ -2,8 +2,8 @@
 
 faculdoug junta, num lugar só, o que o aluno da Unipampa usa no **GURI** e no **Moodle**. Você vê
 frequência, prazos, entregas, horas complementares e a grade curricular numa tela só, sem trocar de aba.
-Cada aluno clona o repositório e roda o app na própria máquina. Não existe servidor hospedado, e os
-seus dados ficam com você.
+O app roda como servidor numa VM: cada aluno entra com a própria matrícula, aceita os termos de uso e só vê os
+próprios dados. A senha não é guardada.
 
 > **Aviso:** projeto independente de um aluno. **Não é um sistema oficial da Unipampa.**
 
@@ -17,7 +17,7 @@ seus dados ficam com você.
 - **Grade curricular:** o que você já cursou, o que está cursando e o que cada cadeira tranca.
 - **Notificações:** avisos de prazos e novidades do Moodle.
 - **Conta Google (opcional):** e-mail, agenda e chat da Unipampa dentro do app.
-- **VPS (opcional):** rodar numa máquina na nuvem, para abrir pelo celular e por outro computador.
+- **Área do admin:** contas, estado do servidor e o cliente Google, sem acesso aos dados dos alunos.
 
 ![Início](docs/screenshots/inicio.png)
 
@@ -27,20 +27,21 @@ As telas acima usam dados fictícios.
 
 ## Como rodar
 
-Você precisa do [Node.js 24](https://nodejs.org/) e do [pnpm 10](https://pnpm.io/).
+O faculdoug é instalado só como servidor, numa VM com Node.js 24 e pnpm 10, com uma chave mestra, um
+administrador e o `tailscale serve` na frente. O passo a passo está no
+[guia de configuração](docs/guia-de-configuracao.md), junto com onde ficam os dados, o que fica guardado, como
+conectar a conta Google e como desenvolver e testar.
+
+Para desenvolver na sua máquina:
 
 ```bash
-git clone --branch main https://github.com/doglaS2/faculdoug.git
+git clone --branch dev https://github.com/doglaS2/faculdoug.git
 cd faculdoug
 pnpm install
-pnpm build
-pnpm start
+pnpm dev
 ```
 
-O app abre em `http://127.0.0.1:4317`. Entre com a sua matrícula e a sua senha da Unipampa.
-
-O [guia de configuração](docs/guia-de-configuracao.md) explica todo o resto: onde ficam os seus dados e
-o que fica guardado, como conectar a conta Google, como rodar numa VPS e como desenvolver e testar.
+A seção "Desenvolvimento" do guia mostra como apontar o `pnpm dev` para o mock, com dados fictícios.
 
 ## Contribuindo
 

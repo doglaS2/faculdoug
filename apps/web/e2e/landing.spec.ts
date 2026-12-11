@@ -3,12 +3,12 @@ import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { attr, axe, click, count, evalJs, open, phaseArtifactsDir, record, reducedMotion, reload, scrollTo, snap, text, theme, viewport, wait } from './support/ab';
-import { logoutViaApi } from './support/fixture';
+import { signOutViaApi } from './support/fixture';
 
 const pathname = () => evalJs<string>('location.pathname');
 
 async function openLanding(path = '/') {
-  expect((await logoutViaApi()).status).toBe(204);
+  expect((await signOutViaApi()).status).toBe(204);
   await open(path);
   await wait('[data-landing]');
 }
@@ -87,7 +87,7 @@ describe('landing', () => {
   });
 
   it('screenshots nos dois temas, em 1440 e 390 px, e axe', async () => {
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     for (const [w, h, name] of [
       [1440, 900, 'landing'],
       [390, 844, 'landing-390'],

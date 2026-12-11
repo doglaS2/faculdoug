@@ -246,7 +246,7 @@ export async function connectMockGoogle(
 ): Promise<{ refreshToken: string; accessToken: string; scopes: string[]; idToken: string }> {
   const { createHash, randomBytes } = await import('node:crypto');
   const clientId = opts.clientId ?? 'mock-client.apps.googleusercontent.com';
-  const redirectUri = opts.redirectUri ?? 'http://127.0.0.1:51990';
+  const redirectUri = opts.redirectUri ?? 'http://127.0.0.1:51990/api/google/callback';
   const verifier = randomBytes(32).toString('base64url');
   const q = new URLSearchParams({
     client_id: clientId,

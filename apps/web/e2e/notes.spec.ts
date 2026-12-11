@@ -1,6 +1,7 @@
 // F3.2 e F3.3: mural de anotações (design.md §11) e integração com Calendário, Detalhe e Início.
 import { describe, expect, it } from 'vitest';
 import { APP_URL, attr, axe, click, count, dragBy, evalJs, fill, focus, open, press, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { apiFetch } from './support/fixture';
 
 interface ApiNote {
   id: number;
@@ -17,13 +18,13 @@ interface ApiNote {
 const MUT = { Origin: APP_URL, 'X-Faculdoug': '1', 'content-type': 'application/json' };
 
 async function createNote(body: Partial<ApiNote> & { text: string; x: number; y: number }): Promise<ApiNote> {
-  const res = await fetch(`${APP_URL}/api/notes`, { method: 'POST', headers: MUT, body: JSON.stringify({ color: 'amarelo', ...body }) });
+  const res = await apiFetch('/api/notes', { method: 'POST', headers: MUT, body: JSON.stringify({ color: 'amarelo', ...body }) });
   if (res.status !== 200) throw new Error(`POST /api/notes respondeu ${res.status}`);
   return (await res.json()) as ApiNote;
 }
 
 async function notes(): Promise<ApiNote[]> {
-  const res = await fetch(`${APP_URL}/api/notes`, { headers: { 'X-Faculdoug': '1' } });
+  const res = await apiFetch('/api/notes', { headers: { 'X-Faculdoug': '1' } });
   return (await res.json()) as ApiNote[];
 }
 

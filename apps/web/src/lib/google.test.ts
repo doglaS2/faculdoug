@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { apiDisabledText, callbackErrorText, connectErrorText, featureScopeWarning, inboxDefaultTab, missingFeaturesText, PASTE_CALLBACK_TEXT, RECONNECT_REQUIRED_TEXT, showPasteField } from './google';
+import { apiDisabledText, connectResultText, featureScopeWarning, inboxDefaultTab, missingFeaturesText, NO_CLIENT_TEXT, RECONNECT_REQUIRED_TEXT } from './google';
 
 describe('textos da seção Conta Google (design §12.2)', () => {
-  it('connectError', () => {
-    expect(connectErrorText('access_denied')).toBe('Você cancelou a conexão.');
-    expect(connectErrorText('admin_policy_enforced')).toBe('A Unipampa bloqueou este app para a sua conta.');
-    expect(connectErrorText('org_internal')).toBe('A Unipampa bloqueou este app para a sua conta.');
-    expect(connectErrorText('state_mismatch')).toBe('Não deu para conectar. Tente de novo.');
+  it('resultado da volta do Google (?google=) e o estado sem cliente (design §12.3 da change add-multi-user-sessions)', () => {
+    expect(connectResultText('conectado')).toBe('Conta Google conectada.');
+    expect(connectResultText('cancelado')).toBe('Conexão cancelada.');
+    expect(connectResultText('bloqueado')).toBe('A Unipampa bloqueou este app para a sua conta.');
+    expect(connectResultText('erro')).toBe('Não consegui conectar. Tente de novo.');
+    expect(connectResultText('outro')).toBeNull();
+    expect(connectResultText('toString')).toBeNull();
+    expect(connectResultText(null)).toBeNull();
+    expect(NO_CLIENT_TEXT).toBe('O administrador ainda não configurou o Google neste servidor.');
   });
 
   it('API desligada só com error_code api_disabled:<feature>', () => {
@@ -61,23 +65,5 @@ describe('inboxDefaultTab', () => {
     expect(inboxDefaultTab({ grantedFeatures: ['agenda', 'chat'] })).toBe('/app/caixa/chat');
     expect(inboxDefaultTab({ grantedFeatures: [] })).toBe('/app/caixa/email');
     expect(inboxDefaultTab(undefined)).toBe('/app/caixa/email');
-  });
-});
-
-describe('conexão Google colando o endereço (design §6 da change add-vps-hosting)', () => {
-  it('showPasteField: só no modo paste e enquanto connecting', () => {
-    expect(showPasteField({ connectMode: 'loopback', connecting: true })).toBe(false);
-    expect(showPasteField({ connectMode: 'loopback', connecting: false })).toBe(false);
-    expect(showPasteField({ connectMode: 'paste', connecting: false })).toBe(false);
-    expect(showPasteField({ connectMode: 'paste', connecting: true })).toBe(true);
-    expect(showPasteField(undefined)).toBe(false);
-  });
-
-  it('textos da tela', () => {
-    expect(PASTE_CALLBACK_TEXT).toBe('Depois de autorizar, o Google abre uma página que não carrega. Copie o endereço dessa página e cole aqui.');
-    expect(callbackErrorText('invalid_callback_url')).toBe('Esse endereço não é o da página de retorno. Copie o endereço inteiro, que começa com http://127.0.0.1.');
-    expect(callbackErrorText('no_connect_in_progress')).toBe('A conexão expirou. Clique em Conectar de novo.');
-    expect(callbackErrorText('outro')).toBe('Não deu para concluir a conexão. Tente de novo.');
-    expect(callbackErrorText(null)).toBe('Não deu para concluir a conexão. Tente de novo.');
   });
 });

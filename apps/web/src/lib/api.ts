@@ -22,7 +22,6 @@ import type {
   Note,
   NoteInput,
   Notification,
-  ServerStatus,
   SessionCreated,
   SessionResponse,
   SubmissionFormResponse,
@@ -30,6 +29,8 @@ import type {
   SubmitForGradingFormResponse,
   SyncStatus,
 } from '@faculdoug/core';
+import { queryKeys } from './queries';
+import { queryClient } from './query-client';
 
 export class ApiError extends Error {
   constructor(
@@ -43,7 +44,17 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
+/**
+ * Tratamento global da sessão do app (design §12.1 da change add-multi-user-sessions): `401 not_authenticated` e
+ * `403 terms_required` invalidam a sessão, e o `RequireSession` leva a `/login` ou a `/termos`.
+ */
+export function onAuthFailure(status: number, code: string | null): void {
+  if ((status === 401 && code === 'not_authenticated') || (status === 403 && code === 'terms_required')) {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.session });
+  }
+}
+
+export async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
     method,
     headers: { 'X-Faculdoug': '1', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
@@ -51,6 +62,7 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', p
   });
   if (!res.ok) {
     const payload = (await res.json().catch(() => null)) as { error?: string; step?: string } | null;
+    onAuthFailure(res.status, payload?.error ?? null);
     throw new ApiError(res.status, payload?.error ?? null, payload?.step ?? null);
   }
   if (res.status === 204) return undefined as T;
@@ -59,8 +71,11 @@ async function request<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', p
 
 export const getSession = () => request<SessionResponse>('GET', '/api/session');
 
-export const login = (username: string, password: string) =>
-  request<SessionCreated>('POST', '/api/session', { username, password });
+/** `acceptTerms` vai só quando definido (design §12.1). */
+export const login = (username: string, password: string, acceptTerms?: string) =>
+  request<SessionCreated>('POST', '/api/session', { username, password, ...(acceptTerms !== undefined ? { acceptTerms } : {}) });
+
+export const acceptTerms = (version: string) => request<void>('POST', '/api/terms/accept', { version });
 
 export const logout = () => request<void>('DELETE', '/api/session');
 
@@ -84,9 +99,6 @@ export const getNotifications = (unread: boolean) =>
 export const markNotificationsRead = (target: number[] | 'all') =>
   request<void>('POST', '/api/notifications/read', target === 'all' ? { all: true } : { ids: target });
 
-/** Estado do servidor na VPS (change add-server-status); no modo local, `{ enabled: false }`. */
-export const getServerStatus = () => request<ServerStatus>('GET', '/api/server/status');
-
 export const getHours = () => request<HoursResponse>('GET', '/api/hours');
 
 export const getAcademic = () => request<AcademicRecordResponse>('GET', '/api/academic');
@@ -109,17 +121,8 @@ export const deleteNote = (id: number) => request<void>('DELETE', `/api/notes/${
 
 export const getGoogleStatus = () => request<GoogleStatus>('GET', '/api/google/status');
 
-/** Envia o conteúdo do JSON do cliente OAuth lido no navegador (`file.text()`); o arquivo não sai da máquina. */
-export const putGoogleClient = (json: string) => request<void>('PUT', '/api/google/client', { json });
-
-export const deleteGoogleClient = () => request<void>('DELETE', '/api/google/client');
-
+/** Começa a conexão de um clique: o navegador vai ao `authUrl` e volta por /api/google/callback (design §10.3 da change add-multi-user-sessions). */
 export const connectGoogle = () => request<{ authUrl: string }>('POST', '/api/google/connect');
-
-export const cancelGoogleConnect = () => request<void>('POST', '/api/google/connect/cancel');
-
-/** Conclui a conexão com o endereço da página de retorno colado pelo aluno (design §6 da change add-vps-hosting). */
-export const pasteGoogleCallback = (url: string) => request<void>('POST', '/api/google/connect/callback', { url });
 
 export const disconnectGoogle = () => request<void>('DELETE', '/api/google/connection');
 
@@ -154,6 +157,7 @@ export async function downloadMailAttachment(id: string, n: number, filename: st
   const res = await fetch(`/api/mail/messages/${encodeURIComponent(id)}/attachments/${n}`, { headers: { 'X-Faculdoug': '1' } });
   if (!res.ok) {
     const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+    onAuthFailure(res.status, payload?.error ?? null);
     throw new ApiError(res.status, payload?.error ?? null, null);
   }
   const url = URL.createObjectURL(await res.blob());
@@ -228,6 +232,7 @@ export function submitAssignment(
       if (xhr.status >= 200 && xhr.status < 300) resolve(payload as SubmissionResult);
       else {
         const p = (payload ?? {}) as { error?: string; step?: string };
+        onAuthFailure(xhr.status, p.error ?? null);
         reject(new ApiError(xhr.status, p.error ?? null, p.step ?? null));
       }
     };

@@ -1,17 +1,17 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
-import { getMeta, MIGRATIONS, setMeta } from '@faculdoug/core';
+import { getMeta, setMeta } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
-import { createApp } from './app';
 import { loadConfig, REPO_ROOT, type Config } from './config';
-import { createContext, DB_FILES, deleteDbFiles, saveAuthProblem, type AppContext } from './context';
-import type { KeyringEntry } from './credentials';
+import { saveAuthProblem, type AppContext } from './context';
 import { startServer } from './main';
 import { createLogger } from './security';
+import { createTestApp, type TestApp } from './test-support/context';
 
 const BLANK = join(REPO_ROOT, 'apps/web/e2e/fixtures/blank');
 
@@ -38,7 +38,7 @@ const MUT = { ...API, Origin: ORIGIN, 'content-type': 'application/json' };
 let mock: RunningMock;
 let dataDir: string;
 let ctx: AppContext;
-let app: ReturnType<typeof createApp>;
+let t: TestApp;
 let logs: string[];
 
 function testConfig(over: Partial<Config> = {}): Config {
@@ -48,7 +48,6 @@ function testConfig(over: Partial<Config> = {}): Config {
     dataDir,
     moodleBaseUrl: `${mock.url}/moodle`,
     guriBaseUrl: `${mock.url}/guri/`,
-    credentials: 'memory',
     webDist: BLANK,
     ...over,
   };
@@ -67,23 +66,19 @@ function captureLogger() {
 }
 
 // A sincronização disparada pelo login é testada em sync.test.ts; aqui o executor é um no-op.
-function fakeGoogleEntries(): (name: string) => KeyringEntry {
-  const stored = new Map<string, string>();
-  return (name) => ({
-    getPassword: () => stored.get(name) ?? null,
-    setPassword: (p: string) => void stored.set(name, p),
-    deletePassword: () => stored.delete(name),
-  });
+async function build(over: Partial<Config> = {}, masterKey?: Buffer) {
+  t = await createTestApp({ config: testConfig(over), logger: captureLogger(), masterKey, syncRunner: () => Promise.resolve() });
+  ctx = t.ctx;
 }
 
-async function build(over: Partial<Config> = {}, entryFactory?: () => KeyringEntry) {
-  // As entradas Google ficam sempre num chaveiro falso: com `credentials: 'keyring'`, a fábrica padrão apagaria as
-  // entradas reais `faculdoug`/`google-client` e `google-token` do usuário no DELETE /api/session.
-  ctx = await createContext({ config: testConfig(over), logger: captureLogger(), entryFactory, googleEntryFactory: fakeGoogleEntries(), syncRunner: () => Promise.resolve() });
-  app = createApp(ctx);
+/** Reinício sobre o mesmo `dataDir` e a mesma chave mestra. */
+async function restart(over: Partial<Config> = {}) {
+  const masterKey = t.masterKey;
+  await t.close();
+  await build(over, masterKey);
 }
 
-const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
+const req = (path: string, init: RequestInit = {}) => t.app.request(`${ORIGIN}${path}`, init);
 /** Login via API; espera a sincronização que o login dispara terminar, para o teste seguir determinístico. */
 const login = async (username = '0000000000', password = 'senha-teste') => {
   const res = await req('/api/session', { method: 'POST', headers: MUT, body: JSON.stringify({ username, password }) });
@@ -105,8 +100,7 @@ beforeEach(async () => {
   await build();
 });
 afterEach(async () => {
-  await ctx.scheduler.stop();
-  ctx.db.close();
+  await t.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -138,8 +132,7 @@ describe('segurança da API', () => {
     const headers = { ...MUT, Origin: 'http://localhost:5173' };
     const body = JSON.stringify({ username: '0000000000', password: 'senha-teste' });
     expect((await req('/api/session', { method: 'POST', headers, body })).status).toBe(403);
-    ctx.db.close();
-    await build({ nodeEnv: 'development' });
+    await restart({ nodeEnv: 'development' });
     expect((await req('/api/session', { method: 'POST', headers, body })).status).toBe(200);
   });
 
@@ -166,9 +159,7 @@ describe('segurança da API', () => {
         body: JSON.stringify({ text: 'nota', color: 'amarelo', x: 10, y: 10 }),
       });
     const rebuildWithPublicOrigin = async () => {
-      await ctx.scheduler.stop();
-      ctx.db.close();
-      await build({ publicOrigin: PUBLIC });
+      await restart({ publicOrigin: PUBLIC });
     };
 
     it('com publicOrigin, o host público passa, e o Origin público passa em POST', async () => {
@@ -245,12 +236,13 @@ describe('health e estático', () => {
   });
 });
 
+// Os cenários de conta, termos, limite e cookie ficam em session-routes.test.ts (design §16.3 da change
+// add-multi-user-sessions); aqui ficam os desfechos do login e da sessão da fase S, por aluno.
 describe('sessão', () => {
-  it('POST válido (mock) responde 200 e grava no store memory', async () => {
+  it('POST válido (mock) responde 200 e grava as sessões no cofre do aluno', async () => {
     const res = await login();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ authenticated: true, firstName: null, sources: { moodle: 'ok', guri: 'ok' } });
-    expect(ctx.sessions.mode).toBe('memory');
     const saved = ctx.sessions.load();
     expect(saved).not.toBeNull();
     expect(saved?.username).toBe('0000000000');
@@ -258,12 +250,13 @@ describe('sessão', () => {
     expect(saved?.guri).not.toBeNull();
     expect(JSON.stringify(saved)).not.toContain('senha-teste');
     const session = (await (await req('/api/session', { headers: API })).json()) as Record<string, unknown>;
-    expect(session).toMatchObject({ authenticated: true, username: '0000000000', authProblem: { moodle: null, guri: null } });
+    expect(session).toMatchObject({ authenticated: true, username: '0000000000', termsAccepted: true, termsVersion: '1', authProblem: { moodle: null, guri: null } });
   });
 
-  it('GET /api/session sem login', async () => {
+  it('GET /api/session sem cookie', async () => {
+    t.setCookie(null);
     const session = await (await req('/api/session', { headers: API })).json();
-    expect(session).toEqual({ authenticated: false, authProblem: { moodle: null, guri: null } });
+    expect(session).toEqual({ authenticated: false, termsVersion: '1', authProblem: { moodle: null, guri: null } });
   });
 
   it('POST inválido responde 401 e nada é gravado', async () => {
@@ -284,124 +277,12 @@ describe('sessão', () => {
   });
 
   it('as duas fontes inalcançáveis respondem 502 unipampa_unreachable', async () => {
-    ctx.db.close();
-    await build({ moodleBaseUrl: 'http://127.0.0.1:1/moodle', guriBaseUrl: 'http://127.0.0.1:1/guri/' });
+    await restart({ moodleBaseUrl: 'http://127.0.0.1:1/moodle', guriBaseUrl: 'http://127.0.0.1:1/guri/' });
     const res = await login();
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: 'unipampa_unreachable' });
     expect(ctx.sessions.load()).toBeNull();
   }, 60000);
-
-  it('DELETE apaga a credencial, apaga faculdoug.db, -wal e -shm e recria o banco', async () => {
-    await login();
-    await setMeta(ctx.db, 'first_name', 'Aluno');
-    for (const f of ['faculdoug.db-wal', 'faculdoug.db-shm']) {
-      if (!existsSync(join(dataDir, f))) writeFileSync(join(dataDir, f), '');
-    }
-    ctx.authProblem = { moodle: 'invalid_credentials', guri: 'captcha_required' };
-    const before = ctx.db;
-    const res = await req('/api/session', { method: 'DELETE', headers: MUT });
-    expect(res.status).toBe(204);
-    expect(ctx.sessions.load()).toBeNull();
-    expect(mock.state.counters.moodleLogouts).toBe(1);
-    expect(mock.state.counters.guriLogouts).toBe(1);
-    expect(ctx.db).not.toBe(before);
-    expect(existsSync(join(dataDir, 'faculdoug.db'))).toBe(true);
-    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
-    expect(await getMeta(ctx.db, 'first_name')).toBeNull();
-    expect(await getMeta(ctx.db, 'username')).toBeNull();
-    expect(ctx.authProblem).toEqual({ moodle: null, guri: null });
-    expect(ctx.moodle.currentSession).toBeNull();
-  });
-
-  it('deleteDbFiles apaga faculdoug.db, -wal e -shm', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'faculdoug-files-'));
-    for (const f of DB_FILES) writeFileSync(join(dir, f), 'x');
-    deleteDbFiles(dir);
-    for (const f of DB_FILES) expect(existsSync(join(dir, f))).toBe(false);
-    rmSync(dir, { recursive: true, force: true });
-  });
-
-  it('DELETE segue a ordem de §7.4: trava, fecha, apaga os arquivos, apaga credencial e cookies, zera, reabre, destrava', async () => {
-    await login();
-    const order: string[] = [];
-    const filesPresent = () => DB_FILES.filter((f) => existsSync(join(dataDir, f))).join(',') || 'nenhum';
-    const oldDb = ctx.db;
-    const closeQueued = oldDb.closeQueued.bind(oldDb);
-    oldDb.closeQueued = () => {
-      order.push('close');
-      return closeQueued();
-    };
-    const clearCred = ctx.sessions.clear.bind(ctx.sessions);
-    ctx.sessions.clear = () => {
-      order.push(`clear-credential(arquivos:${filesPresent()})`);
-      clearCred();
-    };
-    const clearCookies = ctx.moodle.http.clearCookies.bind(ctx.moodle.http);
-    ctx.moodle.http.clearCookies = () => {
-      order.push('clear-cookies');
-      return clearCookies();
-    };
-    ctx.authProblem = { moodle: 'invalid_credentials', guri: null };
-    ctx.syncGate = {
-      lockAndWait: () => {
-        order.push('lock');
-        return Promise.resolve();
-      },
-      unlock: () => {
-        order.push(`unlock(authProblem:${String(ctx.authProblem.moodle)},db:${ctx.db === oldDb ? 'antigo' : 'novo'})`);
-      },
-    };
-    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
-    expect(order).toEqual([
-      'lock',
-      'clear-cookies',
-      'close',
-      'clear-credential(arquivos:nenhum)',
-      'clear-cookies',
-      'unlock(authProblem:null,db:novo)',
-    ]);
-    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
-  });
-
-  it('falha no chaveiro ao apagar: DELETE não responde 204, termina a limpeza, destrava e o banco segue utilizável', async () => {
-    await login();
-    ctx.authProblem = { moodle: 'invalid_credentials', guri: null };
-    const unlocked: boolean[] = [];
-    ctx.syncGate = { lockAndWait: () => Promise.resolve(), unlock: () => void unlocked.push(true) };
-    ctx.sessions.clear = () => {
-      throw new Error('chaveiro negou');
-    };
-    const res = await req('/api/session', { method: 'DELETE', headers: MUT });
-    expect(res.status).toBe(500);
-    expect(unlocked).toEqual([true]);
-    expect(ctx.moodle.currentSession).toBeNull();
-    expect(ctx.authProblem).toEqual({ moodle: null, guri: null });
-    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
-    expect((await req('/api/session', { headers: API })).status).toBe(200);
-  });
-
-  it('dois DELETE concorrentes não se atropelam', async () => {
-    await login();
-    const [a, b] = await Promise.all([
-      req('/api/session', { method: 'DELETE', headers: MUT }),
-      req('/api/session', { method: 'DELETE', headers: MUT }),
-    ]);
-    expect([a.status, b.status]).toEqual([204, 204]);
-    expect(await getMeta(ctx.db, 'schema_version')).toBe(String(MIGRATIONS.length));
-  });
-
-  it('POST com matrícula diferente da gravada apaga os dados anteriores antes de gravar', async () => {
-    await login();
-    await setMeta(ctx.db, 'username', '1111111111');
-    await setMeta(ctx.db, 'first_name', 'Outro');
-    await ctx.db.run("INSERT INTO sync_runs (source, started_at) VALUES ('moodle', 1)");
-    const res = await login();
-    expect(res.status).toBe(200);
-    expect(await getMeta(ctx.db, 'username')).toBe('0000000000');
-    expect(await getMeta(ctx.db, 'first_name')).toBeNull();
-    expect(await ctx.db.all('SELECT * FROM sync_runs')).toHaveLength(0);
-  });
 
   it('mesma matrícula não apaga os dados', async () => {
     await login();
@@ -421,24 +302,24 @@ describe('sessão', () => {
 
   it('authProblem persistido é carregado ao iniciar', async () => {
     await setMeta(ctx.db, 'auth_problem_guri', 'captcha_required');
-    ctx.db.close();
-    await build();
+    await restart();
     expect(ctx.authProblem).toEqual({ moodle: null, guri: 'captcha_required' });
   });
 
-  it('redação de log: a senha não aparece em nenhuma linha', async () => {
+  it('redação de log: a senha e o cookie não aparecem em nenhuma linha', async () => {
     await login('0000000000', 'senha-teste');
     await login('0000000000', 'senha-teste-errada');
     await req('/api/session', { headers: API });
     expect(logs.length).toBeGreaterThan(0);
     const all = logs.join('\n');
     expect(all.split('senha-teste').length - 1).toBe(0);
+    expect(all).not.toContain(t.cookie()!);
   });
 
-  it('logger redige password e senha', () => {
+  it('logger redige password, senha, token e set-cookie', () => {
     const logger = captureLogger();
-    logger.info({ password: 'p1', senha: 'p2', body: { password: 'p3' } }, 'x');
-    expect(logs.join('')).not.toMatch(/p1|p2|p3/);
+    logger.info({ password: 'p1', senha: 'p2', body: { password: 'p3' }, session: { token: 'p4' }, res: { headers: { 'set-cookie': 'p5' } } }, 'x');
+    expect(logs.join('')).not.toMatch(/p1|p2|p3|p4|p5/);
   });
 
   it("guri-down responde 200 com guri 'unavailable' e authProblem.guri 'session_expired'", async () => {
@@ -483,160 +364,10 @@ describe('sessão', () => {
   });
 });
 
-describe('chaveiro', () => {
-  const entry = (over: Partial<KeyringEntry>): (() => KeyringEntry) => {
-    let stored: string | null = null;
-    return () => ({
-      getPassword: () => stored,
-      setPassword: (p: string) => {
-        stored = p;
-      },
-      deletePassword: () => {
-        stored = null;
-        return true;
-      },
-      ...over,
-    });
-  };
-
-  it('grava no chaveiro quando disponível', async () => {
-    ctx.db.close();
-    let saved = '';
-    await build({ credentials: 'keyring' }, entry({ setPassword: (p) => void (saved = p) }));
-    expect(ctx.sessions.keyring).toBe('available');
-    expect((await login()).status).toBe(200);
-    const parsed = JSON.parse(saved) as Record<string, unknown>;
-    expect(parsed.username).toBe('0000000000');
-    expect(typeof parsed.moodle).toBe('string');
-    expect(typeof parsed.guri).toBe('string');
-    expect('password' in parsed).toBe(false);
-  });
-
-  it('Entry lançando erro ao ler leva a keyring unavailable e memória', async () => {
-    ctx.db.close();
-    await build(
-      { credentials: 'keyring' },
-      entry({
-        getPassword: () => {
-          throw new Error('sem Secret Service');
-        },
-      }),
-    );
-    expect((await login()).status).toBe(200);
-    const s = (await (await req('/api/session', { headers: API })).json()) as Record<string, unknown>;
-    expect(s).toMatchObject({ authenticated: true });
-    expect(ctx.sessions.mode).toBe('memory');
-  });
-
-  it('Entry lançando erro ao gravar leva a keyring unavailable, sessão só em memória', async () => {
-    ctx.db.close();
-    await build(
-      { credentials: 'keyring' },
-      entry({
-        setPassword: () => {
-          throw new Error('negado');
-        },
-      }),
-    );
-    expect((await login()).status).toBe(200);
-    expect(ctx.sessions.keyring).toBe('unavailable');
-    expect(ctx.sessions.load()?.username).toBe('0000000000');
-  });
-
-  it('carrega sessão existente do chaveiro e apaga no DELETE', async () => {
-    ctx.db.close();
-    let stored: string | null = JSON.stringify({ username: '0000000000', moodle: '[]', guri: null, savedAt: 0 });
-    await build(
-      { credentials: 'keyring' },
-      entry({
-        getPassword: () => stored,
-        deletePassword: () => {
-          stored = null;
-          return true;
-        },
-      }),
-    );
-    expect(ctx.sessions.load()?.username).toBe('0000000000');
-    await req('/api/session', { method: 'DELETE', headers: MUT });
-    expect(stored).toBeNull();
-    expect(ctx.sessions.load()).toBeNull();
-  });
-
-  it('falha real do chaveiro ao apagar faz o DELETE falhar em vez de responder 204', async () => {
-    ctx.db.close();
-    await build(
-      { credentials: 'keyring' },
-      entry({
-        deletePassword: () => {
-          throw new Error('acesso negado');
-        },
-      }),
-    );
-    await login();
-    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(500);
-  });
-
-  it('depois de cair para memory, o DELETE ainda tenta apagar o que foi gravado no chaveiro', async () => {
-    ctx.db.close();
-    let stored: string | null = JSON.stringify({ username: '0000000000', moodle: '[]', guri: null, savedAt: 0 });
-    let writes = 0;
-    await build(
-      { credentials: 'keyring' },
-      entry({
-        getPassword: () => stored,
-        setPassword: () => {
-          writes++;
-          throw new Error('negado');
-        },
-        deletePassword: () => {
-          stored = null;
-          return true;
-        },
-      }),
-    );
-    await login();
-    expect(writes).toBe(1);
-    expect(ctx.sessions.keyring).toBe('unavailable');
-    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
-    expect(stored).toBeNull();
-  });
-
-  it('leitura ok, gravação cai para memory e exclusão falha: DELETE não responde 204', async () => {
-    ctx.db.close();
-    await build(
-      { credentials: 'keyring' },
-      entry({
-        getPassword: () => null,
-        setPassword: () => {
-          throw new Error('gravação negada');
-        },
-        deletePassword: () => {
-          throw new Error('exclusão negada');
-        },
-      }),
-    );
-    expect((await login()).status).toBe(200);
-    expect(ctx.sessions.keyring).toBe('unavailable');
-    const res = await req('/api/session', { method: 'DELETE', headers: MUT });
-    expect(res.status).not.toBe(204);
-    expect(res.status).toBe(500);
-  });
-
-  it('chaveiro inteiramente indisponível não trava o DELETE', async () => {
-    ctx.db.close();
-    await build({ credentials: 'keyring' }, () => {
-      throw new Error('sem Secret Service');
-    });
-    await login();
-    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
-    expect(ctx.sessions.load()).toBeNull();
-  });
-});
-
 describe('inicialização', () => {
   it('com FACULDOUG_WEB_DIST inexistente imprime "Rode `pnpm build` primeiro." e retorna 1', async () => {
     const lines: string[] = [];
-    const code = await startServer({ config: testConfig({ webDist: join(dataDir, 'nao-existe') }), print: (l) => lines.push(l) });
+    const code = await startServer({ config: testConfig({ webDist: join(dataDir, 'nao-existe') }), masterKey: randomBytes(32), print: (l) => lines.push(l) });
     expect(code).toBe(1);
     expect(lines).toEqual(['Rode `pnpm build` primeiro.']);
   });
@@ -646,12 +377,13 @@ describe('inicialização', () => {
     const opened: string[] = [];
     const port = await freePort();
     const config = testConfig({ port });
-    const first = await startServer({ config, logger: captureLogger(), print: (l) => lines.push(l) });
+    const first = await startServer({ config, logger: captureLogger(), masterKey: randomBytes(32), print: (l) => lines.push(l) });
     expect(typeof first).toBe('object');
     try {
       const second = await startServer({
         config: testConfig({ port, dataDir: mkdtempSync(join(tmpdir(), 'faculdoug-test-')) }),
         open: true,
+        masterKey: randomBytes(32),
         print: (l) => lines.push(l),
         openBrowser: (u) => opened.push(u),
       });
@@ -666,14 +398,22 @@ describe('inicialização', () => {
   it('escuta só em 127.0.0.1 e responde health pelo socket real', async () => {
     const port = await freePort();
     const config = testConfig({ port });
-    const running = await startServer({ config, logger: captureLogger(), print: () => undefined });
+    const running = await startServer({ config, logger: captureLogger(), masterKey: randomBytes(32), print: () => undefined });
     if (typeof running === 'number') throw new Error('não subiu');
     try {
       expect(running.address).toEqual({ address: '127.0.0.1', port });
+      expect(running.server.config.port).toBe(port);
       const res = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { 'X-Faculdoug': '1' } });
       expect(((await res.json()) as { app: string }).app).toBe('faculdoug');
     } finally {
       await running.close();
     }
+  });
+
+  it('startServer sem FACULDOUG_MASTER_KEY_FILE lança FACULDOUG_MASTER_KEY_FILE ausente', async () => {
+    const port = await freePort();
+    await expect(startServer({ config: testConfig({ port, masterKeyFile: null }), logger: captureLogger(), print: () => undefined })).rejects.toThrow(
+      'FACULDOUG_MASTER_KEY_FILE ausente',
+    );
   });
 });

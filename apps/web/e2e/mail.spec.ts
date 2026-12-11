@@ -1,7 +1,7 @@
 // G2.4: Caixa de entrada, aba E-mail (design §12.1, §12.2 e §12.4 da change add-google-workspace-integration).
 import { describe, expect, it } from 'vitest';
 import { attr, axe, click, count, evalJs, fill, MOCK_URL, open, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
-import { connectGoogle, googleSyncNow, mockScenario } from './support/fixture';
+import { connectGoogle, googleSyncNow, mockScenario, apiFetch } from './support/fixture';
 
 const M = (n: number) => `18f00000000000${n.toString(16).padStart(2, '0')}`;
 const NEW_MAIL = M(10);
@@ -204,7 +204,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     expect(calls).toBe(1);
     expect(await evalJs<string>('document.body.innerText')).not.toContain('Não consegui baixar o anexo');
     // a rota entrega o arquivo como download, nunca para exibir
-    const dl = await fetch(`http://127.0.0.1:4317/api/mail/messages/${M(3)}/attachments/0`, { headers: { 'X-Faculdoug': '1' } });
+    const dl = await apiFetch(`/api/mail/messages/${M(3)}/attachments/0`, { headers: { 'X-Faculdoug': '1' } });
     expect(dl.status).toBe(200);
     expect(dl.headers.get('content-type')).toBe('application/octet-stream');
     expect(dl.headers.get('content-disposition')).toContain('attachment; filename="documentos.pdf"');
@@ -235,7 +235,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     while ((await text(`[data-mail-item="${M(8)}"] [data-mail-badge]`)) !== 'Engenharia de Software I' && Date.now() - start < 8000) await sleep(200);
     expect(await text(`[data-mail-item="${M(8)}"] [data-mail-badge]`)).toBe('Engenharia de Software I');
     expect(await chipCount('professores')).toBe('3');
-    const rules = (await (await fetch('http://127.0.0.1:4317/api/mail/rules', { headers: { 'X-Faculdoug': '1' } })).json()) as { position: number; field: string; pattern: string }[];
+    const rules = (await (await apiFetch('/api/mail/rules', { headers: { 'X-Faculdoug': '1' } })).json()) as { position: number; field: string; pattern: string }[];
     expect(rules[0]).toMatchObject({ position: 1, field: 'from_email', pattern: 'bruno.exemplo@unipampa.edu.br' });
   });
 
@@ -258,7 +258,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     expect(await chipCount('professores')).toBe('3');
     // o nome vem do Moodle fictício, sem acento
     expect(await text(`[data-mail-item="${M(4)}"] [data-mail-badge]`)).toBe('Calculo Numerico');
-    const rules = (await (await fetch('http://127.0.0.1:4317/api/mail/rules', { headers: { 'X-Faculdoug': '1' } })).json()) as { position: number; field: string; pattern: string }[];
+    const rules = (await (await apiFetch('/api/mail/rules', { headers: { 'X-Faculdoug': '1' } })).json()) as { position: number; field: string; pattern: string }[];
     expect(rules.slice(0, 2).map((r) => [r.position, r.field, r.pattern])).toEqual([
       [1, 'subject_mentions_course', ''],
       [2, 'from_contains', 'moodle'],

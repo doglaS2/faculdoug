@@ -78,6 +78,7 @@ export const GLASS_TOKEN_NAMES = [
   'card-warn-tint',
   'card-danger-tint',
   'card-ok-tint',
+  'scrim',
 ] as const;
 export type GlassTokenName = (typeof GLASS_TOKEN_NAMES)[number];
 
@@ -96,6 +97,8 @@ export const glassTokens: Record<ThemeName, Record<GlassTokenName, string>> = {
     'card-warn-tint': 'linear-gradient(160deg, rgba(254, 243, 199, 0.52) 0%, rgba(255, 255, 255, 0.90) 58%)',
     'card-danger-tint': 'linear-gradient(160deg, rgba(190, 18, 60, 0.10) 0%, rgba(255, 255, 255, 0.90) 58%)',
     'card-ok-tint': 'linear-gradient(160deg, rgba(185, 252, 1, 0.22) 0%, rgba(255, 255, 255, 0.90) 58%)',
+    // Fundo escurecido atrás dos diálogos, igual nos dois temas.
+    scrim: 'rgba(8, 8, 16, 0.62)',
   },
   dark: {
     'glass-bg': 'rgba(10, 22, 66, 0.74)',
@@ -111,6 +114,7 @@ export const glassTokens: Record<ThemeName, Record<GlassTokenName, string>> = {
     'card-warn-tint': 'linear-gradient(160deg, rgba(161, 81, 0, 0.22) 0%, rgba(10, 22, 66, 0.80) 58%)',
     'card-danger-tint': 'linear-gradient(160deg, rgba(251, 113, 133, 0.22) 0%, rgba(10, 22, 66, 0.80) 58%)',
     'card-ok-tint': 'linear-gradient(160deg, rgba(185, 252, 1, 0.16) 0%, rgba(10, 22, 66, 0.80) 58%)',
+    scrim: 'rgba(8, 8, 16, 0.62)',
   },
 };
 

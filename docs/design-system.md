@@ -101,6 +101,7 @@ Definidos em `tokens.ts` (`GLASS_TOKEN_NAMES`) e espelhados em `tokens.css`, nos
 - `--glass-btn-shadow`, `--glass-primary-shadow`, `--glass-card-shadow`
 - `--glass-nav-active`, `--glass-nav-active-shadow`, `--glass-nav-hover`
 - `--hero-tint`, `--card-warn-tint`, `--card-danger-tint`, `--card-ok-tint`
+- `--scrim`: fundo escurecido atrás dos diálogos, igual nos dois temas (`rgba(8, 8, 16, 0.62)`)
 
 Os valores globais são os de `tokens.ts` (por exemplo, `--glass-bg` é `rgba(255, 255, 255, 0.84)` no claro e `rgba(10, 22, 66, 0.74)` no escuro). As telas não sobrescrevem as variáveis de vidro. Em `design-screens.css`, sob o `[data-screen]` de cada tela, elas só redefinem tintas e cores próprias do HTML (`--hero-tint`, `--card-*-tint`, `--success-soft`, `--info` e outras).
 

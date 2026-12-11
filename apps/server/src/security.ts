@@ -32,18 +32,32 @@ export function securityMiddleware(config: SecurityConfig): MiddlewareHandler {
     const forbidden = () => c.json({ error: 'forbidden' }, 403);
     if (!hosts.includes(c.req.header('host') ?? '')) return forbidden();
     if (c.req.path.startsWith('/api/') || c.req.path === '/api') {
-      if (c.req.header('x-faculdoug') !== '1') return forbidden();
+      // O retorno do Google é uma navegação de topo vinda de accounts.google.com, sem `X-Faculdoug` (design §10.3 da change
+      // add-multi-user-sessions); a checagem de Host acima continua valendo para ele.
+      const googleCallback = c.req.method === 'GET' && c.req.path === '/api/google/callback';
+      if (!googleCallback && c.req.header('x-faculdoug') !== '1') return forbidden();
       if (MUTATING.has(c.req.method) && !origins.includes(c.req.header('origin') ?? '')) return forbidden();
     }
     await next();
   };
 }
 
+/**
+ * `{ name, message }` de um erro para o log, com os ids hexadecimais de 32 caracteres (o `userId` nos caminhos de
+ * `users/<userId>/…`) trocados por `:id` (design §18.2 da change add-multi-user-sessions: nenhum log contém `userId`).
+ */
+export function errorForLog(err: unknown): { name: string; message: string } {
+  const e = err instanceof Error ? err : new Error(String(err));
+  return { name: e.name, message: e.message.replace(/\b[0-9a-f]{32}\b/gi, ':id') };
+}
+
 export const LOG_REDACT = [
   'password',
   'senha',
   'req.headers.cookie',
+  'res.headers["set-cookie"]',
   '*.password',
+  '*.token',
   // Google (design §10 da change add-google-workspace-integration)
   'refresh_token',
   'access_token',
@@ -63,6 +77,8 @@ export function createLogger(destination?: DestinationStream): Logger {
 export function accessLog(logger: Logger): MiddlewareHandler {
   return async (c, next) => {
     await next();
-    logger.info({ method: c.req.method, path: c.req.path, status: c.res.status }, 'request');
+    // O id do aluno na área do admin não vai para o log (design §9.4 da change add-multi-user-sessions).
+    const path = c.req.path.replace(/^(\/api\/admin\/students\/)[^/]+/, '$1:id');
+    logger.info({ method: c.req.method, path, status: c.res.status }, 'request');
   };
 }

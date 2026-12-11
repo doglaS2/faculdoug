@@ -15,26 +15,27 @@ function errorOf(env: NodeJS.ProcessEnv): string {
 }
 
 describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)', () => {
-  it('sem as variáveis novas: publicOrigin, moodleProxyUrl e credentialsKeyFile são null, e credentials segue keyring', () => {
+  it('sem as variáveis novas: publicOrigin e moodleProxyUrl são null', () => {
     const config = loadConfig({});
     expect(config.publicOrigin).toBeNull();
     expect(config.moodleProxyUrl).toBeNull();
-    expect(config.credentialsKeyFile).toBeNull();
-    expect(config.credentials).toBe('keyring');
-    expect(loadConfig({ FACULDOUG_CREDENTIALS: 'memory' }).credentials).toBe('memory');
   });
 
-  it('as três variáveis válidas', () => {
+  it('as duas variáveis válidas', () => {
     const config = loadConfig({
       FACULDOUG_PUBLIC_ORIGIN: 'https://faculdoug.exemplo.ts.net',
       MOODLE_PROXY_URL: 'http://127.0.0.1:1056',
-      FACULDOUG_CREDENTIALS: 'file',
-      FACULDOUG_CREDENTIALS_KEY_FILE: '/run/credentials/faculdoug.service/faculdoug-key',
     });
     expect(config.publicOrigin).toBe('https://faculdoug.exemplo.ts.net');
     expect(config.moodleProxyUrl).toBe('http://127.0.0.1:1056');
-    expect(config.credentials).toBe('file');
-    expect(config.credentialsKeyFile).toBe('/run/credentials/faculdoug.service/faculdoug-key');
+  });
+
+  it('FACULDOUG_MASTER_KEY_FILE vira masterKeyFile; vazio vira null', () => {
+    expect(loadConfig({}).masterKeyFile).toBeNull();
+    expect(loadConfig({ FACULDOUG_MASTER_KEY_FILE: '' }).masterKeyFile).toBeNull();
+    expect(loadConfig({ FACULDOUG_MASTER_KEY_FILE: '/run/credentials/faculdoug.service/master-key' }).masterKeyFile).toBe(
+      '/run/credentials/faculdoug.service/master-key',
+    );
   });
 
   it('publicOrigin aceita porta e é guardada normalizada por new URL(v).origin', () => {
@@ -85,11 +86,6 @@ describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)',
     expect(loadConfig({ MOODLE_PROXY_URL: 'http://localhost:80' }).moodleProxyUrl).toBe('http://localhost:80');
   });
 
-  it('FACULDOUG_CREDENTIALS=file sem FACULDOUG_CREDENTIALS_KEY_FILE lança', () => {
-    expect(errorOf({ FACULDOUG_CREDENTIALS: 'file' })).toBe('FACULDOUG_CREDENTIALS_KEY_FILE ausente');
-    expect(errorOf({ FACULDOUG_CREDENTIALS: 'file', FACULDOUG_CREDENTIALS_KEY_FILE: '' })).toBe('FACULDOUG_CREDENTIALS_KEY_FILE ausente');
-  });
-
   it('variável vazia vale como ausente', () => {
     const config = loadConfig({ FACULDOUG_PUBLIC_ORIGIN: '', MOODLE_PROXY_URL: '' });
     expect(config.publicOrigin).toBeNull();
@@ -98,29 +94,25 @@ describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)',
 });
 
 describe('loadConfig: estado do servidor (design §1 da change add-server-status)', () => {
-  it('sem as variáveis novas: deployStateFile, backupDir e systemdUnit são null, e serverWatch é true', () => {
+  it('sem as variáveis novas: deployStateFile e systemdUnit são null, e serverWatch é true', () => {
     const config = loadConfig({});
     expect(config.deployStateFile).toBeNull();
-    expect(config.backupDir).toBeNull();
     expect(config.systemdUnit).toBeNull();
     expect(config.serverWatch).toBe(true);
   });
 
-  it('as três variáveis definidas', () => {
+  it('as duas variáveis definidas', () => {
     const config = loadConfig({
       FACULDOUG_DEPLOY_STATE: '/var/lib/faculdoug-deploy/state.json',
-      FACULDOUG_BACKUP_DIR: '/var/lib/faculdoug-backup',
       FACULDOUG_SYSTEMD_UNIT: 'faculdoug',
     });
     expect(config.deployStateFile).toBe('/var/lib/faculdoug-deploy/state.json');
-    expect(config.backupDir).toBe('/var/lib/faculdoug-backup');
     expect(config.systemdUnit).toBe('faculdoug');
   });
 
   it('variável vazia vale como ausente', () => {
-    const config = loadConfig({ FACULDOUG_DEPLOY_STATE: '', FACULDOUG_BACKUP_DIR: '', FACULDOUG_SYSTEMD_UNIT: '' });
+    const config = loadConfig({ FACULDOUG_DEPLOY_STATE: '', FACULDOUG_SYSTEMD_UNIT: '' });
     expect(config.deployStateFile).toBeNull();
-    expect(config.backupDir).toBeNull();
     expect(config.systemdUnit).toBeNull();
   });
 

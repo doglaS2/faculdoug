@@ -5,12 +5,11 @@ import { join } from 'node:path';
 import { createFetchHttpClient, GuriClient, getMeta, MoodleClient, setMeta, type SyncStatus } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
-import { createApp } from './app';
 import { loadConfig, REPO_ROOT, type Config } from './config';
-import { createContext, type AppContext } from './context';
-import type { EntryFactory, KeyringEntry } from './credentials';
+import { performSync, type AppContext } from './context';
+import { findUserById } from './registry/users';
+import { createTestApp, type TestApp } from './test-support/context';
 import { FIRST_RUN_DELAY_MS, Scheduler, SYNC_INTERVAL_MS, type SyncRunner } from './scheduler';
-import { createLogger } from './security';
 
 describe('Scheduler (fake timers, executor simulado)', () => {
   beforeEach(() => {
@@ -148,7 +147,8 @@ const MUT = { ...API, Origin: ORIGIN, 'content-type': 'application/json' };
 let mock: RunningMock;
 let dataDir: string;
 let ctx: AppContext;
-let app: ReturnType<typeof createApp>;
+let app: TestApp['app'];
+let t: TestApp;
 
 function testConfig(over: Partial<Config> = {}): Config {
   return {
@@ -157,47 +157,29 @@ function testConfig(over: Partial<Config> = {}): Config {
     dataDir,
     moodleBaseUrl: `${mock.url}/moodle`,
     guriBaseUrl: `${mock.url}/guri/`,
-    credentials: 'memory',
     webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank'),
     ...over,
   };
 }
 
-function fakeGoogleEntries(): (name: string) => KeyringEntry {
-  const stored = new Map<string, string>();
-  return (name) => ({
-    getPassword: () => stored.get(name) ?? null,
-    setPassword: (p: string) => void stored.set(name, p),
-    deletePassword: () => stored.delete(name),
-  });
-}
-
-function sharedEntry(): EntryFactory {
-  let stored: string | null = null;
-  return () => ({
-    getPassword: () => stored,
-    setPassword: (p: string) => {
-      stored = p;
-    },
-    deletePassword: () => {
-      const had = stored !== null;
-      stored = null;
-      return had;
-    },
-  });
-}
-
-async function build(over: Partial<Config> = {}, entryFactory?: EntryFactory) {
+async function build(over: Partial<Config> = {}, masterKey?: Buffer) {
   const config = testConfig(over);
-  ctx = await createContext({
+  t = await createTestApp({
     config,
-    logger: createLogger({ write: () => undefined }),
-    ...(entryFactory ? { entryFactory, googleEntryFactory: fakeGoogleEntries() } : {}),
+    masterKey,
     // sem throttle, para o teste não esperar 400 ms por requisição
     createMoodleClient: () => new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
     createGuriClient: () => new GuriClient({ baseUrl: config.guriBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
   });
-  app = createApp(ctx);
+  ctx = t.ctx;
+  app = t.app;
+}
+
+/** Reinício sobre o mesmo `dataDir` e a mesma chave mestra (design §16.2). */
+async function restart(over: Partial<Config> = {}) {
+  const masterKey = t.masterKey;
+  await t.close();
+  await build(over, masterKey);
 }
 
 const req = (path: string, init: RequestInit = {}) => app.request(`${ORIGIN}${path}`, init);
@@ -223,7 +205,7 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.useRealTimers();
   await ctx.scheduler.stop();
-  ctx.db.close();
+  await t.close();
   rmSync(dataDir, { recursive: true, force: true });
 });
 
@@ -269,8 +251,7 @@ describe('rotas de sincronização', () => {
   });
 
   it('FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS=0 desliga o 429', async () => {
-    ctx.db.close();
-    await build({ manualSyncMinIntervalMs: loadConfig({ FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS: '0' }).manualSyncMinIntervalMs });
+    await restart({ manualSyncMinIntervalMs: loadConfig({ FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS: '0' }).manualSyncMinIntervalMs });
     await login();
     await ctx.scheduler.idle();
     expect((await manualSync()).status).toBe(202);
@@ -290,10 +271,41 @@ describe('rotas de sincronização', () => {
   });
 });
 
+describe('vagas globais de sincronização (design §6.6 da change add-multi-user-sessions)', () => {
+  const runs = async () => (await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_runs'))!.n;
+
+  it('com as duas vagas ocupadas, a sincronização espera uma liberação', async () => {
+    expect((await login()).status).toBe(200);
+    await ctx.scheduler.idle();
+    const before = await runs();
+    const held = [await t.server.unipampaSlots.acquire(), await t.server.unipampaSlots.acquire()];
+    const pending = performSync(ctx, { signal: new AbortController().signal });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(await runs()).toBe(before);
+    held[0]!();
+    await pending;
+    expect(await runs()).toBeGreaterThan(before);
+    held[1]!();
+  });
+
+  it('abortada na fila, não sincroniza nem consome vaga', async () => {
+    expect((await login()).status).toBe(200);
+    await ctx.scheduler.idle();
+    const before = await runs();
+    const held = [await t.server.unipampaSlots.acquire(), await t.server.unipampaSlots.acquire()];
+    const controller = new AbortController();
+    const pending = performSync(ctx, { signal: controller.signal });
+    controller.abort();
+    await pending;
+    expect(await runs()).toBe(before);
+    held.forEach((release) => release!());
+    expect(await t.server.unipampaSlots.acquire()).toBeTypeOf('function');
+  });
+});
+
 describe('pausa por fonte', () => {
   async function pauseMoodle() {
-    ctx.db.close();
-    await build({ manualSyncMinIntervalMs: 0 });
+    await restart({ manualSyncMinIntervalMs: 0 });
     expect((await login()).status).toBe(200);
     await ctx.scheduler.idle();
     await scenario('expired-session');
@@ -342,8 +354,7 @@ describe('pausa por fonte', () => {
   });
 
   it('login durante uma execução: a execução é abortada e não regrava a pausa nem as sessões', async () => {
-    ctx.db.close();
-    await build({ manualSyncMinIntervalMs: 0 });
+    await restart({ manualSyncMinIntervalMs: 0 });
     expect((await login()).status).toBe(200);
     await ctx.scheduler.idle();
     await scenario('slow');
@@ -361,14 +372,10 @@ describe('pausa por fonte', () => {
   });
 
   it('pausa persistida: session_expired em meta.auth_problem_guri sobrevive ao reinício sem login no GURI', async () => {
-    const entry = sharedEntry();
-    ctx.db.close();
-    await build({ credentials: 'keyring' }, entry);
     expect((await login()).status).toBe(200);
     await ctx.scheduler.idle();
     await setMeta(ctx.db, 'auth_problem_guri', 'session_expired');
-    ctx.db.close();
-    await build({ credentials: 'keyring' }, entry);
+    await restart();
     expect(ctx.authProblem.guri).toBe('session_expired');
     expect(ctx.sessions.load()).not.toBeNull();
     const guriBefore = loginPosts().guriLoginPosts;
@@ -384,15 +391,11 @@ describe('pausa por fonte', () => {
   });
 
   it('reinício do contexto com sessões salvas sincroniza as duas fontes sem POST de login', async () => {
-    const entry = sharedEntry();
-    ctx.db.close();
-    await build({ credentials: 'keyring' }, entry);
     expect((await login()).status).toBe(200);
     await ctx.scheduler.idle();
     const moodleBefore = loginPosts().moodleLoginPosts;
     const guriBefore = loginPosts().guriLoginPosts;
-    ctx.db.close();
-    await build({ credentials: 'keyring' }, entry);
+    await restart();
     expect(ctx.scheduler.trigger('auto')).toBe(true);
     await ctx.scheduler.idle();
     expect(loginPosts().moodleLoginPosts).toBe(moodleBefore);
@@ -409,9 +412,8 @@ describe('pausa por fonte', () => {
 });
 
 describe('Sair durante uma sincronização', () => {
-  it('DELETE /api/session no cenário slow aborta sem gravar, apaga db/-wal/-shm e recria o banco', async () => {
-    ctx.db.close();
-    await build({ manualSyncMinIntervalMs: 0 });
+  it('DELETE /api/session no cenário slow aborta sem gravar, apaga a conta e fecha o contexto', async () => {
+    await restart({ manualSyncMinIntervalMs: 0 });
     expect((await login()).status).toBe(200);
     await ctx.scheduler.idle();
     await scenario('slow');
@@ -419,24 +421,17 @@ describe('Sair durante uma sincronização', () => {
     expect((await manualSync()).status).toBe(202);
     await new Promise((r) => setTimeout(r, 300)); // a execução está esperando o mock lento
     expect(ctx.scheduler.running).toBe(true);
-    expect(existsSync(join(dataDir, 'faculdoug.db-wal'))).toBe(true);
+    expect(existsSync(join(ctx.dataDir, 'faculdoug.db-wal'))).toBe(true);
 
     const del = await req('/api/session', { method: 'DELETE', headers: MUT });
     expect(del.status).toBe(204);
     expect(ctx.scheduler.running).toBe(false);
-    // banco recriado vazio, sem nada gravado pela execução abortada
-    expect(await getMeta(ctx.db, 'schema_version')).not.toBeNull();
-    expect(await ctx.db.all('SELECT * FROM courses')).toHaveLength(0);
-    expect(await ctx.db.all('SELECT * FROM sync_runs')).toHaveLength(0);
-    expect(await getMeta(ctx.db, 'username')).toBeNull();
+    // a conta e o diretório do aluno sumiram, e o contexto antigo foi fechado
+    expect(t.server.students.open()).toHaveLength(0);
+    expect(await findUserById(t.server.registry, ctx.userId)).toBeNull();
+    expect(existsSync(ctx.dataDir)).toBe(false);
     expect((await (await req('/api/session', { headers: API })).json()) as { authenticated: boolean }).toMatchObject({
       authenticated: false,
     });
-    // o agendador foi destravado
-    expect(ctx.scheduler.manual()).toBe('already_running'); // sem credencial, nada inicia
-    await fetch(`${mock.url}/__reset`, { method: 'POST' });
-    expect((await login()).status).toBe(200);
-    await ctx.scheduler.idle();
-    expect(ctx.scheduler.manual()).toBe('started');
   }, 30000);
 });

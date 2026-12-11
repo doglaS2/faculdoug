@@ -6,10 +6,32 @@ import { openNodeDb } from '../apps/server/src/db-node';
 import { connectMockGoogle } from '../packages/mock-unipampa/src/google-data';
 import { startMock, type RunningMock } from '../packages/mock-unipampa/src/server';
 import { createFetchHttpClient, googleEndpoints, runMigrations, setMeta, singleGoogleHttp } from '../packages/core/src/index';
-import { GoogleCredentialStore } from '../apps/server/src/google/credentials';
-import { formatSmokeGoogleLine, NO_GOOGLE_MESSAGE, runSmokeGoogle } from './smoke-google';
+import type { KeyringEntry } from '../apps/server/src/credentials';
+import { clientSlot, tokenSlot } from '../apps/server/src/google/credentials';
+import { formatSmokeGoogleLine, NO_GOOGLE_MESSAGE, parseSmokeGoogleArgs, runSmokeGoogle } from './smoke-google';
 
 let mock: RunningMock;
+
+/** Entrada de cofre em memória, só deste teste. */
+function memoryEntry(): KeyringEntry {
+  let value: string | null = null;
+  return {
+    getPassword: () => value,
+    setPassword: (v) => {
+      value = v;
+    },
+    deletePassword: () => {
+      const had = value !== null;
+      value = null;
+      return had;
+    },
+  };
+}
+
+/** Os dois slots que o smoke lê, vazios. */
+function emptyStore() {
+  return { client: clientSlot(memoryEntry()), token: tokenSlot(memoryEntry()) };
+}
 
 beforeAll(async () => {
   mock = await startMock({ port: 0 });
@@ -24,7 +46,7 @@ beforeEach(async () => {
 const GMAIL_SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/gmail.modify'];
 
 async function smoke(scopes?: string[], appDbPath?: string) {
-  const store = new GoogleCredentialStore('memory');
+  const store = emptyStore();
   const t = await connectMockGoogle(mock.url, { scopes });
   store.client.save({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'mock-secret' });
   store.token.save({ refreshToken: t.refreshToken, scopes: t.scopes, email: 'aluno.teste@unipampa.edu.br', sub: '100000000000000000001' });
@@ -116,7 +138,7 @@ describe('smoke:google contra o mock', () => {
   });
 
   it('G4: token de outra conta (sub diferente): selfIdMatches=false', async () => {
-    const store = new GoogleCredentialStore('memory');
+    const store = emptyStore();
     const scopes = ['openid', 'email', 'https://www.googleapis.com/auth/calendar.readonly', 'https://www.googleapis.com/auth/chat.spaces.readonly', 'https://www.googleapis.com/auth/chat.messages.readonly', 'https://www.googleapis.com/auth/chat.messages.create'];
     const t = await connectMockGoogle(mock.url, { scopes });
     store.client.save({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'mock-secret' });
@@ -132,7 +154,7 @@ describe('smoke:google contra o mock', () => {
   });
 
   it('refresh revogado: refresh=fail e código ≠ 0, sem mensagem de erro', async () => {
-    const store = new GoogleCredentialStore('memory');
+    const store = emptyStore();
     const t = await connectMockGoogle(mock.url);
     store.client.save({ clientId: 'mock-client.apps.googleusercontent.com', clientSecret: 'mock-secret' });
     store.token.save({ refreshToken: t.refreshToken, scopes: t.scopes, email: 'aluno.teste@unipampa.edu.br', sub: '1' });
@@ -152,7 +174,7 @@ describe('smoke:google contra o mock', () => {
 
   it('sem cliente ou token: mensagem fixa e código 2', async () => {
     const lines: string[] = [];
-    const code = await runSmokeGoogle({ store: new GoogleCredentialStore('memory'), endpoints: googleEndpoints(), http: singleGoogleHttp(createFetchHttpClient({ userAgent: 't' })), print: (l) => lines.push(l) });
+    const code = await runSmokeGoogle({ store: emptyStore(), endpoints: googleEndpoints(), http: singleGoogleHttp(createFetchHttpClient({ userAgent: 't' })), print: (l) => lines.push(l) });
     expect(code).toBe(2);
     expect(lines).toEqual([NO_GOOGLE_MESSAGE]);
   });
@@ -160,5 +182,17 @@ describe('smoke:google contra o mock', () => {
   it('allowlist: chave desconhecida ou número inválido lança', () => {
     expect(() => formatSmokeGoogleLine('email' as never, 1)).toThrow();
     expect(() => formatSmokeGoogleLine('events', Number.NaN)).toThrow();
+  });
+});
+
+describe('parseSmokeGoogleArgs (design §15 da change add-multi-user-sessions)', () => {
+  it('--user obrigatório, --key-stdin opcional, em qualquer ordem', () => {
+    expect(parseSmokeGoogleArgs(['--user', '0000000000'])).toEqual({ user: '0000000000', keyStdin: false });
+    expect(parseSmokeGoogleArgs(['--key-stdin', '--user', '0000000000'])).toEqual({ user: '0000000000', keyStdin: true });
+  });
+  it('sem --user, matrícula inválida, repetida, desconhecida ou --submission-form: null', () => {
+    for (const bad of [[], ['--key-stdin'], ['--user', 'abc'], ['--user'], ['--user', '0000000000', '--user', '0000000001'], ['--user', '0000000000', '--submission-form', '5011'], ['--x']]) {
+      expect(parseSmokeGoogleArgs(bad)).toBeNull();
+    }
   });
 });

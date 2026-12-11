@@ -14,7 +14,6 @@ export interface Config {
   guriBaseUrl: string;
   /** `PERGAMUM_BASE_URL`: raiz do Pergamum, sempre com barra final (design §4.1 da change add-library). */
   pergamumBaseUrl: string;
-  credentials: 'keyring' | 'memory' | 'file';
   nodeEnv: 'production' | 'development';
   manualSyncMinIntervalMs: number;
   webDist: string;
@@ -29,12 +28,10 @@ export interface Config {
   publicOrigin: string | null;
   /** `MOODLE_PROXY_URL`: proxy HTTP usado só pelo cliente Moodle (design §4 da change add-vps-hosting). */
   moodleProxyUrl: string | null;
-  /** `FACULDOUG_CREDENTIALS_KEY_FILE`: arquivo com a chave do cofre em arquivo (design §5 da change add-vps-hosting). */
-  credentialsKeyFile: string | null;
+  /** `FACULDOUG_MASTER_KEY_FILE`: arquivo da chave mestra (design §4.1 da change add-multi-user-sessions). Lido só por `startServer`. */
+  masterKeyFile: string | null;
   /** `FACULDOUG_DEPLOY_STATE`: caminho do `state.json` do auto-deploy (design §1 da change add-server-status). */
   deployStateFile: string | null;
-  /** `FACULDOUG_BACKUP_DIR`: pasta dos backups diários, a mesma variável do `backup.ts`. */
-  backupDir: string | null;
   /** `FACULDOUG_SYSTEMD_UNIT`: nome da unidade systemd do próprio app, validado. */
   systemdUnit: string | null;
   /** `FACULDOUG_SERVER_WATCH=off` desliga o vigia dos avisos do servidor (só o E2E usa). */
@@ -47,9 +44,6 @@ export interface Config {
  */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.FACULDOUG_PORT ?? 4317);
-  const credentials = env.FACULDOUG_CREDENTIALS === 'memory' ? 'memory' : env.FACULDOUG_CREDENTIALS === 'file' ? 'file' : 'keyring';
-  const credentialsKeyFile = env.FACULDOUG_CREDENTIALS_KEY_FILE || null;
-  if (credentials === 'file' && credentialsKeyFile === null) throw new Error('FACULDOUG_CREDENTIALS_KEY_FILE ausente');
   const rawPergamum = env.PERGAMUM_BASE_URL || 'https://unipampa.pergamum.com.br/';
   return {
     port: Number.isInteger(port) && port > 0 ? port : 4317,
@@ -57,7 +51,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     moodleBaseUrl: env.MOODLE_BASE_URL || 'https://moodle.unipampa.edu.br/moodle',
     guriBaseUrl: env.GURI_BASE_URL || 'https://guri.unipampa.edu.br/',
     pergamumBaseUrl: rawPergamum.endsWith('/') ? rawPergamum : `${rawPergamum}/`,
-    credentials,
     nodeEnv: env.NODE_ENV === 'development' ? 'development' : 'production',
     manualSyncMinIntervalMs: Number(env.FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS ?? 60000),
     webDist: env.FACULDOUG_WEB_DIST || `${REPO_ROOT}apps/web/dist`,
@@ -67,9 +60,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ruMenuSyncIntervalMs: positiveInt(env.FACULDOUG_RU_MENU_SYNC_INTERVAL_MS, 21600000),
     publicOrigin: parsePublicOrigin(env.FACULDOUG_PUBLIC_ORIGIN),
     moodleProxyUrl: parseMoodleProxyUrl(env.MOODLE_PROXY_URL),
-    credentialsKeyFile,
+    masterKeyFile: env.FACULDOUG_MASTER_KEY_FILE || null,
     deployStateFile: env.FACULDOUG_DEPLOY_STATE || null,
-    backupDir: env.FACULDOUG_BACKUP_DIR || null,
     systemdUnit: parseSystemdUnit(env.FACULDOUG_SYSTEMD_UNIT),
     serverWatch: env.FACULDOUG_SERVER_WATCH !== 'off',
   };

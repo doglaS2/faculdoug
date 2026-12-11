@@ -1,19 +1,17 @@
-import { randomInt } from 'node:crypto';
-import { mkdirSync, rmSync } from 'node:fs';
+// Contexto de um aluno (design §6.2 da change add-multi-user-sessions): base em `users/<id>/faculdoug.db`, cofre em
+// `users/<id>/vault/`, clientes da Unipampa, agendadores e conta Google daquele aluno. As rotas de aluno recebem só ele.
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  createFetchHttpClient,
-  createLock,
   GuriClient,
   isAuthCode,
   MoodleClient,
   getMeta,
-  PergamumClient,
   reclassifyAllMail,
+  replaceRuWeek,
   runMigrations,
   runSync,
   setMeta,
-  withThrottle,
   type AuthCode,
   type HttpClient,
   type RunSyncResult,
@@ -21,21 +19,22 @@ import {
   type UnipampaSource,
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
-import { userAgent, type Config } from './config';
-import { removeLegacyPassword, SESSIONS_ENTRY, SessionStore, type EntryFactory } from './credentials';
+import type { Config } from './config';
+import { SESSIONS_ENTRY, SessionStore } from './credentials';
 import { openNodeDb, type NodeDb } from './db-node';
-import { fileEntryFactory } from './file-vault';
+import { createVault } from './file-vault';
 import { GoogleAccount, type GoogleAccountOptions } from './google/account';
-import type { GoogleEntryFactory } from './google/credentials';
-import { LibraryService } from './library';
-import { proxiedFetch } from './moodle-proxy';
-import { createRuMenuScheduler } from './ru-menu';
+import { tokenSlot } from './google/credentials';
+import type { LibraryService } from './library';
+import { deriveKey } from './master-key';
 import { Scheduler, type SyncRunner } from './scheduler';
-import { checkServerAlerts, createServerWatch, nodeServerStatusDeps, readServerStatus, serverWatchActive, type ServerStatusDeps, type ServerWatch } from './server-status';
+import type { Semaphore } from './semaphore';
+import type { ServerContext } from './server-context';
+import { errorForLog } from './security';
 
 export type AuthProblem = { moodle: AuthCode | null; guri: AuthCode | null };
 
-/** Gancho do agendador para `DELETE /api/session`: trava, aborta e espera a sincronização em curso. */
+/** Gancho do agendador para login, "Sair" e exclusão: trava, aborta e espera a sincronização em curso. */
 export interface SyncGate {
   lockAndWait(): Promise<void>;
   unlock(): void;
@@ -44,6 +43,12 @@ export interface SyncGate {
 export interface AppContext {
   config: Config;
   logger: Logger;
+  userId: string;
+  matricula: string;
+  /** `<dataDir>/users/<userId>`. */
+  dataDir: string;
+  /** Vagas globais de sincronização (design §6.6), as instâncias do `ServerContext`. */
+  slots: { unipampa: Semaphore; google: Semaphore };
   sessions: SessionStore;
   db: NodeDb;
   moodle: MoodleClient;
@@ -54,28 +59,21 @@ export interface AppContext {
   scheduler: Scheduler;
   /** Conta Google (change add-google-workspace-integration), com agendador próprio. */
   google: GoogleAccount;
-  /** Agendador público do cardápio do RU (design §4 da change add-ru-menu). */
-  ruMenu: Scheduler;
-  /** Biblioteca pública do Pergamum (design §4 da change add-library). */
+  /** Biblioteca pública do Pergamum, a instância global (design §11.2). */
   library: LibraryService;
-  /** Leituras do estado do servidor (change add-server-status), com o `startedAt` deste processo. */
-  serverStatusDeps: ServerStatusDeps;
-  /** Vigia dos avisos do servidor (design §4 da change add-server-status); `main.ts` liga e desliga. */
-  serverWatch: ServerWatch;
   createMoodleClient(): MoodleClient;
   createGuriClient(): GuriClient;
-}
-
-export const DB_FILES = ['faculdoug.db', 'faculdoug.db-wal', 'faculdoug.db-shm'];
-
-export function deleteDbFiles(dataDir: string): void {
-  for (const f of DB_FILES) rmSync(join(dataDir, f), { force: true });
 }
 
 export async function openDatabase(dataDir: string): Promise<NodeDb> {
   mkdirSync(dataDir, { recursive: true });
   const db = openNodeDb(join(dataDir, 'faculdoug.db'));
-  await runMigrations(db);
+  try {
+    await runMigrations(db);
+  } catch (err) {
+    db.close();
+    throw err;
+  }
   return db;
 }
 
@@ -92,31 +90,11 @@ export async function saveAuthProblem(ctx: AppContext): Promise<void> {
   await setMeta(ctx.db, 'auth_problem_guri', ctx.authProblem.guri ?? '');
 }
 
-export interface ContextOptions {
-  config: Config;
-  logger: Logger;
-  entryFactory?: EntryFactory;
-  /** Só para testes: troca o executor da sincronização. */
+export interface StudentContextOptions {
   syncRunner?: SyncRunner;
-  /** Só para testes: troca a fábrica do cliente Moodle (ex.: sem throttle). */
-  createMoodleClient?: () => MoodleClient;
-  /** Só para testes: troca o cliente GURI (ex.: sem throttle). */
-  createGuriClient?: () => GuriClient;
-  /** Só para testes: troca o cliente Pergamum (ex.: sem throttle ou cliente falso). */
-  createPergamumClient?: () => PergamumClient;
-  /** Chaveiro das entradas Google (`google-client`, `google-token`). */
-  googleEntryFactory?: GoogleEntryFactory;
-  /** Só para testes: HttpClients, listener e executor da conta Google. */
-  google?: Pick<GoogleAccountOptions, 'http' | 'loopback' | 'syncRunner'>;
-  /** Só para testes: leituras falsas do estado do servidor. */
-  serverStatusDeps?: ServerStatusDeps;
-}
-
-/** Fábrica da entrada `unipampa-sessions` conforme o modo configurado. */
-export function sessionEntryFactory(config: Config): EntryFactory | undefined {
-  if (config.credentials !== 'file') return undefined;
-  const vault = fileEntryFactory({ dir: join(config.dataDir, 'credentials'), keyFile: config.credentialsKeyFile ?? '' });
-  return () => vault(SESSIONS_ENTRY);
+  createMoodleClient: () => MoodleClient;
+  createGuriClient: () => GuriClient;
+  google?: Pick<GoogleAccountOptions, 'http' | 'syncRunner'>;
 }
 
 /** Restaura os cookies salvos nos clientes atuais. Cookie inválido é tratado como ausente. */
@@ -150,6 +128,16 @@ export async function persistSessions(ctx: AppContext, result: RunSyncResult): P
  */
 export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSource[]; signal: AbortSignal }): Promise<void> {
   if (!ctx.sessions.load()) return;
+  const release = await ctx.slots.unipampa.acquire(opts.signal);
+  if (release === null) return;
+  try {
+    await syncWithSlot(ctx, opts);
+  } finally {
+    release();
+  }
+}
+
+async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[]; signal: AbortSignal }): Promise<void> {
   const result = await runSync({
     db: ctx.db,
     moodle: ctx.moodle,
@@ -176,50 +164,44 @@ export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSou
   ctx.logger.info({ event: 'sync_finished', moodle: outcome(result.moodle), guri: outcome(result.guri) }, 'sincronização terminada');
 }
 
-/**
- * Fábrica padrão do cliente Moodle, chamada a cada login. Com `moodleProxyUrl` (design §4 da change add-vps-hosting),
- * todas as instâncias usam o mesmo `fetch` pelo proxy, criado uma vez por contexto.
- */
-function defaultMoodleFactory(config: Config): () => MoodleClient {
-  if (config.moodleProxyUrl === null) return () => new MoodleClient({ baseUrl: config.moodleBaseUrl, userAgent: userAgent() });
-  const moodleFetch = proxiedFetch(config.moodleProxyUrl);
-  return () =>
-    new MoodleClient({
-      baseUrl: config.moodleBaseUrl,
-      http: withThrottle(createFetchHttpClient({ userAgent: userAgent(), fetch: moodleFetch }), { minIntervalMs: 400 }),
-    });
-}
-
-/** Cliente Pergamum com HttpClient próprio e throttle de 300 ms (design §4.1 da change add-library). */
-function defaultPergamumClient(config: Config): PergamumClient {
-  return new PergamumClient({
-    baseUrl: config.pergamumBaseUrl,
-    http: withThrottle(createFetchHttpClient({ userAgent: userAgent(), timeoutMs: 15000 }), { minIntervalMs: 300 }),
-    randomId: () => randomInt(1_000_000, 2_000_000_000),
-  });
-}
-
-export async function createContext(opts: ContextOptions): Promise<AppContext> {
-  const { config, logger, entryFactory } = opts;
-  const db = await openDatabase(config.dataDir);
-  const createMoodleClient = opts.createMoodleClient ?? defaultMoodleFactory(config);
-  const createGuriClient = opts.createGuriClient ?? (() => new GuriClient({ baseUrl: config.guriBaseUrl, userAgent: userAgent() }));
-  if (removeLegacyPassword(config, { touchKeyring: entryFactory === undefined })) {
-    logger.info({ event: 'legacy_password_removed' }, 'senha antiga apagada');
+/** Abre o contexto do aluno: base em `users/<id>/faculdoug.db`, cofre em `users/<id>/vault/`, sessões restauradas. Não inicia agendadores. */
+export async function openStudentContext(server: ServerContext, user: { id: string; matricula: string }, opts: StudentContextOptions): Promise<AppContext> {
+  const dataDir = join(server.config.dataDir, 'users', user.id);
+  const db = await openDatabase(dataDir);
+  try {
+    return await buildStudentContext(server, user, opts, dataDir, db);
+  } catch (err) {
+    // Falha depois de abrir a base: a conexão não fica presa ao arquivo do aluno.
+    db.close();
+    throw err;
   }
-  // Modo `file` (design §5 da change add-vps-hosting): entradas no cofre em `<dataDir>/credentials`.
-  const vault = config.credentials === 'file' ? fileEntryFactory({ dir: join(config.dataDir, 'credentials'), keyFile: config.credentialsKeyFile ?? '' }) : null;
-  const sessions = new SessionStore(config.credentials, entryFactory ?? sessionEntryFactory(config));
+}
+
+async function buildStudentContext(
+  server: ServerContext,
+  user: { id: string; matricula: string },
+  opts: StudentContextOptions,
+  dataDir: string,
+  db: NodeDb,
+): Promise<AppContext> {
+  const { config, logger } = server;
+  const vault = createVault({ dir: join(dataDir, 'vault'), key: deriveKey(server.masterKey, `user:${user.id}`) });
+  const sessions = new SessionStore(vault(SESSIONS_ENTRY));
   const ctx = {
     config,
     logger,
+    userId: user.id,
+    matricula: user.matricula,
+    dataDir,
+    slots: { unipampa: server.unipampaSlots, google: server.googleSlots },
     sessions,
     db,
-    moodle: createMoodleClient(),
-    guri: createGuriClient(),
+    moodle: opts.createMoodleClient(),
+    guri: opts.createGuriClient(),
     authProblem: await loadAuthProblem(db),
-    createMoodleClient,
-    createGuriClient,
+    library: server.library,
+    createMoodleClient: opts.createMoodleClient,
+    createGuriClient: opts.createGuriClient,
   } as AppContext;
   await restoreSessions(ctx);
   ctx.scheduler = new Scheduler({
@@ -227,86 +209,44 @@ export async function createContext(opts: ContextOptions): Promise<AppContext> {
     hasCredential: () => ctx.sessions.load() !== null,
     manualMinIntervalMs: config.manualSyncMinIntervalMs,
     onError: (err) =>
-      logger.error({ err: { name: (err as Error).name, message: (err as Error).message } }, 'erro na sincronização'),
+      logger.error({ err: errorForLog(err) }, 'erro na sincronização'),
   });
   ctx.syncGate = ctx.scheduler;
-  ctx.google = new GoogleAccount({ config, host: ctx, entryFactory: opts.googleEntryFactory ?? vault ?? undefined, ...opts.google });
-  await ctx.google.loadProblem();
-  ctx.ruMenu = createRuMenuScheduler(ctx);
-  ctx.library = new LibraryService({
-    client: opts.createPergamumClient?.() ?? defaultPergamumClient(config),
-    baseUrl: config.pergamumBaseUrl,
+  ctx.google = new GoogleAccount({
+    config,
+    host: ctx,
+    client: server.googleClient,
+    token: tokenSlot(vault('google-token')),
+    slot: server.googleSlots,
+    ...opts.google,
   });
-  // Design §2.4 da change add-server-status: o início do processo é calculado uma vez, e a chave do aviso de reinício não oscila.
-  ctx.serverStatusDeps = opts.serverStatusDeps ?? nodeServerStatusDeps(Date.now() - process.uptime() * 1000);
-  ctx.serverWatch = createServerWatch({ active: serverWatchActive(config), check: () => checkServer(ctx), logger });
+  await ctx.google.loadProblem();
+  if (server.ruWeek !== null) {
+    try {
+      await replaceRuWeek(db, server.ruWeek, Math.floor(Date.now() / 1000));
+    } catch {
+      logger.warn({ event: 'ru_menu_error', code: 'db' }, 'falha ao gravar o cardápio do RU');
+    }
+  }
   return ctx;
 }
 
-/** Bancos fechados ou em fechamento por `DELETE /api/session`: o vigia pula o ciclo em vez de gravar neles. */
-const retiredDbs = new WeakSet<NodeDb>();
-
-/** Uma checagem do vigia: lê o estado e grava os avisos no banco do momento. */
-async function checkServer(ctx: AppContext): Promise<void> {
-  const status = await readServerStatus(ctx.config, ctx.serverStatusDeps);
-  const db = ctx.db;
-  if (retiredDbs.has(db)) return;
-  await checkServerAlerts(db, status, Math.floor(Date.now() / 1000));
+/** Para os agendadores do aluno e fecha a base pela fila. */
+export async function closeStudentContext(ctx: AppContext): Promise<void> {
+  await ctx.scheduler.stop();
+  await ctx.google.scheduler.stop();
+  await ctx.db.closeQueued();
 }
 
-/**
- * Rotina de `DELETE /api/session`, na ordem de design.md §7.4: trava os agendadores (Unipampa e Google),
- * fecha o banco, apaga os arquivos, apaga a credencial da Unipampa e as entradas Google (com revogação de
- * melhor esforço), apaga os cookies, zera `authProblem`, reabre e destrava.
- */
-const wipeLock = createLock();
-
-export function wipeData(ctx: AppContext): Promise<void> {
-  // Dentro do exclusive da conta Google: nenhum callback OAuth em voo grava token ou meta durante a limpeza.
-  return wipeLock(() => ctx.google.exclusive(() => wipeLocked(ctx)));
-}
-
-async function wipeLocked(ctx: AppContext): Promise<void> {
-  await Promise.all([ctx.syncGate.lockAndWait(), ctx.google.scheduler.lockAndWait(), ctx.ruMenu.lockAndWait()]);
-  let closed = false;
-  let credentialError: Error | null = null;
+/** "Sair" (design §8.6): logout remoto, apaga as sessões guardadas e pausa as duas fontes, sob o `syncGate`. */
+export async function signOutStudent(ctx: AppContext): Promise<void> {
+  await ctx.syncGate.lockAndWait();
   try {
     if (ctx.sessions.load() !== null) await Promise.all([ctx.moodle.logout(), ctx.guri.logout()]);
-    retiredDbs.add(ctx.db);
-    await ctx.db.closeQueued();
-    closed = true;
-    deleteDbFiles(ctx.config.dataDir);
-    try {
-      ctx.sessions.clear();
-    } catch (err) {
-      // Falha real do chaveiro: termina o resto da limpeza e só então relança (a rota não dá 204).
-      credentialError = err instanceof Error ? err : new Error(String(err));
-    }
-    try {
-      await ctx.google.forgetCredentials();
-    } catch (err) {
-      credentialError ??= err instanceof Error ? err : new Error(String(err));
-    }
-    ctx.moodle.forget();
-    ctx.guri.forget();
-    await ctx.moodle.http.clearCookies();
-    await ctx.guri.http.clearCookies();
-    await ctx.library.forget();
-    ctx.authProblem = { moodle: null, guri: null };
-    ctx.db = await openDatabase(ctx.config.dataDir);
-    closed = false;
+    ctx.sessions.clear();
+    ctx.authProblem = { moodle: 'session_expired', guri: 'session_expired' };
+    await saveAuthProblem(ctx);
   } finally {
-    try {
-      // Falhou no meio: reabre o banco para o servidor não ficar sem conexão.
-      if (closed) ctx.db = await openDatabase(ctx.config.dataDir);
-      // O fechamento nem aconteceu: o banco segue em uso, e o vigia volta a gravar nele.
-      else retiredDbs.delete(ctx.db);
-    } finally {
-      ctx.syncGate.unlock();
-      ctx.google.scheduler.unlock();
-      ctx.ruMenu.unlock();
-    }
+    ctx.syncGate.unlock();
   }
-  if (credentialError) throw credentialError;
-  if (ctx.ruMenu.nextRunAt !== null) ctx.ruMenu.trigger('session');
 }

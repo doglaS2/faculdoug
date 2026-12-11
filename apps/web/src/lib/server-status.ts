@@ -1,10 +1,10 @@
-// Textos da seção "Servidor" de Configurações (design §5 da change add-server-status). Puros, para teste.
+// Textos da seção "Servidor" da área do admin (design §5 da change add-server-status). Puros, para teste.
 import { formatBytes, formatTz, type DeployState, type ServerStatus } from '@faculdoug/core';
 
 type Enabled = Extract<ServerStatus, { enabled: true }>;
 type Deploy = NonNullable<Enabled['deploy']>;
 
-export type ServerRowKey = 'deploy' | 'backup' | 'cpu' | 'ram' | 'disk' | 'restarts';
+export type ServerRowKey = 'deploy' | 'cpu' | 'ram' | 'disk' | 'restarts';
 
 export interface ServerRow {
   key: ServerRowKey;
@@ -12,8 +12,6 @@ export interface ServerRow {
   value: string;
   /** Tom de alerta da linha. */
   alert: boolean;
-  /** Complemento ao lado do valor ("atrasado"). */
-  note: string | null;
 }
 
 const when = (iso: string) => formatTz(Date.parse(iso), "dd/MM 'às' HH:mm");
@@ -37,11 +35,9 @@ export function deployText(d: Deploy): string {
 export function serverRows(status: ServerStatus): ServerRow[] {
   if (!status.enabled) return [];
   const rows: ServerRow[] = [];
-  const row = (key: ServerRowKey, label: string, value: string, alert = false, note: string | null = null) =>
-    rows.push({ key, label, value, alert, note });
-  const { deploy, backup, resources, app } = status;
+  const row = (key: ServerRowKey, label: string, value: string, alert = false) => rows.push({ key, label, value, alert });
+  const { deploy, resources, app } = status;
   if (deploy) row('deploy', 'Atualização automática', deployText(deploy), deploy.state === 'failed');
-  if (backup) row('backup', 'Último backup', backup.lastAt ? when(backup.lastAt) : 'Nenhum', backup.stale, backup.stale ? 'atrasado' : null);
   if (resources) {
     const { cpuPercent, cores, memUsed, memTotal, diskUsed, diskTotal } = resources;
     row('cpu', 'Carga', `${cpuPercent}% de ${cores} ${cores === 1 ? 'núcleo' : 'núcleos'}`);

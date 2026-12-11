@@ -1,9 +1,10 @@
 import { formatTz } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { APP_URL, axe, click, count, evalJs, open, reload, snap, theme, viewport, wait } from './support/ab';
+import { axe, click, count, evalJs, open, reload, snap, theme, viewport, wait } from './support/ab';
+import { apiFetch } from './support/fixture';
 
 async function firstDeadline(): Promise<{ eventId: number; dueAt: string }> {
-  const res = await fetch(`${APP_URL}/api/dashboard`, { headers: { 'X-Faculdoug': '1' } });
+  const res = await apiFetch('/api/dashboard', { headers: { 'X-Faculdoug': '1' } });
   const body = (await res.json()) as { upcoming: { eventId: number; dueAt: string }[] };
   return body.upcoming[0]!;
 }

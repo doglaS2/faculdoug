@@ -1,5 +1,6 @@
-// `pnpm smoke:google` (design §14 da change add-google-workspace-integration): só auditoria, manual, SOMENTE
-// LEITURA. Lê `google-client` e `google-token` do chaveiro, faz refresh e lê a Agenda. Imprime apenas chaves de
+// `pnpm smoke:google -- --user <matrícula> [--key-stdin]` (design §14 da change add-google-workspace-integration e
+// §15 da change add-multi-user-sessions): só auditoria, manual, SOMENTE LEITURA. Lê `google-client` do cofre global e
+// `google-token` do cofre do aluno, faz refresh e lê a Agenda. Imprime apenas chaves de
 // uma allowlist com contagens e booleanos: nenhum e-mail, título, link ou token. Nunca chama modify, send ou create.
 // Desde a G2, com o e-mail concedido, lê a janela da caixa de entrada (só metadata) e conta por categoria com as
 // regras e as cadeiras do termo atual do banco do app, lido SOMENTE LEITURA (sem banco: as regras-semente).
@@ -24,7 +25,11 @@ import {
 } from '../packages/core/src/index';
 import { loadConfig, userAgent } from '../apps/server/src/config';
 import { openNodeDb, openReadonlyDb } from '../apps/server/src/db-node';
-import { GoogleCredentialStore } from '../apps/server/src/google/credentials';
+import { createVault } from '../apps/server/src/file-vault';
+import { clientSlot, tokenSlot, type GoogleClientSecret, type GoogleTokenRecord, type JsonSlot } from '../apps/server/src/google/credentials';
+import { deriveKey, readMasterKeyForCli } from '../apps/server/src/master-key';
+import { openRegistry } from '../apps/server/src/registry/db';
+import { findUserByMatricula } from '../apps/server/src/registry/users';
 
 export const SMOKE_GOOGLE_KEYS = [
   'refresh',
@@ -53,7 +58,7 @@ export const SMOKE_GOOGLE_KEYS = [
 export const CHAT_SAMPLE_SPACES = 5;
 export type SmokeGoogleKey = (typeof SMOKE_GOOGLE_KEYS)[number];
 
-export const NO_GOOGLE_MESSAGE = 'Sem cliente ou token Google no chaveiro. Conecte a conta Google no app primeiro.';
+export const NO_GOOGLE_MESSAGE = 'Sem cliente ou token Google no cofre. Conecte a conta Google no app primeiro.';
 
 /** `chave=valor` só para chaves da allowlist e valores number | boolean | 'ok' | 'fail'. */
 export function formatSmokeGoogleLine(key: SmokeGoogleKey, value: number | boolean | 'ok' | 'fail'): string {
@@ -63,7 +68,7 @@ export function formatSmokeGoogleLine(key: SmokeGoogleKey, value: number | boole
 }
 
 export interface SmokeGoogleOptions {
-  store: Pick<GoogleCredentialStore, 'client' | 'token'>;
+  store: { client: JsonSlot<GoogleClientSecret>; token: JsonSlot<GoogleTokenRecord> };
   endpoints: GoogleEndpoints;
   http: GoogleHttp;
   print: (line: string) => void;
@@ -188,14 +193,54 @@ export async function runSmokeGoogle(opts: SmokeGoogleOptions): Promise<number> 
   return 0;
 }
 
+export const SMOKE_GOOGLE_USAGE = 'Uso: pnpm smoke:google -- --user <matrícula> [--key-stdin]';
+
+/** `--user <matrícula>` (obrigatória) e `--key-stdin`, em qualquer ordem; repetida, desconhecida ou sem valor: `null`. */
+export function parseSmokeGoogleArgs(argv: string[]): { user: string; keyStdin: boolean } | null {
+  let user: string | null = null;
+  let keyStdin = false;
+  const seen = new Set<string>();
+  for (let i = 0; i < argv.length; i++) {
+    const opt = argv[i]!;
+    if (seen.has(opt)) return null;
+    seen.add(opt);
+    if (opt === '--key-stdin') {
+      keyStdin = true;
+    } else if (opt === '--user') {
+      const value = argv[++i];
+      if (value === undefined || !/^\d{6,12}$/.test(value)) return null;
+      user = value;
+    } else {
+      return null;
+    }
+  }
+  return user === null ? null : { user, keyStdin };
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const args = parseSmokeGoogleArgs(process.argv.slice(2));
+  if (args === null) {
+    console.error(SMOKE_GOOGLE_USAGE);
+    process.exit(3);
+  }
   const config = loadConfig();
+  const masterKey = await readMasterKeyForCli(args.keyStdin ? ['--key-stdin'] : [], process.env);
+  const registry = await openRegistry(config.dataDir);
+  const user = await findUserByMatricula(registry, args.user);
+  registry.close();
+  if (user === null) {
+    console.log(NO_GOOGLE_MESSAGE);
+    process.exit(2);
+  }
   const code = await runSmokeGoogle({
-    store: new GoogleCredentialStore(config.credentials),
+    store: {
+      client: clientSlot(createVault({ dir: join(config.dataDir, 'vault'), key: deriveKey(masterKey, 'global') })('google-client')),
+      token: tokenSlot(createVault({ dir: join(config.dataDir, 'users', user.id, 'vault'), key: deriveKey(masterKey, `user:${user.id}`) })('google-token')),
+    },
     endpoints: googleEndpoints(config.googleBaseUrl || undefined),
     http: createGoogleHttp(userAgent()),
     print: (line) => console.log(line),
-    appDbPath: join(config.dataDir, 'faculdoug.db'),
+    appDbPath: join(config.dataDir, 'users', user.id, 'faculdoug.db'),
   });
   process.exit(code);
 }

@@ -11,7 +11,8 @@ import { createFetchHttpClient, MoodleClient } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT, type Config } from './config';
-import { createContext, performSync, type AppContext } from './context';
+import { performSync, type AppContext } from './context';
+import { createTestApp, type TestApp } from './test-support/context';
 import { proxiedFetch } from './moodle-proxy';
 import { createLogger } from './security';
 
@@ -95,6 +96,7 @@ let guriMock: RunningMock;
 let proxy: TestProxy;
 let dataDir: string;
 let ctx: AppContext | undefined;
+let t: TestApp;
 let logs: string[];
 
 const hostOf = (url: string) => new URL(url).host;
@@ -106,7 +108,6 @@ function testConfig(over: Partial<Config> = {}): Config {
     dataDir,
     moodleBaseUrl: `${moodleMock.url}/moodle`,
     guriBaseUrl: `${guriMock.url}/guri/`,
-    credentials: 'memory',
     webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank'),
     ...over,
   };
@@ -123,7 +124,8 @@ async function build(over: Partial<Config> = {}, opts: { moodleLogin: boolean } 
       },
     }),
   );
-  ctx = await createContext({ config: testConfig(over), logger, syncRunner: () => Promise.resolve() });
+  t = await createTestApp({ config: testConfig(over), logger, syncRunner: () => Promise.resolve() });
+  ctx = t.ctx;
   await ctx.guri.login('0000000000', 'senha-teste');
   if (opts.moodleLogin) await ctx.moodle.login('0000000000', 'senha-teste');
   ctx.sessions.save({
@@ -157,7 +159,7 @@ beforeEach(async () => {
 afterEach(async () => {
   if (ctx) {
     await ctx.scheduler.stop();
-    ctx.db.close();
+    await t.close();
     ctx = undefined;
   }
   await proxy.close();

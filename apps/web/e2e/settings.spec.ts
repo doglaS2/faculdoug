@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { APP_URL, axe, click, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
-import { loginViaApi } from './support/fixture';
+import { axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { loginViaApi, apiFetch } from './support/fixture';
 
 describe('Configurações', () => {
   it('mostra tema, matrícula e a última sincronização', async () => {
@@ -18,7 +18,7 @@ describe('Configurações', () => {
     await wait('[data-sign-out-keep]');
     await click('[data-sign-out-keep]');
     await wait('#login-matricula');
-    const res = await fetch(`${APP_URL}/api/session`, { headers: { 'X-Faculdoug': '1' } });
+    const res = await apiFetch('/api/session', { headers: { 'X-Faculdoug': '1' } });
     expect(((await res.json()) as { authenticated: boolean }).authenticated).toBe(false);
     expect((await loginViaApi()).status).toBe(200);
     await open('/app/cadeiras');
@@ -31,12 +31,20 @@ describe('Configurações', () => {
     await wait('[data-sign-out]');
     await click('[data-sign-out]');
     await wait('[data-confirm-sign-out]');
-    expect(await text('[role="alertdialog"]')).toContain('Isso apaga tudo o que o faculdoug guardou');
+    expect(await text('[role="alertdialog"]')).toContain(
+      'Isso apaga sua conta no faculdoug e tudo o que ele guardou: os dados copiados do GURI e do Moodle, suas anotações, links e a conexão com o Google. Nada muda no GURI, no Moodle ou no Google.',
+    );
     await click('[data-confirm-sign-out]');
     await wait('#login-matricula');
     expect(await evalJs<string>('location.pathname')).toBe('/login');
-    const res = await fetch(`${APP_URL}/api/session`, { headers: { 'X-Faculdoug': '1' } });
+    const res = await apiFetch('/api/session', { headers: { 'X-Faculdoug': '1' } });
     expect(((await res.json()) as { authenticated: boolean }).authenticated).toBe(false);
+  });
+
+  it('sem a seção Servidor (ela foi para a área do admin)', async () => {
+    await open('/app/configuracoes');
+    await wait('[data-settings-section="conta"]');
+    expect(await count('[data-settings-section="server"], [data-server-row]')).toBe(0);
   });
 
   it('screenshots nos dois temas e axe', async () => {

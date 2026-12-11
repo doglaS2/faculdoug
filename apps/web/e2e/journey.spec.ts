@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { todayKey } from '../src/lib/date-picker';
-import { APP_URL, axe, click, count, evalJs, fill, open, reload, scrollTo, text, theme, upload, viewport, wait } from './support/ab';
-import { loginViaApi, logoutViaApi, mockScenario, TEST_USER, waitSyncIdle } from './support/fixture';
+import { axe, click, count, evalJs, fill, open, reload, scrollTo, text, theme, upload, viewport, wait } from './support/ab';
+import { captureBrowserCookie, loginViaApi, signOutViaApi, mockScenario, TEST_USER, waitSyncIdle, apiFetch } from './support/fixture';
 
 const API = { 'X-Faculdoug': '1' };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -22,7 +22,7 @@ beforeAll(() => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 async function notes(): Promise<{ id: number; text: string; dueDate: string | null }[]> {
-  const res = await fetch(`${APP_URL}/api/notes`, { headers: API });
+  const res = await apiFetch('/api/notes', { headers: API });
   return (await res.json()) as { id: number; text: string; dueDate: string | null }[];
 }
 
@@ -46,7 +46,7 @@ describe('jornada ponta a ponta (FINAL.2)', () => {
     await theme('light');
     try {
       // 1. Visitante abre /, rola a landing e clica Entrar.
-      expect((await logoutViaApi()).status).toBe(204);
+      expect((await signOutViaApi()).status).toBe(204);
       await open('/');
       await wait('[data-landing]');
       const maxScroll = await evalJs<number>('document.documentElement.scrollHeight - innerHeight');
@@ -63,6 +63,7 @@ describe('jornada ponta a ponta (FINAL.2)', () => {
       await click('#login-form button[type="submit"]');
       await wait('[data-sync-pill]');
       expect(await pathname()).toBe('/app');
+      await captureBrowserCookie();
       await waitSyncIdle();
 
       // 3. Vê "Vence primeiro".
@@ -174,7 +175,7 @@ describe('jornada ponta a ponta (FINAL.2)', () => {
       await click('[data-confirm-sign-out]');
       await wait('#login-matricula');
       expect(await pathname()).toBe('/login');
-      const session = (await (await fetch(`${APP_URL}/api/session`, { headers: API })).json()) as { authenticated: boolean };
+      const session = (await (await apiFetch('/api/session', { headers: API })).json()) as { authenticated: boolean };
       expect(session.authenticated).toBe(false);
       // Os dados locais foram apagados: num login novo, a nota da jornada não existe mais.
       expect((await loginViaApi()).status).toBe(200);
@@ -218,7 +219,7 @@ describe('jornada ponta a ponta (FINAL.2)', () => {
       }
     };
     for (const [path, sel] of routes) await check(path, sel);
-    expect((await logoutViaApi()).status).toBe(204);
+    expect((await signOutViaApi()).status).toBe(204);
     for (const [path, sel] of publicRoutes) await check(path, sel);
     await theme('light');
   });

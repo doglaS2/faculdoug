@@ -18,7 +18,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `server-operations :: Master Key Outside Data`
   - Touch: `apps/server/src/master-key.ts`, `master-key.test.ts` (novos)
   - Verify: `pnpm vitest run apps/server/src/master-key.test.ts` com os 4 casos de §4.2
-- [ ] 1.2 `file-vault.ts`: `createVault`, `sealString`, `openString` e `secureDeleteTree`; sai `fileEntryFactory`/`readKey` (design §4.3).
+- [x] 1.2 `file-vault.ts`: `createVault`, `sealString`, `openString` e `secureDeleteTree`; sai `fileEntryFactory`/`readKey` (design §4.3).
   - Covers: `student-accounts :: Encrypted Per-Student Vault`
   - Touch: `apps/server/src/file-vault.ts`, `file-vault.test.ts`
   - Verify: `pnpm vitest run apps/server/src/file-vault.test.ts` com os casos de §4.3

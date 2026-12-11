@@ -37,7 +37,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Covers: `course-curriculum :: GURI Course And Unknown Labels Logged`, `Known Course Data`
   - Touch: `packages/core/src/sync/guri-sync.ts`, `packages/core/src/sync/engine.ts`, `guri-sync.test.ts`
   - Verify: `pnpm vitest run packages/core/src/sync/guri-sync.test.ts` com os casos e as asserções de `:83` e `:293-302` de design §8.1. O caso do cenário `guri-unknown-labels` só fica verde depois da 2.1; ao fim da 2.1, rode este Verify de novo
-- [ ] 1.8 Eventos `guri_course` (com `curriculum` e `matchedBy`) e `guri_unknown_labels` (design §5.7).
+- [x] 1.8 Eventos `guri_course` (com `curriculum` e `matchedBy`) e `guri_unknown_labels` (design §5.7).
   - Covers: `course-curriculum :: GURI Course And Unknown Labels Logged`
   - Touch: `apps/server/src/context.ts`, `apps/server/src/guri-course-log.test.ts` (novo)
   - Verify: `pnpm vitest run apps/server/src/guri-course-log.test.ts`. O caso do cenário `guri-unknown-labels` só fica verde depois da 2.1, e o caso do aluno `desconhecido` só depois da 2.2 (precisa de `integralizacao-desconhecido.html`); ao fim da 2.2, rode este Verify de novo

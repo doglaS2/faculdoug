@@ -160,6 +160,28 @@ async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[];
   if (result.guri.authCode) ctx.authProblem = { ...ctx.authProblem, guri: result.guri.authCode };
   // design.md §16: count_mismatch vira warning no log, só com a contagem (sem dados pessoais).
   if (result.guri.countMismatches) ctx.logger.warn({ event: 'guri_count_mismatch', count: result.guri.countMismatches }, 'diário com contagem divergente');
+  // Design §5.7 da change add-multi-course-curricula: curso lido, currículo casado e rótulos do GURI não
+  // reconhecidos. Só texto institucional; nunca matrícula, nome, id do aluno, situação, nota nem horas.
+  if (result.guri.course) {
+    ctx.logger.info(
+      {
+        event: 'guri_course',
+        course: result.guri.course.name,
+        curriculumVersion: result.guri.course.curriculumVersion,
+        emec: result.guri.course.emec,
+        curriculum: result.guri.curriculum?.slug ?? null,
+        matchedBy: result.guri.curriculum?.matchedBy ?? null,
+      },
+      'curso lido da Integralização',
+    );
+  }
+  const unknown = result.guri.unknownLabels;
+  if (unknown && (unknown.categories.length || unknown.totals.length || unknown.hourGroups.length || unknown.missingHeader)) {
+    ctx.logger.warn(
+      { event: 'guri_unknown_labels', categories: unknown.categories, totals: unknown.totals, hourGroups: unknown.hourGroups, missingHeader: unknown.missingHeader },
+      'rótulos do GURI não reconhecidos',
+    );
+  }
   const outcome = (r: { ran: boolean; errorCode: string | null }) => (r.ran ? (r.errorCode ?? 'ok') : 'skipped');
   ctx.logger.info({ event: 'sync_finished', moodle: outcome(result.moodle), guri: outcome(result.guri) }, 'sincronização terminada');
 }

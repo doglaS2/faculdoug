@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { AuthError, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
+import { HttpTransportError } from '../http/types';
 import { GURI_DEFAULT_BASE_URL, GuriClient, isGuriSessionExpired } from './client';
 
 let mock: RunningMock;
@@ -71,26 +72,55 @@ describe('GuriClient (contra o mock)', () => {
     await expect(client().login('0000000000', 'senha-teste')).rejects.toMatchObject({ code: 'invalid_credentials' });
   });
 
-  it('expired-session: redirect para mensagemNaoLogado leva a um re-login e uma repetição', async () => {
+  it('sessão expirada lança SessionExpired e hasSession fica false, sem POST de login', async () => {
     const g = client();
     await g.login('0000000000', 'senha-teste');
+    expect(g.hasSession).toBe(true);
     await scenario('expired-session');
     const before = mock.state.counters.guriLoginPosts;
-    const painel = await g.page('/pta/painel');
+    await expect(g.page('/pta/painel')).rejects.toBeInstanceOf(SessionExpired);
+    expect(g.hasSession).toBe(false);
+    expect(mock.state.counters.guriLoginPosts).toBe(before);
+  });
+
+  it('página 503 lança HttpTransportError', async () => {
+    const down = {
+      clearCookies: async () => {},
+      exportCookies: async () => '{}',
+      importCookies: async () => {},
+      send: async (req: { url: string }) => ({
+        status: 503,
+        url: req.url,
+        headers: {},
+        bytes: new Uint8Array(),
+        text: () => 'Service Unavailable',
+      }),
+    };
+    const g = new GuriClient({ baseUrl: `${mock.url}/guri`, http: down });
+    const err = await g.page('/pta/painel').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HttpTransportError);
+    expect((err as HttpTransportError).kind).toBe('network');
+  });
+
+  it('restore e página funcionam com o jar exportado de outro cliente', async () => {
+    const g1 = client();
+    await g1.login('0000000000', 'senha-teste');
+    const exported = await g1.http.exportCookies();
+    const g2 = client();
+    await g2.restore(exported);
+    expect(g2.hasSession).toBe(true);
+    const painel = await g2.page('/pta/painel');
     expect(painel.url).toBe(`${mock.url}/guri/pta/painel`);
-    expect(mock.state.counters.guriLoginPosts - before).toBe(1);
+    expect(painel.html).toContain('Painel do Aluno');
   });
 
-  it('sem credencial, sessão expirada vira SessionExpired', async () => {
-    await expect(client().page('/pta/painel')).rejects.toBeInstanceOf(SessionExpired);
-  });
-
-  it('se o re-login não resolver, a segunda expiração chega ao chamador', async () => {
+  it('logout chama ptl/sistema/logout', async () => {
     const g = client();
     await g.login('0000000000', 'senha-teste');
-    // a página de login tem o input senha: sempre parece sessão expirada
-    await expect(g.page('/')).rejects.toBeInstanceOf(SessionExpired);
-    g.forget();
+    await g.logout();
+    expect(g.hasSession).toBe(false);
+    expect(mock.state.counters.guriLogouts).toBe(1);
+    await expect(g.page('/pta/painel')).rejects.toBeInstanceOf(SessionExpired);
   });
 });
 

@@ -87,21 +87,18 @@ describe('fetchGuriReport (contra o mock)', () => {
     expect(requests.find(isReportPost)!.timeoutMs).toBeUndefined();
   });
 
-  it('sessão expirada no POST faz re-login uma vez e repete o POST, com o corpo recriado', async () => {
+  it('sessão expirada no POST lança SessionExpired, sem novo login', async () => {
     const { http, requests } = recording();
     const g = await loggedClient(http);
     await scenario('expired-session');
     const logins = mock.state.counters.guriLoginPosts;
-    expect(await fetchGuriReport(g, 5)).toContain('Integralização Curricular');
-    expect(mock.state.counters.guriLoginPosts - logins).toBe(1);
-    const posts = requests.filter(isReportPost);
-    expect(posts).toHaveLength(2);
-    expect(posts[0]!.body).not.toBe(posts[1]!.body);
-    // A primeira tentativa caiu no redirect de sessão; só a repetição chegou ao mock.
-    expect(mock.state.guri.reportPosts).toHaveLength(1);
+    await expect(fetchGuriReport(g, 5)).rejects.toBeInstanceOf(SessionExpired);
+    expect(mock.state.counters.guriLoginPosts).toBe(logins);
+    expect(requests.filter(isReportPost)).toHaveLength(1);
+    expect(mock.state.guri.reportPosts).toHaveLength(0);
   });
 
-  it('sessão expirada no GET do relatório faz re-login uma vez e repete o GET', async () => {
+  it('sessão expirada no GET do relatório lança SessionExpired, sem novo login', async () => {
     let expireOnce = true;
     const { http, requests } = recording({
       before: (req) => {
@@ -113,18 +110,10 @@ describe('fetchGuriReport (contra o mock)', () => {
     });
     const g = await loggedClient(http);
     const logins = mock.state.counters.guriLoginPosts;
-    expect(await fetchGuriReport(g, 4)).toContain('Histórico Escolar');
-    expect(mock.state.counters.guriLoginPosts - logins).toBe(1);
-    expect(requests.filter(isReportGet)).toHaveLength(2);
+    await expect(fetchGuriReport(g, 4)).rejects.toBeInstanceOf(SessionExpired);
+    expect(mock.state.counters.guriLoginPosts).toBe(logins);
+    expect(requests.filter(isReportGet)).toHaveLength(1);
     expect(requests.filter(isReportPost)).toHaveLength(1);
-  });
-
-  it('sem credencial, a sessão expirada vira SessionExpired', async () => {
-    const g = new GuriClient({
-      baseUrl: `${mock.url}/guri`,
-      http: createFetchHttpClient({ userAgent: 'test' }),
-    });
-    await expect(fetchGuriReport(g, 5)).rejects.toBeInstanceOf(SessionExpired);
   });
 
   it('resposta do POST que não é JSON, ou sem redirect, vira ParseError do relatório, sem GET', async () => {

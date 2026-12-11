@@ -29,7 +29,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Covers: `course-curriculum :: Known Course Data`
   - Touch: `packages/core/src/curricula/types.ts` e os seis arquivos de curso (novos)
   - Verify: `curricula/index.test.ts` da 1.6
-- [ ] 1.6 `curricula/index.ts` com `CURRICULA`, `gradeCodes` e `findCurriculum` em duas etapas; export em `packages/core/src/index.ts` (design §6.1, §6.2).
+- [x] 1.6 `curricula/index.ts` com `CURRICULA`, `gradeCodes` e `findCurriculum` em duas etapas; export em `packages/core/src/index.ts` (design §6.1, §6.2).
   - Covers: `course-curriculum :: Known Course Data`, `Unknown Course Fallback`
   - Touch: `packages/core/src/curricula/index.ts`, `index.test.ts` (novos), `packages/core/src/index.ts`
   - Verify: `pnpm vitest run packages/core/src/curricula/index.test.ts` com os casos de design §8.1: e-MEC certo, e-MEC errado com códigos de Civil, códigos de outro campus, empate, metade exata, lista vazia, e-MEC de ES com códigos de Civil (`{ curriculum: ENGENHARIA_DE_SOFTWARE, matchedBy: 'emec' }`) e a tabela literal por curso (n = 33, 32, 71, 57, 60, 62)

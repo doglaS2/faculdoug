@@ -48,7 +48,7 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
 
 ## 3. Front
 
-- [ ] 3.1 `api.ts` (`logoutKeep`, sem `resumeSync`) e `login-error.ts` (`loginErrorMessage`, `partialLoginMessage`) (design §7.1, §7.2).
+- [x] 3.1 `api.ts` (`logoutKeep`, sem `resumeSync`) e `login-error.ts` (`loginErrorMessage`, `partialLoginMessage`) (design §7.1, §7.2).
   - Covers: `unipampa-session :: Login Opens Both Sessions`
   - Touch: `apps/web/src/lib/api.ts`, `lib/login-error.ts`, `lib/login-error.test.ts`
   - Verify: `login-error.test.ts` cobre os três códigos, o genérico e os quatro textos de `partialLoginMessage` mais o caso `null`

@@ -62,7 +62,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `student-accounts :: Shared Public Data`
   - Touch: `apps/server/src/ru-menu.ts`, `ru-menu.test.ts`, `server-context.ts`, `context.ts`, `packages/mock-unipampa/src/scenarios.ts`, `server.ts`
   - Verify: `ru-menu.test.ts` da 1.15, com o teste de dois alunos e uma busca
-- [ ] 1.13 `main.ts` (chave mestra, `migrateLegacy`, `ServerContext`, `openAllAtStartup`, trabalho diário, sinais), `dev.ts` com chave temporária, `legacy.ts` (design §6.5, §13.3 último parágrafo, §13.5).
+- [x] 1.13 `main.ts` (chave mestra, `migrateLegacy`, `ServerContext`, `openAllAtStartup`, trabalho diário, sinais), `dev.ts` com chave temporária, `legacy.ts` (design §6.5, §13.3 último parágrafo, §13.5).
   - Covers: `server-operations :: Master Key Outside Data`, `Legacy Installation Migrated`, `Graceful Shutdown`
   - Touch: `apps/server/src/main.ts`, `dev.ts`, `legacy.ts` (novo)
   - Verify: `legacy.test.ts` e `shutdown.test.ts` da 1.15

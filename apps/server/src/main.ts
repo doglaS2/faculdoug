@@ -7,17 +7,18 @@ import { serve } from '@hono/node-server';
 import type { Logger } from 'pino';
 import { createApp } from './app';
 import { loadConfig, type Config } from './config';
-import { createContext, type AppContext } from './context';
-import type { EntryFactory } from './credentials';
-import type { GoogleEntryFactory } from './google/credentials';
+import { migrateLegacy } from './legacy';
+import { loadMasterKey } from './master-key';
+import { startDailyJob } from './registry/daily';
 import { createLogger } from './security';
+import { closeServerContext, createServerContext, type ServerContext } from './server-context';
 
 export interface StartOptions {
   config?: Config;
   open?: boolean;
   logger?: Logger;
-  entryFactory?: EntryFactory;
-  googleEntryFactory?: GoogleEntryFactory;
+  /** Só para testes: a chave mestra pronta, sem ler `FACULDOUG_MASTER_KEY_FILE`. */
+  masterKey?: Buffer;
   print?: (line: string) => void;
   openBrowser?: (url: string) => void;
 }
@@ -26,7 +27,7 @@ export interface RunningServer {
   url: string;
   /** Endereço real do socket em escuta. */
   address: { address: string; port: number };
-  ctx: AppContext;
+  server: ServerContext;
   close(): Promise<void>;
 }
 
@@ -83,13 +84,20 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
   }
 
   const logger = opts.logger ?? createLogger();
-  const ctx = await createContext({ config, logger, entryFactory: opts.entryFactory, googleEntryFactory: opts.googleEntryFactory });
-  const app = createApp(ctx);
+  // Design §6.5 da change add-multi-user-sessions: chave mestra, migração da instalação antiga e o contexto global.
+  let masterKey = opts.masterKey;
+  if (masterKey === undefined) {
+    if (config.masterKeyFile === null) throw new Error('FACULDOUG_MASTER_KEY_FILE ausente');
+    masterKey = loadMasterKey(config.masterKeyFile);
+  }
+  await migrateLegacy(config, masterKey, logger);
+  const serverCtx = await createServerContext({ config, logger, masterKey, startSchedulers: true });
+  const app = createApp(serverCtx);
   let server: Server;
   try {
     server = await listen(app, config.port);
   } catch (err) {
-    ctx.db.close();
+    await closeServerContext(serverCtx);
     if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE' && (await isFaculdougRunning(config.port))) {
       print(`faculdoug já está rodando em ${url}`);
       if (opts.open) open(url);
@@ -97,30 +105,22 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
     }
     throw err;
   }
-  ctx.scheduler.start();
-  ctx.google.scheduler.start();
-  ctx.ruMenu.start();
-  ctx.serverWatch.start();
+  await serverCtx.students.openAllAtStartup();
+  serverCtx.ruMenu.start();
+  serverCtx.serverWatch.start();
+  const daily = startDailyJob(serverCtx);
   print(`faculdoug rodando em ${url}`);
   if (opts.open) open(url);
   const bound = server.address() as { address: string; port: number };
   return {
     url,
     address: { address: bound.address, port: bound.port },
-    ctx,
+    server: serverCtx,
     close: async () => {
-      await ctx.scheduler.stop();
-      await ctx.google.scheduler.stop();
-      await ctx.ruMenu.stop();
-      await ctx.serverWatch.stop();
-      await ctx.google.cancelConnect();
-      await new Promise<void>((resolve) => {
-        server.closeAllConnections();
-        server.close(() => {
-          ctx.db.close();
-          resolve();
-        });
-      });
+      daily.stop();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await closeServerContext(serverCtx);
     },
   };
 }
@@ -128,4 +128,8 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const result = await startServer({ open: process.argv.includes('--open') });
   if (typeof result === 'number') process.exit(result);
+  // Design §6.5: o systemd para o serviço com SIGTERM; os contextos fecham antes de sair.
+  const stop = () => void result.close().then(() => process.exit(0), () => process.exit(1));
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
 }

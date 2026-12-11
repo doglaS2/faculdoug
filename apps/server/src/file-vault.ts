@@ -2,7 +2,7 @@
 // `vault/`. Cada entrada é `<dir>/<nome>.enc` com `v1:` + base64(iv || tag || texto cifrado), AES-256-GCM, AAD = nome
 // da entrada. A chave (32 bytes) chega pronta, derivada da chave mestra, e nunca vai para log.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import { chmodSync, closeSync, fstatSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, fstatSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeSync, type Dirent } from 'node:fs';
 import { join } from 'node:path';
 import type { KeyringEntry } from './credentials';
 
@@ -41,7 +41,7 @@ export function secureDelete(path: string): boolean {
 
 /** `secureDelete` em cada arquivo regular sob `dir` (recursivo) e depois `rmSync(dir, { recursive: true, force: true })`. Diretório ausente não é erro. */
 export function secureDeleteTree(dir: string): void {
-  let entries: ReturnType<typeof readdirSync<{ withFileTypes: true }>>;
+  let entries: Dirent[];
   try {
     entries = readdirSync(dir, { withFileTypes: true });
   } catch (err) {

@@ -25,7 +25,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Covers: `course-curriculum :: Course Read From Integralização`
   - Touch: `packages/core/src/db/repositories/meta.ts`, `repositories/academic.ts`, `packages/core/src/queries/academic.ts`, `packages/core/src/api-types.ts`, `apps/server/src/routes/academic-routes.test.ts`
   - Verify: `pnpm vitest run apps/server/src/routes/academic-routes.test.ts` com `course` e as asserções de `:52-54`, `:121`, `:183` e `:187` de design §8.1
-- [ ] 1.5 `curricula/types.ts` e os seis arquivos de curso copiados dos Anexos A a F, no core (design §6.1).
+- [x] 1.5 `curricula/types.ts` e os seis arquivos de curso copiados dos Anexos A a F, no core (design §6.1).
   - Covers: `course-curriculum :: Known Course Data`
   - Touch: `packages/core/src/curricula/types.ts` e os seis arquivos de curso (novos)
   - Verify: `curricula/index.test.ts` da 1.6

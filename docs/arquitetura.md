@@ -8,12 +8,12 @@ Este documento descreve o sistema como ele é hoje. Para instalar e configurar, 
 
 FaculDoug reúne em uma interface só os sistemas acadêmicos da Unipampa: Moodle, GURI, Pergamum (biblioteca) e o cardápio do RU. Opcionalmente, também lê a conta Google do aluno (Agenda, Gmail, Chat).
 
-O aluno roda o próprio servidor, na máquina dele ou numa VPS pessoal. Não existe servidor central nem conta compartilhada. O projeto não é um sistema oficial da universidade.
+O app roda como servidor numa VM e atende vários alunos: cada um entra com a própria matrícula, aceita os termos de uso e só vê os próprios dados. Um administrador cuida do servidor sem acesso aos dados dos alunos. O projeto não é um sistema oficial da universidade.
 
 Princípios:
 
 - O core é TypeScript puro e portátil. Não depende de Node, exceto onde o código diz o contrário.
-- O servidor é fino: autentica, agenda sincronizações, expõe a API e serve o front.
+- O servidor é fino: autentica, despacha cada requisição para o contexto do aluno, agenda sincronizações, expõe a API e serve o front.
 - O front acessa dados por um único módulo, `apps/web/src/lib/api.ts`.
 - Os sistemas da universidade são tratados com educação: requisições sequenciais, pausa mínima entre elas e sincronização a cada 30 minutos.
 - Testes automáticos nunca escrevem nos sistemas reais.
@@ -29,13 +29,12 @@ Princípios:
         |  apps/server  (Hono + @hono/node-server)         |
         |   security: Host, X-Faculdoug, Origin, log       |
         |   routes /api/*  +  front estático (apps/web/dist)|
-        |   AppContext                                      |
+        |   ServerContext (registro, chave mestra, RU,      |
+        |     biblioteca, vigia, semáforos, job diário)    |
+        |   studentDispatch --> AppContext de cada aluno   |
         |    +-- Scheduler Unipampa (30 min) --> core sync  |
         |    +-- GoogleAccount + Scheduler (5 min)          |
-        |    +-- Scheduler do RU (6 h)                      |
-        |    +-- LibraryService (cache em memória)          |
-        |    +-- vigia do estado do servidor                |
-        |    +-- SessionStore (chaveiro/cofre/memória)      |
+        |    +-- SessionStore (cofre do aluno)              |
         |    +-- NodeDb (better-sqlite3, WAL)               |
         +----+--------+---------+---------+-----------------+
              |        |         |         |
@@ -46,7 +45,7 @@ Princípios:
           Moodle    GURI    Pergamum   APIs Google
         (opcional: proxy HTTP só para o Moodle)
 
-   Na VPS, ao lado do app: systemd (faculdoug, backup, deploy timers),
+   Na VPS, ao lado do app: systemd (faculdoug, deploy timer),
    tailscale serve na frente, auto-deploy lendo a main e a CI do GitHub.
 ```
 
@@ -60,11 +59,10 @@ Gerenciado por pnpm workspaces (`pnpm-workspace.yaml`), Node 24 ou mais novo, Ty
 - `apps/web`: front em Vite, React 19, Tailwind CSS v4, shadcn/ui, React Query e React Router.
 - `deploy/vps`: unidades systemd e script de atualização automática.
 - `scripts/`: smoke do Google, runner do E2E e testes dos scripts de deploy.
-- `test-support/keyring-guard.ts`: impede que testes toquem no chaveiro real.
 - `docs/`: guia de configuração, designs aprovados (HTML de referência) e capturas de tela.
 - `.github/workflows/checks.yml`: CI com lint, typecheck, testes, build e verificação de segredos.
 
-Comandos principais (`package.json`): `pnpm dev`, `pnpm start`, `pnpm build`, `pnpm test`, `pnpm e2e`, `pnpm mock`, `pnpm smoke:live`, `pnpm smoke:google`, `pnpm service:install`.
+Comandos principais (`package.json`): `pnpm dev`, `pnpm start`, `pnpm build`, `pnpm test`, `pnpm e2e`, `pnpm mock`, `pnpm smoke:live`, `pnpm smoke:google` e, no servidor, `pnpm --filter @faculdoug/server admin`.
 
 ## 4. Core (`packages/core/src`)
 
@@ -140,37 +138,41 @@ Funções puras, sem I/O:
 
 ### 5.1 Inicialização
 
-- `main.ts`: `startServer` confere se o front foi buildado, detecta outra instância pela rota de saúde, cria o contexto, abre o socket em `127.0.0.1` e liga os agendadores e o vigia. `close()` desliga tudo em ordem.
-- `dev.ts`: modo `pnpm dev`, que libera a origem do Vite.
+- `main.ts`: `startServer` confere se o front foi buildado, detecta outra instância pela rota de saúde, lê a chave mestra, migra a base legada de um aluno só (`legacy.ts`), cria o `ServerContext`, abre os contextos dos alunos, abre o socket em `127.0.0.1` e liga os agendadores, o vigia e o job diário. `SIGTERM` e `SIGINT` fecham tudo em ordem.
+- `dev.ts`: modo `pnpm dev`, que libera a origem do Vite e usa uma chave mestra temporária de desenvolvimento.
 - `config.ts`: `loadConfig` lê o ambiente. Variável fora da regra faz o processo falhar na subida, sem imprimir o valor.
-- `context.ts`: monta o `AppContext` e define `performSync` e `wipeData`.
-- `service/`: instala o app como serviço do usuário no Windows (`windows.ts`) e no Linux (`linux.ts`), usado pelos comandos `pnpm service:*`.
+- `server-context.ts`: o `ServerContext` (registro, chave mestra, RU, biblioteca, vigia, semáforos e `Students`).
+- `context.ts`: monta o `AppContext` de um aluno e define `performSync`.
 
 Variáveis de ambiente relevantes:
 
 | Variável | Efeito |
 |---|---|
 | `FACULDOUG_PORT` | porta local (padrão 4317) |
-| `FACULDOUG_DATA_DIR` | pasta do banco e do cofre |
-| `FACULDOUG_CREDENTIALS` | `keyring`, `memory` ou `file` |
-| `FACULDOUG_CREDENTIALS_KEY_FILE` | chave do cofre em arquivo |
+| `FACULDOUG_DATA_DIR` | pasta do registro, das bases e dos cofres dos alunos |
+| `FACULDOUG_MASTER_KEY_FILE` | chave mestra (32 bytes em hexadecimal); o servidor não sobe sem ela |
 | `FACULDOUG_PUBLIC_ORIGIN` | origem `https://` publicada pelo `tailscale serve` |
 | `MOODLE_PROXY_URL` | proxy HTTP usado só pelo Moodle |
 | `MOODLE_BASE_URL`, `GURI_BASE_URL`, `PERGAMUM_BASE_URL`, `GOOGLE_BASE_URL` | trocam os destinos (mock e testes) |
 | `FACULDOUG_GOOGLE_SYNC_INTERVAL_MS`, `FACULDOUG_RU_MENU_SYNC_INTERVAL_MS` | intervalos dos agendadores |
-| `FACULDOUG_DEPLOY_STATE`, `FACULDOUG_BACKUP_DIR`, `FACULDOUG_SYSTEMD_UNIT` | ativam a seção "Servidor" |
+| `FACULDOUG_DEPLOY_STATE`, `FACULDOUG_SYSTEMD_UNIT` | ativam o estado do servidor na área do admin |
 | `FACULDOUG_SERVER_WATCH=off` | desliga o vigia (só o E2E usa) |
 
 ### 5.2 Aplicação Hono (`app.ts`)
 
 Ordem dos middlewares: log de acesso, segurança, rotas, `404` JSON para `/api/*`, arquivos estáticos de `apps/web/dist` e, por fim, fallback de SPA para `index.html`. Erro não tratado vira `500` com `{ error: 'internal' }` e é logado só com nome e mensagem.
 
+O app raiz (`app.ts`) monta só as rotas globais (`health`, `session`, `terms`, `google/callback` e `admin`) e despacha o resto de `/api/*` por `studentDispatch` (`dispatch.ts`): o cookie `faculdoug_session` identifica o aluno, e a requisição segue para o app Hono dele (`student-app.ts`), que não lê cookie nem acessa o registro.
+
 Rotas (`routes/`, todas sob `/api`):
 
 | Arquivo | Rotas |
 |---|---|
 | `health.ts` | `GET /health` |
-| `session.ts` | `GET`, `POST`, `DELETE /session`, `POST /session/logout` |
+| `session.ts` | `GET`, `POST`, `DELETE /session`, `POST /session/logout` (globais) |
+| `terms.ts` | `POST /terms/accept` (global) |
+| `google-callback.ts` | `GET /google/callback` (global) |
+| `admin.ts` | `/admin/session`, `/admin/students`, `/admin/server/status`, `/admin/alerts`, `/admin/google/client` (globais) |
 | `sync.ts` | `GET /sync/status`, `POST /sync` |
 | `dashboard.ts` | `GET /dashboard` |
 | `courses.ts` | `GET /courses`, `GET /courses/:id` |
@@ -181,11 +183,10 @@ Rotas (`routes/`, todas sob `/api`):
 | `links.ts` | `GET`, `PUT /links` |
 | `notes.ts` | `GET`, `POST /notes`, `PATCH`, `DELETE /notes/:id` |
 | `assignments.ts` | formulário de entrega, envio de arquivo e envio para avaliação, por `cmid` |
-| `google.ts` | `/google/status`, `/google/client`, `/google/connect` (e `callback`, `cancel`), `/google/connection`, `/google/sync` |
+| `google.ts` | `/google/status`, `/google/connect`, `/google/connection`, `/google/sync` |
 | `mail.ts` | `/mail/messages`, leitura, anexos, marcar como lido, `/mail/send`, `/mail/rules` |
 | `chat.ts` | `/chat/spaces`, mensagens de um espaço, envio, marcar como visto |
 | `library.ts` | `/library/search`, `/library/titles/:id/copies`, `/library/bibliography` |
-| `server.ts` | `GET /server/status` |
 
 ### 5.3 Segurança (`security.ts`)
 
@@ -196,26 +197,30 @@ O servidor escuta só em `127.0.0.1`. Mesmo assim, valida cada requisição:
 - Origin: requisição que muda estado (`POST`, `PUT`, `PATCH`, `DELETE`) precisa de `Origin` na lista (a origem local, a pública e, em desenvolvimento, `http://localhost:5173`).
 - Nenhum header CORS é emitido.
 - Falha em qualquer checagem devolve `403 { error: 'forbidden' }`.
-- O log é `pino` com redação de `password`, `senha`, cookies, `authorization` e campos de token e segredo do Google. O log de acesso grava só método, caminho e status.
+- O log é `pino` com redação de `password`, `senha`, cookies (inclusive `set-cookie` da resposta), `authorization` e campos de token e segredo do Google. O log de acesso grava só método, caminho (com ids trocados por `:id`) e status. Nenhum log contém matrícula, `userId`, e-mail ou nome.
 - Nenhum corpo, HTML, URL de relatório ou URL de foto é logado.
 
-### 5.4 Contexto e ciclo de vida (`context.ts`)
+### 5.4 Contextos e ciclo de vida (`server-context.ts`, `students.ts`, `context.ts`)
 
-`AppContext` reúne config, logger, `SessionStore`, banco, clientes Moodle e GURI, estado de pausa de autenticação, `Scheduler` principal, `GoogleAccount`, agendador do RU, `LibraryService` e o vigia do servidor.
+`ServerContext` reúne o que é do servidor: config, logger, chave mestra, registro, agendador do RU, `LibraryService`, vigia, os semáforos de sincronização (dois por vez para a Unipampa e dois para o Google) e `Students`.
 
-`DELETE /api/session` chama `wipeData`: trava os agendadores, encerra as sessões no Moodle e no GURI (quando há sessão salva), fecha o banco, apaga os arquivos do banco, apaga as sessões da Unipampa e as credenciais do Google (com revogação de melhor esforço), limpa cookies e caches, zera as pausas, reabre um banco novo e destrava. Um login com matrícula diferente da anterior dispara a mesma limpeza.
+`Students` abre, guarda e fecha o `AppContext` de cada aluno, sempre sob o lock do aluno. `AppContext` reúne o `userId`, a pasta do aluno, o `SessionStore` do cofre dele, o banco dele, os clientes Moodle e GURI, a pausa de autenticação, o `Scheduler` principal e a `GoogleAccount`. Os agendadores do aluno só rodam com os termos aceitos na versão atual.
+
+`DELETE /api/session` (e a exclusão pelo admin ou pelo job diário) chama `deleteStudent`: sob o lock, para os agendadores, encerra as sessões no Moodle e no GURI, revoga o token Google (melhor esforço), fecha o banco, apaga a linha do registro e as sessões do app e remove a pasta do aluno. O RU e a biblioteca são compartilhados e não são apagados.
+
+O job diário (`registry/daily.ts`) apaga contas sem acesso há 180 dias, sessões e tentativas de login vencidas e avisos antigos.
 
 ### 5.5 Agendador e sincronização (`scheduler.ts`)
 
-`Scheduler` é genérico e serve a quatro usos (Unipampa, Google, RU, e o gate de `wipeData`):
+`Scheduler` é genérico e serve a três usos (Unipampa e Google, por aluno, e o RU, do servidor):
 
-- Primeira execução 5 s depois de iniciar, depois a cada `intervalMs` (padrão 30 min).
+- Primeira execução depois de um atraso configurável (logo depois do login ou, na subida do servidor, espalhada entre os alunos), depois a cada `intervalMs` (padrão 30 min).
 - Uma execução por vez. Pedido durante uma execução é descartado; o manual responde `already_running`.
 - Sincronização manual tem intervalo mínimo (60 s por padrão) e responde `409` (`already_running`) ou `429` (`too_soon`).
 - `lockAndWait` trava, aborta a execução em curso e espera. É contado, então quem trava solta só a própria trava.
 - Sem credencial, o ciclo não faz nada.
 
-`performSync` roda `runSync` do core com as sessões salvas. Depois do Moodle, reclassifica os e-mails guardados, sem rede. Quando há proxy e o Moodle falha por rede, registra um evento sem a URL do proxy.
+`performSync` ocupa uma vaga do semáforo da Unipampa e roda `runSync` do core com as sessões salvas. Depois do Moodle, reclassifica os e-mails guardados, sem rede. Quando há proxy e o Moodle falha por rede, registra um evento sem a URL do proxy.
 
 Pausa de autenticação (`authProblem`):
 
@@ -228,10 +233,10 @@ Pausa de autenticação (`authProblem`):
 
 ### 5.6 Conta Google (`google/`)
 
-- `account.ts`: `GoogleAccount` cuida do cliente OAuth do próprio aluno, da conexão, da sincronização, da desconexão e do status. Tem `Scheduler` próprio (padrão 5 min). Uma trava serializa conectar, adotar token, desconectar e apagar; um contador de geração descarta callbacks de uma conexão cancelada.
-- `loopback.ts`: listener efêmero em `127.0.0.1`, porta aleatória, que recebe o redirect do OAuth. Só um `GET /` com `state` ou `error` consome o callback. Fecha após o uso ou em 5 min. Quando o navegador não alcança a porta (VPS), o aluno cola o endereço do callback e `POST /api/google/connect/callback` entrega o mesmo callback ao listener.
-- `credentials.ts`: guarda `google-client` (id e segredo do cliente OAuth do aluno) e `google-token` (refresh token, escopos, e-mail, `sub`).
-- O app não traz cliente OAuth próprio: o aluno cria o dele no Google Cloud (ver o guia).
+- `account.ts`: `GoogleAccount` cuida da conexão, da sincronização, da desconexão e do status de um aluno. Tem `Scheduler` próprio (padrão 5 min) e ocupa uma vaga do semáforo do Google em cada sincronização. Uma trava serializa conectar, adotar token, desconectar e apagar.
+- Conexão Web de um clique: `POST /api/google/connect` devolve o `authUrl` com o `state` do aluno; o Google volta para `GET /api/google/callback` (`routes/google-callback.ts`, global), que adota o token só para o aluno do cookie e com o `state` do fluxo dele, e redireciona para `/app/configuracoes?google=<resultado>`. O endereço de retorno vem de `redirect.ts`.
+- `credentials.ts`: o cliente OAuth Web do servidor (`vault/google-client.enc`, enviado pelo admin) e o token de cada aluno (`users/<userId>/vault/google-token.enc`: refresh token, escopos, e-mail, `sub`).
+- O repositório não traz cliente OAuth: o admin cria um projeto Interno no Google Cloud (ver o guia).
 - Escopos pedidos por funcionalidade: Agenda somente leitura; Gmail com `gmail.modify` (ler, marcar como lido e enviar); Chat com leitura de espaços e mensagens e criação de mensagens; Pessoas com participantes de espaços e diretório.
 - Concessão parcial é aceita: só as funcionalidades com todos os escopos sincronizam.
 - `invalid_grant` ou token revogado grava `meta.google_auth_problem = reconnect_required` e pausa o Google até nova conexão.
@@ -242,38 +247,33 @@ Pausa de autenticação (`authProblem`):
 
 ### 5.7 Biblioteca e RU
 
-- `library.ts`: `LibraryService` envolve o `PergamumClient` com cache em memória (busca 10 min, exemplares 3 min, bibliografia de cadeira 6 h, até 300 entradas), compartilhamento de promessa em andamento e contador de geração para a limpeza segura em `wipeData`. Cliente HTTP com throttle de 300 ms.
-- `ru-menu.ts`: o agendador do RU baixa `run/publico/` sem sessão a cada 6 h, lê só o campus Alegrete e substitui a semana em `ru_meals`. Nunca lança e nunca loga o HTML. O cardápio é público: não depende de login nem de pausa de autenticação.
+- `library.ts`: `LibraryService`, do servidor e compartilhado entre os alunos, envolve o `PergamumClient` com cache em memória (busca 10 min, exemplares 3 min, bibliografia de cadeira 6 h, até 300 entradas) e compartilhamento de promessa em andamento. Cliente HTTP com throttle de 300 ms.
+- `ru-menu.ts`: o agendador do RU, do servidor, baixa `run/publico/` sem sessão a cada 6 h, lê só o campus Alegrete e guarda a semana para todos os alunos. Nunca lança e nunca loga o HTML. O cardápio é público: não depende de login nem de pausa de autenticação.
 
 ### 5.8 Estado do servidor e avisos (`server-status.ts`)
 
-Ativo só quando ao menos uma das variáveis `FACULDOUG_DEPLOY_STATE`, `FACULDOUG_BACKUP_DIR` ou `FACULDOUG_SYSTEMD_UNIT` está definida. Em instalação local, `GET /api/server/status` responde `enabled: false`.
+Ativo só quando ao menos uma das variáveis `FACULDOUG_DEPLOY_STATE` ou `FACULDOUG_SYSTEMD_UNIT` está definida; sem elas, `GET /api/admin/server/status` responde `enabled: false`. Só o admin lê o estado e os avisos.
 
 `readServerStatus` lê, a cada chamada e sem cache:
 
 - Deploy: `state.json` do auto-deploy (`ok`, `deploying`, `failed`, `unknown`).
-- Backup: o arquivo `faculdoug-AAAA-MM-DD.db` mais novo da pasta de backup. Vale como atrasado depois de 26 h.
 - Recursos: carga de CPU, memória e disco do banco.
 - App: número de reinícios automáticos (`NRestarts` do `systemctl show`, sem shell).
 
-O vigia (`createServerWatch`) roda em intervalo, sem sobreposição, e grava notificações `server_alert` com chave de deduplicação: falha de deploy, backup atrasado, disco com 90% ou mais (um aviso por dia) e reinício do app. As leituras são injetáveis, e nenhum caminho nem mensagem de erro do sistema chega ao cliente.
+O vigia (`createServerWatch`) roda em intervalo, sem sobreposição, e grava avisos em `server_alerts` do registro, com chave de deduplicação: falha de deploy, disco com 90% ou mais (um aviso por dia) e reinício do app. As leituras são injetáveis, e nenhum caminho nem mensagem de erro do sistema chega ao cliente.
 
 ### 5.9 Proxy do Moodle (`moodle-proxy.ts`)
 
 Com `MOODLE_PROXY_URL`, o cliente Moodle usa um `fetch` do pacote `undici` com `ProxyAgent`. Só o Moodle usa o proxy. O corpo `FormData` do upload é serializado antes, porque o `fetch` do undici não reconhece o `FormData` global do Node. GURI, Pergamum e Google saem direto.
 
-### 5.10 Backup (`backup.ts`)
-
-`runBackup` usa `VACUUM INTO` (retrato consistente com o app gravando em WAL), grava `faculdoug-AAAA-MM-DD.db` com modo 0600 num temporário e renomeia. Mantém os 7 mais recentes. Roda como script (`node --import tsx src/backup.ts`) e é chamado pelo timer de backup.
-
 ## 6. Sessões da Unipampa
 
-- A senha da Unipampa existe só durante `POST /api/session` (`routes/session.ts`), numa variável local. O login entra no Moodle e no GURI em paralelo e é aceito quando o Moodle não recusa a senha e pelo menos uma fonte responde.
-- `credentials.ts`: `SessionStore` guarda `UnipampaSessions` (`username`, os cookies do Moodle e do GURI no formato compacto de `HttpClient.exportCookies()` e `savedAt`) na entrada `unipampa-sessions`. Modo `keyring`: chaveiro do sistema (serviço `faculdoug`). Modo `file`: `<dataDir>/credentials/unipampa-sessions.enc`, com o cofre de `file-vault.ts` (AES-256-GCM, prefixo `v1:`, chave em `FACULDOUG_CREDENTIALS_KEY_FILE`). Modo `memory`: só no processo.
+- A senha da Unipampa existe só durante `POST /api/session` (`routes/session.ts`), numa variável local. O login entra no Moodle e no GURI em paralelo e é aceito quando o Moodle não recusa a senha e pelo menos uma fonte responde. Tentativas são limitadas por matrícula e por IP (`login_attempts`, 429).
+- Matrícula nova precisa aceitar os termos (`409 terms_required`, reenvio com `acceptTerms`). O login aceito cria a conta no registro, se preciso, e a sessão do app: cookie `faculdoug_session` (HttpOnly, SameSite Lax, 30 dias; `Secure` na origem pública), com só o hash do token no registro.
+- `credentials.ts`: `SessionStore` guarda `UnipampaSessions` (os cookies do Moodle e do GURI no formato compacto de `HttpClient.exportCookies()` e `savedAt`) em `users/<userId>/vault/unipampa-sessions.enc`, com o cofre de `file-vault.ts` (AES-256-GCM, prefixo `v1:`) e uma chave derivada da chave mestra por HKDF para cada aluno (`master-key.ts`).
 - `context.ts`: `restoreSessions` devolve os cookies aos clientes na inicialização; `persistSessions` regrava as sessões depois de cada sincronização não abortada.
 - Não há login em segundo plano. Sessão recusada pelo servidor pausa a fonte com `session_expired` até um novo login aceito para ela; falha de transporte vira `network` e não pausa.
-- `POST /api/session/logout` encerra as sessões nos dois sistemas e mantém os dados; `DELETE /api/session` apaga tudo.
-- A senha guardada por versões antigas (`unipampa`) é apagada na inicialização (`removeLegacyPassword`).
+- `POST /api/session/logout` encerra a sessão do app e as sessões nos dois sistemas e mantém os dados e a conta; `DELETE /api/session` apaga a conta.
 
 ## 7. Banco de dados
 
@@ -313,8 +313,8 @@ Regras de acesso:
 
 - `src/main.tsx`: `QueryClientProvider` (`staleTime` de 30 s, uma nova tentativa) e `RouterProvider`.
 - `src/router.tsx`: rotas. Landing e login são carregados com `React.lazy`.
-- `src/lib/api.ts`: único módulo que chama o servidor. Toda chamada leva `X-Faculdoug: 1`. Erros viram `ApiError` com status, código e, na entrega, o passo.
-- `src/lib/queries.ts`: hooks do React Query (chaves, intervalos de atualização). A sincronização atualiza a cada 1 s enquanto roda e a cada 60 s fora disso. Notificações e estado do servidor atualizam a cada 60 s. O Chat tem intervalo próprio e só atualiza com a aba visível.
+- `src/lib/api.ts`: único módulo que chama a API do aluno (`src/lib/admin-api.ts` chama a do admin). Toda chamada leva `X-Faculdoug: 1`. Erros viram `ApiError` com status, código e, na entrega, o passo. Um `401` de sessão do app invalida a sessão no cache, e o `RequireSession` leva a `/login`.
+- `src/lib/queries.ts`: hooks do React Query (chaves, intervalos de atualização). A sincronização atualiza a cada 1 s enquanto roda e a cada 60 s fora disso. Notificações, o status Google e o estado do servidor atualizam a cada 60 s. O Chat tem intervalo próprio e só atualiza com a aba visível.
 - `src/lib/*.ts`: lógica de apresentação testável sem DOM (formatação, e-mail, chat, horas, biblioteca, tema, URL, entrega).
 - `src/components/ui` e `src/components/magicui`: componentes base. `src/components/app`: shell, banners, sino de notificações, pílula de sincronização, diálogo de entrega.
 - `src/styles`: tokens de design e CSS portado dos designs aprovados. Os HTML de referência estão em `docs/designs`.
@@ -334,16 +334,18 @@ Rotas:
 | `/app/anotacoes` | anotações |
 | `/app/biblioteca` | biblioteca e cardápio |
 | `/app/notificacoes` | notificações |
-| `/app/configuracoes` | configurações, Conta Google e Servidor |
+| `/app/configuracoes` | configurações e Conta Google |
+| `/termos` | termos de uso (e o aceite de termos novos) |
+| `/admin` | área do administrador: alunos, servidor e avisos, cliente Google |
 
-`RequireSession` protege `/app` e `RootGate` decide entre landing e app. Os arquivos de página ficam em `src/routes/app`, `src/routes/landing` e `src/routes/login`. As seções de configuração da conta Google e do servidor ficam em `src/components/app/settings`.
+`RequireSession` protege `/app` e `RootGate` decide entre landing e app. Os arquivos de página ficam em `src/routes/app`, `src/routes/landing` e `src/routes/login`. A seção da conta Google fica em `src/components/app/settings`; a área do admin, em `src/routes/admin`.
 
 O build (`vite build`) gera `apps/web/dist`, servido pelo próprio servidor Hono. Em desenvolvimento, o Vite roda em `:5173` e faz proxy de `/api` para `127.0.0.1:4317`. `apps/web/scripts/check-chunks.mjs` garante que nenhum chunk de `/app/*` alcança a landing nem `gsap`, `lenis` ou `@paper-design`.
 
 ## 9. Testes
 
 - Unidade e integração: Vitest (`vitest.config.ts`), com cobertura mínima de 85% de linhas e 80% de ramos sobre `packages/core`. O fuso de teste é UTC.
-- `test-support/keyring-guard.ts` falha o teste que tentar usar o chaveiro real.
+- `apps/server/src/test-support/context.ts` monta o app com um registro, uma chave mestra de teste e alunos fictícios; o teste de isolamento (`isolation.test.ts`) confere que um aluno nunca alcança os dados de outro.
 - `packages/mock-unipampa`: servidor Hono (`src/server.ts`) que imita Moodle (login, ajax, entrega), GURI, Pergamum e Google (OAuth, Agenda, Gmail, Chat, People) com fixtures fictícias em `fixtures/` e `src/*-data.ts`. Cenários (`src/scenarios.ts`) simulam credencial inválida, captcha, sessão expirada, novas atividades, faltas, entrega e variações do Google.
 - E2E: Vitest com `vitest.e2e.config.ts`, arquivos `apps/web/e2e/*.spec.ts`, execução serial. `scripts/e2e.mjs` confere o `agent-browser`, builda o front e roda a suíte. O `global-setup.ts` sobe o mock (porta 4400) e o servidor em modo mock (porta 4317), com `GOOGLE_BASE_URL` apontando para o mock.
 - O navegador é dirigido pelo `agent-browser` (Chromium headless) dentro do WSL, por `apps/web/e2e/support/ab.ts`. O projeto não usa Playwright. A acessibilidade é conferida com `axe-core`.
@@ -360,14 +362,13 @@ Topologia:
 
 - O app escuta só em `127.0.0.1:4317`. O `tailscale serve` publica HTTPS dentro da rede privada (tailnet); nenhuma porta do app fica aberta na internet. `FACULDOUG_PUBLIC_ORIGIN` informa a origem publicada, que entra nas listas de Host e Origin.
 - O `tailscaled` roda em modo userspace e expõe um proxy HTTP local. Um celular configurado como exit node dá ao Moodle uma saída com IP aceito pela universidade. `MOODLE_PROXY_URL` aponta para esse proxy, e só o cliente Moodle o usa.
-- Segredos e valores da rede ficam em `/etc/faculdoug/env`, fora do repositório. A chave do cofre fica em `/etc/faculdoug/credentials.key` e chega ao app por `LoadCredential`.
+- Segredos e valores da rede ficam em `/etc/faculdoug/env`, fora do repositório. A chave mestra fica em `/etc/faculdoug/master.key` e chega ao app por `LoadCredential`. O serviço tem `TimeoutStopSec=30` para o fechamento ordenado.
 
 Unidades systemd:
 
 | Unidade | Função |
 |---|---|
 | `faculdoug.service` | o app, como usuário sem privilégios, com `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp` e `MemoryMax`. Reinicia em falha |
-| `faculdoug-backup.service` e `.timer` | backup diário às 04:00 UTC, com `Persistent=true` |
 | `faculdoug-deploy.service` e `.timer` | atualização automática, 5 min depois do boot e 5 min depois do fim de cada rodada |
 
 Atualização automática (`deploy/vps/auto-deploy.ts`):
@@ -377,7 +378,7 @@ Atualização automática (`deploy/vps/auto-deploy.ts`):
 - Portão de CI: consulta os check-runs do commit na API do GitHub. Vermelho: não implanta. Pendente, ou sem o job `checks` concluído: espera o próximo ciclo. API indisponível: tenta de novo depois.
 - Implantação: grava `inProgress`, depois `git merge --ff-only`, `pnpm install --frozen-lockfile`, `pnpm build`, `systemctl restart faculdoug` e sonda de saúde (`/api/health` com `ok: true`, a cada 3 s, por até 90 s).
 - Rollback: se qualquer passo falhar, `git reset --hard` para o commit anterior e repete install, build, restart e saúde. O commit que falhou e o passo vão para `state.json`, e o ciclo sai com erro.
-- `state.json` só tem hashes, nome de passo e datas, e é legível pelo app, que o mostra na seção "Servidor" e usa para o aviso de falha.
+- `state.json` só tem hashes, nome de passo e datas, e é legível pelo app, que o mostra na área do admin e usa para o aviso de falha.
 - `deploy/vps/update.sh` é a atualização manual equivalente, sem CI nem rollback.
 
 ## 11. Sistemas externos e regras de boa conduta
@@ -388,7 +389,7 @@ Atualização automática (`deploy/vps/auto-deploy.ts`):
 | GURI | HTML em ISO-8859-1, login por POST | throttle de 400 ms, timeout de 45 s, 180 s nos relatórios, sessão reaproveitada (dura cerca de 4 h) |
 | GURI público | `run/publico/` sem login | uma consulta a cada 6 h, timeout de 10 s |
 | Pergamum | consulta pública | throttle de 300 ms, cache em memória, timeout de 15 s |
-| Google | APIs oficiais com OAuth do próprio aluno | throttle por serviço, timeout de 30 s, só as funcionalidades concedidas |
+| Google | APIs oficiais com o OAuth Web do servidor e o token de cada aluno | throttle por serviço, timeout de 30 s, só as funcionalidades concedidas |
 | GitHub | API de check-runs, só no auto-deploy | uma consulta por ciclo e só quando há commit novo |
 
 Regras gerais:
@@ -398,6 +399,30 @@ Regras gerais:
 - Credencial recusada pausa a fonte; o app não insiste.
 - O Google sincroniza a cada 5 min, e o RU a cada 6 h.
 - O `User-Agent` é identificável (`userAgent()` em `config.ts`).
-- Os dados ficam só na máquina do aluno. O app não envia dados para terceiros além dos sistemas citados acima.
+- Os dados ficam só no servidor. O app não envia dados para terceiros além dos sistemas citados acima.
 
-A arquitetura multiusuário substituirá as seções 5.4, 6 e 10 quando a change correspondente for concluída.
+## 12. Multiusuário
+
+```
+Navegador --cookie faculdoug_session--> app raiz (app.ts)
+   |  rotas globais: session, terms, google/callback, admin
+   v
+studentDispatch (dispatch.ts): hash do token -> app_sessions -> users (termos atuais?)
+   v
+Students.app(userId) -> app Hono do aluno (student-app.ts) -> AppContext do aluno
+```
+
+Layout do diretório de dados:
+
+```
+<dataDir>/registry.db
+<dataDir>/vault/google-client.enc
+<dataDir>/users/<userId>/faculdoug.db (+ -wal, -shm)
+<dataDir>/users/<userId>/vault/unipampa-sessions.enc
+<dataDir>/users/<userId>/vault/google-token.enc
+```
+
+- Registro (`registry/`): `users` (id, matrícula, versão dos termos, datas), `app_sessions` (hash do token), `login_attempts`, `admins` e `server_alerts`. É o único lugar onde a matrícula aparece fora da base do próprio aluno, e nenhuma rota de aluno o alcança.
+- Admin (`admin/`, `routes/admin.ts`, `scripts/admin.ts`): conta criada só pela CLI, senha com scrypt, TOTP RFC 6238 com anti-reuso, limite de tentativas e cookie `faculdoug_admin` de 8 h. Lista e exclui contas, lê o estado do servidor e os avisos e envia o cliente Google; nunca vê dados de aluno.
+- Google Web: um cliente OAuth Web do servidor, enviado pelo admin; cada aluno conecta com um clique e volta por `GET /api/google/callback`.
+- Migração legada (`legacy.ts`): na primeira subida, a base de um aluno só vira a conta da matrícula dela, sem sessões e sem Google.

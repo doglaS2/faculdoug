@@ -119,7 +119,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
 
 ## 6. Documentação
 
-- [ ] 6.1 `docs/arquitetura.md`, guia, `scripts/guia.test.ts`, `README.md`, `openspec/project.md` e `.claude/PROJECT-PROFILE.md` (design §18.1).
+- [x] 6.1 `docs/arquitetura.md`, guia, `scripts/guia.test.ts`, `README.md`, `openspec/project.md` e `.claude/PROJECT-PROFILE.md` (design §18.1).
   - Verify: `pnpm vitest run scripts/guia.test.ts`
 
 ## 7. Validação

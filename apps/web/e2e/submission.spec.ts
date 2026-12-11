@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ab, APP_URL, attr, axe, click, count, MOCK_URL, open, REPO_ROOT, text, theme, toBrowserPath, upload, viewport, wait } from './support/ab';
+import { ab, APP_URL, attr, axe, click, count, fill, MOCK_URL, open, REPO_ROOT, text, theme, toBrowserPath, upload, viewport, wait } from './support/ab';
 import { mockScenario } from './support/fixture';
 
 const CMID = 5011;
@@ -269,5 +269,30 @@ describe('variantes do spike (F4.5)', () => {
     await click('[data-submission-next]');
     await wait('[data-submission-replace]');
     expect(await text('[data-submission-replace]')).toBe('O arquivo "a.pdf" no Moodle será substituído.');
+  });
+
+  it('sessão expirada no envio: re-login no diálogo e o envio continua com o mesmo arquivo', async () => {
+    await mockScenario('submission');
+    await openDialog();
+    await choose('trabalho.pdf');
+    await click('[data-submission-next]');
+    await wait('[data-submission-send]');
+    await fetch(`${MOCK_URL}/__scenario`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'expired-session' }),
+    });
+    await fetch(`${MOCK_URL}/__scenario`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'submission' }),
+    });
+    await click('[data-submission-send]');
+    await wait('[data-submission-reauth]');
+    expect(await text('[data-submission-reauth-username]')).toBe('0000000000');
+    await fill('[data-submission-reauth-password]', 'senha-teste');
+    await click('[data-submission-reauth-submit]');
+    await wait('[data-submission-result]');
+    expect(await text('[data-submission-result-files]')).toContain('trabalho.pdf');
   });
 });

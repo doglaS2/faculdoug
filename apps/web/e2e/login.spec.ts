@@ -1,7 +1,7 @@
 // F5.5: login no modal da landing e em /login (design.md §13.4 item 8; mensagens de §8.5).
 import { describe, expect, it } from 'vitest';
 import { axe, click, count, evalJs, fill, open, press, reducedMotion, reload, shot, text, theme, viewport, wait } from './support/ab';
-import { logoutViaApi, TEST_USER } from './support/fixture';
+import { logoutViaApi, mockScenario, TEST_USER } from './support/fixture';
 
 const pathname = () => evalJs<string>('location.pathname');
 
@@ -41,10 +41,10 @@ describe('login no modal da landing', () => {
     expect(await pathname()).toBe('/');
   });
 
-  it('a nota do chaveiro fica abaixo do botão e o botão de senha alterna o tipo do campo', async () => {
+  it('a nota da senha fica abaixo do botão e o botão de senha alterna o tipo do campo', async () => {
     await viewport(1440, 900);
     await openModalLoggedOut();
-    expect(await text('[data-login-panel]')).toContain('Sua senha fica só no chaveiro deste computador.');
+    expect(await text('[data-login-panel]')).toContain('Sua senha não é guardada: ela só é usada agora, para entrar no Moodle e no GURI.');
     await fill('#login-password', 'x');
     await click('#toggle-password-btn');
     expect(await evalJs<string>("document.querySelector('#login-password').type")).toBe('text');
@@ -143,6 +143,40 @@ describe('/login em página cheia', () => {
     expect(anim.length).toBeGreaterThan(0);
     expect(new Set(anim)).toEqual(new Set(['none']));
     await theme('light');
+  });
+
+  it('login com o GURI fora mostra o aviso e Continuar leva a /app', async () => {
+    await viewport(1440, 900);
+    expect((await logoutViaApi()).status).toBe(204);
+    await mockScenario('guri-down');
+    await open('/login');
+    await wait('#login-matricula');
+    await fill('#login-matricula', TEST_USER.username);
+    await fill('#login-password', TEST_USER.password);
+    await click('#login-form button[type="submit"]');
+    await wait('[data-login-partial]');
+    expect(await text('[data-login-partial-text]')).toContain('Entrei no Moodle, mas o GURI não respondeu.');
+    await click('[data-login-continue]');
+    await wait('[data-sync-pill]');
+    expect(await pathname()).toBe('/app');
+    await wait('[data-shell-banner="expired-guri"]');
+  });
+
+  it('login com o Moodle fora mostra o aviso', async () => {
+    await viewport(1440, 900);
+    expect((await logoutViaApi()).status).toBe(204);
+    await mockScenario('moodle-down');
+    await open('/login');
+    await wait('#login-matricula');
+    await fill('#login-matricula', TEST_USER.username);
+    await fill('#login-password', TEST_USER.password);
+    await click('#login-form button[type="submit"]');
+    await wait('[data-login-partial]');
+    expect(await text('[data-login-partial-text]')).toContain('Entrei no GURI, mas o Moodle não respondeu.');
+    await click('[data-login-continue]');
+    await wait('[data-sync-pill]');
+    expect(await pathname()).toBe('/app');
+    await wait('[data-shell-banner="expired-moodle"]');
   });
 
   it('screenshots de /login nos dois temas, em 1440 e 390 px, e axe', async () => {

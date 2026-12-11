@@ -1,7 +1,7 @@
 // F2.5: frequência no Início, nos cards de Cadeiras e no Detalhe; aviso de captcha do GURI (F2.3).
 import { describe, expect, it } from 'vitest';
-import { axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
-import { mockScenario, syncNow } from './support/fixture';
+import { axe, click, count, evalJs, fill, open, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { mockScenario, TEST_USER } from './support/fixture';
 
 describe('Frequência', () => {
   it('Início (F5.9): "Cadeiras do semestre" mostra 86,4% em 9 blocos para Estruturas de Dados II, e a pílula do status', async () => {
@@ -71,19 +71,22 @@ describe('Frequência', () => {
     expect(await text('[data-course-sources]')).toBe('GURI');
   });
 
-  it('cenário captcha mostra o aviso do GURI; "Tentar de novo" limpa a pausa', async () => {
+  it('captcha no login: aviso no painel e banner com Entrar de novo', async () => {
     await viewport(1440, 900);
     await mockScenario('captcha');
-    await syncNow();
-    await open('/app');
+    await open('/login?reauth=1');
+    await wait('#login-matricula');
+    await wait(300);
+    await fill('#login-password', TEST_USER.password);
+    await click('#login-form button[type="submit"]');
+    await wait('[data-login-partial]');
+    expect(await text('[data-login-partial-text]')).toContain('Entrei no Moodle, mas o GURI pediu captcha.');
+    await click('[data-login-continue]');
     await wait('[data-shell-banner="captcha-guri"]');
     expect(await text('[data-shell-banner="captcha-guri"]')).toContain(
-      'O GURI pediu captcha. Entre uma vez em guri.unipampa.edu.br pelo navegador e depois clique em Tentar de novo.',
+      'O GURI pediu captcha. Entre uma vez em guri.unipampa.edu.br pelo navegador e depois entre de novo aqui.',
     );
-    await fetch('http://127.0.0.1:4400/__reset', { method: 'POST' });
-    await click('[data-shell-banner="captcha-guri"] button');
-    await wait(2500);
-    expect(await count('[data-shell-banner="captcha-guri"]')).toBe(0);
+    expect(await text('[data-shell-banner="captcha-guri"] button')).toBe('Entrar de novo');
   });
 
   it('screenshots nos dois temas e axe no Início e no Detalhe', async () => {

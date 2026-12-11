@@ -52,23 +52,23 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
   - Covers: `unipampa-session :: Login Opens Both Sessions`
   - Touch: `apps/web/src/lib/api.ts`, `lib/login-error.ts`, `lib/login-error.test.ts`
   - Verify: `login-error.test.ts` cobre os três códigos, o genérico e os quatro textos de `partialLoginMessage` mais o caso `null`
-- [ ] 3.2 Painel de login com aviso parcial e nova nota da senha (design §7.3).
+- [x] 3.2 Painel de login com aviso parcial e nova nota da senha (design §7.3).
   - Covers: `unipampa-session :: Login Opens Both Sessions`
   - Touch: `apps/web/src/routes/landing/LoginPanel.tsx`
   - Verify: E2E da task 3.6 (`login`)
-- [ ] 3.3 Banners `expired-*`, `invalid-*` e `captcha-guri` novos; banner `keyring` removido (design §7.4).
+- [x] 3.3 Banners `expired-*`, `invalid-*` e `captcha-guri` novos; banner `keyring` removido (design §7.4).
   - Covers: `unipampa-session :: No Background Login`
   - Touch: `apps/web/src/components/app/ShellBanners.tsx`
   - Verify: E2E da task 3.6 (`home`, `attendance`)
-- [ ] 3.4 Entrega com re-login no diálogo; `errorMessage` com `session_expired` (design §7.5).
+- [x] 3.4 Entrega com re-login no diálogo; `errorMessage` com `session_expired` (design §7.5).
   - Covers: `unipampa-session :: Submission Re-login Keeps The File`
   - Touch: `apps/web/src/components/app/SubmissionDialog.tsx`, `lib/submission.ts`, `lib/submission.test.ts`
   - Verify: `submission.test.ts` com o caso `session_expired`; `pnpm typecheck` verde a partir daqui; E2E da task 3.6 (`submission`)
-- [ ] 3.5 Configurações: botão `Sair`, estado `failed` por ação, novo texto do diálogo (design §7.6).
+- [x] 3.5 Configurações: botão `Sair`, estado `failed` por ação, novo texto do diálogo (design §7.6).
   - Covers: `unipampa-session :: Sign Out Keeps Data`
   - Touch: `apps/web/src/routes/app/SettingsPage.tsx`
   - Verify: E2E da task 3.6 (`settings`)
-- [ ] 3.6 E2E da Fase S (design §9.3).
+- [x] 3.6 E2E da Fase S (design §9.3).
   - Touch: `apps/web/e2e/login.spec.ts`, `home.spec.ts`, `attendance.spec.ts`, `settings.spec.ts`, `submission.spec.ts`
   - Verify: `FACULDOUG_PHASE=s1 pnpm e2e login home attendance settings submission journey`
 

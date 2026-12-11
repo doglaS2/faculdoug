@@ -1,6 +1,14 @@
 // R1.3: parser da Integralização sobre o fixture fictício do mock (design.md §4.2 de add-academic-record).
 import { describe, expect, it } from 'vitest';
 import { reportHtml } from '../../../../mock-unipampa/src/guri-data';
+import {
+  CIENCIA_DA_COMPUTACAO,
+  ENGENHARIA_CIVIL,
+  ENGENHARIA_DE_TELECOMUNICACOES,
+  ENGENHARIA_ELETRICA,
+  ENGENHARIA_MECANICA,
+  type Curriculum,
+} from '../../curricula/index';
 import { ParseError } from '../../errors';
 import { capLabels, parseIntegralizacao } from './integralizacao';
 
@@ -203,6 +211,32 @@ describe('parseIntegralizacao', () => {
     expect(capLabels(['a'.repeat(90), 'a'.repeat(85)])).toEqual(['a'.repeat(80)]);
     expect(capLabels(['x', 'x', 'y'])).toEqual(['x', 'y']);
   });
+
+  // add-multi-course-curricula (design §7.3, §8.1): fixtures dos outros cursos.
+  describe.each([
+    ['cc', 'ALCC - CURSO DE CIÊNCIA DA COMPUTAÇÃO', '2023', '103441', 33, CIENCIA_DA_COMPUTACAO],
+    ['civil', 'ALEC - CURSO DE ENGENHARIA CIVIL', '2023', '103445', 72, ENGENHARIA_CIVIL],
+    ['eletrica', 'ALEE - CURSO DE ENGENHARIA ELÉTRICA', '2023', '103447', 59, ENGENHARIA_ELETRICA],
+    ['mecanica', 'ALEM - CURSO DE ENGENHARIA MECÂNICA', '2023', '12250', 62, ENGENHARIA_MECANICA],
+    ['telecom', 'ALET - CURSO DE ENGENHARIA DE TELECOMUNICAÇÕES', '2023', '5000908', 63, ENGENHARIA_DE_TELECOMUNICACOES],
+    ['desconhecido', 'XXXX - CURSO DE BACHARELADO FICTÍCIO', '2099T', '999999', 6, null],
+  ] as [string, string, string, string, number, Curriculum | null][])(
+    'fixture %s',
+    (course, name, curriculumVersion, emec, length, curriculum) => {
+      const r = parseIntegralizacao(asGuri(reportHtml(5, false, course)));
+
+      it('cabeçalho da tabela de §7.3, sem rótulo desconhecido e com o número de componentes', () => {
+        expect(r.header).toEqual({ name, curriculumVersion, emec });
+        expect(r.unknown).toEqual({ categories: [], totals: [] });
+        expect(r.components).toHaveLength(length);
+      });
+
+      it.runIf(curriculum !== null)('códigos iguais aos do currículo do curso', () => {
+        const codes = r.components.map((c) => c.code).filter((c) => c !== 'UNICI' && c !== 'UNICO');
+        expect(codes.sort()).toEqual(curriculum!.components.map((c) => c.code).sort());
+      });
+    },
+  );
 
   it('ParseError: sem #data_table2, componente antes da primeira seção, sem componentes ou sem totais', () => {
     const comp = ROW(['UNICI', 'UNIPAMPA CIDADÃ', '60.00', '4', 'Vencido', 'Não Consta', '']);

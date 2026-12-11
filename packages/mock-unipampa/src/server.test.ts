@@ -349,6 +349,16 @@ describe('mock GURI: relatórios (add-academic-record)', () => {
     expect(new URL(await redirect()).origin).toBe(mock.url);
     expect(mock.state.guri.reportPosts).toHaveLength(1);
   });
+
+  // add-multi-course-curricula (design §7.1, §7.3): a Integralização segue o curso do aluno logado.
+  it('login de 0000000012 faz visualizaRelatorio/5 devolver a fixture de Civil', async () => {
+    await guriLogin('0000000012', 'senha-teste-civil');
+    const body = JSON.parse((await geraRelatorio(5)).text('iso-8859-1')) as { redirect: string };
+    expect(body.redirect).toBe(`${mock.url}/guri/pta/relatorios/visualizaRelatorio/5/0000000012/123`);
+    const html = (await http.send({ method: 'GET', url: body.redirect })).text('iso-8859-1');
+    expect(html).toContain('ALEC - CURSO DE ENGENHARIA CIVIL');
+    expect(html).toContain('<td>AL0381</td>');
+  });
 });
 
 describe('controle', () => {

@@ -48,7 +48,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Covers: `course-curriculum :: Known Course Data`, `Unknown Course Fallback`, `GURI Course And Unknown Labels Logged`
   - Touch: `packages/mock-unipampa/src/scenarios.ts`, `server.ts`, `guri-data.ts` (`guri-data.ts` recebe o slug do curso e não importa `scenarios.ts` além do tipo que já importa)
   - Verify: `pnpm vitest run packages/mock-unipampa` com os testes existentes verdes; depois, o Verify da 1.7 de novo
-- [ ] 2.2 Seis fixtures de Integralização dos outros cursos (design §7.3).
+- [x] 2.2 Seis fixtures de Integralização dos outros cursos (design §7.3).
   - Covers: `course-curriculum :: Grade Built From The Student's Integralização`, `Unknown Course Fallback`, `Unipampa Na Comunidade Counted As ACEE`
   - Touch: `packages/mock-unipampa/fixtures/guri/integralizacao-{cc,civil,eletrica,mecanica,telecom,desconhecido}.html` (novos), `packages/mock-unipampa/src/server.test.ts`, `packages/core/src/guri/parsers/integralizacao.test.ts`
   - Verify: teste novo em `packages/mock-unipampa/src/server.test.ts`: o login de `0000000012` faz `visualizaRelatorio/5` devolver a fixture `civil`; teste novo em `integralizacao.test.ts`: cada fixture parseia sem erro, com o `header` da tabela de §7.3, `components.length` igual a `cc` 33, `civil` 72, `eletrica` 59, `mecanica` 62, `telecom` 63 e `desconhecido` 6, `unknown` vazio e, fora `desconhecido`, os códigos (sem `UNICI` e `UNICO`, ordenados) iguais aos do currículo do curso em `CURRICULA` (design §8.1); depois, rode de novo o Verify da 1.8

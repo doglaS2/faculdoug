@@ -102,7 +102,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `google-connection :: One-Click Student Connection`, `No client configured`
   - Touch: `apps/web/src/routes/app/SettingsPage.tsx`, `components/app/settings/GoogleSection.tsx`, `lib/queries.ts`, `lib/google.ts`, `lib/server-status.ts` e os testes deles
   - Verify: testes unitários atualizados; E2E da 5.2
-- [ ] 4.4 Área `/admin` com login, alunos, servidor, avisos e Google (design §12.4).
+- [x] 4.4 Área `/admin` com login, alunos, servidor, avisos e Google (design §12.4).
   - Covers: `admin-console :: Admin Login With TOTP`, `Admin Sees No Student Data`, `Server Status Only For Admin`
   - Touch: `apps/web/src/routes/admin/AdminPage.tsx` (novo), `routes/admin/ServerSection.tsx` (movido de `components/app/settings/`), `router.tsx`
   - Verify: E2E da 5.2; gate completo; `pnpm build`

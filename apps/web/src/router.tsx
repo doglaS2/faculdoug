@@ -20,6 +20,7 @@ import SettingsPage from '@/routes/app/SettingsPage';
 const LandingPage = lazy(() => import('@/routes/landing/LandingPage'));
 const LoginPage = lazy(() => import('@/routes/login/LoginPage'));
 const TermsPage = lazy(() => import('@/routes/terms/TermsPage'));
+const AdminPage = lazy(() => import('@/routes/admin/AdminPage'));
 
 const fallback = <div className="min-h-svh bg-bg" aria-busy="true" />;
 
@@ -55,6 +56,14 @@ export const router = createBrowserRouter([
     element: (
       <Suspense fallback={fallback}>
         <TermsPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: '/admin',
+    element: (
+      <Suspense fallback={fallback}>
+        <AdminPage />
       </Suspense>
     ),
   },

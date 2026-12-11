@@ -2,8 +2,8 @@ import { AlertTriangle, Cpu, GitCommitHorizontal, HardDrive, MemoryStick, Rotate
 import { useServerStatus } from '@/lib/queries';
 import { serverRows, type ServerRowKey } from '@/lib/server-status';
 
-// Seção "Servidor" de Configurações (design §5 da change add-server-status), com o padrão visual das outras seções.
-// Só aparece na VPS: no modo local a API responde `{ enabled: false }` e nada é renderizado.
+// Seção "Servidor" da área do admin (design §5 da change add-server-status e §12.4 da change add-multi-user-sessions),
+// com o padrão visual das outras seções. Só aparece na VPS: no modo local a API responde `{ enabled: false }`.
 
 const ROW_ICON: Record<ServerRowKey, LucideIcon> = {
   deploy: GitCommitHorizontal,

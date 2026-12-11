@@ -183,24 +183,24 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
   };
 
   const handledError = useRef<unknown>(null);
+  const { error: formError, refetch: refetchForm } = formQuery;
+  const { error: gradingError, refetch: refetchGrading } = gradingQuery;
   useEffect(() => {
-    const err = formQuery.error;
-    if (reauth === null && err !== handledError.current && err instanceof ApiError && err.code === 'session_expired') {
-      handledError.current = err;
-      askReauth(err, async () => {
-        await formQuery.refetch();
+    if (reauth === null && formError !== handledError.current && formError instanceof ApiError && formError.code === 'session_expired') {
+      handledError.current = formError;
+      askReauth(formError, async () => {
+        await refetchForm();
       });
     }
-  }, [formQuery.error, reauth]);
+  }, [formError, refetchForm, reauth]);
   useEffect(() => {
-    const err = gradingQuery.error;
-    if (reauth === null && err !== handledError.current && err instanceof ApiError && err.code === 'session_expired') {
-      handledError.current = err;
-      askReauth(err, async () => {
-        await gradingQuery.refetch();
+    if (reauth === null && gradingError !== handledError.current && gradingError instanceof ApiError && gradingError.code === 'session_expired') {
+      handledError.current = gradingError;
+      askReauth(gradingError, async () => {
+        await refetchGrading();
       });
     }
-  }, [gradingQuery.error, reauth]);
+  }, [gradingError, refetchGrading, reauth]);
 
   const submitReauth = async () => {
     if (!reauth || !session?.username) return;

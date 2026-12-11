@@ -19,7 +19,7 @@ const SessionBody = z.object({
 
 function classify(r: PromiseSettledResult<unknown>): SourceLogin {
   if (r.status === 'fulfilled') return 'ok';
-  const err = r.reason;
+  const err: unknown = r.reason;
   if (err instanceof AuthError && err.code === 'invalid_credentials') return 'invalid_credentials';
   if (err instanceof AuthError && err.code === 'captcha_required') return 'captcha_required';
   if (err instanceof AuthError && err.code === 'login_unexpected') return 'unavailable';

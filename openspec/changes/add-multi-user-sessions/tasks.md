@@ -131,7 +131,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
 
 ## 8. Entrega
 
-- [ ] 8.1 Abrir o PR de `feat-multi-user` para `dev`, com corpo na primeira pessoa do singular e sem atribuição a ferramenta. Não mergear.
+- [x] 8.1 Abrir o PR de `feat-multi-user` para `dev`, com corpo na primeira pessoa do singular e sem atribuição a ferramenta. Não mergear.
 
 ## 9. Deploy (operador presente)
 

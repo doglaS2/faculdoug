@@ -14,7 +14,7 @@ Dois gates são usados nas tasks:
 
 As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos citados em cada `Verify` (`pnpm vitest run <arquivo>`); o gate do servidor pode ficar vermelho. Ao fim da 1.15, o gate do servidor precisa estar verde. As tasks 2.1, 3.1 e 4.1 a 4.3 terminam com o gate do servidor verde. Da 4.4 em diante, toda task termina com o gate completo verde.
 
-- [ ] 1.1 `apps/server/src/master-key.ts` com `loadMasterKey`, `deriveKey` e `readMasterKeyForCli` (design §4.2).
+- [x] 1.1 `apps/server/src/master-key.ts` com `loadMasterKey`, `deriveKey` e `readMasterKeyForCli` (design §4.2).
   - Covers: `server-operations :: Master Key Outside Data`
   - Touch: `apps/server/src/master-key.ts`, `master-key.test.ts` (novos)
   - Verify: `pnpm vitest run apps/server/src/master-key.test.ts` com os 4 casos de §4.2

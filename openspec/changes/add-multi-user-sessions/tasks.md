@@ -124,7 +124,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
 
 ## 7. Validação
 
-- [ ] 7.1 `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes.
+- [x] 7.1 `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes.
 - [ ] 7.2 E2E completo: `FACULDOUG_PHASE=m1 pnpm e2e`.
 - [ ] 7.3 `npx openspec validate add-multi-user-sessions --strict --no-interactive`.
 - [ ] 7.4 `grep -rn "napi-rs/keyring\|FACULDOUG_CREDENTIALS\|FACULDOUG_BACKUP_DIR\|fileEntryFactory\|createContext(" apps packages scripts deploy docs --include=* -l` sem resultado fora de `openspec/` e de `node_modules`.

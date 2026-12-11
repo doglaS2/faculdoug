@@ -1,12 +1,15 @@
 import type { AssignmentStatus, SubmissionFormResponse } from '@faculdoug/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck, ExternalLink, FileUp, TriangleAlert } from 'lucide-react';
-import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError, getSubmissionForm, getSubmitForGradingForm, submitAssignment, submitForGrading } from '@/lib/api';
+import { ApiError, getSubmissionForm, getSubmitForGradingForm, login, submitAssignment, submitForGrading } from '@/lib/api';
+import { loginErrorMessage } from '@/lib/login-error';
+import { queryKeys, useSession } from '@/lib/queries';
 import { acceptedLabel, choiceError, errorMessage, formatBytes, replaceWarning, uploadLimit } from '@/lib/submission';
 import { safeHttpUrl } from '@/lib/url';
 
@@ -108,6 +111,7 @@ function StatusResult({ status }: { status: AssignmentStatus }) {
 /** Dialog de entrega em 4 passos (design.md §12). Só o botão de cada passo escreve no Moodle. */
 export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget; onClose: () => void }) {
   const queryClient = useQueryClient();
+  const { data: session } = useSession();
   const formQuery = useQuery({
     queryKey: ['submission-form', target.cmid],
     queryFn: () => getSubmissionForm(target.cmid),
@@ -122,6 +126,10 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reauth, setReauth] = useState<null | (() => Promise<void>)>(null);
+  const [reauthPassword, setReauthPassword] = useState('');
+  const [reauthError, setReauthError] = useState<string | null>(null);
+  const [reauthBusy, setReauthBusy] = useState(false);
   const [status, setStatus] = useState<AssignmentStatus | null>(null);
   const [needsGrading, setNeedsGrading] = useState(false);
   const [gradingAccepted, setGradingAccepted] = useState(false);
@@ -163,6 +171,60 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
     setChoiceErr(choiceError(current, f));
   };
 
+  /** `session_expired` abre o re-login; devolve `true` quando tratou o erro. */
+  const askReauth = (err: unknown, retry: () => Promise<void>) => {
+    if (err instanceof ApiError && err.code === 'session_expired') {
+      setReauth(() => retry);
+      setReauthPassword('');
+      setReauthError(null);
+      return true;
+    }
+    return false;
+  };
+
+  const handledError = useRef<unknown>(null);
+  useEffect(() => {
+    const err = formQuery.error;
+    if (reauth === null && err !== handledError.current && err instanceof ApiError && err.code === 'session_expired') {
+      handledError.current = err;
+      askReauth(err, async () => {
+        await formQuery.refetch();
+      });
+    }
+  }, [formQuery.error, reauth]);
+  useEffect(() => {
+    const err = gradingQuery.error;
+    if (reauth === null && err !== handledError.current && err instanceof ApiError && err.code === 'session_expired') {
+      handledError.current = err;
+      askReauth(err, async () => {
+        await gradingQuery.refetch();
+      });
+    }
+  }, [gradingQuery.error, reauth]);
+
+  const submitReauth = async () => {
+    if (!reauth || !session?.username) return;
+    setReauthBusy(true);
+    setReauthError(null);
+    try {
+      const created = await login(session.username, reauthPassword);
+      if (created.sources.moodle !== 'ok') {
+        setReauthError('O Moodle não respondeu. Tente de novo em alguns minutos.');
+        return;
+      }
+      await queryClient.invalidateQueries({ queryKey: queryKeys.session });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
+      const retry = reauth;
+      setReauth(null);
+      setReauthPassword('');
+      await retry();
+    } catch (err) {
+      setReauthError(loginErrorMessage(err));
+    } finally {
+      setReauthBusy(false);
+    }
+  };
+
   const send = async (current: SubmissionFormResponse) => {
     if (!file) return;
     setStep('enviar');
@@ -177,6 +239,10 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
       const after = await getSubmissionForm(target.cmid).catch(() => null);
       setNeedsGrading(!res.status.submitted && after?.requiresSubmitForGrading === true);
     } catch (err) {
+      if (askReauth(err, () => send(current))) {
+        setStep('revisar');
+        return;
+      }
       setError(err instanceof ApiError ? errorMessage(err.code, err.step) : errorMessage(null, null));
     } finally {
       setBusy(false);
@@ -191,6 +257,7 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
       setGraded(res.status);
       refreshData();
     } catch (err) {
+      if (askReauth(err, sendForGrading)) return;
       setError(err instanceof ApiError ? errorMessage(err.code, err.step) : errorMessage(null, null));
     } finally {
       setBusy(false);
@@ -205,7 +272,40 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
 
   let body: ReactNode;
   let footer: ReactNode = null;
-  if (formQuery.isPending) {
+  if (reauth !== null) {
+    body = (
+      <div data-submission-reauth className="flex flex-col gap-3">
+        <p className="text-sm text-text">Entre de novo para continuar. O arquivo que você escolheu continua aqui.</p>
+        <dl className="grid gap-3">
+          <Row label="Matrícula" value={session?.username ?? '—'} attr="data-submission-reauth-username" />
+        </dl>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${ids}-reauth`} className="text-xs text-text-muted">
+            Senha
+          </label>
+          <Input
+            id={`${ids}-reauth`}
+            type="password"
+            autoComplete="current-password"
+            data-submission-reauth-password
+            value={reauthPassword}
+            onChange={(e) => setReauthPassword(e.target.value)}
+          />
+        </div>
+        {reauthError ? <ErrorBox message={reauthError} /> : null}
+      </div>
+    );
+    footer = (
+      <>
+        <Button variant="outline" disabled={reauthBusy} onClick={close}>
+          Cancelar
+        </Button>
+        <Button data-submission-reauth-submit disabled={reauthBusy || !reauthPassword} onClick={() => void submitReauth()}>
+          {reauthBusy ? 'Entrando…' : 'Entrar e continuar'}
+        </Button>
+      </>
+    );
+  } else if (formQuery.isPending) {
     body = <p className="text-sm text-text-muted">Lendo o formulário da tarefa no Moodle…</p>;
   } else if (formQuery.isError || !form) {
     body = <ErrorBox message="Não consegui ler o formulário de entrega no Moodle." />;
@@ -389,10 +489,10 @@ export function SubmissionDialog({ target, onClose }: { target: SubmissionTarget
   }
 
   return (
-    <Dialog open onOpenChange={(o) => !o && !busy && close()}>
+    <Dialog open onOpenChange={(o) => !o && !busy && !reauthBusy && close()}>
       <DialogContent data-submission-dialog data-submission-step={step} className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader className="pr-9">
-          <DialogTitle>Entregar: {STEP_TITLE[step]}</DialogTitle>
+          <DialogTitle>{reauth !== null ? 'Sua sessão do Moodle expirou' : `Entregar: ${STEP_TITLE[step]}`}</DialogTitle>
           <DialogDescription>
             {target.taskName} · {target.courseName}
           </DialogDescription>

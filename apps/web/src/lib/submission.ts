@@ -61,6 +61,8 @@ export function errorMessage(code: string | null, step: string | null): string {
       return 'Marque a declaração para enviar.';
     case 'moodle_unreachable':
       return `Não consegui falar com o Moodle${where}. Nada foi reenviado.`;
+    case 'session_expired':
+      return 'Sua sessão do Moodle expirou. Entre de novo para continuar.';
     default:
       return where ? `Não consegui concluir o envio${where}. Nada foi reenviado.` : 'Não consegui concluir o envio. Nada foi reenviado.';
   }

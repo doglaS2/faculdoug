@@ -59,6 +59,7 @@ describe('rótulos', () => {
   it('erro com o passo (§16), e not_persisted nomeado', () => {
     expect(errorMessage('not_persisted', 'verify')).toMatch(/not_persisted/);
     expect(errorMessage('upload_failed', 'upload')).toMatch(/upload/);
+    expect(errorMessage('session_expired', 'upload')).toBe('Sua sessão do Moodle expirou. Entre de novo para continuar.');
     expect(errorMessage('xyz', null)).toBe('Não consegui concluir o envio. Nada foi reenviado.');
   });
 });

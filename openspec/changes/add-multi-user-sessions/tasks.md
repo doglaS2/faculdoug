@@ -66,7 +66,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `server-operations :: Master Key Outside Data`, `Legacy Installation Migrated`, `Graceful Shutdown`
   - Touch: `apps/server/src/main.ts`, `dev.ts`, `legacy.ts` (novo)
   - Verify: `legacy.test.ts` e `shutdown.test.ts` da 1.15
-- [ ] 1.14 `smoke:live --user` e `smoke:google --user` sobre o registro e os cofres (design §15).
+- [x] 1.14 `smoke:live --user` e `smoke:google --user` sobre o registro e os cofres (design §15).
   - Touch: `apps/server/scripts/smoke-live.ts`, `smoke-output.test.ts`, `smoke-submission-form.test.ts`, `scripts/smoke-google.ts`, `scripts/smoke-google.test.ts`
   - Verify: `pnpm vitest run apps/server/scripts scripts/smoke-google.test.ts`
 - [ ] 1.15 Helper `createTestApp` (design §16.1); migração dos testes existentes (§16.2, incluindo `ru-menu.test.ts`; `routes/server-routes.test.ts` sai); testes novos de §16.3: `session-routes`, `dispatch`, `isolation` (sem os passos 5, 6 e 7, que entram na 2.1), Google (em `routes/google-routes.test.ts`, com o cliente salvo por `t.server.googleClient.save`), `daily`, `legacy`, `shutdown`, `students` (§6.4) e `no-password` com dois alunos. O mock aceita `TEST_STUDENT_2` (§14) e o novo `redirect_uri` (§10.4, com `google-mock.test.ts`).

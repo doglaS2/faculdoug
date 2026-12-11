@@ -1,4 +1,8 @@
-// `pnpm smoke:live`: só auditoria, manual. Lê as sessões salvas (unipampa-sessions) e roda o core contra o Moodle e o GURI reais, SOMENTE LEITURA, sem senha. Imprime apenas contagens, booleanos e chaves de rótulo (allowlist em smoke-output.ts).
+// `pnpm smoke:live -- --user <matrícula> [--key-stdin]`: só auditoria, manual. Lê as sessões salvas do aluno
+// (`users/<id>/vault/unipampa-sessions.enc`, design §15 da change add-multi-user-sessions) e roda o core contra o Moodle
+// e o GURI reais, SOMENTE LEITURA, sem senha. Com `--key-stdin`, a chave mestra vem da entrada padrão; senão de
+// `FACULDOUG_MASTER_KEY_FILE`. Imprime apenas contagens, booleanos e chaves de rótulo (allowlist em smoke-output.ts).
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   autoLinks,
@@ -24,9 +28,12 @@ import {
   type TermValue,
 } from '@faculdoug/core';
 import { loadConfig, userAgent } from '../src/config';
-import { sessionEntryFactory } from '../src/context';
-import { SessionStore, type UnipampaSessions } from '../src/credentials';
+import { SESSIONS_ENTRY, SessionStore, type UnipampaSessions } from '../src/credentials';
+import { createVault } from '../src/file-vault';
+import { deriveKey, readMasterKeyForCli } from '../src/master-key';
 import { proxiedFetch } from '../src/moodle-proxy';
+import { openRegistry } from '../src/registry/db';
+import { findUserByMatricula } from '../src/registry/users';
 import {
   ASSIGN_FIELDS,
   formatSmokeLine,
@@ -259,16 +266,42 @@ export async function runSmoke(opts: SmokeOptions): Promise<number> {
   return moodleOk && phaseOk && guriPhaseOk ? 0 : 1;
 }
 
-export const USAGE_MESSAGE = 'Uso: pnpm smoke:live [--submission-form <cmid>]';
+export const USAGE_MESSAGE = 'Uso: pnpm smoke:live -- --user <matrícula> [--key-stdin] [--submission-form <cmid>]';
 
-export type SmokeArgs = { mode: 'phase' } | { mode: 'submission-form'; cmid: number } | { mode: 'usage' };
+export type SmokeArgs =
+  | { mode: 'phase'; user: string; keyStdin: boolean }
+  | { mode: 'submission-form'; user: string; keyStdin: boolean; cmid: number }
+  | { mode: 'usage' };
 
+/** Opções em qualquer ordem; repetida, desconhecida, sem valor ou sem `--user`: uso. */
 export function parseSmokeArgs(argv: string[]): SmokeArgs {
-  if (argv.length === 0) return { mode: 'phase' };
-  if (argv.length === 2 && argv[0] === '--submission-form' && /^[1-9]\d{0,9}$/.test(argv[1]!)) {
-    return { mode: 'submission-form', cmid: Number(argv[1]) };
+  const usage = { mode: 'usage' } as const;
+  let user: string | null = null;
+  let keyStdin = false;
+  let cmid: number | null = null;
+  const seen = new Set<string>();
+  for (let i = 0; i < argv.length; i++) {
+    const opt = argv[i]!;
+    if (seen.has(opt)) return usage;
+    seen.add(opt);
+    if (opt === '--key-stdin') {
+      keyStdin = true;
+    } else if (opt === '--user' || opt === '--submission-form') {
+      const value = argv[++i];
+      if (value === undefined) return usage;
+      if (opt === '--user') {
+        if (!/^\d{6,12}$/.test(value)) return usage;
+        user = value;
+      } else {
+        if (!/^[1-9]\d{0,9}$/.test(value)) return usage;
+        cmid = Number(value);
+      }
+    } else {
+      return usage;
+    }
   }
-  return { mode: 'usage' };
+  if (user === null) return usage;
+  return cmid === null ? { mode: 'phase', user, keyStdin } : { mode: 'submission-form', user, keyStdin, cmid };
 }
 
 export interface SubmissionFormSmokeOptions {
@@ -350,14 +383,24 @@ export async function runSubmissionFormSmoke(opts: SubmissionFormSmokeOptions): 
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  // O argumento é validado antes de tocar no chaveiro.
+  // Os argumentos são validados antes de tocar na chave e no cofre.
   const args = parseSmokeArgs(process.argv.slice(2));
   if (args.mode === 'usage') {
     console.error(USAGE_MESSAGE);
     process.exit(3);
   }
   const config = loadConfig();
-  const store = new SessionStore(config.credentials, sessionEntryFactory(config));
+  const masterKey = await readMasterKeyForCli(args.keyStdin ? ['--key-stdin'] : [], process.env);
+  const registry = await openRegistry(config.dataDir);
+  const user = await findUserByMatricula(registry, args.user);
+  registry.close();
+  if (user === null) {
+    console.log(NO_SESSION_MESSAGE);
+    process.exit(2);
+  }
+  const store = new SessionStore(
+    createVault({ dir: join(config.dataDir, 'users', user.id, 'vault'), key: deriveKey(masterKey, `user:${user.id}`) })(SESSIONS_ENTRY),
+  );
   const sessions = store.load();
   const moodleHttp =
     config.moodleProxyUrl !== null

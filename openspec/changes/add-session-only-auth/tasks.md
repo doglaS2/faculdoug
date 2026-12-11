@@ -11,7 +11,7 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
   - Covers: `unipampa-session :: Sessions Survive Restart`
   - Touch: `packages/core/src/http/types.ts`, `http/fetch-client.ts`, `http/throttle.ts`, os testes listados em design §2.2
   - Verify: `pnpm exec vitest run packages/core/src/http` com os dois testes novos de design §9.1; `pnpm typecheck`
-- [ ] 1.2 Mock: `/moodle/my/`, `logout.php`, `ptl/sistema/logout`, `showLoginAluno`, contadores `moodleLogouts`/`guriLogouts`, cenários `guri-down`, `moodle-down`, `moodle-ajax-reject-once` e `moodle-ajax-502-once` (design §8).
+- [x] 1.2 Mock: `/moodle/my/`, `logout.php`, `ptl/sistema/logout`, `showLoginAluno`, contadores `moodleLogouts`/`guriLogouts`, cenários `guri-down`, `moodle-down`, `moodle-ajax-reject-once` e `moodle-ajax-502-once` (design §8).
   - Covers: suporte aos cenários de `unipampa-session`
   - Touch: `packages/mock-unipampa/src/server.ts`, `scenarios.ts`, `server.test.ts`
   - Verify: testes novos em `packages/mock-unipampa/src/server.test.ts`: `GET /moodle/my/` logado devolve o dashboard e deslogado redireciona para o login; `logout.php` com o `sesskey` certo apaga a sessão e conta 1; `ptl/sistema/logout` desloga e conta 1; `guri-down` e `moodle-down` respondem 503 no POST de login; `moodle-ajax-reject-once` responde `servicerequireslogin` uma vez e a chamada seguinte com o mesmo cookie funciona; `moodle-ajax-502-once` responde 502 HTML uma vez. `pnpm exec vitest run packages/mock-unipampa`

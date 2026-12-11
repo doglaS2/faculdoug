@@ -1,7 +1,8 @@
-import { createFetchHttpClient, type HttpClient, type HttpRequest, type HttpResponse } from '@faculdoug/core';
+import { createFetchHttpClient, MoodleClient, type HttpClient, type HttpRequest, type HttpResponse } from '@faculdoug/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
-import { parseSmokeArgs, runSubmissionFormSmoke } from './smoke-live';
+import type { UnipampaSessions } from '../src/credentials';
+import { NO_SESSION_MESSAGE, parseSmokeArgs, runSubmissionFormSmoke } from './smoke-live';
 import { formatSubmissionFormLine, SUBMISSION_FORM_KEYS } from './smoke-output';
 import { probeStatusPage, probeSubmissionForm } from './submission-form-probe';
 
@@ -203,11 +204,18 @@ describe('runSubmissionFormSmoke (contra o mock, nunca contra o Moodle real)', (
     await fetch(`${mock.url}/__reset`, { method: 'POST' });
   });
 
-  const run = async (pages: { edit?: string; status?: string }, credential = { username: '0000000000', password: 'senha-teste' }) => {
+  const mockSessions = async (): Promise<UnipampaSessions> => {
+    const m = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http: createFetchHttpClient({ userAgent: 't' }) });
+    await m.login('0000000000', 'senha-teste');
+    return { username: '0000000000', moodle: await m.http.exportCookies(), guri: null, savedAt: 0 };
+  };
+
+  const run = async (pages: { edit?: string; status?: string }, sessions?: UnipampaSessions | null) => {
+    const resolved = sessions === undefined ? await mockSessions() : sessions;
     const spy = spyTransport(pages);
     const lines: string[] = [];
     const code = await runSubmissionFormSmoke({
-      credential,
+      sessions: resolved,
       moodleBaseUrl: `${mock.url}/moodle`,
       cmid: 5011,
       print: (l) => lines.push(l),
@@ -216,14 +224,17 @@ describe('runSubmissionFormSmoke (contra o mock, nunca contra o Moodle real)', (
     return { code, lines, log: spy.log };
   };
 
-  it('só o POST de login e GETs: nenhuma outra escrita', async () => {
-    const { code, log } = await run({ edit: EDIT_HTML, status: STATUS_WITH_SUBMIT });
+  it('só GETs: nenhuma escrita e nenhum POST de login', async () => {
+    const sessions = await mockSessions();
+    const loginPostsAfter = mock.state.counters.moodleLoginPosts;
+    const writesAfter = mock.state.counters.writes;
+    const { code, log } = await run({ edit: EDIT_HTML, status: STATUS_WITH_SUBMIT }, sessions);
     expect(code).toBe(0);
-    const posts = log.filter((r) => r.method !== 'GET');
-    expect(posts).toEqual([{ method: 'POST', path: '/moodle/login/index.php' }]);
+    expect(mock.state.counters.moodleLoginPosts).toBe(loginPostsAfter);
+    expect(mock.state.counters.writes).toBe(writesAfter);
+    expect(log.filter((r) => r.method !== 'GET')).toEqual([]);
     expect(log.map((r) => `${r.method} ${r.path}`)).toEqual([
-      'GET /moodle/login/index.php',
-      'POST /moodle/login/index.php',
+      'GET /moodle/my/',
       'GET /moodle/mod/assign/view.php?id=5011&action=editsubmission',
       'GET /moodle/mod/assign/view.php?id=5011',
     ]);
@@ -232,7 +243,7 @@ describe('runSubmissionFormSmoke (contra o mock, nunca contra o Moodle real)', (
   it('imprime só a estrutura de §12, sem nome, matrícula, sesskey, itemid, client_id ou arquivo do aluno', async () => {
     const { lines } = await run({ edit: EDIT_HTML, status: STATUS_WITH_SUBMIT });
     expect(lines).toEqual([
-      'moodle.login=ok',
+      'moodle.session=ok',
       'submission_form.page.read=true',
       'submission_form.form.found=true',
       'submission_form.form.hidden_fields=lastmodified,id,userid,action,sesskey,_qf__mod_assign_submission_form,files_filemanager',
@@ -270,22 +281,24 @@ describe('runSubmissionFormSmoke (contra o mock, nunca contra o Moodle real)', (
     const { code, lines, log } = await run({ edit: '<html><body>Sem formulário</body></html>' });
     expect(lines).toContain('submission_form.form.found=false');
     expect(code).toBe(1);
-    expect(log.filter((r) => r.method !== 'GET')).toEqual([{ method: 'POST', path: '/moodle/login/index.php' }]);
+    expect(log.filter((r) => r.method !== 'GET')).toEqual([]);
   });
 
-  it('credencial recusada: login=fail, sai com 1, nenhuma página da tarefa lida', async () => {
-    const { code, lines, log } = await run({ edit: EDIT_HTML }, { username: '0000000000', password: 'senha-errada' });
-    expect(lines).toEqual(['moodle.login=fail']);
+  it('sessão morta: moodle.session=fail, sai com 1, nenhuma página da tarefa lida', async () => {
+    const sessions = await mockSessions();
+    await fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name: 'expired-session' }), headers: { 'content-type': 'application/json' } });
+    const { code, lines, log } = await run({ edit: EDIT_HTML }, sessions);
+    expect(lines).toEqual(['moodle.session=fail']);
     expect(code).toBe(1);
     expect(log.some((r) => r.path.includes('/mod/assign/'))).toBe(false);
   });
 
-  it('sem credencial: mensagem e sai com 2, sem nenhuma requisição', async () => {
+  it('sem sessões: mensagem "Sem sessão salva. Entre no app primeiro." e sai com 2, sem nenhuma requisição', async () => {
     const spy = spyTransport({});
     const lines: string[] = [];
-    const code = await runSubmissionFormSmoke({ credential: null, moodleBaseUrl: `${mock.url}/moodle`, cmid: 5011, print: (l) => lines.push(l), http: spy.http });
+    const code = await runSubmissionFormSmoke({ sessions: null, moodleBaseUrl: `${mock.url}/moodle`, cmid: 5011, print: (l) => lines.push(l), http: spy.http });
     expect(code).toBe(2);
-    expect(lines).toEqual(['Sem credencial no chaveiro. Faça login no app primeiro.']);
+    expect(lines).toEqual([NO_SESSION_MESSAGE]);
     expect(spy.log).toEqual([]);
   });
 });

@@ -42,7 +42,7 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
   - Covers: `unipampa-session :: Password Never Persisted`
   - Touch: `apps/server/src/no-password.test.ts` (novo)
   - Verify: `pnpm exec vitest run apps/server/src/no-password.test.ts`
-- [ ] 2.4 `smoke:live` com sessões salvas, proxy do Moodle, chaves `moodle.session`/`guri.session` (design §6.6).
+- [x] 2.4 `smoke:live` com sessões salvas, proxy do Moodle, chaves `moodle.session`/`guri.session` (design §6.6).
   - Touch: `apps/server/scripts/smoke-live.ts`, `smoke-output.ts`, `smoke-output.test.ts`, `smoke-submission-form.test.ts`
   - Verify: `pnpm exec vitest run apps/server/scripts`; ao fim, `pnpm typecheck` só pode acusar erros em `apps/web`
 

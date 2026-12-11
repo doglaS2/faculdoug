@@ -83,7 +83,7 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
 - [x] 5.1 `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm check:secrets`, todos verdes.
 - [x] 5.2 `FACULDOUG_PHASE=s1 pnpm e2e` completo, verde.
 - [x] 5.3 `npx openspec validate add-session-only-auth --strict --no-interactive` verde.
-- [ ] 5.4 Push da branch `session-only` e PR para `dev`, com corpo na primeira pessoa do singular listando o que mudou e os comandos de teste rodados. Não fazer merge.
+- [x] 5.4 Push da branch `session-only` e PR para `dev`, com corpo na primeira pessoa do singular listando o que mudou e os comandos de teste rodados. Não fazer merge.
 
 ## 6. Verificação real (auditor com o operador)
 

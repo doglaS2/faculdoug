@@ -1,5 +1,6 @@
 // Aba Biblioteca (design §6.3 e §6.4 da change add-library): bibliografia das cadeiras e busca no Pergamum.
 import type { LibraryBibliographyResponse, LibraryCopies, LibraryKind, LibraryTitle } from '@faculdoug/core';
+import { NumberTicker } from '@/components/magicui/number-ticker';
 import {
   AlertCircle,
   ArrowUpRight,
@@ -652,7 +653,7 @@ function ReadingRoomHero({
               <>
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-[20px] font-bold leading-none tabular-nums" style={{ color: 'var(--text)' }}>
-                    {stats.courseCount}
+                    <NumberTicker value={stats.courseCount} />
                   </span>
                   <span className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
                     {stats.courseCount === 1 ? 'cadeira com plano' : 'cadeiras com plano'}
@@ -661,7 +662,7 @@ function ReadingRoomHero({
                 <span aria-hidden="true" className="h-4 w-px" style={{ backgroundColor: 'var(--border)' }} />
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-[20px] font-bold leading-none tabular-nums" style={{ color: 'var(--text)' }}>
-                    {stats.totalTitles}
+                    <NumberTicker value={stats.totalTitles} />
                   </span>
                   <span className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
                     {stats.totalTitles === 1 ? 'título indicado' : 'títulos indicados'}
@@ -672,7 +673,7 @@ function ReadingRoomHero({
                     <span aria-hidden="true" className="hidden h-4 w-px sm:block" style={{ backgroundColor: 'var(--border)' }} />
                     <div className="hidden items-baseline gap-1.5 sm:flex">
                       <span className="text-[20px] font-bold leading-none tabular-nums" style={{ color: 'var(--accent-2)' }}>
-                        {stats.ebookCount}
+                        <NumberTicker value={stats.ebookCount} />
                       </span>
                       <span className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
                         {stats.ebookCount === 1 ? 'e-book' : 'e-books'}

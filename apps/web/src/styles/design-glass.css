@@ -5,6 +5,15 @@ html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
   transition: none !important;
+  animation-play-state: paused !important;
+}
+
+html.theme-switching .glass-sidebar,
+html.theme-switching .glass-surface,
+html.theme-switching .meta-glass-control,
+html.theme-switching .meta-glass-pill {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 .glass-surface {
@@ -40,7 +49,7 @@ html.theme-switching *::after {
 }
 
 .glass-btn-primary {
-  background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
+  background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 82%, #040B24) 100%);
   color: var(--primary-fg);
   box-shadow: var(--glass-primary-shadow);
   transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.2s ease;
@@ -106,18 +115,18 @@ html.svg-glass-ok .meta-glass-pill {
 }
 
 .dark .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
+  background: rgba(10, 22, 66, 0.50);
   box-shadow:
-  0 18px 42px -10px rgba(0, 0, 0, 0.65),
-  inset 0 1px 0 0 rgba(255, 255, 255, 0.32),
-  inset 0 -1px 0 0 rgba(255, 255, 255, 0.14),
-  inset 0 0 18px 1px rgba(167, 139, 250, 0.12);
+  0 18px 42px -10px rgba(4, 11, 36, 0.65),
+  inset 0 1px 0 0 rgba(244, 247, 255, 0.22),
+  inset 0 -1px 0 0 rgba(244, 247, 255, 0.10),
+  inset 0 0 18px 1px rgba(185, 252, 1, 0.14);
 }
 
 .meta-glass-control {
   background: rgba(255, 255, 255, 0.22);
   box-shadow:
-  0 6px 18px -6px rgba(15, 16, 28, 0.14),
+  0 6px 18px -6px rgba(6, 18, 59, 0.14),
   inset 0 1px 0 0 rgba(255, 255, 255, 0.85),
   inset 0 -1px 0 0 rgba(255, 255, 255, 0.35);
   backdrop-filter: blur(14px) saturate(170%);
@@ -128,9 +137,9 @@ html.svg-glass-ok .meta-glass-control {
 }
 
 .dark .meta-glass-control {
-  background: rgba(22, 22, 40, 0.28);
+  background: rgba(10, 22, 66, 0.44);
   box-shadow:
-  0 8px 22px -6px rgba(0, 0, 0, 0.55),
-  inset 0 1px 0 0 rgba(255, 255, 255, 0.24),
-  inset 0 -1px 0 0 rgba(255, 255, 255, 0.10);
+  0 8px 22px -6px rgba(4, 11, 36, 0.55),
+  inset 0 1px 0 0 rgba(244, 247, 255, 0.22),
+  inset 0 -1px 0 0 rgba(244, 247, 255, 0.10);
 }

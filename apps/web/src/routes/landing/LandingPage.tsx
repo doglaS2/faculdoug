@@ -1,7 +1,8 @@
 import { ArrowRight, CalendarClock, Copy, GitBranch, GraduationCap, LayoutDashboard, MoonStar, Sparkles, Sun } from 'lucide-react';
-import { useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 import { useTheme } from '@/lib/theme';
+import { triggerWaveThemeChange } from '@/lib/theme-wave';
 import { CloudShader } from './CloudShader';
 import { DashboardPreview } from './DashboardPreview';
 import { CLONE_COMMAND, REPO_URL } from './demo-data';
@@ -13,31 +14,27 @@ import './landing.css';
 // hero com o shader de nuvens e o wordmark FACULDADE→FACULDOUG, prévia do dashboard, "unificação", open source e
 // rodapé. O modal de login é o do design (item 8). Fica em chunk próprio, carregado por React.lazy.
 
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (cb: () => void) => { ready: Promise<void>; finished: Promise<void> };
-};
-
 // Classes de atraso próprias (sem colidir com `ml-*` do Tailwind) para o rolamento 3D de cada letra.
 const LETTER_DELAY_CLASS = ['morph-d1', 'morph-d2', 'morph-d3', 'morph-d4'] as const;
 
-const COMPARISON_ACTIVE =
-  'px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-center whitespace-nowrap bg-ink text-white dark:bg-white dark:text-ink transition-all';
-const COMPARISON_IDLE =
-  'px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium text-center whitespace-nowrap text-neutral-600 dark:text-neutral-300 hover:text-ink dark:hover:text-white transition-all';
+const COMPARISON_BTN =
+  'relative z-10 px-3 sm:px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold text-center whitespace-nowrap transition-colors';
 
 const COMPARISON = {
   after: {
-    banner: 'border-lavender-500/30 bg-lavender-500/10',
+    banner: 'border-[#B9FC01]/50 bg-[#0A227A]/80 dark:bg-[#0C1D54]/90 text-white',
+    iconBg: 'bg-[#B9FC01] text-[#0131CD]',
     title: 'Um login, uma tela, visão completa do semestre',
     desc: 'Frequência e horas do GURI aparecem lado a lado com as tarefas, os prazos e o calendário do Moodle.',
-    badge: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    badge: 'bg-[#B9FC01] text-[#0131CD] font-bold',
     badgeText: '1 painel unificado',
   },
   before: {
-    banner: 'border-rose-500/30 bg-rose-500/10',
+    banner: 'border-rose-300/45 bg-[#040D2E]/85 text-white',
+    iconBg: 'bg-rose-500/25 text-rose-200',
     title: 'Dois portais desconectados e prazos perdidos',
     desc: 'Você abre o GURI para checar suas faltas, depois entra no Moodle disciplina por disciplina para descobrir o que vence amanhã.',
-    badge: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+    badge: 'bg-rose-500/25 text-rose-200 border border-rose-400/40',
     badgeText: '2 sistemas separados',
   },
 } as const;
@@ -48,24 +45,28 @@ function spotlightMove(e: PointerEvent<HTMLElement>) {
   e.currentTarget.style.setProperty('--mouse-y', `${e.clientY - r.top}px`);
 }
 
-/** Classe `reveal` do design: some até entrar na viewport. */
+/** Classe `reveal` do design: revela ao entrar na viewport usando `data-revealed` para não perder visibilidade em re-render. */
 function useReveal(rootRef: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const els = rootRef.current?.querySelectorAll('.reveal') ?? [];
+    const show = (el: Element) => {
+      el.classList.add('visible');
+      el.setAttribute('data-revealed', 'true');
+    };
     if (!('IntersectionObserver' in window)) {
-      els.forEach((el) => el.classList.add('visible'));
+      els.forEach(show);
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            entry.target.classList.add('visible');
+            show(entry.target);
             observer.unobserve(entry.target);
           }
         });
       },
-      { threshold: 0.12 },
+      { threshold: 0.01 },
     );
     els.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
@@ -82,7 +83,6 @@ export default function LandingPage() {
   const [comparison, setComparison] = useState<'after' | 'before'>('after');
   const [copied, setCopied] = useState(false);
   const morphTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const themeTransitioning = useRef(false);
   useReveal(rootRef);
   useLandingStylesheet();
 
@@ -126,51 +126,8 @@ export default function LandingPage() {
   };
 
   const toggleTheme = (event: MouseEvent<HTMLButtonElement>) => {
-    if (themeTransitioning.current) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
-    const y = rect.top + rect.height / 2;
-    const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     const next = isDark ? 'light' : 'dark';
-    const doc = document as ViewTransitionDocument;
-
-    if (prefersReducedMotion) {
-      setChoice(next);
-      return;
-    }
-    if (typeof doc.startViewTransition === 'function') {
-      themeTransitioning.current = true;
-      document.documentElement.classList.add('theme-switching');
-      const transition = doc.startViewTransition(() => setChoice(next));
-      transition.ready
-        .then(() => {
-          document.documentElement.animate(
-            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
-            { duration: 540, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' },
-          );
-        })
-        .catch(() => {});
-      void transition.finished.finally(() => {
-        document.documentElement.classList.remove('theme-switching');
-        themeTransitioning.current = false;
-      });
-      return;
-    }
-    const wave = document.createElement('div');
-    wave.className = 'theme-wave-fallback';
-    wave.style.background = next === 'dark' ? '#07070C' : '#F8F8FB';
-    rootRef.current?.appendChild(wave);
-    const anim = wave.animate(
-      [
-        { clipPath: `circle(0px at ${x}px ${y}px)`, opacity: 0.95 },
-        { clipPath: `circle(${endRadius}px at ${x}px ${y}px)`, opacity: 0.95 },
-      ],
-      { duration: 480, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' },
-    );
-    anim.onfinish = () => {
-      setChoice(next);
-      wave.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 180 }).onfinish = () => wave.remove();
-    };
+    triggerWaveThemeChange(event, () => setChoice(next), prefersReducedMotion, 540);
   };
 
   useEffect(() => {
@@ -236,10 +193,12 @@ export default function LandingPage() {
         </button>
       </div>
 
+      {/* ===================== FULL-VIEWPORT CLOUD SHADER ===================== */}
+      <CloudShader key="klein-lime-v3" dark={isDark} paused={loginOpen} reducedMotion={prefersReducedMotion} />
+
       {/* ===================== HERO WITH CLOUD SHADER ===================== */}
-      <main id="topo">
+      <main id="topo" className="relative z-10">
         <section className="relative pt-20 pb-16 sm:pt-28 sm:pb-24 flex flex-col justify-center overflow-x-clip">
-          <CloudShader dark={isDark} paused={loginOpen} reducedMotion={prefersReducedMotion} />
 
           <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 text-center">
             {/* ELEGANT 3D KINETIC WORDMARK: FACULDADE -> FACULDOUG */}
@@ -298,95 +257,127 @@ export default function LandingPage() {
           <DashboardPreview />
         </section>
 
-        {/* ===================== UNIFICAÇÃO SECTION (SPOTLIGHT CARDS) ===================== */}
+        {/* ===================== UNIFICAÇÃO SECTION (SOLID KLEIN BLUE BAND + ANIMATED SWITCHER) ===================== */}
         <section
           id="unificacao"
-          className="py-14 sm:py-28 border-t border-black/[0.06] dark:border-white/[0.07]"
-          style={{ backgroundColor: 'var(--bg-section-alt)' }}
+          className="relative py-16 sm:py-28 bg-[#0131CD] dark:bg-[#06133D] text-white border-y border-white/10"
         >
           <div className="max-w-5xl mx-auto px-4 sm:px-6">
             <div className="reveal flex flex-col md:flex-row md:items-end justify-between gap-5 md:gap-6 mb-8 sm:mb-12">
               <div className="min-w-0">
-                <p className="font-mono text-xs uppercase tracking-widest text-lavender-600 dark:text-lavender-400 mb-2.5 sm:mb-3">
+                <p className="text-xs font-semibold text-[#B9FC01] mb-2.5 sm:mb-3">
                   Dois sistemas. Uma visão.
                 </p>
-                <h2 className="text-[28px] sm:text-5xl font-bold tracking-tight leading-[1.12] sm:leading-[1.1] text-balance">
-                  Tudo que o estudante precisa, <span className="purple-highlight block sm:inline">sem ruído.</span>
+                <h2 className="text-[28px] sm:text-5xl font-bold tracking-tight leading-[1.12] sm:leading-[1.1] text-white text-balance">
+                  Tudo que o estudante precisa, <span className="text-[#B9FC01] block sm:inline">sem ruído.</span>
                 </h2>
               </div>
 
-              <div className="grid grid-cols-2 w-full sm:inline-flex sm:w-auto items-center p-1 rounded-full bg-black/[0.06] dark:bg-white/[0.08] border border-black/[0.08] dark:border-white/10 md:self-auto shrink-0">
-                <button
-                  type="button"
-                  id="mode-after-btn"
-                  onClick={() => setComparison('after')}
-                  className={comparison === 'after' ? COMPARISON_ACTIVE : COMPARISON_IDLE}
-                >
-                  Com FACULDOUG
-                </button>
-                <button
-                  type="button"
-                  id="mode-before-btn"
-                  onClick={() => setComparison('before')}
-                  className={comparison === 'before' ? COMPARISON_ACTIVE : COMPARISON_IDLE}
-                >
-                  Antes (2 abas)
-                </button>
+              <div
+                role="group"
+                aria-label="Comparar experiência"
+                className="relative grid grid-cols-2 w-full sm:inline-grid sm:w-auto items-center p-1 rounded-full bg-[#040D2E]/55 border border-white/15 md:self-auto shrink-0"
+              >
+                {(['after', 'before'] as const).map((mode) => {
+                  const active = comparison === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      id={mode === 'after' ? 'mode-after-btn' : 'mode-before-btn'}
+                      aria-pressed={active}
+                      onClick={() => setComparison(mode)}
+                      className={`${COMPARISON_BTN} ${active ? 'text-[#0131CD]' : 'text-white/80 hover:text-white'}`}
+                    >
+                      {active ? (
+                        <motion.span
+                          layoutId="comparison-pill"
+                          aria-hidden="true"
+                          transition={
+                            prefersReducedMotion
+                              ? { duration: 0 }
+                              : { type: 'spring', stiffness: 420, damping: 32, mass: 0.8 }
+                          }
+                          className="absolute inset-0 -z-10 rounded-full bg-[#B9FC01] shadow-[0_6px_20px_-6px_rgba(185,252,1,0.55)]"
+                        />
+                      ) : null}
+                      <span>{mode === 'after' ? 'Com FACULDOUG' : 'Antes (2 abas)'}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div
-              id="comparison-banner"
-              className={`reveal mb-6 sm:mb-10 rounded-2xl border ${comp.banner} p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 transition-all`}
-            >
-              <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-lavender-500/20 text-lavender-600 dark:text-lavender-300 flex items-center justify-center shrink-0">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 id="comparison-title" className="font-semibold text-base sm:text-lg">
-                    {comp.title}
-                  </h3>
-                  <p id="comparison-desc" className="text-sm text-neutral-600 dark:text-neutral-300 mt-1">
-                    {comp.desc}
-                  </p>
-                </div>
-              </div>
-              <span
-                id="comparison-badge"
-                className={`font-mono text-xs px-3 py-1.5 rounded-full ${comp.badge} self-start sm:self-center shrink-0`}
-              >
-                {comp.badgeText}
-              </span>
+            <div className="reveal mb-6 sm:mb-10 min-h-[104px]">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={comparison}
+                  id="comparison-banner"
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+                  transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className={`rounded-2xl border ${comp.banner} p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4`}
+                >
+                  <div className="flex items-start gap-3 sm:gap-3.5 min-w-0">
+                    <div className={`w-10 h-10 rounded-xl ${comp.iconBg} flex items-center justify-center shrink-0`}>
+                      <Sparkles className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 id="comparison-title" className="font-semibold text-base sm:text-lg text-white">
+                        {comp.title}
+                      </h3>
+                      <p id="comparison-desc" className="text-sm text-white/80 mt-1">
+                        {comp.desc}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    id="comparison-badge"
+                    className={`font-mono text-xs px-3 py-1.5 rounded-full ${comp.badge} self-start sm:self-center shrink-0`}
+                  >
+                    {comp.badgeText}
+                  </span>
+                </motion.div>
+              </AnimatePresence>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-              <article className="spotlight-card reveal rounded-2xl p-5 sm:p-6" onPointerMove={spotlightMove}>
-                <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 flex items-center justify-center mb-4 sm:mb-5">
+              <article
+                className="spotlight-card reveal rounded-2xl p-5 sm:p-6 !bg-white !text-[#06123B] dark:!bg-[#0B1B52] dark:!text-white !border-white/15 shadow-lg"
+                onPointerMove={spotlightMove}
+              >
+                <div className="w-11 h-11 rounded-xl bg-[#0131CD] text-[#B9FC01] flex items-center justify-center mb-4 sm:mb-5">
                   <GraduationCap className="w-5 h-5" />
                 </div>
                 <h3 className="text-lg font-semibold">Frequência por cadeira</h3>
-                <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                <p className="mt-2 text-sm text-[#41517D] dark:text-[#9EB2E8] leading-relaxed">
                   Veja quantas faltas você tem em cada cadeira e saiba quando a frequência entra em risco.
                 </p>
               </article>
 
-              <article className="spotlight-card reveal rounded-2xl p-5 sm:p-6" onPointerMove={spotlightMove}>
-                <div className="w-11 h-11 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-300 flex items-center justify-center mb-4 sm:mb-5">
+              <article
+                className="spotlight-card reveal rounded-2xl p-5 sm:p-6 !bg-white !text-[#06123B] dark:!bg-[#0B1B52] dark:!text-white !border-white/15 shadow-lg"
+                onPointerMove={spotlightMove}
+              >
+                <div className="w-11 h-11 rounded-xl bg-[#B9FC01] text-[#0131CD] flex items-center justify-center mb-4 sm:mb-5">
                   <CalendarClock className="w-5 h-5" />
                 </div>
                 <h3 className="text-lg font-semibold">Prazos e Calendário</h3>
-                <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                <p className="mt-2 text-sm text-[#41517D] dark:text-[#9EB2E8] leading-relaxed">
                   Sua semana inteira organizada com as tarefas e os prazos do Moodle, dia a dia.
                 </p>
               </article>
 
-              <article className="spotlight-card reveal rounded-2xl p-5 sm:p-6" onPointerMove={spotlightMove}>
-                <div className="w-11 h-11 rounded-xl bg-lavender-500/15 text-lavender-600 dark:text-lavender-300 flex items-center justify-center mb-4 sm:mb-5">
+              <article
+                className="spotlight-card reveal rounded-2xl p-5 sm:p-6 !bg-white !text-[#06123B] dark:!bg-[#0B1B52] dark:!text-white !border-white/15 shadow-lg"
+                onPointerMove={spotlightMove}
+              >
+                <div className="w-11 h-11 rounded-xl bg-[#0131CD] text-white flex items-center justify-center mb-4 sm:mb-5">
                   <LayoutDashboard className="w-5 h-5" />
                 </div>
                 <h3 className="text-lg font-semibold">Visão geral real</h3>
-                <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                <p className="mt-2 text-sm text-[#41517D] dark:text-[#9EB2E8] leading-relaxed">
                   Tudo que importa em um painel rápido, bonito e sem precisar ficar caçando menus antigos.
                 </p>
               </article>
@@ -395,9 +386,9 @@ export default function LandingPage() {
         </section>
 
         {/* ===================== OPEN SOURCE CTA ===================== */}
-        <section id="open-source" className="py-14 sm:py-28 border-t border-black/[0.06] dark:border-white/[0.07]">
+        <section id="open-source" className="py-16 sm:py-28">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center reveal">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-lavender-100 dark:bg-lavender-500/15 border border-lavender-200 dark:border-lavender-500/30 font-mono text-xs text-lavender-700 dark:text-lavender-300 mb-5 sm:mb-6">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#0131CD] text-[#B9FC01] font-mono text-xs font-semibold mb-5 sm:mb-6">
               <GitBranch className="w-3.5 h-3.5 shrink-0" />
               <span>Open Source · Feito por doglaS2</span>
             </span>
@@ -406,19 +397,19 @@ export default function LandingPage() {
               Simples de usar. <span className="purple-highlight block">Pronto para evoluir.</span>
             </h2>
 
-            <p className="mt-4 sm:mt-5 max-w-xl mx-auto text-[15px] sm:text-lg text-neutral-600 dark:text-neutral-300 leading-relaxed text-balance">
+            <p className="mt-4 sm:mt-5 max-w-xl mx-auto text-[15px] sm:text-lg text-[#41517D] dark:text-[#9EB2E8] leading-relaxed text-balance">
               Clone a base, conecte suas rotas do GURI e Moodle e tenha sua faculdade inteira em um painel rápido e moderno.
             </p>
 
-            <div className="mt-7 sm:mt-8 w-full min-w-0 max-w-xl mx-auto rounded-2xl bg-ink dark:bg-[#12121F] border border-black/10 dark:border-white/10 text-white p-2 pl-3.5 sm:pl-4 flex items-center justify-between gap-2.5 sm:gap-3 shadow-xl shadow-lavender-600/10">
-              <code id="clone-cmd" className="font-mono text-xs sm:text-sm text-neutral-200 truncate text-left min-w-0 flex-1">
+            <div className="mt-7 sm:mt-8 w-full min-w-0 max-w-xl mx-auto rounded-2xl bg-[#040D2E] border border-[#0131CD]/25 dark:border-[#B9FC01]/25 text-white p-2 pl-3.5 sm:pl-4 flex items-center justify-between gap-2.5 sm:gap-3 shadow-xl">
+              <code id="clone-cmd" className="font-mono text-xs sm:text-sm text-white/90 truncate text-left min-w-0 flex-1">
                 {CLONE_COMMAND}
               </code>
               <button
                 id="copy-cmd-btn"
                 type="button"
                 onClick={copyCommand}
-                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-lavender-600 hover:bg-lavender-500 text-white text-xs sm:text-sm font-medium shrink-0 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-[#B9FC01] hover:brightness-95 text-[#0131CD] text-xs sm:text-sm font-bold shrink-0 transition-[filter]"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span id="copy-cmd-label">{copied ? 'Copiado!' : 'Copiar'}</span>
@@ -428,23 +419,65 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* ===================== MINIMAL FOOTER ===================== */}
-      <footer className="border-t border-black/[0.06] dark:border-white/[0.07] pt-8 pb-[calc(2.25rem+env(safe-area-inset-bottom))] sm:py-9">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col items-center justify-center gap-2 text-center">
-          <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
-            Desenvolvido por
-            <a
-              href={REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-1 font-semibold font-mono text-lavender-600 dark:text-lavender-400 hover:underline underline-offset-4 transition-colors"
-            >
-              faculdoug
-            </a>
-          </p>
-          <p data-disclaimer className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400">
-            Projeto independente de um aluno. Não é um sistema oficial da Unipampa.
-          </p>
+      {/* ===================== ARCHITECTURAL FOOTER ===================== */}
+      <footer className="relative z-10 bg-[#0131CD] dark:bg-[#06133D] text-white border-t border-white/15">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-[calc(2.5rem+env(safe-area-inset-bottom))] sm:py-14">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 pb-8 border-b border-white/15">
+            <div className="space-y-2.5 max-w-md">
+              <p className="font-display text-2xl font-extrabold tracking-tight">
+                FACUL<span className="text-[#B9FC01]">DOUG</span>
+              </p>
+              <p className="text-sm text-white/80 leading-relaxed">
+                GURI e Moodle reunidos em um só painel para acompanhar prazos, frequência, horas complementares e calendário.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <a
+                href="#topo"
+                className="inline-flex min-h-[40px] items-center rounded-full border border-white/25 px-4 text-xs font-medium text-white/90 hover:border-[#B9FC01] hover:text-[#B9FC01] transition-colors"
+              >
+                Início
+              </a>
+              <a
+                href="#unificacao"
+                className="inline-flex min-h-[40px] items-center rounded-full border border-white/25 px-4 text-xs font-medium text-white/90 hover:border-[#B9FC01] hover:text-[#B9FC01] transition-colors"
+              >
+                Unificação
+              </a>
+              <a
+                href="#open-source"
+                className="inline-flex min-h-[40px] items-center rounded-full border border-white/25 px-4 text-xs font-medium text-white/90 hover:border-[#B9FC01] hover:text-[#B9FC01] transition-colors"
+              >
+                Open Source
+              </a>
+              <button
+                type="button"
+                onClick={() => setLoginOpen(true)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#B9FC01] px-4 text-xs font-bold text-[#0131CD] hover:brightness-95 transition-[filter]"
+              >
+                <span>Entrar</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-white/80">
+            <p>
+              Desenvolvido por
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-1 font-semibold font-mono text-[#B9FC01] hover:underline underline-offset-4 transition-colors"
+              >
+                faculdoug
+              </a>
+            </p>
+            <p data-disclaimer>
+              Projeto independente de um aluno. Não é um sistema oficial da Unipampa.
+            </p>
+          </div>
         </div>
       </footer>
 

@@ -7,8 +7,8 @@ import { useGoogleStatus } from '@/lib/queries';
 // Caixa de entrada (design §12.1 da change add-google-workspace-integration): abas no topo e a aba atual no
 // <Outlet>. Tela nova, com os tokens, `glass-surface` e os componentes atuais (contraste do axe ligado).
 
-export const INBOX_BTN = 'focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-opacity hover:opacity-85';
-export const INBOX_BTN_PRIMARY = 'focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-opacity hover:opacity-90';
+export const INBOX_BTN = 'focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-opacity hover:opacity-85 sm:h-9 sm:min-h-0';
+export const INBOX_BTN_PRIMARY = 'focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-semibold transition-opacity hover:opacity-90 sm:h-9 sm:min-h-0';
 
 const TABS = [
   { to: '/app/caixa/email', label: 'E-mail', Icon: Mail, id: 'email' },

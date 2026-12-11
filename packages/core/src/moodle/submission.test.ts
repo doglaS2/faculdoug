@@ -1,7 +1,7 @@
 // F4.2 e F4.5: parser do formulário de entrega e fluxo de envio (design.md §12), contra o mock.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
-import { SubmissionError } from '../errors';
+import { SessionExpired, SubmissionError } from '../errors';
 import { HttpTransportError } from '../http/types';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { MoodleClient } from './client';
@@ -393,5 +393,15 @@ describe('falha de transporte no meio do fluxo (§16: erro com o passo)', () => 
     const err = await m.submitForGrading(CMID, { acceptStatement: true }).catch((e: unknown) => e);
     expect((err as SubmissionError).code).toBe('step_failed');
     expect((err as SubmissionError).step).toBe('submit');
+  });
+
+  it('sessão morta no servidor durante submitFile sai como SessionExpired, não como step_failed', async () => {
+    await scenario('submission');
+    const m = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http: createFetchHttpClient({ userAgent: 'test' }) });
+    await m.login('0000000000', 'senha-teste');
+    await scenario('expired-session');
+    await scenario('submission');
+    const err = await m.submitFile(CMID, pdf('t.pdf'), { author: 'Aluno' }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(SessionExpired);
   });
 });

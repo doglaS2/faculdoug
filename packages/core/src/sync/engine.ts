@@ -32,10 +32,9 @@ export interface RunSyncOptions {
   guri?: GuriClient;
   /** Segundos Unix UTC. */
   now: number;
-  credentials: { username: string; password: string };
   /** Pausas vigentes: a fonte pausada é pulada, sem nenhuma tentativa de login. */
   authProblem: AuthProblems;
-  /** Só estas fontes (ex.: `POST /api/sync/resume {source:'guri'}`). Padrão: todas. */
+  /** Só estas fontes. Padrão: todas. */
   sources?: UnipampaSource[];
   signal?: AbortSignal;
 }
@@ -76,7 +75,10 @@ async function runSource(
   } catch (err) {
     if (err instanceof SyncAborted || signal?.aborted) return 'aborted';
     const code = errorCodeFor(err);
-    const authCode = err instanceof AuthError && err.code !== 'login_unexpected' ? err.code : null;
+    const authCode: AuthCode | null =
+      err instanceof SessionExpired ? 'session_expired'
+      : err instanceof AuthError && err.code !== 'login_unexpected' ? err.code
+      : null;
     if (authCode) {
       authProblem[source] = authCode;
       await setMeta(db, `auth_problem_${source}`, authCode);
@@ -88,7 +90,7 @@ async function runSource(
 }
 
 export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
-  const { db, now, signal, credentials } = opts;
+  const { db, now, signal } = opts;
   const authProblem: AuthProblems = { ...opts.authProblem };
   const wanted = (s: UnipampaSource) => (opts.sources ?? ['moodle', 'guri']).includes(s);
   const result: RunSyncResult = { aborted: false, moodle: SKIPPED, guri: SKIPPED, authProblem };
@@ -97,7 +99,7 @@ export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
   let moodleTerm: TermValue | null = null;
   if (wanted('moodle') && authProblem.moodle === null) {
     const r = await runSource('moodle', opts, authProblem, async () => {
-      const m = await syncMoodle({ db, moodle: opts.moodle, now, credentials, signal });
+      const m = await syncMoodle({ db, moodle: opts.moodle, now, signal });
       if (m.partialParseError === null) moodleTerm = m.term;
       return m;
     });
@@ -106,7 +108,7 @@ export async function runSync(opts: RunSyncOptions): Promise<RunSyncResult> {
   }
   const guri = opts.guri;
   if (guri && wanted('guri') && authProblem.guri === null) {
-    const r = await runSource('guri', opts, authProblem, () => syncGuri({ db, guri, now, credentials, signal }));
+    const r = await runSource('guri', opts, authProblem, () => syncGuri({ db, guri, now, signal }));
     if (r === 'aborted') return { ...result, aborted: true };
     result.guri = r;
 

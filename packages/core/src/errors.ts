@@ -1,5 +1,5 @@
 /** Códigos que pausam uma fonte de sincronização (design.md §6.11). */
-export type AuthCode = 'invalid_credentials' | 'captcha_required';
+export type AuthCode = 'invalid_credentials' | 'captcha_required' | 'session_expired';
 
 /** `login_unexpected` não é `AuthCode`: não pausa a fonte e é tratado como erro de rede. */
 export type AuthErrorCode = AuthCode | 'login_unexpected';
@@ -26,7 +26,7 @@ export class MoodleAjaxError extends Error {
 }
 
 export function isAuthCode(code: string): code is AuthCode {
-  return code === 'invalid_credentials' || code === 'captcha_required';
+  return code === 'invalid_credentials' || code === 'captcha_required' || code === 'session_expired';
 }
 
 /** A página ou resposta não tem a estrutura esperada (design.md §16: `error_code='parse_<página>'`). */

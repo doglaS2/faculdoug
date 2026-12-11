@@ -23,7 +23,7 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
   - Covers: `unipampa-session :: No Background Login`, `Sessions Survive Restart`
   - Touch: `packages/core/src/guri/client.ts`, `guri/client.test.ts`, `guri/reports.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/guri` com os testes de design §9.1. O typecheck pode ficar vermelho só nos chamadores em `sync/` e em `apps/server` (por exemplo `sync/guri-sync.ts:79`), corrigidos nas tasks 1.5 e 2.x.
-- [ ] 1.5 `AuthCode` com `session_expired`, engine, passos 1 de Moodle e GURI, notificação, `atStep`, tipos da API (design §5).
+- [x] 1.5 `AuthCode` com `session_expired`, engine, passos 1 de Moodle e GURI, notificação, `atStep`, tipos da API (design §5).
   - Covers: `unipampa-session :: No Background Login`, `Submission Re-login Keeps The File`
   - Touch: `packages/core/src/errors.ts`, `sync/engine.ts`, `sync/moodle-sync.ts`, `sync/guri-sync.ts`, `domain/notification-rules.ts`, `moodle/submission.ts`, `api-types.ts`, `index.ts` (exportar `SourceResult` e `RunSyncResult` se faltar), testes de `sync/`, `moodle/submission.test.ts` e o teste de `syncErrorNotification`
   - Verify: `pnpm exec vitest run packages/core` verde com os testes de design §9.1. O typecheck pode ficar vermelho só em `apps/server` e `apps/web` até a task 3.4.

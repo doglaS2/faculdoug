@@ -98,6 +98,7 @@ function jsonError(res: HttpResponse): string | null {
  * sai como `step_failed` com o passo em que aconteceu (§16). O detalhe é só o tipo do erro.
  */
 function atStep(err: unknown, step: SubmissionStep): SubmissionError {
+  if (err instanceof SessionExpired) throw err;
   if (err instanceof SubmissionError) return err;
   const detail = err instanceof HttpTransportError ? err.kind : err instanceof Error ? err.name : 'error';
   return new SubmissionError('step_failed', step, detail);

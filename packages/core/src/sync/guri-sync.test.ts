@@ -15,7 +15,6 @@ import { coursesQuery } from '../queries/courses';
 import { runSync, type RunSyncOptions } from './engine';
 
 const NOW = Date.parse('2026-11-26T15:00:00Z') / 1000;
-const CRED = { username: '0000000000', password: 'senha-teste' };
 const NO_PAUSE = { moodle: null, guri: null } as const;
 
 let mock: RunningMock;
@@ -40,8 +39,18 @@ function countingHttp(): HttpClient {
 const scenario = (name: string) =>
   fetch(`${mock.url}/__scenario`, { method: 'POST', body: JSON.stringify({ name }), headers: { 'content-type': 'application/json' } });
 
-const sync = (over: Partial<RunSyncOptions> = {}) =>
-  runSync({ db, moodle, guri, now: NOW, credentials: CRED, authProblem: { ...NO_PAUSE }, ...over });
+const loggedIn = new WeakSet<object>();
+const sync = async (over: Partial<RunSyncOptions> = {}, opts: { login: Array<'moodle' | 'guri'> } = { login: ['moodle', 'guri'] }) => {
+  if (opts.login.includes('moodle') && !loggedIn.has(moodle)) {
+    await moodle.login('0000000000', 'senha-teste');
+    loggedIn.add(moodle);
+  }
+  if (opts.login.includes('guri') && !loggedIn.has(guri)) {
+    await guri.login('0000000000', 'senha-teste');
+    loggedIn.add(guri);
+  }
+  return runSync({ db, moodle, guri, now: NOW, authProblem: { ...NO_PAUSE }, ...over });
+};
 
 const notifications = () => db.all<NotificationRow>('SELECT * FROM notifications ORDER BY id');
 const byKind = async (kind: string) => (await notifications()).filter((n) => n.kind === kind);
@@ -130,7 +139,7 @@ describe('syncGuri: primeira sincronização', () => {
     expect(await byKind('new_absence')).toEqual([]);
   });
 
-  it('segunda sincronização sem mudanças: nenhuma notificação nova e o login do GURI é reaproveitado', async () => {
+  it('segunda sincronização sem mudanças: nenhuma notificação nova e a sessão do GURI é reaproveitada', async () => {
     await sync();
     const before = (await notifications()).length;
     await sync();
@@ -415,7 +424,8 @@ describe('syncGuri: vínculos', () => {
 describe('runSync: fontes independentes e pausas', () => {
   it('falha do GURI (sem rede) não impede o Moodle', async () => {
     guri = new GuriClient({ baseUrl: 'http://127.0.0.1:9/guri', http: createFetchHttpClient({ userAgent: 'test', timeoutMs: 2000 }) });
-    const r = await sync();
+    guri.hasSession = true;
+    const r = await sync({}, { login: ['moodle'] });
     expect(r.moodle).toEqual({ ran: true, errorCode: null, authCode: null });
     expect(r.guri).toMatchObject({ ran: true, errorCode: 'network', authCode: null });
     expect(await db.get('SELECT COUNT(*) AS n FROM courses')).toEqual({ n: 10 });
@@ -427,41 +437,32 @@ describe('runSync: fontes independentes e pausas', () => {
   });
 
   it('falha do Moodle não impede o GURI', async () => {
-    await scenario('login-unexpected');
+    await scenario('moodle-ajax-502-once');
     const r = await sync();
-    expect(r.moodle).toMatchObject({ errorCode: 'login_unexpected' });
+    expect(r.moodle).toMatchObject({ errorCode: 'network' });
     expect(r.guri).toMatchObject({ ran: true, errorCode: null });
     expect(await getMeta(db, 'current_term')).toBe('2026-2');
   });
 
-  it('captcha pausa só o GURI, grava sync_error e o Moodle segue; pausado, nenhum login é tentado', async () => {
-    await scenario('captcha');
-    const r = await sync();
-    expect(r.moodle).toMatchObject({ ran: true, errorCode: null });
-    expect(r.guri).toEqual({ ran: true, errorCode: 'captcha_required', authCode: 'captcha_required' });
-    expect(r.authProblem).toEqual({ moodle: null, guri: 'captcha_required' });
-    expect(await getMeta(db, 'auth_problem_guri')).toBe('captcha_required');
-    const err = await byKind('sync_error');
-    expect(err.map((n) => [n.title, n.body, n.dedupe_key])).toEqual([
-      ['GURI pediu captcha', 'Entre uma vez em guri.unipampa.edu.br pelo navegador e clique em Tentar de novo.', 'err:guri:2026-11-26'],
-    ]);
-    const logins = guriLogins();
-    const again = await sync({ authProblem: r.authProblem });
-    expect(again.guri.ran).toBe(false);
-    expect(again.moodle.ran).toBe(true);
-    expect(guriLogins()).toBe(logins);
-  });
-
-  it('sessão expirada no meio: re-login uma vez no GURI e sucesso', async () => {
+  it('sessão expirada no meio: pausa session_expired sem login', async () => {
     await sync();
     await scenario('expired-session');
     const r = await sync({ sources: ['guri'] });
-    expect(r.guri).toMatchObject({ ran: true, errorCode: null });
-    expect(guriLogins()).toBe(2);
+    expect(r.guri.authCode).toBe('session_expired');
+    expect(guriLogins()).toBe(1);
+    const err = await byKind('sync_error');
+    expect(err).toHaveLength(1);
+    expect(err[0]).toMatchObject({ title: 'Sessão do GURI expirou' });
+  });
+
+  it('GURI sem sessão pausa session_expired sem login', async () => {
+    const r = await sync({ sources: ['guri'] }, { login: [] });
+    expect(r.guri.authCode).toBe('session_expired');
+    expect(guriLogins()).toBe(0);
   });
 
   it('sem cliente do GURI a fonte é pulada', async () => {
-    const r = await runSync({ db, moodle, now: NOW, credentials: CRED, authProblem: { ...NO_PAUSE }, sources: ['guri'] });
+    const r = await runSync({ db, moodle, now: NOW, authProblem: { ...NO_PAUSE }, sources: ['guri'] });
     expect(r.guri.ran).toBe(false);
   });
 

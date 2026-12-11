@@ -158,20 +158,22 @@ export interface HealthResponse {
   version: string;
 }
 
+export type SourceLogin = 'ok' | 'invalid_credentials' | 'captcha_required' | 'unavailable';
+
 export interface SessionResponse {
   authenticated: boolean;
   username?: string;
   firstName?: string;
-  keyring: 'available' | 'unavailable';
   authProblem: AuthProblemState;
 }
 
 export interface SessionCreated {
   authenticated: true;
   firstName: string | null;
+  sources: { moodle: SourceLogin; guri: SourceLogin };
 }
 
-export type SessionError = 'invalid_credentials' | 'moodle_unreachable' | 'moodle_unexpected' | 'invalid_body';
+export type SessionError = 'invalid_credentials' | 'captcha_required' | 'unipampa_unreachable' | 'invalid_body';
 
 export interface SyncRun {
   startedAt: ISO;

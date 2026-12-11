@@ -54,13 +54,16 @@ export async function insertAdmin(db: Db, row: Omit<AdminRow, 'totpLastStep' | '
   ]);
 }
 
+/** Troca a senha e encerra as sessões abertas do admin. */
 export async function updateAdminPassword(db: Db, id: string, passwordHash: string): Promise<void> {
   await db.run('UPDATE admins SET password_hash = ? WHERE id = ?', [passwordHash, id]);
+  await db.run('DELETE FROM app_sessions WHERE admin_id = ?', [id]);
 }
 
-/** Troca o segredo e zera `totp_last_step`. */
+/** Troca o segredo, zera `totp_last_step` e encerra as sessões abertas do admin. */
 export async function updateAdminTotp(db: Db, id: string, totpSealed: string): Promise<void> {
   await db.run('UPDATE admins SET totp_sealed = ?, totp_last_step = 0 WHERE id = ?', [totpSealed, id]);
+  await db.run('DELETE FROM app_sessions WHERE admin_id = ?', [id]);
 }
 
 /** Grava o login só se o passo TOTP for maior que o último usado; `true` se mudou 1 linha. */

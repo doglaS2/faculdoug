@@ -22,7 +22,7 @@ import { createAppSession, deleteAppSession } from '../registry/app-sessions';
 import { clearAttempts, releaseAttempts, reserveAttempts } from '../registry/login-attempts';
 import { acceptTerms, findUserByMatricula, insertUser, touchUser } from '../registry/users';
 import type { ServerContext } from '../server-context';
-import { deleteStudent, NotAuthenticated } from '../students';
+import { deleteStudent } from '../students';
 
 const SessionBody = z.object({
   username: z.string().regex(/^\d{6,12}$/),
@@ -75,21 +75,17 @@ export function sessionRoutes(server: ServerContext) {
           authProblem: { ...NO_PROBLEM },
         });
       }
-      let ctx;
-      try {
-        ctx = await students.get(user.id);
-      } catch (err) {
-        if (!(err instanceof NotAuthenticated)) throw err;
-        return c.json<SessionResponse>({ authenticated: false, termsVersion: TERMS_VERSION, authProblem: { ...NO_PROBLEM } });
-      }
-      const firstName = await getMeta(ctx.db, 'first_name');
+      const state = await students.withLock(user.id, async (ctx) =>
+        ctx === null ? null : { firstName: await getMeta(ctx.db, 'first_name'), authProblem: ctx.authProblem },
+      );
+      if (state === null) return c.json<SessionResponse>({ authenticated: false, termsVersion: TERMS_VERSION, authProblem: { ...NO_PROBLEM } });
       return c.json<SessionResponse>({
         authenticated: true,
         username: user.matricula,
-        ...(firstName ? { firstName } : {}),
+        ...(state.firstName ? { firstName: state.firstName } : {}),
         termsAccepted: true,
         termsVersion: TERMS_VERSION,
-        authProblem: ctx.authProblem,
+        authProblem: state.authProblem,
       });
     })
     .post('/api/session', async (c) => {

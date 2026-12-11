@@ -3,7 +3,7 @@
 // daqui abre base de aluno.
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { authenticateAdmin, adminTotpKey, verifyPassword } from '../admin/accounts';
+import { authenticateAdmin, adminTotpKey, hashPassword, verifyPassword } from '../admin/accounts';
 import { matchTotp } from '../admin/totp';
 import { clientIp } from '../client-ip';
 import { ADMIN_COOKIE, cookieHeader, readCookie } from '../cookies';
@@ -26,6 +26,9 @@ const IP_ATTEMPT_LIMIT = 20;
 const LoginBody = z.object({ username: z.string().min(3).max(32), password: z.string().min(1).max(200), code: z.string().regex(/^\d{6}$/) });
 const ClientBody = z.object({ json: z.string().min(1).max(20000) }).strict();
 const STUDENT_ID = /^[0-9a-f]{32}$/;
+
+/** Hash descartável: admin inexistente também paga o scrypt, e o tempo não revela quais nomes existem. */
+const DUMMY_HASH = hashPassword('faculdoug-admin-inexistente');
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
@@ -58,7 +61,8 @@ export function adminRoutes(server: ServerContext) {
 
       const admin = await findAdminByUsername(registry, username);
       let step: number | null = null;
-      if (admin !== null && (await verifyPassword(password, admin.passwordHash))) {
+      const passwordOk = await verifyPassword(password, admin?.passwordHash ?? (await DUMMY_HASH));
+      if (admin !== null && passwordOk) {
         let secret: string | null = null;
         try {
           secret = openString(adminTotpKey(server.masterKey, admin.id), 'totp', admin.totpSealed);

@@ -1,6 +1,6 @@
 // Conta do aluno no login (design §8 e §16.3 da change add-multi-user-sessions): termos, cookie, limite de tentativas,
 // "Sair" e "Sair e apagar dados", contra o mock.
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFetchHttpClient, GuriClient, MoodleClient } from '@faculdoug/core';
@@ -232,6 +232,17 @@ describe('Sair e apagar', () => {
     expect(existsSync(dir)).toBe(false);
     expect(t.server.students.open()).toHaveLength(0);
   }, 30000);
+
+  it('DELETE /api/session apaga a conta mesmo com a base do aluno ilegível', async () => {
+    const { userId, dataDir: dir } = t.ctx;
+    await t.server.students.withLock(userId, () => t.server.students.closeLocked(userId));
+    rmSync(join(dir, 'faculdoug.db-wal'), { force: true });
+    rmSync(join(dir, 'faculdoug.db-shm'), { force: true });
+    writeFileSync(join(dir, 'faculdoug.db'), 'isto não é um banco sqlite');
+    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    expect(existsSync(dir)).toBe(false);
+    expect(await findUserByMatricula(t.server.registry, TEST_STUDENT.username)).toBeNull();
+  });
 
   it('as duas rotas exigem aluno autenticado', async () => {
     t.setCookie(null);

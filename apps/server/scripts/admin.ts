@@ -77,8 +77,14 @@ async function main(argv: string[]): Promise<void> {
   if (!dataDir) fail('FACULDOUG_DATA_DIR ausente');
   const keyStdin = argv.includes('--key-stdin');
   const masterKey = await readMasterKeyForCli(argv, process.env);
-  const input = (keyStdin ? new tty.ReadStream(openSync('/dev/tty', 'r')) : process.stdin) as Input;
-  const output: Output = keyStdin ? new tty.WriteStream(openSync('/dev/tty', 'w')) : process.stderr;
+  let input: Input;
+  let output: Output;
+  try {
+    input = (keyStdin ? new tty.ReadStream(openSync('/dev/tty', 'r')) : process.stdin);
+    output = keyStdin ? new tty.WriteStream(openSync('/dev/tty', 'w')) : process.stderr;
+  } catch {
+    fail('Rode num terminal.');
+  }
   const registry = await openRegistry(dataDir);
   try {
     const needUser = () => {

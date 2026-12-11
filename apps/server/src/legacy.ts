@@ -34,12 +34,17 @@ function writeAtomic(path: string, content: string): void {
   renameSync(tmp, path);
 }
 
+/**
+ * `meta.username` da base antiga, ou `null` só quando a consulta roda e não acha a matrícula (ou a base não tem
+ * `meta`). Qualquer outro erro (base ocupada, corrompida, ilegível) sobe e aborta a inicialização sem apagar nada.
+ */
 function legacyUsername(dbPath: string): string | null {
   const db = openReadonlyDb(dbPath);
   try {
     return db.all<{ value: string }>("SELECT value FROM meta WHERE key = 'username'")[0]?.value || null;
-  } catch {
-    return null;
+  } catch (err) {
+    if (err instanceof Error && /no such table: meta/.test(err.message)) return null;
+    throw err;
   } finally {
     db.close();
   }

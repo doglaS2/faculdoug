@@ -8,6 +8,11 @@ import { REGISTRY_MIGRATIONS } from './migrations';
 export async function openRegistry(dataDir: string): Promise<NodeDb> {
   mkdirSync(dataDir, { recursive: true });
   const db = openNodeDb(join(dataDir, 'registry.db'));
-  await runMigrations(db, REGISTRY_MIGRATIONS);
+  try {
+    await runMigrations(db, REGISTRY_MIGRATIONS);
+  } catch (err) {
+    db.close();
+    throw err;
+  }
   return db;
 }

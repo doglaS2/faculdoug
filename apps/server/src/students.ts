@@ -82,14 +82,20 @@ export class Students {
     ctx.google.scheduler.start();
   }
 
-  /** Roda `fn` com o lock do aluno tomado e o contexto aberto (ou `null` se não há linha em `users`). */
-  withLock<T>(userId: string, fn: (ctx: AppContext | null) => Promise<T>): Promise<T> {
+  /**
+   * Roda `fn` com o lock do aluno tomado e o contexto aberto (ou `null` se não há linha em `users`). Com
+   * `onOpenError`, uma falha ao abrir o contexto também vira `null`, depois de chamá-lo (usado pela exclusão).
+   */
+  withLock<T>(userId: string, fn: (ctx: AppContext | null) => Promise<T>, onOpenError?: (err: unknown) => void): Promise<T> {
     return this.lockFor(userId)(async () => {
       let ctx: AppContext | null;
       try {
         ctx = (await this.openLocked(userId)).ctx;
       } catch (err) {
-        if (!(err instanceof NotAuthenticated)) throw err;
+        if (!(err instanceof NotAuthenticated)) {
+          if (onOpenError === undefined) throw err;
+          onOpenError(err);
+        }
         ctx = null;
       }
       return fn(ctx);
@@ -145,6 +151,9 @@ export async function deleteStudent(server: ServerContext, userId: string, reaso
     }
     await deleteUser(server.registry, userId);
     secureDeleteTree(join(server.config.dataDir, 'users', userId));
+  }, () => {
+    // Base ou cofre ilegível: a conta ainda é apagada, sem as etapas que dependem do contexto.
+    server.logger.warn({ event: 'student_delete_step_failed', step: 'open' }, 'falha ao abrir o aluno para apagar');
   });
   server.logger.info({ event: 'student_deleted', reason }, 'conta de aluno apagada');
 }

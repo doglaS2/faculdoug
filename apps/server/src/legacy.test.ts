@@ -97,6 +97,13 @@ describe('migrateLegacy', () => {
     expect(logs).toContainEqual(expect.objectContaining({ event: 'legacy_migrated', empty: true }));
   });
 
+  it('base ilegível aborta sem apagar nada', async () => {
+    writeFileSync(join(dataDir, 'faculdoug.db'), 'isto não é um banco sqlite');
+    await expect(migrateLegacy(config(), masterKey, logger())).rejects.toThrow();
+    expect(existsSync(join(dataDir, 'faculdoug.db'))).toBe(true);
+    expect(await users()).toEqual([]);
+  });
+
   it('registro com usuários não migra nada', async () => {
     await legacyDb('0000000000');
     const registry = await openRegistry(dataDir);

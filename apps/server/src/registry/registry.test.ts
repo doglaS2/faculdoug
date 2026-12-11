@@ -160,6 +160,16 @@ describe('registro', () => {
     expect(await deleteAdmin(db, 'operador')).toBe(false);
   });
 
+  it('trocar senha ou TOTP do admin encerra as sessões dele', async () => {
+    await insertAdmin(db, { id: 'a1', username: 'operador', passwordHash: 'h', totpSealed: 's', createdAt: 1 });
+    const t1 = await createAppSession(db, { adminId: 'a1' }, 10, 100);
+    await updateAdminPassword(db, 'a1', 'h2');
+    expect(await findAppSession(db, t1, 11)).toBeNull();
+    const t2 = await createAppSession(db, { adminId: 'a1' }, 10, 100);
+    await updateAdminTotp(db, 'a1', 's2');
+    expect(await findAppSession(db, t2, 11)).toBeNull();
+  });
+
   it('server_alerts: INSERT OR IGNORE, lista mais nova primeiro e poda', async () => {
     await insertServerAlert(db, { dedupeKey: 'k1', title: 't1', body: 'b1', createdAt: 10 });
     await insertServerAlert(db, { dedupeKey: 'k1', title: 'outro', body: 'outro', createdAt: 11 });

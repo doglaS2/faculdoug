@@ -1,21 +1,40 @@
+// Sessão do aluno (design §8 da change add-multi-user-sessions): login com termos e limite de tentativas, cookie
+// `faculdoug_session`, "Sair" e "Sair e apagar dados". Rotas globais: ficam no app raiz, antes do despacho.
+import { randomBytes } from 'node:crypto';
 import {
   AuthError,
   HttpTransportError,
   getMeta,
   setMeta,
+  TERMS_VERSION,
   type AuthCode,
   type SessionCreated,
   type SessionResponse,
   type SourceLogin,
 } from '@faculdoug/core';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { saveAuthProblem, wipeData, type AppContext } from '../context';
+import { clientIp } from '../client-ip';
+import { saveAuthProblem, signOutStudent } from '../context';
+import { cookieHeader, readCookie, STUDENT_COOKIE } from '../cookies';
+import { authenticateStudent, STUDENT_SESSION_TTL } from '../dispatch';
+import { createAppSession, deleteAppSession } from '../registry/app-sessions';
+import { clearAttempts, releaseAttempts, reserveAttempts } from '../registry/login-attempts';
+import { acceptTerms, findUserByMatricula, insertUser, touchUser } from '../registry/users';
+import type { ServerContext } from '../server-context';
+import { deleteStudent, NotAuthenticated } from '../students';
 
 const SessionBody = z.object({
   username: z.string().regex(/^\d{6,12}$/),
   password: z.string().min(1).max(200),
+  acceptTerms: z.string().optional(),
 });
+
+/** Limites do login do aluno na janela de 900 s (design §8.4). */
+export const MATRICULA_ATTEMPT_LIMIT = 5;
+export const IP_ATTEMPT_LIMIT = 20;
+
+const NO_PROBLEM = { moodle: null, guri: null } as const;
 
 function classify(r: PromiseSettledResult<unknown>): SourceLogin {
   if (r.status === 'fulfilled') return 'ok';
@@ -33,17 +52,43 @@ function problemFor(result: SourceLogin): AuthCode | null {
   return result;
 }
 
-export function sessionRoutes(ctx: AppContext) {
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+const isUniqueViolation = (err: unknown) => err instanceof Error && /UNIQUE/.test(err.message);
+
+export function sessionRoutes(server: ServerContext) {
+  const { registry, students, logger } = server;
+  const expiredCookie = (c: Context) => cookieHeader(c, STUDENT_COOKIE, '', 0, server.config);
+
   return new Hono()
     .get('/api/session', async (c) => {
-      const saved = ctx.sessions.load();
-      const username = await getMeta(ctx.db, 'username');
+      const auth = await authenticateStudent(server, c);
+      if (auth?.setCookie) c.header('set-cookie', auth.setCookie);
+      if (auth === null) return c.json<SessionResponse>({ authenticated: false, termsVersion: TERMS_VERSION, authProblem: { ...NO_PROBLEM } });
+      const { user } = auth;
+      if (user.termsVersion !== TERMS_VERSION) {
+        return c.json<SessionResponse>({
+          authenticated: true,
+          username: user.matricula,
+          termsAccepted: false,
+          termsVersion: TERMS_VERSION,
+          authProblem: { ...NO_PROBLEM },
+        });
+      }
+      let ctx;
+      try {
+        ctx = await students.get(user.id);
+      } catch (err) {
+        if (!(err instanceof NotAuthenticated)) throw err;
+        return c.json<SessionResponse>({ authenticated: false, termsVersion: TERMS_VERSION, authProblem: { ...NO_PROBLEM } });
+      }
       const firstName = await getMeta(ctx.db, 'first_name');
-      const authenticated = saved !== null && username !== null;
       return c.json<SessionResponse>({
-        authenticated,
-        ...(authenticated ? { username } : {}),
-        ...(authenticated && firstName ? { firstName } : {}),
+        authenticated: true,
+        username: user.matricula,
+        ...(firstName ? { firstName } : {}),
+        termsAccepted: true,
+        termsVersion: TERMS_VERSION,
         authProblem: ctx.authProblem,
       });
     })
@@ -51,80 +96,150 @@ export function sessionRoutes(ctx: AppContext) {
       const parsed = SessionBody.safeParse(await c.req.json().catch(() => null));
       if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
       const { username, password } = parsed.data;
+      const wantsTerms = parsed.data.acceptTerms === TERMS_VERSION;
 
-      const moodle = ctx.createMoodleClient();
-      const guri = ctx.createGuriClient();
-      const [m, g] = await Promise.allSettled([moodle.login(username, password), guri.login(username, password)]);
-      const mResult = classify(m);
-      const gResult = classify(g);
-
-      const cleanupOk = async () => {
-        if (mResult === 'ok') await moodle.logout();
-        if (gResult === 'ok') await guri.logout();
-      };
-
-      if (mResult === 'invalid_credentials') {
-        await cleanupOk();
-        return c.json({ error: 'invalid_credentials' }, 401);
-      }
-      if (mResult !== 'ok' && gResult !== 'ok') {
-        if (gResult === 'invalid_credentials') {
-          await cleanupOk();
-          return c.json({ error: 'invalid_credentials' }, 401);
-        }
-        if (gResult === 'captcha_required') {
-          await cleanupOk();
-          return c.json({ error: 'captcha_required' }, 401);
-        }
-        return c.json({ error: 'unipampa_unreachable' }, 502);
+      // Termos antes de tudo: sem aceite, ninguém é contatado e nada é gravado (design §8.5 passo 2).
+      const existing = await findUserByMatricula(registry, username);
+      if ((existing === null || existing.termsVersion !== TERMS_VERSION) && !wantsTerms) {
+        return c.json({ error: 'terms_required', termsVersion: TERMS_VERSION }, 409);
       }
 
-      const previous = await getMeta(ctx.db, 'username');
-      if (previous !== null && previous !== username) await wipeData(ctx);
+      const ids = await reserveAttempts(
+        registry,
+        [
+          { kind: 'matricula', key: username, limit: MATRICULA_ATTEMPT_LIMIT },
+          { kind: 'ip', key: clientIp(c), limit: IP_ATTEMPT_LIMIT },
+        ],
+        nowSeconds(),
+      );
+      if (ids === null) {
+        logger.info({ event: 'login_rate_limited' }, 'login bloqueado pelo limite de tentativas');
+        return c.json({ error: 'too_many_attempts' }, 429);
+      }
+      const ipReservation = ids[1]!;
+      // `keep`: senha recusada, as reservas ficam; `settled`: já ajustadas no login aceito; `release`: qualquer outro desfecho.
+      let reservations: 'keep' | 'settled' | 'release' = 'release';
 
-      await ctx.syncGate.lockAndWait();
       try {
-        ctx.moodle.forget();
-        ctx.guri.forget();
-        ctx.moodle = moodle;
-        ctx.guri = guri;
-        ctx.sessions.save({
-          username,
-          moodle: mResult === 'ok' ? await moodle.http.exportCookies() : null,
-          guri: gResult === 'ok' ? await guri.http.exportCookies() : null,
-          savedAt: Math.floor(Date.now() / 1000),
-        });
-        await setMeta(ctx.db, 'username', username);
-        ctx.authProblem = { moodle: problemFor(mResult), guri: problemFor(gResult) };
-        await saveAuthProblem(ctx);
-      } finally {
-        ctx.syncGate.unlock();
-      }
+        const moodle = server.createMoodleClient();
+        const guri = server.createGuriClient();
+        const [m, g] = await Promise.allSettled([moodle.login(username, password), guri.login(username, password)]);
+        const mResult = classify(m);
+        const gResult = classify(g);
 
-      ctx.logger.info({ event: 'session_created', moodle: mResult, guri: gResult }, 'login aceito');
-      ctx.scheduler.trigger('session');
-      return c.json<SessionCreated>({
-        authenticated: true,
-        firstName: await getMeta(ctx.db, 'first_name'),
-        sources: { moodle: mResult, guri: gResult },
-      });
+        const cleanupOk = async () => {
+          if (mResult === 'ok') await moodle.logout();
+          if (gResult === 'ok') await guri.logout();
+        };
+        const reject = (reason: 'invalid_credentials' | 'captcha_required' | 'unipampa_unreachable') => {
+          logger.info({ event: 'login_rejected', reason }, 'login recusado');
+          return c.json({ error: reason }, reason === 'unipampa_unreachable' ? 502 : 401);
+        };
+
+        if (mResult === 'invalid_credentials') {
+          await cleanupOk();
+          reservations = 'keep';
+          return reject('invalid_credentials');
+        }
+        if (mResult !== 'ok' && gResult !== 'ok') {
+          if (gResult === 'invalid_credentials') {
+            await cleanupOk();
+            reservations = 'keep';
+            return reject('invalid_credentials');
+          }
+          if (gResult === 'captcha_required') {
+            await cleanupOk();
+            return reject('captcha_required');
+          }
+          return reject('unipampa_unreachable');
+        }
+
+        // Conta, nesta ordem fixa (design §8.5 passo 5.1).
+        const now = nowSeconds();
+        let user = existing;
+        if (user === null) {
+          try {
+            await insertUser(registry, { id: randomBytes(16).toString('hex'), matricula: username, now });
+          } catch (err) {
+            // Outro login da mesma matrícula nova chegou junto: segue com a linha dele.
+            if (!isUniqueViolation(err)) throw err;
+          }
+          user = await findUserByMatricula(registry, username);
+          if (user === null) throw new Error('conta ausente depois do cadastro');
+        }
+        if (wantsTerms && user.termsVersion !== TERMS_VERSION) await acceptTerms(registry, user.id, TERMS_VERSION, now);
+        await touchUser(registry, user.id, now);
+
+        let ctx;
+        try {
+          ctx = await students.get(user.id);
+        } catch (err) {
+          if (!(err instanceof NotAuthenticated)) throw err;
+          await cleanupOk();
+          return c.json({ error: 'not_authenticated' }, 401);
+        }
+
+        await ctx.syncGate.lockAndWait();
+        await ctx.google.scheduler.lockAndWait();
+        try {
+          ctx.moodle.forget();
+          ctx.guri.forget();
+          ctx.moodle = moodle;
+          ctx.guri = guri;
+          ctx.sessions.save({
+            username,
+            moodle: mResult === 'ok' ? await moodle.http.exportCookies() : null,
+            guri: gResult === 'ok' ? await guri.http.exportCookies() : null,
+            savedAt: nowSeconds(),
+          });
+          await setMeta(ctx.db, 'username', username);
+          ctx.authProblem = { moodle: problemFor(mResult), guri: problemFor(gResult) };
+          await saveAuthProblem(ctx);
+        } finally {
+          ctx.syncGate.unlock();
+          ctx.google.scheduler.unlock();
+        }
+
+        const previousToken = readCookie(c, STUDENT_COOKIE);
+        if (previousToken) await deleteAppSession(registry, previousToken);
+        const token = await createAppSession(registry, { userId: user.id }, nowSeconds(), STUDENT_SESSION_TTL);
+
+        await clearAttempts(registry, 'matricula', username);
+        await releaseAttempts(registry, [ipReservation]);
+        reservations = 'settled';
+
+        await students.startIfAllowed(ctx);
+        ctx.scheduler.trigger('session');
+        logger.info({ event: 'login_accepted', moodle: mResult, guri: gResult }, 'login aceito');
+
+        c.header('set-cookie', cookieHeader(c, STUDENT_COOKIE, token, STUDENT_SESSION_TTL, server.config));
+        return c.json<SessionCreated>({
+          authenticated: true,
+          firstName: await getMeta(ctx.db, 'first_name'),
+          sources: { moodle: mResult, guri: gResult },
+        });
+      } finally {
+        if (reservations === 'release') await releaseAttempts(registry, ids);
+      }
     })
     .post('/api/session/logout', async (c) => {
-      await ctx.syncGate.lockAndWait();
-      try {
-        if (ctx.sessions.load() !== null) await Promise.all([ctx.moodle.logout(), ctx.guri.logout()]);
-        ctx.sessions.clear();
-        ctx.authProblem = { moodle: 'session_expired', guri: 'session_expired' };
-        await saveAuthProblem(ctx);
-      } finally {
-        ctx.syncGate.unlock();
-      }
-      ctx.logger.info({ event: 'session_ended' }, 'sessões encerradas');
+      const auth = await authenticateStudent(server, c);
+      if (auth === null) return c.json({ error: 'not_authenticated' }, 401);
+      // `withLock` abre o contexto: o logout funciona com termos desatualizados.
+      await students.withLock(auth.user.id, async (ctx) => {
+        if (ctx) await signOutStudent(ctx);
+      });
+      const token = readCookie(c, STUDENT_COOKIE);
+      if (token) await deleteAppSession(registry, token);
+      logger.info({ event: 'session_ended' }, 'sessões encerradas');
+      c.header('set-cookie', expiredCookie(c));
       return c.body(null, 204);
     })
     .delete('/api/session', async (c) => {
-      await wipeData(ctx);
-      ctx.logger.info({ event: 'session_deleted' }, 'dados apagados');
+      const auth = await authenticateStudent(server, c);
+      if (auth === null) return c.json({ error: 'not_authenticated' }, 401);
+      await deleteStudent(server, auth.user.id, 'self');
+      c.header('set-cookie', expiredCookie(c));
       return c.body(null, 204);
     });
 }

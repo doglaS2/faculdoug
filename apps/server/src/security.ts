@@ -46,7 +46,9 @@ export const LOG_REDACT = [
   'password',
   'senha',
   'req.headers.cookie',
+  'res.headers["set-cookie"]',
   '*.password',
+  '*.token',
   // Google (design §10 da change add-google-workspace-integration)
   'refresh_token',
   'access_token',

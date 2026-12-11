@@ -164,6 +164,9 @@ export interface SessionResponse {
   authenticated: boolean;
   username?: string;
   firstName?: string;
+  /** `false` quando a conta aceitou uma versão antiga dos termos (design §8.2 da change add-multi-user-sessions). */
+  termsAccepted?: boolean;
+  termsVersion: string;
   authProblem: AuthProblemState;
 }
 

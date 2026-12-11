@@ -50,7 +50,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `student-accounts :: App Session Cookie`, `One Account Per Matrícula`
   - Touch: `apps/server/src/app.ts`, `student-app.ts`, `cookies.ts`, `client-ip.ts`, `dispatch.ts` (novos), `security.ts`, `routes/server.ts` (removido)
   - Verify: `dispatch.test.ts` da 1.15
-- [ ] 1.10 Rotas globais: `GET`/`POST /api/session` com termos, limite e cookie; `POST /api/session/logout` e `DELETE /api/session` (design §8.2, §8.4–§8.6); `POST /api/terms/accept` (§8.3); `GET /api/google/callback` (§10.3); `deleteStudent` (§8.8); trabalho diário (§8.7); `signOutStudent` em `context.ts`; `SessionResponse` novo; eventos de log e `LOG_REDACT` (§18.2).
+- [x] 1.10 Rotas globais: `GET`/`POST /api/session` com termos, limite e cookie; `POST /api/session/logout` e `DELETE /api/session` (design §8.2, §8.4–§8.6); `POST /api/terms/accept` (§8.3); `GET /api/google/callback` (§10.3); `deleteStudent` (§8.8); trabalho diário (§8.7); `signOutStudent` em `context.ts`; `SessionResponse` novo; eventos de log e `LOG_REDACT` (§18.2).
   - Covers: `student-accounts :: Terms Accepted Before Any Data`, `Login Rate Limit`, `Self Deletion`, `Inactive Accounts Deleted`, `google-connection :: One-Click Student Connection`
   - Touch: `apps/server/src/routes/session.ts`, `routes/terms.ts`, `routes/google-callback.ts` (novos), `students.ts`, `registry/daily.ts` (novo), `context.ts`, `security.ts`, `packages/core/src/api-types.ts`
   - Verify: testes da 1.15

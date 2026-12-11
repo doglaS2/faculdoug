@@ -1,9 +1,11 @@
 // Contextos abertos dos alunos (design §6.4 da change add-multi-user-sessions): um contexto e um app Hono por aluno,
 // abertos sob demanda e sob o lock daquele aluno.
+import { join } from 'node:path';
 import { createLock, TERMS_VERSION } from '@faculdoug/core';
 import type { Hono } from 'hono';
 import { closeStudentContext, openStudentContext, type AppContext } from './context';
-import { findUserById, listUsersWithTerms } from './registry/users';
+import { secureDeleteTree } from './file-vault';
+import { deleteUser, findUserById, listUsersWithTerms } from './registry/users';
 import { FIRST_RUN_DELAY_MS } from './scheduler';
 import type { ServerContext, ServerContextOptions } from './server-context';
 import { createStudentApp } from './student-app';
@@ -114,4 +116,30 @@ export class Students {
       await this.lockFor(user.id)(() => this.openLocked(user.id, STARTUP_FIRST_DELAY_MS + i * STARTUP_SPREAD_MS));
     }
   }
+}
+
+/**
+ * Exclusão de aluno (design §8.8): com o contexto aberto, revoga e apaga o token Google, encerra as sessões da Unipampa e
+ * fecha o contexto; depois apaga a linha (as sessões do app vão em cascata) e o diretório `users/<id>/`. Uma queda entre
+ * apagar a linha e o diretório é limpa pelo trabalho diário.
+ */
+export async function deleteStudent(server: ServerContext, userId: string, reason: 'self' | 'admin' | 'inactive'): Promise<void> {
+  await server.students.withLock(userId, async (ctx) => {
+    if (ctx !== null) {
+      await ctx.google.exclusive(async () => {
+        // Os agendadores ficam travados: o contexto vai fechar.
+        await Promise.all([ctx.syncGate.lockAndWait(), ctx.google.scheduler.lockAndWait()]);
+        try {
+          await ctx.google.forgetCredentials();
+        } catch {
+          server.logger.warn({ event: 'student_delete_step_failed', step: 'google' }, 'falha ao apagar a conta Google do aluno');
+        }
+        if (ctx.sessions.load() !== null) await Promise.all([ctx.moodle.logout(), ctx.guri.logout()]);
+      });
+      await server.students.closeLocked(userId);
+    }
+    await deleteUser(server.registry, userId);
+    secureDeleteTree(join(server.config.dataDir, 'users', userId));
+  });
+  server.logger.info({ event: 'student_deleted', reason }, 'conta de aluno apagada');
 }

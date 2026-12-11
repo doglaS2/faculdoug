@@ -215,3 +215,16 @@ export async function closeStudentContext(ctx: AppContext): Promise<void> {
   await ctx.google.scheduler.stop();
   await ctx.db.closeQueued();
 }
+
+/** "Sair" (design §8.6): logout remoto, apaga as sessões guardadas e pausa as duas fontes, sob o `syncGate`. */
+export async function signOutStudent(ctx: AppContext): Promise<void> {
+  await ctx.syncGate.lockAndWait();
+  try {
+    if (ctx.sessions.load() !== null) await Promise.all([ctx.moodle.logout(), ctx.guri.logout()]);
+    ctx.sessions.clear();
+    ctx.authProblem = { moodle: 'session_expired', guri: 'session_expired' };
+    await saveAuthProblem(ctx);
+  } finally {
+    ctx.syncGate.unlock();
+  }
+}

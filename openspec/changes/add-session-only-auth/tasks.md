@@ -38,7 +38,7 @@ Regras para todas as tasks: o comando de teste focado é `pnpm exec vitest run <
   - Covers: `unipampa-session :: Submission Re-login Keeps The File`
   - Touch: `apps/server/src/routes/assignments.ts`, `routes/assignments.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/routes/assignments.test.ts` com o teste novo de design §9.2
-- [ ] 2.3 Teste "sem senha em disco" (design §9.2).
+- [x] 2.3 Teste "sem senha em disco" (design §9.2).
   - Covers: `unipampa-session :: Password Never Persisted`
   - Touch: `apps/server/src/no-password.test.ts` (novo)
   - Verify: `pnpm exec vitest run apps/server/src/no-password.test.ts`

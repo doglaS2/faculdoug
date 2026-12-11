@@ -99,8 +99,8 @@ describe('mural de anotações (F3.2)', () => {
     const view = await evalJs<{ w: number; h: number; l: number; t: number }>(
       "(() => { const b = document.querySelector('[data-note-board-scroll]'); return { w: b.clientWidth, h: b.clientHeight, l: b.scrollLeft, t: b.scrollTop }; })()",
     );
-    expect(created.x).toBeCloseTo(view.l + view.w / 2 - 110, 0);
-    expect(created.y).toBeCloseTo(view.t + view.h / 2 - 100, 0);
+    expect(created.x).toBe(Math.round(view.l + view.w / 2 - 110));
+    expect(created.y).toBe(Math.round(view.t + view.h / 2 - 100));
     expect(await text(noteSel(created.id))).toContain('Estudar árvores AVL');
   });
 

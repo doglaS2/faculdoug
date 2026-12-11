@@ -3,6 +3,7 @@ import { ArrowUpRight, Award, CheckCircle2, Hourglass, X, XCircle } from 'lucide
 import { useState } from 'react';
 import { usePauseCloud } from '@/components/app/CloudBackdrop';
 import { HtmlDialog, HtmlDialogClose, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
+import { NumberTicker } from '@/components/magicui/number-ticker';
 import {
   mapHourCategories,
   mapHourRequests,
@@ -333,7 +334,7 @@ export default function HoursPage() {
                 className="text-[40px] sm:text-[48px] font-bold leading-none tracking-tight tabular-nums"
                 style={{ color: 'var(--text)' }}
               >
-                {totalApproved} h
+                <NumberTicker value={totalApproved} /> h
               </span>
               <span className="text-[15px] font-medium" style={{ color: 'var(--text-muted)' }}>
                 aprovadas
@@ -375,7 +376,7 @@ export default function HoursPage() {
                     {cat.name}
                   </p>
                   <p className="text-[24px] font-bold leading-none tabular-nums" style={{ color: 'var(--text)' }} data-hour-approved>
-                    {cat.approvedHours} h
+                    <NumberTicker value={cat.approvedHours} /> h
                   </p>
                   <p className="text-[12px]" style={{ color: 'var(--text-muted)' }} data-hour-requested>
                     {cat.requestedHours} h solicitadas
@@ -476,7 +477,7 @@ export default function HoursPage() {
             Código #{selected?.code}
           </HtmlDialogDescription>
         </div>
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <div className="rounded-[12px] p-3" style={{ backgroundColor: 'var(--surface-2)' }}>
             <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
               Carga
@@ -504,7 +505,7 @@ export default function HoursPage() {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => setSelected(null)}
-            className="primary-cta focus-ring inline-flex h-10 items-center gap-1.5 rounded-[10px] px-4 text-[13px] font-semibold"
+            className="primary-cta focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] px-4 text-[13px] font-semibold sm:h-10 sm:min-h-0"
           >
             <span>Abrir no GURI</span>
             <ArrowUpRight className="h-4 w-4" />

@@ -29,7 +29,7 @@ export interface DemoHourGroup {
 
 export const demoHourGroups: DemoHourGroup[] = [
   { grupo: 'ACG', aprovadas: 120, stroke: '#10B981', dot: 'bg-emerald-500' },
-  { grupo: 'ACEE', aprovadas: 60, stroke: '#8B5CF6', dot: 'bg-lavender-500' },
+  { grupo: 'ACEE', aprovadas: 60, stroke: '#0131CD', dot: 'bg-lavender-500' },
   { grupo: 'Pesquisa', aprovadas: 30, stroke: '#38BDF8', dot: 'bg-sky-400' },
 ];
 

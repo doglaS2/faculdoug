@@ -3,44 +3,23 @@
 
 /* inicio-v2/inicio.html */
 [data-screen="inicio"] {
-  --bg: #F4F5FB;
-  --surface-2: #F7F7FC;
   --surface-inset-ring: inset 0 0 0 1px rgba(15, 16, 28, 0.055);
-  --text-muted: #5C5F78;
-  --accent: #F1ECFE;
-  --accent-2: #6D28D9;
-  --success: #059669;
   --success-soft: #ECFDF5;
-  --warning: #D97706;
   --warning-ring: #F59E0B;
   --warning-soft: #FFF8E6;
-  --danger: #E11D48;
   --danger-soft: #FFF1F4;
   --info: #0284C7;
-  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
-  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  --urgent-glow: linear-gradient(135deg, rgba(124, 58, 237, 0.07) 0%, rgba(255, 255, 255, 0.96) 55%);
+  --urgent-glow: linear-gradient(135deg, rgba(185, 252, 1, 0.09) 0%, rgba(255, 255, 255, 0.96) 55%);
 }
 
 .dark [data-screen="inicio"] {
-  --bg: #080810;
-  --surface-2: #1B1B2E;
   --surface-inset-ring: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --text-muted: #9D9FB8;
-  --border: #25253B;
-  --accent: #221B42;
-  --accent-2: #C4B5FD;
-  --success: #34D399;
   --success-soft: #112A24;
-  --warning: #FBBF24;
   --warning-ring: #FBBF24;
   --warning-soft: #2B2212;
-  --danger: #FB7185;
   --danger-soft: #2D1522;
   --info: #38BDF8;
-  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  --urgent-glow: linear-gradient(135deg, rgba(124, 58, 237, 0.18) 0%, rgba(18, 18, 32, 0.96) 52%);
+  --urgent-glow: linear-gradient(135deg, rgba(185, 252, 1, 0.20) 0%, rgba(10, 22, 66, 0.96) 52%);
 }
 
 html.theme-switching [data-screen="inicio"] *,
@@ -70,7 +49,7 @@ html.theme-switching [data-screen="inicio"] .meta-glass-pill {
 }
 
 [data-screen="inicio"] .glass-surface {
-  background: var(--surface);
+  background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -117,8 +96,8 @@ html.svg-glass-ok [data-screen="inicio"] .meta-glass-pill {
 }
 
 .dark [data-screen="inicio"] .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+  background: rgba(10, 22, 66, 0.42);
+  box-shadow: 0 18px 42px -10px rgba(4, 8, 18, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 }
 
 [data-screen="inicio"] .meta-glass-control {
@@ -132,8 +111,8 @@ html.svg-glass-ok [data-screen="inicio"] .meta-glass-control {
 }
 
 .dark [data-screen="inicio"] .meta-glass-control {
-  background: rgba(22, 22, 40, 0.32);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+  background: rgba(10, 22, 66, 0.36);
+  box-shadow: 0 8px 22px -6px rgba(4, 8, 18, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
 [data-screen="inicio"] .course-row {
@@ -155,7 +134,7 @@ html.svg-glass-ok [data-screen="inicio"] .meta-glass-control {
 [data-screen="inicio"] .day-tile.is-active {
   background-color: var(--primary) !important;
   color: var(--primary-fg) !important;
-  box-shadow: 0 10px 24px -8px rgba(124, 58, 237, 0.55);
+  box-shadow: 0 10px 24px -8px rgba(1, 49, 205, 0.48);
 }
 
 [data-screen="inicio"] .enter-fade {
@@ -177,17 +156,15 @@ html.svg-glass-ok [data-screen="inicio"] .meta-glass-control {
 
 /* cadeiras.html */
 [data-screen="cadeiras"] {
-  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
   --card-warn-tint: linear-gradient(155deg, rgba(254, 243, 199, 0.62) 0%, rgba(255, 255, 255, 0.86) 56%);
   --card-danger-tint: linear-gradient(155deg, rgba(255, 228, 230, 0.64) 0%, rgba(255, 255, 255, 0.86) 56%);
   --card-ok-tint: linear-gradient(155deg, rgba(209, 250, 229, 0.58) 0%, rgba(255, 255, 255, 0.86) 56%);
 }
 
 .dark [data-screen="cadeiras"] {
-  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --card-warn-tint: linear-gradient(155deg, rgba(180, 83, 9, 0.22) 0%, rgba(18, 18, 32, 0.88) 58%);
-  --card-danger-tint: linear-gradient(155deg, rgba(190, 18, 60, 0.24) 0%, rgba(18, 18, 32, 0.88) 58%);
-  --card-ok-tint: linear-gradient(155deg, rgba(4, 120, 87, 0.22) 0%, rgba(18, 18, 32, 0.88) 58%);
+  --card-warn-tint: linear-gradient(155deg, rgba(180, 83, 9, 0.22) 0%, rgba(10, 22, 66, 0.88) 58%);
+  --card-danger-tint: linear-gradient(155deg, rgba(190, 18, 60, 0.24) 0%, rgba(10, 22, 66, 0.88) 58%);
+  --card-ok-tint: linear-gradient(155deg, rgba(4, 120, 87, 0.22) 0%, rgba(10, 22, 66, 0.88) 58%);
 }
 
 html.theme-switching [data-screen="cadeiras"] *,
@@ -221,7 +198,7 @@ html.theme-switching [data-screen="cadeiras"] .meta-glass-control {
   background: var(--glass-sidebar);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
   -webkit-backdrop-filter: none;
-  backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: none;
 }
 
 .dark [data-screen="cadeiras"] .glass-sidebar {
@@ -232,7 +209,7 @@ html.theme-switching [data-screen="cadeiras"] .meta-glass-control {
   background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: none;
-  backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: none;
 }
 
 [data-screen="cadeiras"] .sidebar-nav-item {
@@ -268,9 +245,9 @@ html.svg-glass-ok [data-screen="cadeiras"] .meta-glass-pill {
 }
 
 .dark [data-screen="cadeiras"] .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
+  background: rgba(10, 22, 66, 0.42);
   box-shadow:
-  0 18px 42px -10px rgba(0, 0, 0, 0.65),
+  0 18px 42px -10px rgba(4, 8, 18, 0.65),
   inset 0 1px 0 0 rgba(255, 255, 255, 0.32),
   inset 0 -1px 0 0 rgba(255, 255, 255, 0.14);
 }
@@ -289,9 +266,9 @@ html.svg-glass-ok [data-screen="cadeiras"] .meta-glass-control {
 }
 
 .dark [data-screen="cadeiras"] .meta-glass-control {
-  background: rgba(22, 22, 40, 0.32);
+  background: rgba(10, 22, 66, 0.36);
   box-shadow:
-  0 8px 22px -6px rgba(0, 0, 0, 0.55),
+  0 8px 22px -6px rgba(4, 8, 18, 0.55),
   inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
@@ -343,10 +320,10 @@ html.svg-glass-ok [data-screen="cadeiras"] .meta-glass-control {
   left: 0;
   border-radius: 999px;
   background-color: var(--primary);
-  box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.32);
-  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), width 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 6px 18px -6px rgba(1, 49, 205, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.32);
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
-  will-change: transform, width;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -358,27 +335,21 @@ html.svg-glass-ok [data-screen="cadeiras"] .meta-glass-control {
 
 /* calendario.html */
 [data-screen="calendario"] {
-  --glass-bg: rgba(255, 255, 255, 0.76);
-  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
-  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.09), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  --day-marked-bg: linear-gradient(150deg, rgba(237, 233, 254, 0.92) 0%, rgba(255, 255, 255, 0.92) 100%);
-  --modal-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 245, 253, 0.94) 100%);
-  --modal-item-bg: #FFFFFF;
-  --modal-item-shadow: 0 8px 24px -8px rgba(15, 16, 28, 0.10), 0 0 0 1px rgba(124, 58, 237, 0.12);
+  --day-marked-bg: linear-gradient(150deg, rgba(238, 243, 255, 0.94) 0%, rgba(255, 255, 255, 0.96) 100%);
+  --modal-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 245, 252, 0.96) 100%);
+  --modal-item-bg: var(--surface);
+  --modal-item-shadow: 0 8px 24px -8px rgba(15, 16, 28, 0.10), 0 0 0 1px rgba(1, 49, 205, 0.14);
   --modal-note-bg: linear-gradient(145deg, #FEF3C7 0%, #FFFBEB 100%);
   --modal-note-shadow: 0 8px 22px -8px rgba(180, 83, 9, 0.16), 0 0 0 1px rgba(217, 119, 6, 0.22);
 }
 
 .dark [data-screen="calendario"] {
-  --glass-bg: rgba(18, 18, 32, 0.76);
-  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  --day-marked-bg: linear-gradient(150deg, rgba(46, 30, 96, 0.85) 0%, rgba(18, 18, 32, 0.92) 100%);
-  --modal-glass-bg: linear-gradient(165deg, rgba(22, 22, 38, 0.94) 0%, rgba(14, 14, 25, 0.96) 100%);
-  --modal-item-bg: rgba(30, 30, 52, 0.82);
-  --modal-item-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(167, 139, 250, 0.16);
+  --day-marked-bg: linear-gradient(150deg, rgba(27, 40, 69, 0.94) 0%, rgba(10, 22, 66, 0.94) 100%);
+  --modal-glass-bg: linear-gradient(165deg, rgba(10, 22, 66, 0.96) 0%, rgba(11, 18, 33, 0.98) 100%);
+  --modal-item-bg: var(--surface-2);
+  --modal-item-shadow: 0 10px 26px -10px rgba(4, 8, 18, 0.55), 0 0 0 1px rgba(96, 165, 250, 0.20);
   --modal-note-bg: linear-gradient(145deg, rgba(180, 83, 9, 0.24) 0%, rgba(36, 26, 48, 0.82) 100%);
-  --modal-note-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(251, 191, 36, 0.24);
+  --modal-note-shadow: 0 10px 26px -10px rgba(4, 8, 18, 0.55), 0 0 0 1px rgba(251, 191, 36, 0.24);
 }
 
 html.theme-switching [data-screen="calendario"] *,
@@ -399,7 +370,7 @@ html.theme-switching [data-screen="calendario"] .meta-glass-control {
   background: var(--glass-sidebar);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
   -webkit-backdrop-filter: none;
-  backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: none;
 }
 
 .dark [data-screen="calendario"] .glass-sidebar {
@@ -410,7 +381,7 @@ html.theme-switching [data-screen="calendario"] .meta-glass-control {
   background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: none;
-  backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: none;
 }
 
 [data-screen="calendario"] .sidebar-nav-item {
@@ -458,8 +429,8 @@ html.svg-glass-ok [data-screen="calendario"] .meta-glass-pill {
 }
 
 .dark [data-screen="calendario"] .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+  background: rgba(10, 22, 66, 0.42);
+  box-shadow: 0 18px 42px -10px rgba(4, 8, 18, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 }
 
 [data-screen="calendario"] .meta-glass-control {
@@ -473,8 +444,8 @@ html.svg-glass-ok [data-screen="calendario"] .meta-glass-control {
 }
 
 .dark [data-screen="calendario"] .meta-glass-control {
-  background: rgba(22, 22, 40, 0.32);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+  background: rgba(10, 22, 66, 0.36);
+  box-shadow: 0 8px 22px -6px rgba(4, 8, 18, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
 [data-screen="calendario"] .cloud-mask {
@@ -490,7 +461,7 @@ html.svg-glass-ok [data-screen="calendario"] .meta-glass-control {
 
 [data-screen="calendario"] .day-tile-marked:hover {
   transform: translateY(-3px);
-  box-shadow: 0 16px 34px -12px rgba(124, 58, 237, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+  box-shadow: 0 16px 34px -12px rgba(1, 49, 205, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.7);
 }
 
 @keyframes monthFadeIn {
@@ -515,7 +486,7 @@ html.svg-glass-ok [data-screen="calendario"] .meta-glass-control {
 
 [data-screen="calendario"] .popup-card {
   background: var(--modal-glass-bg);
-  box-shadow: 0 28px 80px -16px rgba(15, 16, 28, 0.32), 0 0 0 1px rgba(124, 58, 237, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.85);
+  box-shadow: 0 28px 80px -16px rgba(15, 16, 28, 0.32), 0 0 0 1px rgba(1, 49, 205, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.85);
   will-change: transform, opacity;
   animation: popupSpring 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
@@ -531,9 +502,9 @@ html.svg-glass-ok [data-screen="calendario"] .meta-glass-control {
 }
 
 [data-screen="calendario"] .moodle-cta-btn {
-  background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
+  background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 82%, #040B24) 100%);
   color: #FFFFFF;
-  box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 18px -6px rgba(1, 49, 205, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.35);
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 
@@ -556,19 +527,13 @@ html.svg-glass-ok [data-screen="calendario"] .meta-glass-control {
 
 /* horas.html */
 [data-screen="horas"] {
-  --glass-bg: rgba(255, 255, 255, 0.78);
-  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
-  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.09), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  --hero-tint: linear-gradient(135deg, rgba(237, 233, 254, 0.92) 0%, rgba(255, 255, 255, 0.92) 68%, rgba(209, 250, 229, 0.55) 100%);
-  --modal-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.97) 0%, rgba(244, 245, 253, 0.95) 100%);
+  --hero-tint: linear-gradient(135deg, rgba(238, 243, 255, 0.90) 0%, rgba(255, 255, 255, 0.94) 68%, rgba(185, 252, 1, 0.12) 100%);
+  --modal-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 245, 252, 0.96) 100%);
 }
 
 .dark [data-screen="horas"] {
-  --glass-bg: rgba(18, 18, 32, 0.78);
-  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
-  --hero-tint: linear-gradient(135deg, rgba(46, 30, 96, 0.85) 0%, rgba(18, 18, 32, 0.92) 70%, rgba(6, 78, 59, 0.35) 100%);
-  --modal-glass-bg: linear-gradient(165deg, rgba(22, 22, 38, 0.96) 0%, rgba(14, 14, 25, 0.97) 100%);
+  --hero-tint: linear-gradient(135deg, rgba(23, 44, 88, 0.88) 0%, rgba(10, 22, 66, 0.94) 70%, rgba(45, 25, 43, 0.72) 100%);
+  --modal-glass-bg: linear-gradient(165deg, rgba(10, 22, 66, 0.97) 0%, rgba(11, 18, 33, 0.98) 100%);
 }
 
 html.theme-switching [data-screen="horas"] *,
@@ -597,7 +562,7 @@ html.theme-switching [data-screen="horas"] .meta-glass-control {
 }
 
 [data-screen="horas"] .glass-surface {
-  background: var(--surface);
+  background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -645,8 +610,8 @@ html.svg-glass-ok [data-screen="horas"] .meta-glass-pill {
 }
 
 .dark [data-screen="horas"] .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+  background: rgba(10, 22, 66, 0.42);
+  box-shadow: 0 18px 42px -10px rgba(4, 8, 18, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 }
 
 [data-screen="horas"] .meta-glass-control {
@@ -660,8 +625,8 @@ html.svg-glass-ok [data-screen="horas"] .meta-glass-control {
 }
 
 .dark [data-screen="horas"] .meta-glass-control {
-  background: rgba(22, 22, 40, 0.32);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+  background: rgba(10, 22, 66, 0.36);
+  box-shadow: 0 8px 22px -6px rgba(4, 8, 18, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
 [data-screen="horas"] .cloud-mask {
@@ -670,9 +635,9 @@ html.svg-glass-ok [data-screen="horas"] .meta-glass-control {
 }
 
 [data-screen="horas"] .primary-cta {
-  background: linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%);
+  background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 82%, #040B24) 100%);
   color: #FFFFFF;
-  box-shadow: 0 8px 22px -6px rgba(124, 58, 237, 0.52), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+  box-shadow: 0 8px 22px -6px rgba(1, 49, 205, 0.46), inset 0 1px 1px rgba(255, 255, 255, 0.35);
   transition: transform 0.18s ease, filter 0.18s ease;
 }
 
@@ -708,22 +673,20 @@ html.svg-glass-ok [data-screen="horas"] .meta-glass-control {
 
 [data-screen="horas"] .popup-card {
   background: var(--modal-glass-bg);
-  box-shadow: 0 28px 80px -16px rgba(15, 16, 28, 0.32), 0 0 0 1px rgba(124, 58, 237, 0.16);
+  box-shadow: 0 28px 80px -16px rgba(15, 16, 28, 0.32), 0 0 0 1px rgba(1, 49, 205, 0.18);
   will-change: transform, opacity;
   animation: popupSpring 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* anotacoes.html */
 [data-screen="anotacoes"] {
-  --border: #E2E4F0;
-  --board-bg: #F8F8FD;
-  --board-dot: rgba(99, 102, 241, 0.16);
-  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
+  --board-bg: var(--bg);
+  --board-dot: rgba(1, 49, 205, 0.14);
   --note-amarelo-bg: linear-gradient(160deg, #FEF08A 0%, #FDE047 100%);
   --note-amarelo-fg: #422006;
   --note-rosa-bg: linear-gradient(160deg, #FBCFE8 0%, #F9A8D4 100%);
   --note-rosa-fg: #500724;
-  --note-lilas-bg: linear-gradient(160deg, #DDD6FE 0%, #C4B5FD 100%);
+  --note-lilas-bg: linear-gradient(160deg, #E3ECFF 0%, #CFE0FF 100%);
   --note-lilas-fg: #2E1065;
   --note-verde-bg: linear-gradient(160deg, #BBF7D0 0%, #86EFAC 100%);
   --note-verde-fg: #052E16;
@@ -734,10 +697,8 @@ html.svg-glass-ok [data-screen="horas"] .meta-glass-control {
 }
 
 .dark [data-screen="anotacoes"] {
-  --border: #232338;
-  --board-bg: #0D0D17;
-  --board-dot: rgba(167, 139, 250, 0.16);
-  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --board-bg: var(--bg);
+  --board-dot: rgba(96, 165, 250, 0.16);
 }
 
 html.theme-switching [data-screen="anotacoes"] *,
@@ -800,8 +761,8 @@ html.svg-glass-ok [data-screen="anotacoes"] .meta-glass-pill {
 }
 
 .dark [data-screen="anotacoes"] .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+  background: rgba(10, 22, 66, 0.42);
+  box-shadow: 0 18px 42px -10px rgba(4, 8, 18, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 }
 
 [data-screen="anotacoes"] .meta-glass-control {
@@ -815,8 +776,8 @@ html.svg-glass-ok [data-screen="anotacoes"] .meta-glass-control {
 }
 
 .dark [data-screen="anotacoes"] .meta-glass-control {
-  background: rgba(22, 22, 40, 0.32);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+  background: rgba(10, 22, 66, 0.36);
+  box-shadow: 0 8px 22px -6px rgba(4, 8, 18, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
 [data-screen="anotacoes"] .mural-wall {
@@ -827,7 +788,7 @@ html.svg-glass-ok [data-screen="anotacoes"] .meta-glass-control {
 }
 
 .dark [data-screen="anotacoes"] .mural-wall {
-  box-shadow: inset 0 2px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--border);
+  box-shadow: inset 0 2px 32px rgba(4, 8, 18, 0.55), 0 0 0 1px var(--border);
 }
 
 [data-screen="anotacoes"] .sticky-note {
@@ -943,13 +904,9 @@ html.svg-glass-ok [data-screen="anotacoes"] .meta-glass-control {
 
 /* notificacoes.html */
 [data-screen="notificacoes"] {
-  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
-  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
 }
 
 .dark [data-screen="notificacoes"] {
-  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 html.theme-switching [data-screen="notificacoes"] *,
@@ -979,7 +936,7 @@ html.theme-switching [data-screen="notificacoes"] .meta-glass-pill {
 }
 
 [data-screen="notificacoes"] .glass-surface {
-  background: var(--surface);
+  background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -1021,10 +978,10 @@ html.theme-switching [data-screen="notificacoes"] .meta-glass-pill {
   left: 0;
   border-radius: 999px;
   background-color: var(--primary);
-  box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.32);
-  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 6px 18px -6px rgba(1, 49, 205, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.32);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
-  will-change: transform, width;
+  will-change: transform;
 }
 
 [data-screen="notificacoes"] .meta-glass-pill {
@@ -1040,8 +997,8 @@ html.svg-glass-ok [data-screen="notificacoes"] .meta-glass-pill {
 }
 
 .dark [data-screen="notificacoes"] .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+  background: rgba(10, 22, 66, 0.42);
+  box-shadow: 0 18px 42px -10px rgba(4, 8, 18, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 }
 
 [data-screen="notificacoes"] .meta-glass-control {
@@ -1055,8 +1012,8 @@ html.svg-glass-ok [data-screen="notificacoes"] .meta-glass-control {
 }
 
 .dark [data-screen="notificacoes"] .meta-glass-control {
-  background: rgba(22, 22, 40, 0.32);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+  background: rgba(10, 22, 66, 0.36);
+  box-shadow: 0 8px 22px -6px rgba(4, 8, 18, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
 [data-screen="notificacoes"] .notif-card {
@@ -1073,13 +1030,9 @@ html.svg-glass-ok [data-screen="notificacoes"] .meta-glass-control {
 
 /* configuracoes.html */
 [data-screen="configuracoes"] {
-  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
-  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
 }
 
 .dark [data-screen="configuracoes"] {
-  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 html.theme-switching [data-screen="configuracoes"] *,
@@ -1109,7 +1062,7 @@ html.theme-switching [data-screen="configuracoes"] .meta-glass-pill {
 }
 
 [data-screen="configuracoes"] .glass-surface {
-  background: var(--surface);
+  background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -1157,8 +1110,8 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-pill {
 }
 
 .dark [data-screen="configuracoes"] .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+  background: rgba(10, 22, 66, 0.42);
+  box-shadow: 0 18px 42px -10px rgba(4, 8, 18, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 }
 
 [data-screen="configuracoes"] .meta-glass-control {
@@ -1172,8 +1125,8 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
 }
 
 .dark [data-screen="configuracoes"] .meta-glass-control {
-  background: rgba(22, 22, 40, 0.32);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+  background: rgba(10, 22, 66, 0.36);
+  box-shadow: 0 8px 22px -6px rgba(4, 8, 18, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
 [data-screen="configuracoes"] .glass-select-trigger {
@@ -1184,11 +1137,11 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
 }
 
 [data-screen="configuracoes"] .glass-select-trigger:hover {
-  box-shadow: 0 8px 20px -8px rgba(124, 58, 237, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 20px -8px rgba(1, 49, 205, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 [data-screen="configuracoes"] .glass-select-trigger[aria-expanded="true"] {
-  box-shadow: 0 0 0 2px var(--ring), 0 10px 24px -8px rgba(124, 58, 237, 0.32);
+  box-shadow: 0 0 0 2px var(--ring), 0 10px 24px -8px rgba(1, 49, 205, 0.32);
 }
 
 [data-screen="configuracoes"] .glass-select-trigger .select-chevron {
@@ -1219,7 +1172,7 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
 }
 
 .dark [data-screen="configuracoes"] .glass-select-menu {
-  background: #171729;
+  background: var(--surface-2);
   box-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
@@ -1333,45 +1286,23 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
 
 /* cadeira-detalhe.html */
 [data-screen="cadeira-detalhe"] {
-  --bg: #F4F5FB;
-  --surface-2: #F7F7FC;
   --surface-inset-ring: inset 0 0 0 1px rgba(15, 16, 28, 0.055);
-  --hero-ring-card-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(124, 58, 237, 0.04) 100%);
+  --hero-ring-card-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(1, 49, 205, 0.05) 100%);
   --hero-ring-card-ring: inset 0 0 0 1px rgba(245, 158, 11, 0.18);
-  --text-muted: #5C5F78;
-  --border: #E8E9F4;
-  --accent: #F1ECFE;
-  --accent-2: #6D28D9;
-  --success: #059669;
   --success-soft: #ECFDF5;
-  --warning: #D97706;
   --warning-ring: #F59E0B;
   --warning-soft: #FFF8E6;
-  --danger: #E11D48;
   --danger-soft: #FFF1F4;
-  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
-  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
 }
 
 .dark [data-screen="cadeira-detalhe"] {
-  --bg: #080810;
-  --surface-2: #1B1B2E;
   --surface-inset-ring: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --hero-ring-card-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.09) 0%, rgba(124, 58, 237, 0.08) 100%);
+  --hero-ring-card-bg: linear-gradient(135deg, rgba(251, 191, 36, 0.09) 0%, rgba(37, 99, 235, 0.10) 100%);
   --hero-ring-card-ring: inset 0 0 0 1px rgba(251, 191, 36, 0.16);
-  --text-muted: #9D9FB8;
-  --border: #232338;
-  --accent: #221B42;
-  --accent-2: #C4B5FD;
-  --success: #34D399;
   --success-soft: #112A24;
-  --warning: #FBBF24;
   --warning-ring: #FBBF24;
   --warning-soft: #2B2212;
-  --danger: #FB7185;
   --danger-soft: #2D1522;
-  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 html.theme-switching [data-screen="cadeira-detalhe"] .sidebar-nav-item,
@@ -1400,7 +1331,7 @@ html.theme-switching [data-screen="cadeira-detalhe"] .meta-glass-pill {
 }
 
 [data-screen="cadeira-detalhe"] .glass-surface {
-  background: var(--surface);
+  background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -1441,8 +1372,8 @@ html.theme-switching [data-screen="cadeira-detalhe"] .meta-glass-pill {
   left: 0;
   border-radius: 999px;
   background-color: var(--primary);
-  box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.48), inset 0 1px 1px rgba(255, 255, 255, 0.32);
-  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 6px 18px -6px rgba(1, 49, 205, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.32);
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
 
@@ -1459,8 +1390,8 @@ html.svg-glass-ok [data-screen="cadeira-detalhe"] .meta-glass-pill {
 }
 
 .dark [data-screen="cadeira-detalhe"] .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+  background: rgba(10, 22, 66, 0.42);
+  box-shadow: 0 18px 42px -10px rgba(4, 8, 18, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 }
 
 [data-screen="cadeira-detalhe"] .meta-glass-control {
@@ -1474,8 +1405,8 @@ html.svg-glass-ok [data-screen="cadeira-detalhe"] .meta-glass-control {
 }
 
 .dark [data-screen="cadeira-detalhe"] .meta-glass-control {
-  background: rgba(22, 22, 40, 0.32);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+  background: rgba(10, 22, 66, 0.36);
+  box-shadow: 0 8px 22px -6px rgba(4, 8, 18, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
 [data-screen="cadeira-detalhe"] .task-card {
@@ -1484,7 +1415,7 @@ html.svg-glass-ok [data-screen="cadeira-detalhe"] .meta-glass-control {
 
 [data-screen="cadeira-detalhe"] .task-card:hover {
   transform: translate3d(0, -3px, 0);
-  box-shadow: 0 16px 34px -14px rgba(124, 58, 237, 0.28);
+  box-shadow: 0 16px 34px -14px rgba(1, 49, 205, 0.28);
 }
 
 [data-screen="cadeira-detalhe"] .resource-row {
@@ -1537,12 +1468,10 @@ html.svg-glass-ok [data-screen="cadeira-detalhe"] .meta-glass-control {
   --block-text: #BE123C;
   --ambient-line: #7C819D;
   --area-math: #EA580C;
-  --area-comp: #6366F1;
+  --area-comp: #0131CD;
   --area-es: #059669;
   --area-prof: #CA8A04;
   --area-undef: #64748B;
-  --glass-btn-shadow: 0 4px 14px -4px rgba(15, 16, 28, 0.10), inset 0 1px 1px rgba(255, 255, 255, 0.98);
-  --glass-card-shadow: 0 12px 32px -12px rgba(15, 16, 28, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.95);
   --board-dot: rgba(15, 16, 28, 0.08);
 }
 
@@ -1557,12 +1486,10 @@ html.svg-glass-ok [data-screen="cadeira-detalhe"] .meta-glass-control {
   --block-text: #FDA4AF;
   --ambient-line: #8B8FA8;
   --area-math: #FB923C;
-  --area-comp: #818CF8;
+  --area-comp: #60A5FA;
   --area-es: #34D399;
   --area-prof: #FACC15;
   --area-undef: #94A3B8;
-  --glass-btn-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --glass-card-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --board-dot: rgba(255, 255, 255, 0.055);
 }
 
@@ -1599,7 +1526,7 @@ html.theme-switching [data-screen="grade"] .grade-board {
 }
 
 [data-screen="grade"] .glass-surface {
-  background: var(--surface);
+  background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -1646,8 +1573,8 @@ html.svg-glass-ok [data-screen="grade"] .meta-glass-pill {
 }
 
 .dark [data-screen="grade"] .meta-glass-pill {
-  background: rgba(16, 16, 30, 0.22);
-  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
+  background: rgba(10, 22, 66, 0.42);
+  box-shadow: 0 18px 42px -10px rgba(4, 8, 18, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 }
 
 [data-screen="grade"] .meta-glass-control {
@@ -1661,8 +1588,8 @@ html.svg-glass-ok [data-screen="grade"] .meta-glass-control {
 }
 
 .dark [data-screen="grade"] .meta-glass-control {
-  background: rgba(22, 22, 40, 0.32);
-  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
+  background: rgba(10, 22, 66, 0.36);
+  box-shadow: 0 8px 22px -6px rgba(4, 8, 18, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
 [data-screen="grade"] .grade-board {
@@ -1689,7 +1616,7 @@ html.svg-glass-ok [data-screen="grade"] .meta-glass-control {
 
 [data-screen="grade"] .course-node:hover {
   transform: translate3d(0, -3px, 0);
-  box-shadow: 0 10px 22px -10px rgba(124, 58, 237, 0.34);
+  box-shadow: 0 10px 22px -10px rgba(1, 49, 205, 0.34);
 }
 
 [data-screen="grade"] .course-node.is-dimmed {
@@ -1714,7 +1641,7 @@ html.svg-glass-ok [data-screen="grade"] .meta-glass-control {
 
 [data-screen="grade"] .course-node.is-selected {
   background-color: var(--accent);
-  box-shadow: 0 0 0 2.2px var(--primary), 0 16px 32px -10px rgba(124, 58, 237, 0.52);
+  box-shadow: 0 0 0 2.2px var(--primary), 0 16px 32px -10px rgba(1, 49, 205, 0.46);
   transform: translate3d(0, -3px, 0) scale(1.03);
   z-index: 30;
 }
@@ -1784,3 +1711,23 @@ html.svg-glass-ok [data-screen="grade"] .meta-glass-control {
   }
   
   }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-screen="calendario"] .month-enter,
+  [data-screen="calendario"] .popup-card,
+  [data-screen="horas"] .popup-card,
+  [data-screen="horas"] .enter-fade,
+  [data-screen="notificacoes"] .enter-fade,
+  [data-screen="anotacoes"] .sticky-note,
+  [data-screen="anotacoes"] .just-stuck {
+    animation: none !important;
+    transition: none !important;
+  }
+  [data-screen="calendario"] .popup-stagger {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  [data-screen="notificacoes"] .tab-slider-pill {
+    transition: none !important;
+  }
+}

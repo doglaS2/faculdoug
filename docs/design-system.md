@@ -65,24 +65,25 @@ Os valores de `tokens.ts` são os de `docs/designs/inicio/tokens.css`. Mudar um 
 
 ### 3.2 Cores por tema
 
-O tema escuro usa a classe `.dark` no `<html>`.
+O tema escuro usa a classe `.dark` no `<html>`. Paletas atualizadas na change `refactor-ui-mobile-theme` (todos os pares obrigatórios em `>= 4.5:1` WCAG AA, validados por `tokens.test.ts`):
 
 | Variável | Claro | Escuro |
 |---|---|---|
-| `--bg` | `#F3F4FA` | `#080810` |
-| `--surface` | `#FFFFFF` | `#121220` |
-| `--surface-2` | `#EAEBF5` | `#1B1B2E` |
-| `--text` | `#0F101C` | `#F4F5FA` |
-| `--text-muted` | `#55576E` | `#9D9FB8` |
-| `--border` | `#E5E7F2` | `#232338` |
-| `--primary` | `#7C3AED` | `#7C3AED` |
+| `--bg` | `#F6F9FF` | `#040B24` |
+| `--surface` | `#FFFFFF` | `#0A1642` |
+| `--surface-2` | `#EEF3FF` | `#11225E` |
+| `--text` | `#06123B` | `#F4F7FF` |
+| `--text-muted` | `#41517D` | `#9EB2E8` |
+| `--border` | `#D2DCF7` | `#1E3580` |
+| `--primary` | `#0131CD` | `#0131CD` |
 | `--primary-fg` | `#FFFFFF` | `#FFFFFF` |
-| `--accent` | `#EDE9FE` | `#221B42` |
-| `--accent-2` | `#5B21B6` | `#C4B5FD` |
+| `--accent` | `#B9FC01` | `#15295E` |
+| `--accent-2` | `#0131CD` | `#B9FC01` |
+| `--brand-rose` | `#B9FC01` | `#B9FC01` |
 | `--success` | `#047857` | `#34D399` |
-| `--warning` | `#B45309` | `#FBBF24` |
+| `--warning` | `#A15100` | `#F5C26B` |
 | `--danger` | `#BE123C` | `#FB7185` |
-| `--ring` | `#7C3AED` | `#A78BFA` |
+| `--ring` | `#0131CD` | `#B9FC01` |
 
 Notas:
 

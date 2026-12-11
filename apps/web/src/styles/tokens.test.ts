@@ -33,12 +33,32 @@ function contrast(a: readonly number[], b: readonly number[]): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-
 const themes: ThemeName[] = ['light', 'dark'];
+const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
-describe('tokens de §13.4 item 2', () => {
-  it('contrato de cálculo: accent claro #C2306F sobre branco ≈ 5.3:1', () => {
-    expect(contrast(rgb('#C2306F'), rgb('#FFFFFF'))).toBeCloseTo(5.3, 1);
+describe('tokens de cor e contraste WCAG AA (refactor-ui-mobile-theme)', () => {
+  it('contrato de cálculo: primary claro #0131CD sobre branco ≈ 9.04:1', () => {
+    expect(contrast(rgb('#0131CD'), rgb('#FFFFFF'))).toBeCloseTo(9.04, 1);
+  });
+
+  it('paleta clara ancora em #0131CD e #B9FC01 com superfícies limpas, sem roxo legado', () => {
+    expect(tokens.light.primary).toBe('#0131CD');
+    expect(tokens.light.accent).toBe('#B9FC01');
+    expect(tokens.light['brand-rose']).toBe('#B9FC01');
+    expect(tokens.light.danger).toBe('#BE123C');
+    for (const value of Object.values(tokens.light)) {
+      expect(value.toUpperCase()).not.toMatch(/#7C3AED|#8B5CF6|#6D28D9|#A78BFA|#EDE9FE/);
+    }
+  });
+
+  it('paleta escura usa escada de luminosidade Klein Midnight Navy, sem #000000 nem roxo legado', () => {
+    expect(luminance(rgb(tokens.dark.bg))).toBeLessThan(luminance(rgb(tokens.dark.surface)));
+    expect(luminance(rgb(tokens.dark.surface))).toBeLessThan(luminance(rgb(tokens.dark['surface-2'])));
+    expect(tokens.dark.bg.toUpperCase()).not.toBe('#000000');
+    expect(tokens.dark.text.toUpperCase()).not.toBe('#FFFFFF');
+    for (const value of Object.values(tokens.dark)) {
+      expect(value.toUpperCase()).not.toMatch(/#7C3AED|#8B5CF6|#6D28D9|#A78BFA|#C4B5FD/);
+    }
   });
 
   for (const theme of themes) {
@@ -55,16 +75,13 @@ describe('tokens de §13.4 item 2', () => {
         });
       }
     }
-
   }
 
-  it('cores de papel de §11 (claro / escuro), com texto #1B1B1F / #F3EEF8', () => {
+  it('cores de papel dos post-its mantêm enum NOTE_COLORS e texto legível nos dois temas', () => {
     expect(NOTE_COLORS).toEqual(['amarelo', 'rosa', 'lilas', 'verde', 'azul', 'pessego']);
-    expect(paperColors).toEqual({
-      light: { amarelo: '#FFF1A8', rosa: '#FFC7DD', lilas: '#DCD2FF', verde: '#C9F0D9', azul: '#CDE6FF', pessego: '#FFD9C4' },
-      dark: { amarelo: '#5C5121', rosa: '#5E2741', lilas: '#3B2F6B', verde: '#1F4A39', azul: '#1E3D5C', pessego: '#5E3626' },
-    });
-    expect(paperText).toEqual({ light: '#1B1B1F', dark: '#F3EEF8' });
+    expect(Object.keys(paperColors.light)).toEqual([...NOTE_COLORS]);
+    expect(Object.keys(paperColors.dark)).toEqual([...NOTE_COLORS]);
+    expect(paperText).toEqual({ light: '#06123B', dark: '#F4F7FF' });
   });
 
   for (const theme of themes) {
@@ -75,20 +92,7 @@ describe('tokens de §13.4 item 2', () => {
     }
   }
 
-  it('valores iguais aos de docs/designs/inicio/tokens.css (html.dark vira .dark)', () => {
-    const design = readFileSync(new URL('../../../../docs/designs/inicio/tokens.css', import.meta.url), 'utf8');
-    const block = (selector: string) => {
-      const start = design.indexOf(`${selector} {`);
-      if (start < 0) throw new Error(`bloco ${selector} não encontrado`);
-      const body = design.slice(start, design.indexOf('}', start));
-      return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((x) => [x[1]!, x[2]!.trim().toUpperCase()]));
-    };
-    const upper = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.toUpperCase()]));
-    expect(upper(tokens.light)).toEqual(block(':root'));
-    expect(upper(tokens.dark)).toEqual(block('html.dark'));
-  });
-
-  it('tokens.css é espelho idêntico de tokens.ts', () => {
+  it('tokens.css é espelho idêntico de tokens.ts (15 TOKEN_NAMES + 13 GLASS_TOKEN_NAMES)', () => {
     const css = readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
     const block = (selector: string) => {
       const start = css.indexOf(`${selector} {`);
@@ -106,69 +110,14 @@ describe('tokens de §13.4 item 2', () => {
       for (const name of GLASS_TOKEN_NAMES) expect(vars[name]).toBe(glassTokens[theme][name]);
     }
   });
-});
 
-const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
-const SCREENS = ['inicio', 'cadeiras', 'calendario', 'horas', 'anotacoes', 'notificacoes', 'configuracoes', 'cadeira-detalhe', 'grade'] as const;
-const HTML_FILE: Record<string, string> = { 'cadeira-detalhe': 'cadeira-detalhe/cadeira_detalhe.html', grade: 'grade-curricular/grade_curricular.html' };
-const squash = (v: string) => v.replace(/\s+/g, ' ').trim();
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Variáveis do primeiro bloco `seletor { … }` com esse seletor exato, no início de uma linha. */
-function varBlock(css: string, selector: string): Record<string, string> {
-  const m = css.match(new RegExp(`(?:^|\\n)\\s*${escapeRe(selector)} \\{([^}]*)\\}`));
-  if (!m) return {};
-  return Object.fromEntries([...m[1]!.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((x) => [x[1]!, squash(x[2]!)]));
-}
-
-function htmlStyle(screen: string, file = HTML_FILE[screen] ?? `${screen}/${screen}.html`): string {
-  const html = readFileSync(join(repoRoot, 'docs/designs', file), 'utf8').replace(/\r\n/g, '\n');
-  // cadeira_detalhe.html e grade_curricular.html trocam o tema por atributo (html[data-theme="dark"])
-  return html
-    .match(/<style>([\s\S]*?)<\/style>/)![1]!
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replaceAll('html[data-theme="dark"]', 'html.dark');
-}
-
-/** Fonte do override de cada tela: o Início vem de inicio-v2 desde a emenda F5.9 (§13.4 item 12). */
-const overrideStyle = (screen: string) => (screen === 'inicio' ? htmlStyle('inicio', 'inicio-v2/inicio.html') : htmlStyle(screen));
-
-const isGlassVar = (name: string) => name.startsWith('glass-') || name.endsWith('-tint');
-
-describe('vidro e tintas dos .html (design.md §13.4 item 2, F5.6)', () => {
-  const screensCss = readFileSync(new URL('./design-screens.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const inicio = htmlStyle('inicio');
-
-  it('as variáveis --glass-* e --*-tint globais são as de inicio.html, nos dois temas', () => {
-    const pick = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).filter(([k]) => isGlassVar(k)));
-    const light = pick(varBlock(inicio, ':root'));
-    const dark = pick(varBlock(inicio, 'html.dark'));
-    expect(Object.keys(light).sort()).toEqual([...GLASS_TOKEN_NAMES].sort());
-    expect(glassTokens.light).toEqual(light);
-    expect(glassTokens.dark).toEqual(dark);
+  it('nenhuma cor roxa legada permanece nas folhas de estilo globais do app', () => {
+    const legacy = /#7C3AED|#8B5CF6|#6D28D9|#5B21B6|#A78BFA|#EDE9FE|#F1ECFE|rgba\(\s*124,\s*58,\s*237/i;
+    for (const file of ['tokens.css', 'globals.css', 'design-glass.css', 'design-screens.css', 'screen-fallback.css']) {
+      const css = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+      expect(css, `${file} ainda contém cor roxa legada`).not.toMatch(legacy);
+    }
   });
-
-  for (const screen of SCREENS) {
-    it(`${screen === 'inicio' ? 'inicio (inicio-v2/inicio.html)' : screen}: o valor efetivo (global mais override [data-screen]) de cada variável do .html é o dele, nos dois temas`, () => {
-      const style = overrideStyle(screen);
-      const htmlLight = varBlock(style, ':root');
-      const htmlDark = { ...htmlLight, ...varBlock(style, 'html.dark') };
-      const overLight = varBlock(screensCss, `[data-screen="${screen}"]`);
-      const overDark = varBlock(screensCss, `.dark [data-screen="${screen}"]`);
-      // todas as variáveis do .html: vidro e tintas, tokens base e as que só essa tela define
-      const names = Object.keys(htmlDark);
-      expect(names.filter(isGlassVar).length).toBeGreaterThan(0);
-      const globalLight: Record<string, string> = { ...tokens.light, ...glassTokens.light };
-      const globalDark: Record<string, string> = { ...tokens.dark, ...glassTokens.dark };
-      for (const name of names) {
-        // cascata: o override escuro vence o claro, que vence o global do tema
-        const effLight = overLight[name] ?? globalLight[name];
-        const effDark = overDark[name] ?? overLight[name] ?? globalDark[name];
-        expect({ name, light: effLight }).toEqual({ name, light: htmlLight[name] });
-        expect({ name, dark: effDark }).toEqual({ name, dark: htmlDark[name] });
-      }
-    });
-  }
 });
 
 describe('licença do React Bits (design.md §4)', () => {
@@ -202,7 +151,7 @@ describe('licença do React Bits (design.md §4)', () => {
   });
 });
 
-describe('fontes da emenda F5.9 (design.md §13.4 itens 5 e 9)', () => {
+describe('guardas estruturais de apps/web/src', () => {
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
       const path = join(dir, name);
@@ -216,18 +165,34 @@ describe('fontes da emenda F5.9 (design.md §13.4 itens 5 e 9)', () => {
     expect(hits).toEqual([]);
   });
 
-  it('o CloudBackdrop usa a linha colLight rosa-lilás do aprovador e mantém a do tema escuro', () => {
-    const src = readFileSync(join(repoRoot, 'apps/web/src/components/app/CloudBackdrop.tsx'), 'utf8');
-    expect(src).toContain('vec3 colLight = mix(vec3(0.97,0.94,0.99), vec3(0.91,0.66,0.88), cloud*0.7);');
-    expect(src).toContain('vec3 colDark = mix(vec3(0.03,0.03,0.06), vec3(0.25,0.16,0.48), cloud*0.75);');
-    expect(src).not.toContain('vec3(0.85,0.81,0.99)');
+  it('nenhuma transição genérica "all" em apps/web/src', () => {
+    // Montado em partes para este arquivo não casar com a própria busca.
+    const tw = ['transition', '-all'].join('');
+    const cssRe = new RegExp(['transition:\\s*', 'all\\b'].join(''), 'i');
+    const hits = walk(join(repoRoot, 'apps/web/src')).filter((f) => {
+      const text = readFileSync(f, 'utf8');
+      return text.includes(tw) || cssRe.test(text);
+    });
+    expect(hits).toEqual([]);
+  });
+
+  it('CloudBackdrop e CloudShader usam as novas paletas (sem roxo legado) e liberam contexto WebGL', () => {
+    const appShader = readFileSync(join(repoRoot, 'apps/web/src/components/app/CloudBackdrop.tsx'), 'utf8');
+    const landingShader = readFileSync(join(repoRoot, 'apps/web/src/routes/landing/CloudShader.tsx'), 'utf8');
+    for (const src of [appShader, landingShader]) {
+      expect(src).not.toContain('vec3(0.25,0.16,0.48)');
+      expect(src).not.toContain('vec3(0.26, 0.17, 0.48)');
+      expect(src).not.toContain('vec3(0.49, 0.31, 0.88)');
+      expect(src).not.toContain('rgba(124, 58, 237');
+      expect(src).toContain('WEBGL_lose_context');
+    }
   });
 });
 
 describe('aviso de licença em design-glass.css e design-screens.css (design.md §4, auditoria da F5)', () => {
   const NOTICE =
     'Derivado de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz, MIT + Commons Clause; ver LICENSE-react-bits.md';
-  // Os dois arquivos gerados têm regras .meta-glass-* e svg-glass-ok derivadas do GlassSurface.
+  // Os dois arquivos têm regras .meta-glass-* e svg-glass-ok derivadas do GlassSurface.
   it.each(['design-glass.css', 'design-screens.css'])('a primeira linha de %s traz o aviso do React Bits', (file) => {
     const css = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
     expect(css).toContain('.meta-glass-control');

@@ -142,7 +142,7 @@ export default function NotificationsPage() {
               aria-selected={filter === f.id}
               data-filter={f.id}
               onClick={() => setFilter(f.id)}
-              className="focus-ring relative z-10 inline-flex h-10 items-center justify-center rounded-[999px] px-4 text-[14px] font-semibold transition-colors sm:h-auto sm:py-2"
+              className="focus-ring relative z-10 inline-flex min-h-[44px] items-center justify-center rounded-[999px] px-4 text-[14px] font-semibold transition-colors sm:h-auto sm:min-h-0 sm:py-2"
               style={{ color: filter === f.id ? 'var(--primary-fg)' : 'var(--text-muted)' }}
             >
               {f.id === 'nao-lidas' && unread > 0 ? `Não lidas (${unread})` : f.label}
@@ -155,7 +155,7 @@ export default function NotificationsPage() {
           data-mark-all
           disabled={unread === 0}
           onClick={() => void markAll()}
-          className="glass-surface focus-ring inline-flex h-10 w-full items-center justify-center gap-2 rounded-[12px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 disabled:opacity-45 sm:w-auto sm:rounded-[10px]"
+          className="glass-surface focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[12px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 disabled:opacity-45 sm:h-10 sm:min-h-0 sm:w-auto sm:rounded-[10px]"
           style={{ color: 'var(--text)' }}
         >
           <CheckCheck className="h-4 w-4" style={{ color: 'var(--primary)' }} />
@@ -245,7 +245,7 @@ export default function NotificationsPage() {
                             aria-label="Marcar como lida"
                             title="Marcar como lida"
                             onClick={() => void markOne(n)}
-                            className="toggle-read-btn focus-ring flex h-8 w-8 shrink-0 items-center justify-center rounded-[999px]"
+                            className="toggle-read-btn focus-ring flex h-11 w-11 shrink-0 items-center justify-center rounded-[999px] sm:h-8 sm:w-8"
                             style={{ backgroundColor: 'var(--surface-2)', color: 'var(--primary)' }}
                           >
                             <Check className="h-4 w-4" />

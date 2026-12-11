@@ -57,7 +57,7 @@ describe('landing', () => {
     await openLanding('/');
     expect(await text('[data-disclaimer]')).toBe('Projeto independente de um aluno. Não é um sistema oficial da Unipampa.');
     expect(await text('#clone-cmd')).toBe('git clone https://github.com/doglaS2/faculdoug.git');
-    expect(await attr('footer a', 'href')).toBe('https://github.com/doglaS2/faculdoug');
+    expect(await attr('footer a[href^="https://github.com"]', 'href')).toBe('https://github.com/doglaS2/faculdoug');
   });
 
   it('o shader pausa sem animação com reducedMotion(): data-shader-speed="0"', async () => {

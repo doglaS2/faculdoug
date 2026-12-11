@@ -87,13 +87,13 @@ export default function CalendarPage() {
           ) : null}
         </div>
 
-        <div className="glass-surface grid w-full grid-cols-[40px_1fr_40px] items-center gap-1 rounded-[999px] p-1 sm:inline-flex sm:w-auto">
+        <div className="glass-surface grid w-full grid-cols-[44px_1fr_44px] items-center gap-1 rounded-[999px] p-1 sm:inline-flex sm:w-auto">
           <button
             type="button"
             aria-label="Mês anterior"
             data-calendar-prev
             onClick={() => setMonth((m) => shiftMonth(m, -1))}
-            className="focus-ring flex h-9 w-9 items-center justify-center rounded-[999px] transition-colors active:opacity-70"
+            className="focus-ring flex h-11 w-11 items-center justify-center rounded-[999px] transition-colors active:opacity-70 sm:h-9 sm:w-9"
             style={{ color: 'var(--text)' }}
           >
             <ChevronLeft className="h-4 w-4" />
@@ -102,7 +102,7 @@ export default function CalendarPage() {
             type="button"
             data-calendar-today
             onClick={() => setMonth(currentMonth)}
-            className="focus-ring flex h-9 items-center justify-center rounded-[999px] px-4 text-[14px] font-semibold transition-colors active:opacity-70"
+            className="focus-ring flex h-11 items-center justify-center rounded-[999px] px-4 text-[14px] font-semibold transition-colors active:opacity-70 sm:h-9"
             style={{ color: 'var(--text)' }}
           >
             Hoje
@@ -112,7 +112,7 @@ export default function CalendarPage() {
             aria-label="Próximo mês"
             data-calendar-next
             onClick={() => setMonth((m) => shiftMonth(m, 1))}
-            className="focus-ring flex h-9 w-9 items-center justify-center justify-self-end rounded-[999px] transition-colors active:opacity-70"
+            className="focus-ring flex h-11 w-11 items-center justify-center justify-self-end rounded-[999px] transition-colors active:opacity-70 sm:h-9 sm:w-9"
             style={{ color: 'var(--text)' }}
           >
             <ChevronRight className="h-4 w-4" />

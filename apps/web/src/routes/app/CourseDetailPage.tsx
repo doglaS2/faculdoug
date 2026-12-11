@@ -19,6 +19,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { SubmissionDialog } from '@/components/app/SubmissionDialog';
 import { useRevealOnScroll } from '@/components/app/useRevealOnScroll';
+import { NumberTicker } from '@/components/magicui/number-ticker';
 import { ApiError } from '@/lib/api';
 import {
   ATTENDANCE_LABEL,
@@ -447,7 +448,7 @@ function CourseDetailPage({ id }: { id: string }) {
           ref={tablistRef}
           role="tablist"
           aria-label="Seções da cadeira"
-          className="glass-surface relative flex h-[44px] w-full items-center gap-0.5 rounded-[999px] p-1 sm:inline-flex sm:w-auto sm:gap-1 sm:self-start"
+          className="glass-surface relative flex min-h-[48px] w-full items-center gap-1 overflow-x-auto rounded-[999px] p-1 sm:inline-flex sm:h-[44px] sm:min-h-0 sm:w-auto sm:overflow-visible sm:self-start"
         >
           <span
             className="tab-slider-pill"
@@ -465,7 +466,7 @@ function CourseDetailPage({ id }: { id: string }) {
               data-detail-tab={t.id}
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className="focus-ring relative z-10 inline-flex h-[36px] flex-1 items-center justify-center whitespace-nowrap rounded-[999px] px-2 text-[11.5px] font-semibold transition-colors sm:flex-none sm:px-4 sm:text-[13px]"
+              className="focus-ring relative z-10 inline-flex min-h-[40px] shrink-0 flex-1 items-center justify-center whitespace-nowrap rounded-[999px] px-3 text-[12px] font-semibold transition-colors sm:h-[36px] sm:min-h-0 sm:flex-none sm:px-4 sm:text-[13px]"
               style={{ color: tab === t.id ? 'var(--primary-fg)' : 'var(--text-muted)' }}
             >
               {t.label}
@@ -630,7 +631,7 @@ function CourseDetailPage({ id }: { id: string }) {
                   data-att-filter={f.id}
                   aria-pressed={attFilter === f.id}
                   onClick={() => setAttFilter(f.id)}
-                  className="focus-ring rounded-[999px] px-3 py-1 text-[12px] font-semibold transition-colors"
+                  className="focus-ring inline-flex min-h-[44px] items-center rounded-[999px] px-3.5 py-1 text-[12px] font-semibold transition-colors sm:min-h-0 sm:px-3"
                   style={{
                     backgroundColor: attFilter === f.id ? 'var(--accent)' : 'var(--surface)',
                     color: attFilter === f.id ? 'var(--accent-2)' : 'var(--text-muted)',
@@ -662,7 +663,7 @@ function CourseDetailPage({ id }: { id: string }) {
                       className="mt-1 text-[22px] font-semibold tabular-nums"
                       style={color ? { color } : undefined}
                     >
-                      {value}
+                      {value !== null ? <NumberTicker value={value} /> : null}
                     </p>
                   </div>
                 ))}

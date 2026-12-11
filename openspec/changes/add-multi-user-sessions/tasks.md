@@ -54,7 +54,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `student-accounts :: Terms Accepted Before Any Data`, `Login Rate Limit`, `Self Deletion`, `Inactive Accounts Deleted`, `google-connection :: One-Click Student Connection`
   - Touch: `apps/server/src/routes/session.ts`, `routes/terms.ts`, `routes/google-callback.ts` (novos), `students.ts`, `registry/daily.ts` (novo), `context.ts`, `security.ts`, `packages/core/src/api-types.ts`
   - Verify: testes da 1.15
-- [ ] 1.11 Avisos do servidor no registro; backup removido do status, dos tipos, das regras de aviso, do código e das unidades; `isServerStatusActive` (design §13.1, §13.2).
+- [x] 1.11 Avisos do servidor no registro; backup removido do status, dos tipos, das regras de aviso, do código e das unidades; `isServerStatusActive` (design §13.1, §13.2).
   - Covers: `admin-console :: Server Status Only For Admin`, `server-operations :: No Student Data Backup`
   - Touch: `apps/server/src/server-status.ts`, `server-status.test.ts`, `server-context.ts`, `backup.ts` e `backup.test.ts` (removidos), `packages/core/src/api-types.ts`, `packages/core/src/domain/notification-rules.ts` e teste, `deploy/vps/faculdoug-backup.service` e `.timer` (removidos), `scripts/deploy.test.ts` (só as asserções de backup)
   - Verify: teste novo em `server-status.test.ts`: deploy falho gera linha em `server_alerts` e nenhuma notificação em base de aluno; status sem `backup`

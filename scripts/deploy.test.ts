@@ -18,19 +18,15 @@ function directives(unit: string): Map<string, string[]> {
 const one = (d: Map<string, string[]>, key: string) => d.get(key)?.join('\n');
 
 const app = directives(read('faculdoug.service'));
-const backup = directives(read('faculdoug-backup.service'));
-const timer = directives(read('faculdoug-backup.timer'));
 
 describe('deploy/vps: unidades systemd', () => {
-  it('StateDirectoryMode=0700 nas duas unidades', () => {
+  it('StateDirectoryMode=0700', () => {
     expect(one(app, 'StateDirectoryMode')).toBe('0700');
-    expect(one(backup, 'StateDirectoryMode')).toBe('0700');
   });
 
   it('ExecStart sem --open, com o mesmo comando do script start', () => {
     expect(one(app, 'ExecStart')).toBe('/usr/bin/node --import tsx src/main.ts');
     expect(one(app, 'ExecStart')).not.toContain('--open');
-    expect(one(backup, 'ExecStart')).toBe('/usr/bin/node --import tsx src/backup.ts');
   });
 
   it('faculdoug.service tem as diretivas do design §8', () => {
@@ -61,22 +57,6 @@ describe('deploy/vps: unidades systemd', () => {
     // Uma linha Environment= só, sem FACULDOUG_SERVER_WATCH (o vigia fica ligado na VPS).
     expect(app.get('Environment')).toHaveLength(1);
     expect(one(app, 'Environment')).not.toContain('FACULDOUG_SERVER_WATCH');
-  });
-
-  it('faculdoug-backup.service e o timer têm as diretivas do design §8', () => {
-    expect(Object.fromEntries([...backup].map(([k, v]) => [k, v.join('\n')]))).toMatchObject({
-      User: 'faculdoug-app',
-      WorkingDirectory: '/opt/faculdoug/apps/server',
-      Environment: 'FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_BACKUP_DIR=/var/lib/faculdoug-backup',
-      StateDirectory: 'faculdoug faculdoug-backup',
-      UMask: '0077',
-      NoNewPrivileges: 'yes',
-      ProtectSystem: 'strict',
-      ProtectHome: 'yes',
-      PrivateTmp: 'yes',
-    });
-    expect(one(timer, 'OnCalendar')).toBe('*-*-* 04:00:00 UTC');
-    expect(one(timer, 'Persistent')).toBe('true');
   });
 });
 

@@ -254,7 +254,6 @@ export type ServerStatus =
   | {
       enabled: true;
       deploy: { state: DeployState; failedSha: string | null; step: string | null; at: string | null } | null;
-      backup: { lastAt: string | null; stale: boolean } | null;
       resources: {
         cpuPercent: number;
         cores: number;

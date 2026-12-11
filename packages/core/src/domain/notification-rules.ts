@@ -259,17 +259,6 @@ export function deployFailedNotification(d: { failedSha: string; step: string | 
   };
 }
 
-/** O último backup tem mais de 26 h, ou não existe: um aviso por dia. */
-export function backupStaleNotification(lastAt: string | null, now: number): NewNotification {
-  return {
-    ...SERVER_ALERT,
-    title: 'Backup do banco atrasado',
-    body: lastAt === null ? 'Nenhum backup encontrado.' : `O último backup é de ${tzWhen(lastAt)}.`,
-    dedupe_key: `backup:${tzDay(now)}`,
-    created_at: now,
-  };
-}
-
 /** Disco com 90% ou mais: um aviso por dia; abaixo disso, `null`. */
 export function diskFullNotification(r: { diskUsed: number; diskTotal: number }, now: number): NewNotification | null {
   if (r.diskTotal <= 0 || r.diskUsed / r.diskTotal < 0.9) return null;
@@ -303,7 +292,6 @@ export function serverAlertNotifications(status: ServerStatus, now: number): New
   const s: EnabledServerStatus = status;
   const out: (NewNotification | null)[] = [
     s.deploy?.state === 'failed' && s.deploy.failedSha !== null ? deployFailedNotification({ failedSha: s.deploy.failedSha, step: s.deploy.step }, now) : null,
-    s.backup?.stale ? backupStaleNotification(s.backup.lastAt, now) : null,
     s.resources ? diskFullNotification(s.resources, now) : null,
     s.app ? appRestartNotification(s.app, now) : null,
   ];

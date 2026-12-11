@@ -38,7 +38,7 @@ As tasks 1.1 a 1.15 formam uma unidade. Durante elas, rode só os testes novos c
   - Covers: `server-operations :: Server Only Installation`, `google-connection :: Single Web OAuth Client`
   - Touch: `apps/server/src/credentials.ts`, `google/credentials.ts`, `config.ts`, `config.test.ts`, `credentials.test.ts` (novo), `apps/server/package.json`, `pnpm-lock.yaml` (pelo `pnpm remove`), `test-support/keyring-guard.ts` (removido), `vitest.config.ts`
   - Verify: `pnpm vitest run apps/server/src/config.test.ts apps/server/src/credentials.test.ts`; `pnpm why @napi-rs/keyring` sem resultado
-- [ ] 1.7 `GoogleAccount` com cliente global, token por aluno, semáforo, `startConnect`/`finishConnect`; remoção de loopback, colar e cancelar; `GoogleStatus` sem `connecting`, `connectError`, `connectMode` e `keyring`; rotas de aluno do Google e `redirectUriFor` (design §10.2, §10.3 sem o callback global).
+- [x] 1.7 `GoogleAccount` com cliente global, token por aluno, semáforo, `startConnect`/`finishConnect`; remoção de loopback, colar e cancelar; `GoogleStatus` sem `connecting`, `connectError`, `connectMode` e `keyring`; rotas de aluno do Google e `redirectUriFor` (design §10.2, §10.3 sem o callback global).
   - Covers: `google-connection :: One-Click Student Connection`
   - Touch: `apps/server/src/google/account.ts`, `google/redirect.ts` (novo), `google/loopback.ts` e `loopback.test.ts` (removidos), `routes/google.ts`, `packages/core/src/api-types.ts`
   - Verify: coberto pelos testes de Google da 1.15

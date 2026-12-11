@@ -235,15 +235,10 @@ export interface GoogleStatus {
   client: 'missing' | 'present';
   connected: boolean;
   email: string | null;
-  connecting: boolean;
-  connectError: string | null;
-  /** `paste` com origem pública (change add-vps-hosting, design §6): a tela mostra o campo para colar o endereço. */
-  connectMode: 'loopback' | 'paste';
   problem: 'reconnect_required' | null;
   implementedFeatures: GoogleFeature[];
   grantedFeatures: GoogleFeature[];
   missingFeatures: GoogleFeature[];
-  keyring: 'available' | 'unavailable';
   lastRun: SyncRun | null;
 }
 

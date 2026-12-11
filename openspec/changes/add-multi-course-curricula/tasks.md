@@ -1,7 +1,7 @@
 ## 0. Aprovação e branch
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design e delta specs antes de qualquer código.
-- [ ] 0.2 Criar a branch `feat-multi-course` a partir de `origin/dev` (design §3).
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design e delta specs antes de qualquer código.
+- [x] 0.2 Criar a branch `feat-multi-course` a partir de `origin/dev` (design §3).
 
 Fingerprint desta change: para cada arquivo sob `openspec/changes/add-multi-course-curricula/`, SHA-256 do conteúdo UTF-8 com CRLF trocado por LF; em `tasks.md`, antes do hash, a regex multilinha `^(\s*[-*] )\[[xX]\]` é trocada por `$1[ ]` (só checkbox no início de item de lista). Manifesto: uma linha por arquivo, com o hash em hex minúsculo, dois espaços e o caminho, relativo ao diretório da change e separado por `/` (`design.md`, `proposal.md`, `specs/course-curriculum/spec.md`, `tasks.md`), ordenado pelo caminho, com `\n` no fim de cada linha. Fingerprint = `sha256:` + SHA-256 do manifesto.
 
@@ -9,7 +9,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
 
 ## 1. Core e servidor
 
-- [ ] 1.1 Fixture de ES no layout real (design §7.2).
+- [x] 1.1 Fixture de ES no layout real (design §7.2).
   - Covers: `course-curriculum :: Course Read From Integralização`
   - Touch: `packages/mock-unipampa/fixtures/guri/integralizacao.html`
   - Verify: nenhum isolado; as asserções que dependem dela mudam na 1.2, na 1.4 e na 1.7 e ficam verdes ali

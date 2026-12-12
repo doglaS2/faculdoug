@@ -83,7 +83,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `gmail-attachments :: Send E-mail With Attachments` (cenários do servidor), `View E-mail Attachments :: Attachment above the download ceiling`, `E-mail Attachments Belong To One Student` (os três cenários), `google-chat-attachments :: Attachment Transfers Share Server Capacity :: Second Gmail attachment operation waits`, `Interrupted upload body` (lado do e-mail)
   - Touch: `apps/server/src/routes/mail.ts`, `routes/mail-send.test.ts`, `routes/mail-routes.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/routes/mail-send.test.ts apps/server/src/routes/mail-routes.test.ts` verde, com os testes de design §11.2 para o Gmail e os dois `describe('anexos: isolamento entre alunos')` de design §14.6 (4 casos em `mail-routes.test.ts`, 6 em `mail-send.test.ts`).
-- [ ] 3.4 `requestTimeout` de 1 hora, `RunningServer.requestTimeoutMs` e log de acesso sem ids (design §7.1 e §14.5).
+- [x] 3.4 `requestTimeout` de 1 hora, `RunningServer.requestTimeoutMs` e log de acesso sem ids (design §7.1 e §14.5).
   - Covers: suporte a `google-chat-attachments :: Send One Chat Attachment`; `Chat Attachments Stream Without Storage :: Access log hides identifiers`
   - Touch: `apps/server/src/main.ts`, `apps/server/src/security.ts` (`:81`), `apps/server/src/app.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/app.test.ts` verde, com `running.requestTimeoutMs === 3_600_000` no teste de `app.test.ts:398-411` e o teste de `accessLog` com os quatro exemplos de design §14.5.

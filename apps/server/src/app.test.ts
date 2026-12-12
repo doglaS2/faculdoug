@@ -11,6 +11,7 @@ import { loadConfig, REPO_ROOT, type Config } from './config';
 import { saveAuthProblem, type AppContext } from './context';
 import { startServer } from './main';
 import { createLogger } from './security';
+import { appPageCsp, DEFAULT_CSP } from './public-headers';
 import { createTestApp, type TestApp } from './test-support/context';
 
 const BLANK = join(REPO_ROOT, 'apps/web/e2e/fixtures/blank');
@@ -415,5 +416,121 @@ describe('inicialização', () => {
     await expect(startServer({ config: testConfig({ port, masterKeyFile: null }), logger: captureLogger(), print: () => undefined })).rejects.toThrow(
       'FACULDOUG_MASTER_KEY_FILE ausente',
     );
+  });
+});
+
+describe('cabeçalhos públicos (change harden-public-surface)', () => {
+  const FIXED = {
+    'x-frame-options': 'DENY',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'same-origin',
+    'cross-origin-opener-policy': 'same-origin',
+    'cross-origin-resource-policy': 'same-origin',
+    'origin-agent-cluster': '?1',
+    'permissions-policy': 'camera=(), microphone=(self), geolocation=()',
+    'x-dns-prefetch-control': 'off',
+    'x-download-options': 'noopen',
+    'x-permitted-cross-domain-policies': 'none',
+    'x-xss-protection': '0',
+  };
+  const PUBLIC = 'https://faculdoug.exemplo.ts.net';
+  const PUBLIC_API = { 'X-Faculdoug': '1', Host: 'faculdoug.exemplo.ts.net' };
+  function expectFixed(res: Response) {
+    for (const [name, value] of Object.entries(FIXED)) expect(res.headers.get(name), name).toBe(value);
+  }
+  function expectDefault(res: Response) {
+    expectFixed(res);
+    expect(res.headers.get('content-security-policy')).toBe(DEFAULT_CSP);
+  }
+
+  it('A. GET /api/health: cabeçalhos, CSP padrão, sem HSTS', async () => {
+    const res = await req('/api/health', { headers: API });
+    expect(res.status).toBe(200);
+    expectDefault(res);
+    expect(res.headers.has('strict-transport-security')).toBe(false);
+  });
+
+  it('B. o 403 do Host estranho leva os cabeçalhos', async () => {
+    const res = await req('/api/health', { headers: { 'X-Faculdoug': '1', Host: 'evil:4317' } });
+    expect(res.status).toBe(403);
+    expectDefault(res);
+  });
+
+  it('C. /, /index.html, /login, /admin e /app/qualquer levam a CSP da página', async () => {
+    for (const path of ['/', '/index.html', '/login', '/admin', '/app/qualquer']) {
+      const res = await req(path, { headers: API });
+      expect(res.status, path).toBe(200);
+      expectFixed(res);
+      expect(res.headers.get('content-security-policy'), path).toBe(appPageCsp(await res.text()));
+    }
+  });
+
+  it('D. o 302 do callback do Google leva os cabeçalhos', async () => {
+    const res = await req('/api/google/callback?code=x&state=y', {
+      headers: { Host: `127.0.0.1:${PORT}`, cookie: 'faculdoug_session=invalido' },
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/app/configuracoes?google=erro');
+    expectDefault(res);
+  });
+
+  it('E. o 401 e o 404 das rotas de aluno levam os cabeçalhos', async () => {
+    const unauth = await req('/api/notes', { headers: { ...API, cookie: 'faculdoug_session=invalido' } });
+    expect(unauth.status).toBe(401);
+    expectDefault(unauth);
+    const missing = await req('/api/inexistente', { headers: API });
+    expect(missing.status).toBe(404);
+    expectDefault(missing);
+  });
+
+  it('F. o 400 do login do admin leva os cabeçalhos', async () => {
+    const res = await req('/api/admin/session', { method: 'POST', headers: MUT, body: '{}' });
+    expect(res.status).toBe(400);
+    expectDefault(res);
+  });
+
+  it('G. login e logout levam os cabeçalhos', async () => {
+    const res = await login();
+    expect(res.status).toBe(200);
+    expectDefault(res);
+    expect(res.headers.get('set-cookie')).toMatch(/^faculdoug_session=/);
+    const out = await req('/api/session/logout', { method: 'POST', headers: MUT });
+    expect(out.status).toBe(204);
+    expectDefault(out);
+  });
+
+  it('H. /index.html passa pelo mesmo handler de /', async () => {
+    await restart({ publicOrigin: PUBLIC });
+    const root = await (await req('/', { headers: API })).text();
+    const index = await (await req('/index.html', { headers: API })).text();
+    expect(index).toBe(root);
+    expect(root).toContain('og:image');
+    expect(index).toContain('og:image');
+  });
+
+  it('I. com origem pública, HSTS só no host público e tags de prévia em /', async () => {
+    await restart({ publicOrigin: PUBLIC });
+    const pub = await req('/api/health', { headers: PUBLIC_API });
+    expect(pub.headers.get('strict-transport-security')).toBe('max-age=31536000');
+    const local = await req('/api/health', { headers: API });
+    expect(local.headers.has('strict-transport-security')).toBe(false);
+    const page = await req('/', { headers: { Host: 'faculdoug.exemplo.ts.net' } });
+    expect(page.headers.get('strict-transport-security')).toBe('max-age=31536000');
+    expect(await page.text()).toContain('<meta property="og:image" content="https://faculdoug.exemplo.ts.net/og-image.png" />');
+  });
+
+  it('J. sem origem pública, nenhum host recebe HSTS', async () => {
+    const pub = await req('/api/health', { headers: PUBLIC_API });
+    expect(pub.status).toBe(403);
+    expect(pub.headers.has('strict-transport-security')).toBe(false);
+    const local = await req('/api/health', { headers: API });
+    expect(local.status).toBe(200);
+    expect(local.headers.has('strict-transport-security')).toBe(false);
+  });
+
+  it('K. o 404 de rota inexistente fora de /api leva os cabeçalhos', async () => {
+    const res = await req('/nao-existe', { method: 'POST', headers: MUT });
+    expect(res.status).toBe(404);
+    expectDefault(res);
   });
 });

@@ -32,23 +32,23 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design e specs antes de qualquer código.
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design e specs antes de qualquer código.
   - Verify: a mensagem de aprovação do operador cita o fingerprint `sha256:` desta change.
-- [ ] 0.2 No clone `C:\faculdoug-harden`: `git fetch origin`, confirmar que a spec está na `dev` e criar a branch `feat-harden-public-surface` a partir de `origin/dev`; depois `pnpm install --frozen-lockfile`.
+- [x] 0.2 No clone `C:\faculdoug-harden`: `git fetch origin`, confirmar que a spec está na `dev` e criar a branch `feat-harden-public-surface` a partir de `origin/dev`; depois `pnpm install --frozen-lockfile`.
   - Verify: `git ls-tree -d origin/dev openspec/changes/harden-public-surface` imprime uma linha; `git rev-parse --abbrev-ref HEAD` imprime `feat-harden-public-surface`; o comando de fingerprint acima imprime exatamente o fingerprint aprovado. Qualquer diferença: parar e reportar.
-- [ ] 0.3 Registrar se o código de `add-chat-mail-attachments` já está na `dev`.
+- [x] 0.3 Registrar se o código de `add-chat-mail-attachments` já está na `dev`.
   - Verify: `git ls-tree origin/dev apps/web/src/routes/app/AttachmentCard.tsx` imprime uma linha (anexos na `dev`) ou nada (anexos fora). Anotar o resultado para o corpo do PR (task 7.1). Os dois casos seguem o mesmo plano (design §9).
-- [ ] 0.4 Conferir as âncoras do design no código da branch.
+- [x] 0.4 Conferir as âncoras do design no código da branch.
   - Verify: cada comando imprime exatamente uma linha: `git grep -n "app.get('\*', (c) => c.html(readFileSync" -- apps/server/src/app.ts`; `git grep -n "MOCK_URL}/__axe.js" -- apps/web/e2e/support/ab.ts`; `git grep -n "lastFixture.loginStatus = login.status;" -- apps/web/e2e/support/fixture.ts`; `git grep -n "FACULDOUG_WEB_DIST: webDist" -- apps/web/e2e/support/global-setup.ts`; `git grep -n "^### Atualização automática" -- docs/guia-de-configuracao.md`; `git grep -n "Falha em qualquer checagem devolve" -- docs/arquitetura.md`. Outro número de linhas: parar e reportar.
 
 ## 1. Cabeçalhos do servidor
 
-- [ ] 1.1 Criar `apps/server/src/public-headers.ts` com `inlineScriptHashes`, `appPageCsp`, `injectOriginTags`, `DEFAULT_CSP`, `publicHeaders` e `appPageHandler`, exatamente como em design §4, e o teste de design §8.1.
+- [x] 1.1 Criar `apps/server/src/public-headers.ts` com `inlineScriptHashes`, `appPageCsp`, `injectOriginTags`, `DEFAULT_CSP`, `publicHeaders` e `appPageHandler`, exatamente como em design §4, e o teste de design §8.1.
   - Covers: `public-surface :: Security Response Headers :: Unhandled error carries the headers`; `public-surface :: Security Response Headers :: Microphone stays available to the app itself`; `public-surface :: App Page Content Security Policy :: Inline theme scripts are allowed by hash`; `public-surface :: App Page Content Security Policy :: Attachment previews are allowed`; `public-surface :: Strict Transport Security On Public Host` (os quatro cenários); `public-surface :: Link Preview Metadata :: No absolute tags without public origin`
   - Touch: `apps/server/src/public-headers.ts`, `apps/server/src/public-headers.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/public-headers.test.ts`
   - Aceite: todos os casos de design §8.1 presentes e verdes, com as strings de CSP e de cabeçalho escritas por extenso no teste.
-- [ ] 1.2 Ligar os middlewares e o handler da página em `createApp`, como em design §5, e acrescentar o `describe` de design §8.2.
+- [x] 1.2 Ligar os middlewares e o handler da página em `createApp`, como em design §5, e acrescentar o `describe` de design §8.2.
   - Covers: `public-surface :: Security Response Headers :: API response carries the headers`; `public-surface :: Security Response Headers :: Rejected request carries the headers`; `public-surface :: Security Response Headers :: Google callback redirect carries the headers`; `public-surface :: App Page Content Security Policy :: Every SPA path gets the page policy`; `public-surface :: Strict Transport Security On Public Host :: Public host gets HSTS`; `public-surface :: Strict Transport Security On Public Host :: Local host gets no HSTS`; `public-surface :: Strict Transport Security On Public Host :: No public origin means no HSTS`; `public-surface :: Link Preview Metadata :: Preview tags with public origin`
   - Touch: `apps/server/src/app.ts`, `apps/server/src/app.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/app.test.ts apps/server/src/public-headers.test.ts`
@@ -56,12 +56,12 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 2. Página e arquivos públicos
 
-- [ ] 2.1 Acrescentar as 7 linhas de design §6.1 em `apps/web/index.html` e criar `apps/web/public/robots.txt` com o conteúdo de design §6.2.
+- [x] 2.1 Acrescentar as 7 linhas de design §6.1 em `apps/web/index.html` e criar `apps/web/public/robots.txt` com o conteúdo de design §6.2.
   - Covers: `public-surface :: Link Preview Metadata`; `public-surface :: Crawler Policy :: robots.txt is served`
   - Touch: `apps/web/index.html`, `apps/web/public/robots.txt`, `apps/web/src/app-icon.test.ts`
   - Verify: `pnpm exec vitest run apps/web/src/app-icon.test.ts`
   - Aceite: os três primeiros casos de design §8.3 verdes; `git diff origin/dev -- apps/web/index.html` só acrescenta as 7 linhas.
-- [ ] 2.2 Criar `docs/designs/og-image/og-image.html` conforme design §6.3 e gerar `apps/web/public/og-image.png` com os comandos de lá.
+- [x] 2.2 Criar `docs/designs/og-image/og-image.html` conforme design §6.3 e gerar `apps/web/public/og-image.png` com os comandos de lá.
   - Covers: `public-surface :: Link Preview Metadata :: Preview tags with public origin`
   - Touch: `docs/designs/og-image/og-image.html`, `apps/web/public/og-image.png`, `apps/web/src/app-icon.test.ts`
   - Verify: o `eval` de design §6.3 imprimiu `true` antes do screenshot; `pnpm exec vitest run apps/web/src/app-icon.test.ts`.
@@ -69,12 +69,12 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 3. Documentação
 
-- [ ] 3.1 Inserir `### Proteger a VM` em `docs/guia-de-configuracao.md` com o texto exato de design §7.1 e criar o `describe` de design §7.2.
+- [x] 3.1 Inserir `### Proteger a VM` em `docs/guia-de-configuracao.md` com o texto exato de design §7.1 e criar o `describe` de design §7.2.
   - Covers: `server-operations :: VM Hardening Guide` (os três cenários)
   - Touch: `docs/guia-de-configuracao.md`, `scripts/guia.test.ts`
   - Verify: `pnpm exec vitest run scripts/guia.test.ts`
   - Aceite: o `describe` novo e todos os existentes verdes, sem mudança nos existentes.
-- [ ] 3.2 Acrescentar os itens de design §7.3 em `docs/arquitetura.md` §5.3.
+- [x] 3.2 Acrescentar os itens de design §7.3 em `docs/arquitetura.md` §5.3.
   - Covers: documentação durável de `public-surface`
   - Touch: `docs/arquitetura.md`
   - Verify: `git grep -n "microphone=(self)" -- docs/arquitetura.md` imprime uma linha, dentro de §5.3.
@@ -82,17 +82,17 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 4. E2E
 
-- [ ] 4.1 Infraestrutura: `watchCsp`, `cspViolations` e `MAIL_SRCDOC_IMAGE_BLOCK` em `ab.ts`, `axe()` da mesma origem, cópia do `dist` com `__axe.js` no `global-setup.ts` e a checagem global no `fixture.ts`, como em design §8.5.
+- [x] 4.1 Infraestrutura: `watchCsp`, `cspViolations` e `MAIL_SRCDOC_IMAGE_BLOCK` em `ab.ts`, `axe()` da mesma origem, cópia do `dist` com `__axe.js` no `global-setup.ts` e a checagem global no `fixture.ts`, como em design §8.5.
   - Covers: `public-surface :: App Page Content Security Policy :: App navigation raises no violation` (infraestrutura)
   - Touch: `apps/web/e2e/support/ab.ts`, `apps/web/e2e/support/fixture.ts`, `apps/web/e2e/support/global-setup.ts`
   - Verify: `pnpm build` e `FACULDOUG_PHASE=hp1 pnpm e2e hours theme mail.spec`, com as portas livres (regra de E2E acima).
   - Aceite: os três specs verdes (`hours` chama `axe()`; `theme` usa os scripts inline; `mail.spec` abre o e-mail com imagem remota bloqueada e "Mostrar imagens"). O número impresso por `ls -d "$TEMP"/faculdoug-e2e-web-* 2>/dev/null | wc -l` depois do E2E é igual ao impresso antes dele.
-- [ ] 4.2 Criar `apps/web/e2e/public-surface.spec.ts` com os passos de design §8.4.
+- [x] 4.2 Criar `apps/web/e2e/public-surface.spec.ts` com os passos de design §8.4.
   - Covers: `public-surface :: App Page Content Security Policy :: Inline theme scripts are allowed by hash`; `public-surface :: App Page Content Security Policy :: App navigation raises no violation`; `public-surface :: Crawler Policy :: robots.txt is served`; `public-surface :: Link Preview Metadata :: Preview tags with public origin`; `public-surface :: Security Response Headers :: API response carries the headers`
   - Touch: `apps/web/e2e/public-surface.spec.ts`
   - Verify: `FACULDOUG_PHASE=hp1 pnpm e2e public-surface`, com as portas livres.
   - Aceite: os quatro `it` de design §8.4, com os 7 passos, verdes, inclusive o passo 7 (o detector acusa a violação provocada).
-- [ ] 4.3 Prova de que o navegador não faz `fetch` para outra origem (design §8.6).
+- [x] 4.3 Prova de que o navegador não faz `fetch` para outra origem (design §8.6).
   - Covers: `public-surface :: App Page Content Security Policy` (justificativa de `connect-src 'self'`)
   - Touch: nenhum arquivo
   - Verify: o comando `git grep` de design §8.6.
@@ -100,20 +100,20 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 5. Gates
 
-- [ ] 5.1 `pnpm lint`
+- [x] 5.1 `pnpm lint`
   - Verify: código de saída 0.
-- [ ] 5.2 `pnpm typecheck`
+- [x] 5.2 `pnpm typecheck`
   - Verify: código de saída 0.
-- [ ] 5.3 `pnpm test`
+- [x] 5.3 `pnpm test`
   - Verify: código de saída 0, nenhum teste falhando.
-- [ ] 5.4 `pnpm build`
+- [x] 5.4 `pnpm build`
   - Verify: código de saída 0; `apps/web/dist/robots.txt` e `apps/web/dist/og-image.png` existem.
-- [ ] 5.5 `pnpm check:secrets`
+- [x] 5.5 `pnpm check:secrets`
   - Verify: código de saída 0.
-- [ ] 5.6 E2E completo: `FACULDOUG_PHASE=hp1 pnpm e2e`, com as portas livres (regra de E2E acima). Ele cobre sob a CSP real e com a checagem global: login e logout (`login.spec.ts`, `multi-user.spec.ts`), admin com TOTP (`admin.spec.ts`), ida e volta do Google (`google-account.spec.ts`), envio ao Moodle (`submission.spec.ts`), leitor de e-mail (`mail.spec.ts`) e, se os anexos já estiverem na branch, as prévias deles.
+- [x] 5.6 E2E completo: `FACULDOUG_PHASE=hp1 pnpm e2e`, com as portas livres (regra de E2E acima). Ele cobre sob a CSP real e com a checagem global: login e logout (`login.spec.ts`, `multi-user.spec.ts`), admin com TOTP (`admin.spec.ts`), ida e volta do Google (`google-account.spec.ts`), envio ao Moodle (`submission.spec.ts`), leitor de e-mail (`mail.spec.ts`) e, se os anexos já estiverem na branch, as prévias deles.
   - Verify: código de saída 0. Exceção única: se a única falha for `apps/web/e2e/chat.spec.ts:94` (`expected 'flow-end' to be 'flex-end'`, falha anterior do HeadlessChrome 160 do agent-browser), registrar no corpo do PR com a saída literal e seguir. Não alterar essa asserção. Qualquer outra falha: parar e reportar; violação de CSP segue a regra de violação acima.
   - Aceite: anotar no PR o tempo total da suíte.
-- [ ] 5.7 `npx openspec validate harden-public-surface --strict --no-interactive`
+- [x] 5.7 `npx openspec validate harden-public-surface --strict --no-interactive`
   - Verify: imprime `Change 'harden-public-surface' is valid`.
 
 ## 6. Operação (com o operador presente, depois do deploy da `main` na VPS)
@@ -129,7 +129,7 @@ Estes passos valem para a VPS atual. A VM do campus executa a mesma seção `###
 
 ## 7. Entrega e ordem de merge com `add-chat-mail-attachments`
 
-- [ ] 7.1 Antes de abrir o PR: `git fetch origin`. Se `origin/dev` andou desde a criação da branch, `git merge origin/dev` (sem rebase, sem push forçado). Conflito só em `apps/server/src/app.test.ts`: resolver mantendo os blocos inteiros dos dois lados. Conflito em qualquer outro arquivo: parar e reportar. Se o merge trouxe o código dos anexos (`git ls-tree HEAD apps/web/src/routes/app/AttachmentCard.tsx` imprime uma linha e o resultado da task 0.3 era vazio), repetir as tasks 5.1 a 5.7 inteiras. Depois, push da branch e PR para `dev`, com corpo na primeira pessoa contendo: o resultado da task 0.3 e o do `git ls-tree` acima; a saída da task 4.3; o tempo e o resultado da task 5.6 (com a nota do `chat.spec.ts:94`, se houver); e a frase "Se `add-chat-mail-attachments` entrar na `dev` depois deste PR, o PR dela roda o E2E completo sobre esta CSP."
+- [x] 7.1 Antes de abrir o PR: `git fetch origin`. Se `origin/dev` andou desde a criação da branch, `git merge origin/dev` (sem rebase, sem push forçado). Conflito só em `apps/server/src/app.test.ts`: resolver mantendo os blocos inteiros dos dois lados. Conflito em qualquer outro arquivo: parar e reportar. Se o merge trouxe o código dos anexos (`git ls-tree HEAD apps/web/src/routes/app/AttachmentCard.tsx` imprime uma linha e o resultado da task 0.3 era vazio), repetir as tasks 5.1 a 5.7 inteiras. Depois, push da branch e PR para `dev`, com corpo na primeira pessoa contendo: o resultado da task 0.3 e o do `git ls-tree` acima; a saída da task 4.3; o tempo e o resultado da task 5.6 (com a nota do `chat.spec.ts:94`, se houver); e a frase "Se `add-chat-mail-attachments` entrar na `dev` depois deste PR, o PR dela roda o E2E completo sobre esta CSP."
   - Verify: `gh pr view --json baseRefName,state` mostra `dev` e `OPEN`; `gh pr view --json body -q .body | grep -ciE 'claude|anthropic|\bIA\b'` imprime `0`.
   - Aceite: enquanto este PR estiver aberto, toda vez que `origin/dev` receber o merge de `add-chat-mail-attachments`, repetir esta task. O merge do PR só acontece por ordem do usuário.
 - [ ] 7.2 (Operador.) Se este PR for mergeado na `dev` antes do PR de `add-chat-mail-attachments`, o operador manda o executor dos anexos, antes de abrir o PR dele, rodar `git fetch origin`, `git merge origin/dev` (sem rebase, sem push forçado) e o E2E completo `FACULDOUG_PHASE=hp1 pnpm e2e`. No merge vale a regra de conflito da task 7.1: conflito só em `apps/server/src/app.test.ts` (os anexos editam `app.test.ts:398-411`), resolvido mantendo os blocos inteiros dos dois lados; conflito em qualquer outro arquivo, inclusive `docs/arquitetura.md`, parar e reportar. No E2E valem a regra de portas e a regra de violação de CSP desta change (parar e reportar, sem mudar a CSP nem o filtro). Se o PR dos anexos for mergeado antes deste, a parte do E2E desta task não tem ação, porque a task 7.1 cobre; a conferência manual do PDF descrita no Aceite vale nos dois casos.

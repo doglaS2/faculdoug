@@ -235,6 +235,95 @@ Para atualizar, rode `bash /opt/faculdoug/deploy/vps/update.sh` com o seu usuár
 baixa a versão nova, instala, gera o build e só no fim reinicia o serviço. Se algo falhar no meio, a
 versão anterior continua rodando.
 
+### Proteger a VM
+
+Faça isto uma vez, logo depois do passo a passo. Os passos valem para qualquer VM Ubuntu que rode o faculdoug: a VPS
+publicada pelo `tailscale serve` e uma VM com endereço público próprio. Deixe uma sessão SSH aberta na VM do começo ao
+fim e só feche depois de terminar o passo 2.
+
+1. **SSH só com chave.**
+
+   Na VM, `id -u` precisa imprimir um número diferente de `0`. Se imprimir `0`, pare: crie antes um usuário com `sudo`
+   e a sua chave SSH, e entre com ele.
+
+   No seu computador, numa segunda janela, confirme que você entra só com a chave:
+
+   ```bash
+   ssh -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no <usuário>@<endereço da VM> 'echo chave-ok'
+   ```
+
+   A saída precisa ser `chave-ok`. Se pedir senha ou falhar, pare aqui. Depois, na VM:
+
+   ```bash
+   printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\n' | sudo tee /etc/ssh/sshd_config.d/10-faculdoug.conf > /dev/null
+   sudo sshd -t && sudo systemctl restart ssh
+   sudo sshd -T | grep -Ei '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
+   ```
+
+   O último comando precisa imprimir estas três linhas, em qualquer ordem: `permitrootlogin no`,
+   `passwordauthentication no` e `kbdinteractiveauthentication no`. Sem fechar a sessão aberta, repita no seu computador
+   o comando do `chave-ok`: a saída precisa continuar `chave-ok`. Por fim, no seu computador,
+   `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password,keyboard-interactive <usuário>@<endereço da VM> true`
+   precisa terminar com `Permission denied (publickey).`
+
+   Se o `chave-ok` falhar depois do restart, desfaça na sessão que ficou aberta:
+   `sudo rm /etc/ssh/sshd_config.d/10-faculdoug.conf && sudo systemctl restart ssh`.
+
+2. **Firewall da VM.** No firewall do provedor vale a mesma regra: só o SSH, e a porta 443 só na VM que publica o app
+   direto, sem Tailscale. Na VM, libere o SSH antes de ligar o `ufw`:
+
+   ```bash
+   sudo ufw allow OpenSSH
+   ```
+
+   Na VPS do passo a passo, o `tailscaled` roda em modo userspace (passo 3) e o `tailscale serve` entrega as
+   requisições ao app por `127.0.0.1`: nenhuma outra regra é necessária. Se a VM publica o app direto na porta 443,
+   rode também `sudo ufw allow 443/tcp`. Depois:
+
+   ```bash
+   sudo ufw default deny incoming
+   sudo ufw default allow outgoing
+   sudo ufw enable
+   ```
+
+   O `ufw enable` avisa que pode afetar conexões SSH: responda `y`. Confira com `sudo ufw status verbose`: a saída
+   precisa ter `Status: active`, uma linha que começa com `Default: deny (incoming), allow (outgoing)` e uma linha
+   `22/tcp (OpenSSH)` com `ALLOW IN`. No seu computador, o comando do `chave-ok` precisa continuar imprimindo `chave-ok`,
+   e o endereço do app precisa abrir no navegador. Se algum dos dois falhar, desfaça na sessão aberta com
+   `sudo ufw disable`.
+
+3. **Atualizações de segurança automáticas.** Confira com `apt-config dump APT::Periodic::Unattended-Upgrade`: a saída
+   precisa ser `APT::Periodic::Unattended-Upgrade "1";`. Se não for:
+
+   ```bash
+   sudo apt-get install -y unattended-upgrades
+   echo 'unattended-upgrades unattended-upgrades/enable_auto_updates boolean true' | sudo debconf-set-selections
+   sudo dpkg-reconfigure -f noninteractive unattended-upgrades
+   ```
+
+   e confira de novo. `systemctl is-enabled apt-daily-upgrade.timer` precisa imprimir `enabled`.
+
+4. **Só HTTPS.** O app escuta só em `127.0.0.1`: `sudo ss -ltnH 'sport = :4317'` precisa imprimir ao menos uma linha, e
+   todas com `127.0.0.1:4317` como endereço local. Não abra a porta 4317 nem a 80 no firewall e não use `tailscale funnel`: na
+   VPS, a saída de `sudo tailscale serve status` não pode conter `Funnel on`. Confira o HSTS do host público gravado
+   em `/etc/faculdoug/env`, direto no app (na VPS, com o Tailscale em modo userspace, a própria VM não alcança o
+   endereço `.ts.net`):
+
+   ```bash
+   ORIGIN="$(sudo sed -n 's/^FACULDOUG_PUBLIC_ORIGIN=//p' /etc/faculdoug/env)"
+   H="${ORIGIN#https://}"; H="${H%/}"
+   curl -sI -H "Host: $H" http://127.0.0.1:4317/app | grep -i '^strict-transport-security'
+   ```
+
+   A saída precisa ser `strict-transport-security: max-age=31536000`. Depois, de um aparelho que abre o app, abra o
+   endereço público no navegador: ele precisa abrir só por `https://`.
+
+5. **Chave mestra fora da VM.** Guarde a cópia de `/etc/faculdoug/master.key` num gerenciador de senhas, como diz a
+   seção "Chave mestra". Nunca no repositório, em e-mail ou em print. Para conferir a cópia sem mostrar a chave na tela,
+   rode na VM `sudo sha256sum /etc/faculdoug/master.key` e depois
+   `read -rs K && printf '%s\n' "$K" | sha256sum && unset K`, colando a cópia guardada quando o terminal parar. Os dois
+   hashes precisam ser iguais.
+
 ### Atualização automática
 
 A cada 5 minutos, a VM confere a `main`. Quando há um commit novo, ela só o implanta com a CI verde no GitHub,

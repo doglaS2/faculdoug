@@ -69,7 +69,7 @@ export function parseChatAttachments(value: unknown): StoredChatAttachment[] {
 function storedAttachments(json: string): StoredChatAttachment[] {
   try {
     const v: unknown = JSON.parse(json);
-    return Array.isArray(v) ? (v as StoredChatAttachment[]) : [];
+    return Array.isArray(v) ? (v as unknown[]).filter((a): a is StoredChatAttachment => typeof a === 'object' && a !== null) : [];
   } catch {
     return [];
   }
@@ -401,37 +401,43 @@ export async function uploadChatAttachment(
       if (r.value.length > 0) return r.value;
     }
   };
-  let rest: Uint8Array | null = null; // parte do pedaço que atravessou o fim do bloco anterior
-  for (let start = 0; start < total; ) {
-    const size = Math.min(CHAT_CHUNK_BYTES, total - start);
-    const block = new Uint8Array(size);
-    let filled = 0;
-    while (filled < size) {
-      const piece: Uint8Array | null = rest ?? (await nextPiece());
-      rest = null;
-      if (piece === null) throw new AttachmentLengthMismatch();
-      const take = Math.min(piece.length, size - filled);
-      block.set(piece.subarray(0, take), filled);
-      filled += take;
-      if (take < piece.length) rest = piece.subarray(take);
+  try {
+    let rest: Uint8Array | null = null; // parte do pedaço que atravessou o fim do bloco anterior
+    for (let start = 0; start < total; ) {
+      const size = Math.min(CHAT_CHUNK_BYTES, total - start);
+      const block = new Uint8Array(size);
+      let filled = 0;
+      while (filled < size) {
+        const piece: Uint8Array | null = rest ?? (await nextPiece());
+        rest = null;
+        if (piece === null) throw new AttachmentLengthMismatch();
+        const take = Math.min(piece.length, size - filled);
+        block.set(piece.subarray(0, take), filled);
+        filled += take;
+        if (take < piece.length) rest = piece.subarray(take);
+      }
+      const last = start + size === total;
+      // bytes além do declarado: aborta antes de mandar o último bloco
+      if (last && (rest !== null || (await nextPiece()) !== null)) throw new AttachmentLengthMismatch();
+      const res = await client.uploadChunk<{ attachmentDataRef?: unknown }>('chat', sessionUrl, block, start, total, signal);
+      if (res.done !== last) throw new GoogleApiError('unexpected_status', 200);
+      start += size;
+      if (res.done) {
+        const ref = res.json.attachmentDataRef as { resourceName?: unknown; attachmentUploadToken?: unknown } | null | undefined;
+        if (typeof ref !== 'object' || ref === null) throw new GoogleParseError('chat');
+        const out: ChatAttachmentRef = {};
+        if (typeof ref.resourceName === 'string') out.resourceName = ref.resourceName;
+        if (typeof ref.attachmentUploadToken === 'string') out.attachmentUploadToken = ref.attachmentUploadToken;
+        if (out.resourceName === undefined && out.attachmentUploadToken === undefined) throw new GoogleParseError('chat');
+        return out;
+      }
     }
-    const last = start + size === total;
-    // bytes além do declarado: aborta antes de mandar o último bloco
-    if (last && (rest !== null || (await nextPiece()) !== null)) throw new AttachmentLengthMismatch();
-    const res = await client.uploadChunk<{ attachmentDataRef?: unknown }>('chat', sessionUrl, block, start, total, signal);
-    if (res.done !== last) throw new GoogleApiError('unexpected_status', 200);
-    start += size;
-    if (res.done) {
-      const ref = res.json.attachmentDataRef as { resourceName?: unknown; attachmentUploadToken?: unknown } | null | undefined;
-      if (typeof ref !== 'object' || ref === null) throw new GoogleParseError('chat');
-      const out: ChatAttachmentRef = {};
-      if (typeof ref.resourceName === 'string') out.resourceName = ref.resourceName;
-      if (typeof ref.attachmentUploadToken === 'string') out.attachmentUploadToken = ref.attachmentUploadToken;
-      if (out.resourceName === undefined && out.attachmentUploadToken === undefined) throw new GoogleParseError('chat');
-      return out;
-    }
+    throw new AttachmentLengthMismatch();
+  } catch (err) {
+    // o resto do corpo não é lido: cancela a origem; o erro sobe como veio
+    void reader.cancel().catch(() => undefined);
+    throw err;
   }
-  throw new AttachmentLengthMismatch();
 }
 
 /**

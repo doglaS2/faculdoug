@@ -1,4 +1,5 @@
 // G2.2: parse de cabeçalhos e do corpo do Gmail (design §7.2 e §7.2.1 da change add-google-workspace-integration).
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { attachmentDisposition, attachmentParts, buildRawMessage, decodeMimeHeader, encodeSubject, htmlToQuoteText, parseAddressList, parseFrom, parseMessageBody, rawToBase64Url, replyAllCc, replyQuote, replySubject, type GmailPart } from './mime';
 import { GoogleParseError } from './errors';
@@ -258,7 +259,7 @@ describe('anexos para download', () => {
 describe('envio com anexos (add-chat-mail-attachments §6.2)', () => {
   const base = { from: 'aluno.teste@unipampa.edu.br', to: ['ana.exemplo@unipampa.edu.br'], cc: [], subject: 'Olá', body: 'Oi!' };
   const b64url = (raw: string) => Buffer.from(raw, 'utf8').toString('base64url');
-  const sha = async (bytes: Uint8Array) => Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
+  const sha = (bytes: Uint8Array) => Promise.resolve(createHash('sha256').update(bytes).digest('hex'));
 
   it('sem anexo (ausente ou vazio) a saída é a mesma de antes', () => {
     expect(buildRawMessage({ ...base, attachments: [] })).toBe(buildRawMessage(base));

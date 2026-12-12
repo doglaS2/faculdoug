@@ -1,5 +1,5 @@
 // G4.2: Chat por espaços com atividade nova (design D10 e §7.4 da change add-google-workspace-integration).
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
 import { COLEGA, DM_SPACE, GROUP_SPACE, OLD_DM_SPACE, SELF_USER, SPACE_SPACE, type MockChatMessage } from '../../../mock-unipampa/src/chat-data';
 import { connectMockGoogle, MOCK_ACCOUNT } from '../../../mock-unipampa/src/google-data';
@@ -23,6 +23,7 @@ import {
   uploadChatAttachment,
 } from './chat';
 import { GoogleClient, singleGoogleHttp } from './client';
+import { GoogleApiError, GoogleParseError } from './errors';
 import { googleEndpoints } from './oauth';
 
 let mock: RunningMock;
@@ -479,5 +480,77 @@ describe('anexos do Chat: upload, criação e download (add-chat-mail-attachment
     await reader.cancel();
     await new Promise((r) => setTimeout(r, 50));
     expect(mock.state.counters.chatMediaCalls).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('anexos do Chat: ramos de erro com um GoogleClient falso', () => {
+  const src = (n: number) =>
+    new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new Uint8Array(n));
+        c.close();
+      },
+    });
+  const fakeUploader = (results: unknown[]) =>
+    ({
+      endpoints: googleEndpoints('http://g.test'),
+      startResumableUpload: () => Promise.resolve('http://g.test/s'),
+      uploadChunk: () => Promise.resolve(results.shift()),
+    }) as unknown as GoogleClient;
+  const up = (client: GoogleClient, n: number) => uploadChatAttachment(client, GROUP_SPACE, { filename: 'a.bin', contentType: 'application/octet-stream', length: n, source: src(n) }).catch((e: unknown) => e);
+
+  it('done antes do último bloco ou done: false no último: unexpected_status 200', async () => {
+    const early = (await up(fakeUploader([{ done: true, json: {} }]), CHAT_CHUNK_BYTES + 1)) as GoogleApiError;
+    expect(early).toBeInstanceOf(GoogleApiError);
+    expect([early.code, early.status]).toEqual(['unexpected_status', 200]);
+    const late = (await up(fakeUploader([{ done: false }]), 3)) as GoogleApiError;
+    expect([late.code, late.status]).toEqual(['unexpected_status', 200]);
+  });
+
+  it('resposta final sem attachmentDataRef ou sem campos string: GoogleParseError chat; só os campos string voltam', async () => {
+    expect(await up(fakeUploader([{ done: true, json: {} }]), 3)).toBeInstanceOf(GoogleParseError);
+    expect(await up(fakeUploader([{ done: true, json: { attachmentDataRef: { resourceName: 1 } } }]), 3)).toBeInstanceOf(GoogleParseError);
+    expect(await up(fakeUploader([{ done: true, json: { attachmentDataRef: { attachmentUploadToken: 't', resourceName: 2 } } }]), 3)).toEqual({ attachmentUploadToken: 't' });
+  });
+
+  it('erro no upload cancela o resto do corpo', async () => {
+    const cancel = vi.fn();
+    const source = new ReadableStream<Uint8Array>({ pull: (c) => c.enqueue(new Uint8Array(1)), cancel });
+    const client = { endpoints: googleEndpoints('http://g.test'), startResumableUpload: () => Promise.resolve('x'), uploadChunk: () => Promise.reject(new GoogleApiError('server_error', 503)) } as unknown as GoogleClient;
+    await uploadChatAttachment(client, GROUP_SPACE, { filename: 'a', contentType: 'a/b', length: 1, source }).catch(() => undefined);
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  const fakeRanges = (results: { status: 200 | 206; bytes: Uint8Array; total: number }[]) =>
+    ({ endpoints: googleEndpoints('http://g.test'), getRange: () => Promise.resolve(results.shift()) }) as unknown as GoogleClient;
+  const readAll = async (stream: ReadableStream<Uint8Array>) => {
+    const reader = stream.getReader();
+    for (let r = await reader.read(); !r.done; r = await reader.read());
+  };
+
+  it('primeira faixa 206 com tamanho errado: unexpected_status 206', async () => {
+    const err = (await openChatMedia(fakeRanges([{ status: 206, bytes: new Uint8Array(5), total: 10 }]), 'r').catch((e: unknown) => e)) as GoogleApiError;
+    expect([err.code, err.status]).toEqual(['unexpected_status', 206]);
+  });
+
+  it('faixa seguinte com 200, com total diferente ou com tamanho errado falha o stream', async () => {
+    const total = CHAT_CHUNK_BYTES + 10;
+    const first = () => ({ status: 206 as const, bytes: new Uint8Array(CHAT_CHUNK_BYTES), total });
+    for (const [next, status] of [
+      [{ status: 200 as const, bytes: new Uint8Array(10), total: 10 }, 200],
+      [{ status: 206 as const, bytes: new Uint8Array(10), total: total + 1 }, 206],
+      [{ status: 206 as const, bytes: new Uint8Array(9), total }, 206],
+    ] as const) {
+      const media = await openChatMedia(fakeRanges([first(), next]), 'r');
+      const err = (await readAll(media.stream).catch((e: unknown) => e)) as GoogleApiError;
+      expect(err).toBeInstanceOf(GoogleApiError);
+      expect([err.code, err.status]).toEqual(['unexpected_status', status]);
+    }
+  });
+
+  it('primeira faixa 200: entrega os bytes e fecha', async () => {
+    const media = await openChatMedia(fakeRanges([{ status: 200, bytes: new Uint8Array([1, 2]), total: 2 }]), 'spaces/x/a b');
+    expect(media.total).toBe(2);
+    await readAll(media.stream);
   });
 });

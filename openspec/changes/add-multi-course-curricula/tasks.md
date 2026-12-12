@@ -70,7 +70,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Covers: `course-curriculum :: Known Course Data`, `Unknown Course Fallback`, `Grade Empty Without Integralização`
   - Touch: `apps/web/src/components/app/AppShell.tsx`
   - Verify: E2E da 5.1 e 5.2
-- [ ] 4.3 Horas: ACG por curso, `classifyHourGroup` (com a remoção de `plain`, `HoursPage.tsx:60-61`), texto com o total do GURI e ACEE somado (design §6.7).
+- [x] 4.3 Horas: ACG por curso, `classifyHourGroup` (com a remoção de `plain`, `HoursPage.tsx:60-61`), texto com o total do GURI e ACEE somado (design §6.7).
   - Covers: `course-curriculum :: ACG Minimums Per Course`, `Unipampa Na Comunidade Counted As ACEE`
   - Touch: `apps/web/src/routes/app/HoursPage.tsx`, `apps/web/src/lib/home.test.ts`
   - Verify: `pnpm vitest run apps/web/src/lib/home.test.ts` com o caso literal de design §8.1; E2E da 5.1 e 5.2

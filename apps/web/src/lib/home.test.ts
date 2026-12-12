@@ -229,6 +229,16 @@ describe('homeHours (arco das horas)', () => {
     { grupo: 'ACG', periodo: '2025/2', chSolicitada: 40, chAprovada: 10 },
   ];
 
+  // add-multi-course-curricula (design §8.1): "Unipampa na Comunidade" é um segundo total acee e entra na meta.
+  it('com acg 180 e dois totais acee (60 e 20): a meta soma os três', () => {
+    const h = homeHours(
+      { groups: [{ grupo: 'ACG - Grupo I', periodo: '2026/1', chSolicitada: 30, chAprovada: 26 }] },
+      [total('acg', 180), total('acee', 60), total('acee', 20)],
+    );
+    expect(h.approved).toBe(26);
+    expect(h.pct).toBeCloseTo((26 / 260) * 100, 10);
+  });
+
   it('com acg 360 e acee 60 e grupos aprovados somando 80: pct é 80 / 420 * 100, com somas e legenda', () => {
     const fixtureGroups = [
       { grupo: 'ACEE - Unipampa Cidadã', periodo: '2026/1', chSolicitada: 60, chAprovada: 60 },

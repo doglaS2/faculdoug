@@ -116,7 +116,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 6. Documentação
 
-- [ ] 6.1 `docs/arquitetura.md` e `docs/design-system.md` (design §12), com edição localizada.
+- [x] 6.1 `docs/arquitetura.md` e `docs/design-system.md` (design §12), com edição localizada.
   - Covers: rastreabilidade da change
   - Touch: `docs/arquitetura.md`, `docs/design-system.md`
   - Verify: `git grep -n "attachments_json" docs/arquitetura.md` acha a linha nova do Chat em §5.6; `git grep -n "gmailAttachmentSlots" docs/arquitetura.md` acha a frase nova de §5.2; `git grep -n "AttachmentCard" docs/design-system.md` acha a linha nova; em `git diff -U0 origin/dev -- docs/arquitetura.md`, todo trecho `@@` começa dentro de §5.2 mais a linha seguinte à tabela (`docs/arquitetura.md:161-190` em `origin/dev`) ou de §5.6 (`:234-246`).

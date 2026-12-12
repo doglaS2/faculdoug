@@ -294,7 +294,15 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
     try {
       if (p.file && ref === null) {
         // a nova tentativa reaproveita o ref já obtido; só sobe de novo se ele expirou (§14.3)
-        ref = (await uploadChatAttachment(space.id, p.file, p.file.name, (fraction) => update({ progress: fraction }))).ref;
+        // só re-renderiza quando o percentual inteiro muda
+        let shown = -1;
+        const onProgress = (fraction: number) => {
+          const percent = Math.round(fraction * 100);
+          if (percent === shown) return;
+          shown = percent;
+          update({ progress: fraction });
+        };
+        ref = (await uploadChatAttachment(space.id, p.file, p.file.name, onProgress)).ref;
         update({ ref });
       }
       const sent = await sendChatMessage(space.id, { text: p.text, clientId: p.clientId, attachment: ref });

@@ -52,6 +52,8 @@ export class RecorderSession {
   private chunks: Blob[] = [];
   private timer: ReturnType<typeof globalThis.setInterval> | null = null;
   private seconds = 0;
+  /** Parada em andamento: um segundo `stop` (o automático e o do clique juntos) espera ela e recebe `null`, sem duplicar o arquivo. */
+  private stopping: Promise<File | null> | null = null;
 
   constructor(
     private readonly deps: RecorderDeps,
@@ -78,7 +80,15 @@ export class RecorderSession {
     recorder.ondataavailable = (e: BlobEvent) => {
       if (e.data.size > 0) this.chunks.push(e.data);
     };
-    recorder.start(1000);
+    try {
+      recorder.start(1000);
+    } catch {
+      // o navegador recusou começar: o microfone não fica aberto
+      recorder.ondataavailable = null;
+      this.recorder = null;
+      this.stopTracks();
+      return 'denied';
+    }
     this.seconds = 0;
     this.timer = this.deps.setInterval(() => this.tick(), 1000);
     return 'recording';
@@ -92,9 +102,10 @@ export class RecorderSession {
 
   stop(): Promise<File | null> {
     this.clearTimer();
+    if (this.stopping !== null) return this.stopping.then(() => null);
     const recorder = this.recorder;
     if (recorder === null) return Promise.resolve(null);
-    return new Promise((resolve) => {
+    this.stopping = new Promise((resolve) => {
       const finish = () => {
         this.stopTracks();
         this.recorder = null;
@@ -115,6 +126,7 @@ export class RecorderSession {
       recorder.onstop = finish;
       recorder.stop();
     });
+    return this.stopping;
   }
 
   cancel(): void {

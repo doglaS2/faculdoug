@@ -149,3 +149,26 @@ describe('RecorderSession: gravador que parou sozinho', () => {
     for (const t of f.tracks) expect(t.stop).toHaveBeenCalled();
   });
 });
+
+describe('RecorderSession: falhas ao começar e paradas concorrentes', () => {
+  it('recorder.start lançando devolve denied e para as trilhas', async () => {
+    const f = fakes();
+    f.recorder.start.mockImplementation(() => {
+      throw new Error('NotSupportedError');
+    });
+    expect(await new RecorderSession(f.deps, f.events).start()).toBe('denied');
+    for (const t of f.tracks) expect(t.stop).toHaveBeenCalled();
+  });
+
+  it('dois stop seguidos: o primeiro recebe o arquivo, o segundo null, e o gravador para uma vez', async () => {
+    vi.useFakeTimers();
+    const f = fakes();
+    const s = new RecorderSession(f.deps, f.events);
+    await s.start();
+    await vi.advanceTimersByTimeAsync(2_000);
+    const [a, b] = await Promise.all([s.stop(), s.stop()]);
+    expect(a?.name).toBe('audio-2026-12-03-09h05m07.webm');
+    expect(b).toBeNull();
+    expect(f.recorder.stop).toHaveBeenCalledTimes(1);
+  });
+});

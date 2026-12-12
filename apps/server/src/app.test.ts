@@ -5,12 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
 import { getMeta, setMeta } from '@faculdoug/core';
+import { Hono } from 'hono';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT, type Config } from './config';
 import { saveAuthProblem, type AppContext } from './context';
 import { startServer } from './main';
-import { createLogger } from './security';
+import { accessLog, createLogger } from './security';
 import { createTestApp, type TestApp } from './test-support/context';
 
 const BLANK = join(REPO_ROOT, 'apps/web/e2e/fixtures/blank');
@@ -403,6 +404,7 @@ describe('inicialização', () => {
     try {
       expect(running.address).toEqual({ address: '127.0.0.1', port });
       expect(running.server.config.port).toBe(port);
+      expect(running.requestTimeoutMs).toBe(3_600_000);
       const res = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { 'X-Faculdoug': '1' } });
       expect(((await res.json()) as { app: string }).app).toBe('faculdoug');
     } finally {
@@ -415,5 +417,18 @@ describe('inicialização', () => {
     await expect(startServer({ config: testConfig({ port, masterKeyFile: null }), logger: captureLogger(), print: () => undefined })).rejects.toThrow(
       'FACULDOUG_MASTER_KEY_FILE ausente',
     );
+  });
+});
+
+describe('accessLog sem ids de espaço e de mensagem (add-chat-mail-attachments §14.5)', () => {
+  it('mascara os ids do Chat e do Gmail nos quatro exemplos', async () => {
+    const logger = captureLogger();
+    const app = new Hono().use(accessLog(logger)).all('*', (c) => c.text('ok'));
+    const paths = ['/api/chat/spaces/grupo-es/messages/abc/attachments/0', '/api/chat/spaces/grupo-es/attachments', '/api/mail/messages/m1/attachments/2', '/api/chat/spaces'];
+    for (const p of paths) await app.request(p);
+    const logged = logs.map((l) => (JSON.parse(l) as { path: string }).path);
+    expect(logged).toEqual(['/api/chat/spaces/:id/messages/:msg/attachments/0', '/api/chat/spaces/:id/attachments', '/api/mail/messages/:id/attachments/2', '/api/chat/spaces']);
+    expect(logs.join('')).not.toContain('grupo-es');
+    expect(logs.join('')).not.toContain('abc');
   });
 });

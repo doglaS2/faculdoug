@@ -1,11 +1,14 @@
 import { replyAllCc, replyQuote, replySubject, type MailDetail } from '@faculdoug/core';
-import { Loader2, Send } from 'lucide-react';
+import { Loader2, Mic, Paperclip, Send, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { HtmlAlertAction, HtmlAlertCancel, HtmlAlertDescription, HtmlAlertDialog, HtmlAlertTitle, HtmlDialog, HtmlDialogTitle } from '@/components/app/HtmlDialog';
-import { sendMail } from '@/lib/api';
-import { parseRecipients } from '@/lib/mail';
+import { ApiError, sendMail, sendMailWithAttachments } from '@/lib/api';
+import { mailAttachmentsUsage, mailFilesProblem } from '@/lib/attachments';
+import { formatSize, parseRecipients } from '@/lib/mail';
+import { canRecord, useAudioRecorder } from '@/lib/recorder';
 import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
+import { RecorderBar } from './RecorderBar';
 
 // Compositor (G3, design §11 e §12.4): texto simples, envio só por clique em "Enviar", `clientId` novo a cada
 // abertura (o servidor recusa repetido) e nunca reenvio sozinho. Falha mantém o texto.
@@ -14,6 +17,8 @@ export type ComposeMode = { kind: 'new' } | { kind: 'reply' | 'replyAll'; origin
 
 const FIELD = 'focus-ring block w-full rounded-[10px] px-3 text-[16px] sm:text-[14px]';
 const FIELD_STYLE = { backgroundColor: 'var(--surface-2)', color: 'var(--text)' } as const;
+/** Recusas do Gmail que pedem para tirar um anexo (add-chat-mail-attachments §8.6). */
+const ATTACHMENT_REFUSALS = new Set(['blocked_file_type', 'attachment_rejected', 'attachments_too_large']);
 
 interface Draft {
   to: string;
@@ -39,7 +44,17 @@ export function Composer({ mode, selfEmail, onClose }: { mode: ComposeMode; self
   const [draft, setDraft] = useState<Draft>(initial);
   const [showCc, setShowCc] = useState(initial.cc !== '');
   const [sending, setSending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'generic' | 'attachment' | null>(null);
+  const [files, setFiles] = useState<{ id: string; file: File }[]>([]);
+  const [progress, setProgress] = useState<number | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const addFiles = (list: Iterable<File>) => {
+    // copia já: o FileList do input é vivo e esvazia quando o valor do input é zerado
+    const added = Array.from(list, (file) => ({ id: crypto.randomUUID(), file }));
+    setFiles((fs) => [...fs, ...added]);
+  };
+  const recorder = useAudioRecorder((file) => addFiles([file]));
+  const recordable = canRecord();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   // Um clientId por abertura do compositor: o mesmo nas tentativas manuais desta abertura.
   const clientId = useRef(crypto.randomUUID());
@@ -49,31 +64,44 @@ export function Composer({ mode, selfEmail, onClose }: { mode: ComposeMode; self
   const to = parseRecipients(draft.to);
   const cc = parseRecipients(showCc ? draft.cc : '');
   const invalid = to.invalid ?? cc.invalid;
-  const canSend = !sending && invalid === null && to.emails.length > 0 && draft.subject.trim() !== '' && draft.body.trim() !== '';
-  const dirty = draft.to !== initial.to || draft.cc !== initial.cc || draft.subject !== initial.subject || draft.body !== initial.body;
+  const filesProblem = mailFilesProblem(files.map((f) => f.file));
+  const totalBytes = files.reduce((n, f) => n + f.file.size, 0);
+  const canSend =
+    !sending && invalid === null && filesProblem === null && to.emails.length > 0 && draft.subject.trim() !== '' && (draft.body.trim() !== '' || files.length > 0);
+  const dirty = draft.to !== initial.to || draft.cc !== initial.cc || draft.subject !== initial.subject || draft.body !== initial.body || files.length > 0;
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
 
   const send = async () => {
     if (!canSend || inFlight.current) return;
     inFlight.current = true;
     setSending(true);
-    setFailed(false);
+    setFailed(null);
+    const input = {
+      to: to.emails,
+      cc: cc.emails,
+      subject: draft.subject,
+      body: draft.body,
+      replyToId: mode.kind === 'new' ? null : mode.original.id,
+      clientId: clientId.current,
+    };
     try {
-      await sendMail({
-        to: to.emails,
-        cc: cc.emails,
-        subject: draft.subject,
-        body: draft.body,
-        replyToId: mode.kind === 'new' ? null : mode.original.id,
-        clientId: clientId.current,
-      });
+      if (files.length === 0) await sendMail(input);
+      else {
+        setProgress(0);
+        await sendMailWithAttachments(
+          input,
+          files.map((f) => ({ blob: f.file, filename: f.file.name })),
+          (fraction) => setProgress(fraction),
+        );
+      }
       toast('E-mail enviado.');
       onClose();
-    } catch {
-      setFailed(true);
+    } catch (err) {
+      setFailed(err instanceof ApiError && err.code !== null && ATTACHMENT_REFUSALS.has(err.code) ? 'attachment' : 'generic');
     } finally {
       inFlight.current = false;
       setSending(false);
+      setProgress(null);
     }
   };
 
@@ -137,27 +165,91 @@ export function Composer({ mode, selfEmail, onClose }: { mode: ComposeMode; self
             style={FIELD_STYLE}
           />
         </label>
-        {failed ? (
-          <p data-mail-composer-error role="alert" className="rounded-[10px] p-3 text-[13px] font-medium" style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
-            Não consegui enviar. Seu texto continua aqui; tente de novo.
+        {files.length > 0 ? (
+          <div className="space-y-1.5">
+            <ul className="space-y-1.5 rounded-[12px] p-3" style={{ backgroundColor: 'var(--surface-2)' }}>
+              {files.map(({ id, file }) => (
+                <li key={id} data-mail-composer-attachment className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text)' }}>
+                  <Paperclip className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
+                  <span className="truncate font-medium">{file.name}</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{formatSize(file.size)}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remover ${file.name}`}
+                    disabled={sending}
+                    onClick={() => setFiles((fs) => fs.filter((f) => f.id !== id))}
+                    className="focus-ring ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-[12px] font-semibold disabled:opacity-60"
+                    style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p data-mail-composer-usage className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+              {mailAttachmentsUsage(totalBytes)}
+            </p>
+          </div>
+        ) : null}
+        {filesProblem !== null ? (
+          <p data-mail-composer-files-error role="alert" className="rounded-[10px] p-3 text-[13px] font-medium" style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+            {filesProblem}
           </p>
         ) : null}
-        <div className="flex items-center justify-end gap-2.5">
-          <button type="button" data-mail-composer-discard disabled={sending} onClick={discard} className={INBOX_BTN} style={FIELD_STYLE}>
-            Descartar
-          </button>
-          <button
-            type="button"
-            data-mail-composer-send
-            disabled={!canSend}
-            onClick={() => void send()}
-            className={`${INBOX_BTN_PRIMARY} disabled:opacity-50`}
-            style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
-          >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-            Enviar
-          </button>
-        </div>
+        {failed !== null ? (
+          <p data-mail-composer-error role="alert" className="rounded-[10px] p-3 text-[13px] font-medium" style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+            {failed === 'attachment' ? 'O Gmail recusou um dos anexos. Remova-o e tente de novo.' : 'Não consegui enviar. Seu texto continua aqui; tente de novo.'}
+          </p>
+        ) : null}
+        <input
+          ref={fileRef}
+          type="file"
+          multiple
+          className="sr-only"
+          aria-label="Arquivos do anexo"
+          data-mail-composer-file
+          onChange={(e) => {
+            addFiles(e.target.files ?? []);
+            e.target.value = '';
+          }}
+        />
+        {recorder.status === 'recording' ? (
+          <RecorderBar
+            seconds={recorder.seconds}
+            onCancel={() => recorder.cancel()}
+            onStop={() =>
+              void recorder.stop().then((file) => {
+                if (file) addFiles([file]);
+              })
+            }
+          />
+        ) : (
+          <div className="flex items-center justify-end gap-2.5">
+            <button type="button" data-mail-composer-attach disabled={sending} onClick={() => fileRef.current?.click()} className={INBOX_BTN} style={FIELD_STYLE}>
+              <Paperclip className="h-4 w-4" aria-hidden />
+              Anexar
+            </button>
+            {recordable ? (
+              <button type="button" data-mail-composer-record aria-label="Gravar áudio" disabled={sending} onClick={() => void recorder.start()} className={INBOX_BTN} style={FIELD_STYLE}>
+                <Mic className="h-4 w-4" aria-hidden />
+              </button>
+            ) : null}
+            <button type="button" data-mail-composer-discard disabled={sending} onClick={discard} className={INBOX_BTN} style={FIELD_STYLE}>
+              Descartar
+            </button>
+            <button
+              type="button"
+              data-mail-composer-send
+              disabled={!canSend}
+              onClick={() => void send()}
+              className={`${INBOX_BTN_PRIMARY} disabled:opacity-50`}
+              style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
+            >
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
+              {progress !== null ? `Enviando… ${Math.round(progress * 100)}%` : 'Enviar'}
+            </button>
+          </div>
+        )}
       </HtmlDialog>
 
       <HtmlAlertDialog

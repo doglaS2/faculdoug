@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { chatDayLabel, composerRows, groupChatByDay, linkifyChat } from './chat';
 
 const now = new Date('2026-10-15T15:00:00-03:00');
-const m = (name: string, senderName: string, createdAt: string, mine = false): ChatMessage => ({ name, senderName, mine, text: name, createdAt, threadName: null });
+const m = (name: string, senderName: string, createdAt: string, mine = false): ChatMessage => ({ name, senderName, mine, text: name, createdAt, threadName: null, attachments: [] });
 
 describe('chatDayLabel', () => {
   it('Hoje, Ontem ou dd/mm no fuso de São Paulo', () => {

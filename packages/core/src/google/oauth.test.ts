@@ -4,6 +4,7 @@ import { createFetchHttpClient } from '../http/fetch-client';
 import { GoogleApiError, GoogleAuthError, GoogleOAuthError } from './errors';
 import {
   BASE_SCOPES,
+  BASE64_DECODE_CHUNK_CHARS,
   base64UrlDecode,
   base64UrlEncode,
   buildAuthUrl,
@@ -148,6 +149,8 @@ describe('endpoints e URL de autorização', () => {
       gmail: 'https://gmail.googleapis.com/gmail/v1',
       chat: 'https://chat.googleapis.com/v1',
       people: 'https://people.googleapis.com/v1',
+      chatUpload: 'https://chat.googleapis.com/upload/v1',
+      gmailUpload: 'https://gmail.googleapis.com/upload/gmail/v1',
     });
     expect(googleEndpoints('http://127.0.0.1:4400/google/')).toEqual({
       auth: 'http://127.0.0.1:4400/google/oauth/auth',
@@ -157,6 +160,8 @@ describe('endpoints e URL de autorização', () => {
       gmail: 'http://127.0.0.1:4400/google/gmail/v1',
       chat: 'http://127.0.0.1:4400/google/chat/v1',
       people: 'http://127.0.0.1:4400/google/people/v1',
+      chatUpload: 'http://127.0.0.1:4400/google/chat/upload/v1',
+      gmailUpload: 'http://127.0.0.1:4400/google/gmail/upload/v1',
     });
   });
 
@@ -256,5 +261,80 @@ describe('refresh com 5xx', () => {
     const bad = { ...fake, send: () => Promise.resolve({ status: 401, url: 'x', headers: {}, bytes: new Uint8Array(), text: () => '{"error":"invalid_client"}' }) };
     const err2 = await refreshAccessToken(bad, googleEndpoints(), { ...CLIENT, refreshToken: 'r' }).catch((e: unknown) => e);
     expect((err2 as GoogleOAuthError).code).toBe('invalid_client');
+  });
+});
+
+describe('base64UrlDecode em fatias', () => {
+  // corpo de antes da change add-chat-mail-attachments (§6.1), para comparar
+  const naive = (s: string) => {
+    const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
+    return Uint8Array.from(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)), (ch) => ch.charCodeAt(0));
+  };
+  const errorOf = (fn: () => unknown) => {
+    try {
+      fn();
+    } catch (e) {
+      return e as Error;
+    }
+    return null;
+  };
+  const divergences = (got: Uint8Array, expected: (i: number) => number) => {
+    let n = 0;
+    for (let i = 0; i < got.length; i++) if (got[i] !== expected(i)) n++;
+    return n;
+  };
+
+  it('comprimentos 0 a 64: igual ao corpo antigo, e % 4 === 1 lança InvalidCharacterError nos dois', () => {
+    const alphabet = 'AZaz09-_'.repeat(9);
+    for (let n = 0; n <= 64; n++) {
+      const t = alphabet.slice(0, n);
+      if (n % 4 === 1) {
+        expect(errorOf(() => base64UrlDecode(t))?.name).toBe('InvalidCharacterError');
+        expect(errorOf(() => naive(t))?.name).toBe('InvalidCharacterError');
+      } else {
+        const got = base64UrlDecode(t);
+        const old = naive(t);
+        expect(got.length).toBe(old.length);
+        expect(Array.from(got)).toEqual(Array.from(old));
+      }
+    }
+  });
+
+  it('os três restos de preenchimento (30, 31 e 32 bytes), com e sem =', () => {
+    for (const size of [30, 31, 32]) {
+      const bytes = new Uint8Array(size).map((_, i) => (i * 37) % 256);
+      const padded = Buffer.from(bytes).toString('base64').replace(/\+/g, '-').replace(/\//g, '_');
+      const bare = Buffer.from(bytes).toString('base64url');
+      for (const s of [padded, bare]) {
+        expect(Array.from(base64UrlDecode(s))).toEqual(Array.from(bytes));
+        expect(Array.from(naive(s))).toEqual(Array.from(bytes));
+      }
+    }
+  });
+
+  it('fronteira de fatia: 4.194.304 + 2 e + 3 caracteres voltam iguais; + 1 lança', () => {
+    expect(BASE64_DECODE_CHUNK_CHARS).toBe(4_194_304);
+    let longest = '';
+    for (const k of [1, 2]) {
+      const bytes = new Uint8Array(3_145_728 + k).map((_, i) => (i * 37) % 256);
+      const s = Buffer.from(bytes).toString('base64url');
+      expect(s.length).toBe(BASE64_DECODE_CHUNK_CHARS + 1 + k);
+      const got = base64UrlDecode(s);
+      expect(got.length).toBe(bytes.length);
+      expect(divergences(got, (i) => bytes[i]!)).toBe(0);
+      longest = s;
+    }
+    const bad = longest.slice(0, -2);
+    expect(bad.length).toBe(BASE64_DECODE_CHUNK_CHARS + 1);
+    expect(errorOf(() => base64UrlDecode(bad))?.name).toBe('InvalidCharacterError');
+    expect(errorOf(() => naive(bad))?.name).toBe('InvalidCharacterError');
+  });
+
+  it('30 MiB decodificados sem divergência', () => {
+    const bytes = new Uint8Array(31_457_280);
+    for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
+    const got = base64UrlDecode(Buffer.from(bytes).toString('base64url'));
+    expect(got.length).toBe(31_457_280);
+    expect(divergences(got, (i) => i % 251)).toBe(0);
   });
 });

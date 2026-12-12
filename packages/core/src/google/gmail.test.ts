@@ -10,7 +10,10 @@ import { getMeta } from '../db/repositories/meta';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { GoogleClient, singleGoogleHttp } from './client';
 import { GoogleApiError, GoogleParseError } from './errors';
-import { fetchAttachmentBytes, fetchMailFull, MAX_ATTACHMENT_BYTES, fetchMailSnapshot, markMailReadRemote, METADATA_QUERY, saveMailSnapshot, toMailMetadata } from './gmail';
+import { GMAIL_MAX_DOWNLOAD_BYTES } from './attachments';
+import { buildRawMessage } from './mime';
+import { parseSentRaw } from '../../../mock-unipampa/src/gmail-data';
+import { fetchAttachmentBytes, fetchMailFull, fetchMailSnapshot, sendMailWithAttachments, markMailReadRemote, METADATA_QUERY, saveMailSnapshot, toMailMetadata } from './gmail';
 import { googleEndpoints } from './oauth';
 
 let mock: RunningMock;
@@ -180,7 +183,45 @@ describe('fetchAttachmentBytes', () => {
   });
 
   it('acima de 25 MB ou sem attachmentId: GoogleParseError, sem chamar o Gmail', async () => {
-    await expect(fetchAttachmentBytes(offline, 'm1', { filename: 'grande.zip', body: { size: MAX_ATTACHMENT_BYTES + 1, attachmentId: 'X' } })).rejects.toBeInstanceOf(GoogleParseError);
+    await expect(fetchAttachmentBytes(offline, 'm1', { filename: 'grande.zip', body: { size: GMAIL_MAX_DOWNLOAD_BYTES + 1, attachmentId: 'X' } })).rejects.toBeInstanceOf(GoogleParseError);
     await expect(fetchAttachmentBytes(offline, 'm1', { filename: 'sem-id.bin', body: { size: 3 } })).rejects.toBeInstanceOf(GoogleParseError);
+  });
+});
+
+describe('anexos do Gmail (add-chat-mail-attachments §6)', () => {
+  const offline = { endpoints: { gmail: 'https://gmail.invalid' }, getJson: () => Promise.reject(new Error('não deveria chamar o Gmail')) } as unknown as GoogleClient;
+
+  it('fetchAttachmentBytes recusa acima de GMAIL_MAX_DOWNLOAD_BYTES (25 MiB) pelo size e pelos bytes', async () => {
+    expect(GMAIL_MAX_DOWNLOAD_BYTES).toBe(26_214_400);
+    await expect(fetchAttachmentBytes(offline, 'm1', { filename: 'g.bin', body: { size: GMAIL_MAX_DOWNLOAD_BYTES + 1, attachmentId: 'X' } })).rejects.toBeInstanceOf(GoogleParseError);
+    const data = Buffer.alloc(GMAIL_MAX_DOWNLOAD_BYTES + 1).toString('base64url');
+    await expect(fetchAttachmentBytes(offline, 'm1', { filename: 'g.bin', body: { size: 1, data } })).rejects.toBeInstanceOf(GoogleParseError);
+    const ok = Buffer.alloc(GMAIL_MAX_DOWNLOAD_BYTES).toString('base64url');
+    expect((await fetchAttachmentBytes(offline, 'm1', { filename: 'g.bin', body: { size: 1, data: ok } })).length).toBe(GMAIL_MAX_DOWNLOAD_BYTES);
+  });
+
+  it('sendMailWithAttachments manda pelo upload multipart do mock, com threadId e o raw', async () => {
+    const raw = buildRawMessage({
+      from: 'aluno.teste@unipampa.edu.br',
+      to: ['ana.exemplo@unipampa.edu.br'],
+      cc: [],
+      subject: 'Com anexo',
+      body: 'Segue.',
+      attachments: [{ filename: 'nota.txt', contentType: 'text/plain', bytes: new TextEncoder().encode('abc') }],
+    });
+    expect(await sendMailWithAttachments(client, raw, 't-1')).toEqual({ id: 'sent-1', threadId: 't-1' });
+    expect(await sendMailWithAttachments(client, raw, null)).toEqual({ id: 'sent-2', threadId: 'sent-2' });
+    expect(gmailRequests()).toContain('/google/gmail/upload/v1/users/me/messages/send?uploadType=multipart');
+    const sent = mock.state.google.sent[0]!;
+    expect(sent.threadId).toBe('t-1');
+    expect(Buffer.from(sent.raw, 'base64url').toString('utf8')).toBe(raw);
+    expect(parseSentRaw(sent.raw)).toMatchObject({ subject: 'Com anexo', body: 'Segue.', attachments: [{ filename: 'nota.txt', size: 3 }] });
+  });
+
+  it('400 do Gmail no envio vira GoogleApiError unexpected_status 400', async () => {
+    await control.send({ method: 'POST', url: `${mock.url}/__scenario`, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'google-gmail-send-reject' }) });
+    const err = await sendMailWithAttachments(client, 'From: a@x.br\r\n\r\n', null).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GoogleApiError);
+    expect((err as GoogleApiError).status).toBe(400);
   });
 });

@@ -1,16 +1,18 @@
 import type { MailCategory, MailDetail } from '@faculdoug/core';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { ArrowLeft, ArrowUpRight, Download, ImageIcon, Loader2, Paperclip, Reply, ReplyAll, Sun, Tag } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, ImageIcon, Reply, ReplyAll, Sun, Tag } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { GlassSelect } from '@/components/app/GlassSelect';
 import { HtmlDialog, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
-import { downloadMailAttachment, getMailRules, putMailRules } from '@/lib/api';
-import { CATEGORY_LABEL, formatSize, mailFullDate, rulesWithSender } from '@/lib/mail';
+import { fetchMailAttachment, getMailRules, putMailRules } from '@/lib/api';
+import { autoLoadImage, normalizeCid, previewKind, referencedCids, replaceCids, visibleMailAttachments } from '@/lib/attachments';
+import { CATEGORY_LABEL, mailFullDate, rulesWithSender } from '@/lib/mail';
 import { buildMailSrcdoc, hasImages, MAIL_IFRAME_SANDBOX, type MailLook } from '@/lib/mail-html';
 import { useCourses } from '@/lib/queries';
 import { useTheme } from '@/lib/theme';
 import { safeHttpUrl } from '@/lib/url';
+import { AttachmentCard } from './AttachmentCard';
 import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 
 // Leitura do e-mail (design §12.4 e §15): o HTML de terceiros vai num iframe sandbox sem script nem mesma origem,
@@ -21,6 +23,50 @@ import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 const LOOK_BG: Record<MailLook, string> = { light: '#F5F6FB', dark: '#16162A', original: '#fff' };
 
 const CATEGORIES = Object.keys(CATEGORY_LABEL) as MailCategory[];
+
+/** Imagens embutidas (`cid:`) carregadas no corpo (add-chat-mail-attachments §8.7): até 20, de até 5 MiB cada. */
+const MAX_INLINE_IMAGES = 20;
+const MAX_INLINE_IMAGE_BYTES = 5_242_880;
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(reader.error ?? new Error('read_failed'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Data URLs das imagens `cid:` citadas no HTML, por `normalizeCid(contentId)`; até terminar, `null` (o corpo sai sem a
+ * troca). Imagem que falha fica fora do mapa e a `cid:` dela fica como está.
+ */
+function useInlineImages(d: MailDetail | undefined): ReadonlyMap<string, string> | null {
+  const [loaded, setLoaded] = useState<{ id: string; map: ReadonlyMap<string, string> } | null>(null);
+  const id = d?.id;
+  const html = d?.html ?? null;
+  const attachments = d?.attachments;
+  useEffect(() => {
+    if (id === undefined || html === null || attachments === undefined) return;
+    const cited = referencedCids(html);
+    if (cited.size === 0) return;
+    let cancelled = false;
+    const wanted = attachments
+      .map((a, index) => ({ a, index }))
+      .filter(({ a }) => a.contentId !== null && cited.has(normalizeCid(a.contentId)) && previewKind(a.mimeType) === 'image' && a.size <= MAX_INLINE_IMAGE_BYTES)
+      .slice(0, MAX_INLINE_IMAGES);
+    void Promise.allSettled(wanted.map(async ({ a, index }) => [normalizeCid(a.contentId!), await blobToDataUrl(await fetchMailAttachment(id, index, a.mimeType))] as const)).then((results) => {
+      if (cancelled) return;
+      const map = new Map<string, string>();
+      for (const r of results) if (r.status === 'fulfilled') map.set(r.value[0], r.value[1]);
+      setLoaded({ id, map });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, html, attachments]);
+  return loaded !== null && loaded.id === id ? loaded.map : null;
+}
 
 export function MailReader({
   query,
@@ -35,22 +81,16 @@ export function MailReader({
   const [classifyOpen, setClassifyOpen] = useState(false);
   const d = query.data;
   const [original, setOriginal] = useState(false);
-  const [downloading, setDownloading] = useState<number | null>(null);
-  const download = async (id: string, n: number, filename: string) => {
-    setDownloading(n);
-    try {
-      await downloadMailAttachment(id, n, filename);
-    } catch {
-      toast('Não consegui baixar o anexo. Tente de novo ou abra no Gmail.');
-    } finally {
-      setDownloading(null);
-    }
-  };
+  const inlineImages = useInlineImages(d);
   const { resolved } = useTheme();
   // trocar de tema volta ao escuro adaptado; "Ver original" vale só até a próxima troca
   useEffect(() => setOriginal(false), [resolved]);
   const look: MailLook = resolved === 'dark' ? (original ? 'original' : 'dark') : 'light';
-  const srcdoc = useMemo(() => (d?.html != null ? buildMailSrcdoc(d.html, showImages, look) : null), [d?.html, showImages, look]);
+  const srcdoc = useMemo(
+    () => (d?.html != null ? buildMailSrcdoc(inlineImages !== null ? replaceCids(d.html, inlineImages) : d.html, showImages, look) : null),
+    [d?.html, inlineImages, showImages, look],
+  );
+  const visibleAttachments = d ? visibleMailAttachments(d.attachments, d.html) : [];
 
   return (
     <article data-mail-reader className="glass-surface space-y-4 rounded-[14px] p-5">
@@ -96,31 +136,25 @@ export function MailReader({
             </dl>
           </header>
 
-          {d.attachments.length > 0 ? (
-            <div data-mail-attachments className="space-y-1.5 rounded-[12px] p-3" style={{ backgroundColor: 'var(--surface-2)' }}>
+          {visibleAttachments.length > 0 ? (
+            <div data-mail-attachments className="space-y-1.5">
               <ul className="space-y-1">
-                {d.attachments.map((a, i) => (
-                  <li key={`${a.filename}-${i}`} data-mail-attachment className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text)' }}>
-                    <Paperclip className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
-                    <span className="truncate font-medium">{a.filename}</span>
-                    <span style={{ color: 'var(--text-muted)' }}>{formatSize(a.size)}</span>
-                    <button
-                      type="button"
-                      data-mail-attachment-download={i}
-                      disabled={downloading !== null}
-                      onClick={() => void download(d.id, i, a.filename)}
-                      aria-label={`Baixar ${a.filename}`}
-                      className="focus-ring ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-[12px] font-semibold disabled:opacity-60"
-                      style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-                    >
-                      {downloading === i ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Download className="h-3.5 w-3.5" aria-hidden />}
-                      Baixar
-                    </button>
+                {visibleAttachments.map(({ item: a, index: i }) => (
+                  <li key={`${a.filename}-${i}`} data-mail-attachment>
+                    <AttachmentCard
+                      name={a.filename}
+                      mimeType={a.mimeType}
+                      size={a.size}
+                      load={() => fetchMailAttachment(d.id, i, a.mimeType)}
+                      autoLoad={autoLoadImage(previewKind(a.mimeType), a.size)}
+                      errorText="Não consegui baixar o anexo. Tente de novo ou abra no Gmail."
+                      downloadProps={{ 'data-mail-attachment-download': String(i) }}
+                    />
                   </li>
                 ))}
               </ul>
               <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-                O arquivo é baixado sem ser aberto no app.
+                Imagens, áudios, vídeos e PDFs abrem aqui. Os outros arquivos são baixados.
               </p>
             </div>
           ) : null}

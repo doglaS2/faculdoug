@@ -253,3 +253,137 @@ describe('GoogleClient: tradução de erros', () => {
     expect(new Set([h.oauth, h.calendar, h.gmail, h.chat]).size).toBe(4);
   });
 });
+
+/** HttpClient falso com cabeçalhos e bytes na resposta (anexos, add-chat-mail-attachments §4.2). */
+function rawFake(responses: { status: number; headers?: Record<string, string>; bytes?: Uint8Array; body?: unknown }[], sleeps: number[] = []) {
+  const calls: HttpRequest[] = [];
+  const fake: HttpClient = {
+    send: (req) => {
+      calls.push(req);
+      if (req.url.endsWith('/token')) {
+        const text = JSON.stringify({ access_token: `tok-${calls.length}`, expires_in: 3600 });
+        return Promise.resolve({ status: 200, url: req.url, headers: {}, bytes: new TextEncoder().encode(text), text: () => text });
+      }
+      const r = responses.shift() ?? { status: 500 };
+      const bytes = r.bytes ?? new TextEncoder().encode(r.body === undefined ? '' : JSON.stringify(r.body));
+      return Promise.resolve({ status: r.status, url: req.url, headers: r.headers ?? {}, bytes, text: () => new TextDecoder().decode(bytes) });
+    },
+    clearCookies: () => Promise.resolve(), exportCookies: async () => '{}', importCookies: async () => {},
+  };
+  const client = new GoogleClient({
+    ...CLIENT,
+    refreshToken: 'r',
+    http: singleGoogleHttp(fake),
+    endpoints: googleEndpoints('http://g.test'),
+    sleep: (ms) => {
+      sleeps.push(ms);
+      return Promise.resolve();
+    },
+  });
+  return { client, apiCalls: () => calls.filter((c) => !c.url.endsWith('/token')) };
+}
+
+describe('GoogleClient: upload e download de anexos', () => {
+  const UP = 'http://g.test/chat/upload/v1/spaces/s/attachments:upload?uploadType=resumable';
+
+  it('startResumableUpload manda metadata e cabeçalhos e devolve location; sem location falha', async () => {
+    const ok = rawFake([{ status: 200, headers: { location: 'http://g.test/chat/upload/v1/x?upload_id=up-1' } }]);
+    expect(await ok.client.startResumableUpload('chat', UP, { filename: 'a.txt' }, { contentType: 'text/plain', length: 7 })).toBe('http://g.test/chat/upload/v1/x?upload_id=up-1');
+    const req = ok.apiCalls()[0]!;
+    expect(req.method).toBe('POST');
+    expect(req.body).toBe('{"filename":"a.txt"}');
+    expect(req.headers!['content-type']).toBe('application/json');
+    expect(req.headers!['x-upload-content-type']).toBe('text/plain');
+    expect(req.headers!['x-upload-content-length']).toBe('7');
+
+    const none = rawFake([{ status: 200 }]);
+    const err = await errorOf(none.client.startResumableUpload('chat', UP, {}, { contentType: 'text/plain', length: 1 }));
+    expect(err).toBeInstanceOf(GoogleApiError);
+    expect((err as GoogleApiError).code).toBe('unexpected_status');
+    expect((err as GoogleApiError).status).toBe(200);
+  });
+
+  it('startResumableUpload recusa location de outra origem', async () => {
+    const other = rawFake([{ status: 200, headers: { location: 'http://evil.test/up?upload_id=1' } }]);
+    const err = await errorOf(other.client.startResumableUpload('chat', UP, {}, { contentType: 'text/plain', length: 1 }));
+    expect((err as GoogleApiError).code).toBe('unexpected_status');
+  });
+
+  it('uploadChunk: 308 com range certo continua, 200 devolve o JSON; range errado falha', async () => {
+    const { client, apiCalls } = rawFake([
+      { status: 308, headers: { range: 'bytes=0-2' } },
+      { status: 200, body: { attachmentDataRef: { resourceName: 'r1' } } },
+      { status: 308, headers: { range: 'bytes=0-1' } },
+      { status: 308 },
+    ]);
+    const chunk = new Uint8Array([1, 2, 3]);
+    expect(await client.uploadChunk('chat', 'http://g.test/s', chunk, 0, 6)).toEqual({ done: false });
+    expect(await client.uploadChunk('chat', 'http://g.test/s', chunk.slice(), 3, 6)).toEqual({ done: true, json: { attachmentDataRef: { resourceName: 'r1' } } });
+    const [first, second] = apiCalls();
+    expect(first!.method).toBe('PUT');
+    expect(first!.headers!['content-range']).toBe('bytes 0-2/6');
+    expect(first!.headers!['content-type']).toBe('application/octet-stream');
+    expect(second!.headers!['content-range']).toBe('bytes 3-5/6');
+    expect(first!.body).toEqual(chunk);
+    expect(((await errorOf(client.uploadChunk('chat', 'http://g.test/s', chunk, 0, 6))) as GoogleApiError).status).toBe(308);
+    expect(((await errorOf(client.uploadChunk('chat', 'http://g.test/s', chunk, 0, 6))) as GoogleApiError).code).toBe('unexpected_status');
+  });
+
+  it('uploadChunk: 401 renova e reenvia; 429 reenvia o mesmo bloco com backoff; 5xx vira server_error sem reenvio', async () => {
+    const chunk = new Uint8Array([9]);
+    const a = rawFake([{ status: 401 }, { status: 200, body: { ok: true } }]);
+    // o primeiro envio já renovou o token (fresh): 401 logo depois de refresh vira reconnect_required, como em send
+    expect(await errorOf(a.client.uploadChunk('chat', 'http://g.test/s', chunk, 0, 1))).toBeInstanceOf(GoogleAuthError);
+
+    const b = rawFake([{ status: 200, body: {} }, { status: 401 }, { status: 200, body: { ok: true } }]);
+    await b.client.getJson('chat', 'http://g.test/x');
+    expect(await b.client.uploadChunk('chat', 'http://g.test/s', chunk, 0, 1)).toEqual({ done: true, json: { ok: true } });
+    expect(b.apiCalls().slice(1).map((c) => c.headers!['content-range'])).toEqual(['bytes 0-0/1', 'bytes 0-0/1']);
+
+    const sleeps: number[] = [];
+    const c = rawFake([{ status: 429 }, { status: 200, body: { ok: 1 } }], sleeps);
+    expect(await c.client.uploadChunk('chat', 'http://g.test/s', chunk, 0, 1)).toEqual({ done: true, json: { ok: 1 } });
+    expect(sleeps).toEqual([2000]);
+    expect(c.apiCalls()).toHaveLength(2);
+    expect(c.apiCalls()[1]!.body).toEqual(chunk);
+
+    const d = rawFake([{ status: 503 }, { status: 200, body: {} }]);
+    expect(((await errorOf(d.client.uploadChunk('chat', 'http://g.test/s', chunk, 0, 1))) as GoogleApiError).code).toBe('server_error');
+    expect(d.apiCalls()).toHaveLength(1);
+  });
+
+  it('getRange: 206 com content-range, 200 inteiro e 206 sem total', async () => {
+    const { client, apiCalls } = rawFake([
+      { status: 206, headers: { 'content-range': 'bytes 0-2/10' }, bytes: new Uint8Array([1, 2, 3]) },
+      { status: 200, bytes: new Uint8Array([4, 5]) },
+      { status: 206, headers: { 'content-range': 'bytes 0-2/*' }, bytes: new Uint8Array([1, 2, 3]) },
+      { status: 206, bytes: new Uint8Array([1]) },
+    ]);
+    expect(await client.getRange('chat', 'http://g.test/m', 0, 2)).toEqual({ status: 206, bytes: new Uint8Array([1, 2, 3]), total: 10 });
+    expect(apiCalls()[0]!.headers!.range).toBe('bytes=0-2');
+    expect(await client.getRange('chat', 'http://g.test/m', 0, 2)).toEqual({ status: 200, bytes: new Uint8Array([4, 5]), total: 2 });
+    for (let i = 0; i < 2; i++) {
+      const err = await errorOf(client.getRange('chat', 'http://g.test/m', 0, 2));
+      expect((err as GoogleApiError).code).toBe('unexpected_status');
+      expect((err as GoogleApiError).status).toBe(206);
+    }
+  });
+
+  it('postMultipartRelated envia o corpo exato de design §4.2', async () => {
+    const { client, apiCalls } = rawFake([{ status: 200, body: { id: 'm1', threadId: 't1' } }]);
+    const media = new Uint8Array([0, 0xff, 0x41]);
+    expect(await client.postMultipartRelated('gmail', 'http://g.test/gmail/upload/v1/x', { threadId: 't1' }, 'message/rfc822', media)).toEqual({ id: 'm1', threadId: 't1' });
+    const req = apiCalls()[0]!;
+    expect(req.method).toBe('POST');
+    const m = /^multipart\/related; boundary=(faculdoug-[0-9a-f-]{36})$/.exec(req.headers!['content-type']!);
+    expect(m).not.toBeNull();
+    const b = m![1]!;
+    const enc = new TextEncoder();
+    const expected = [
+      ...enc.encode(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{"threadId":"t1"}\r\n--${b}\r\nContent-Type: message/rfc822\r\n\r\n`),
+      ...media,
+      ...enc.encode(`\r\n--${b}--`),
+    ];
+    expect(Array.from(req.body as Uint8Array)).toEqual(expected);
+  });
+});

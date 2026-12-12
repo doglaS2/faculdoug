@@ -60,6 +60,8 @@ UPDATE chat_spaces SET api_display_name = display_name WHERE space_type <> 'DIRE
   fetched_at INTEGER NOT NULL,
   PRIMARY KEY (date, meal)
 );`,
+  // M12 (change add-chat-mail-attachments, design §5.1)
+  `ALTER TABLE chat_messages ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]';`,
 ];
 
 function splitStatements(sql: string): string[] {

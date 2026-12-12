@@ -190,7 +190,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     await openInbox(`?id=${M(3)}`);
     await wait('[data-mail-attachments]');
     expect(await text('[data-mail-attachments]')).toContain('documentos.pdf');
-    expect(await text('[data-mail-attachments]')).toContain('O arquivo é baixado sem ser aberto no app.');
+    expect(await text('[data-mail-attachments]')).toContain('Imagens, áudios, vídeos e PDFs abrem aqui. Os outros arquivos são baixados.');
     expect(await attr('[data-mail-attachment-download="0"]', 'aria-label')).toBe('Baixar documentos.pdf');
     // clicar baixa pelo app (mock conta 1 attachments.get) e não mostra erro
     await click('[data-mail-attachment-download="0"]');
@@ -343,6 +343,36 @@ describe('Caixa de entrada: aba E-mail', () => {
     await sleep(300);
     expect(await count('[data-mail-reader]')).toBe(0);
     expect(await evalJs<string>('location.search')).toBe('');
+  });
+
+  it('"Ver" de documentos.pdf abre o PDF no leitor a partir de um blob:', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox(`?id=${M(3)}`);
+    await wait('[data-mail-attachments] [data-attachment-view]');
+    expect(await text('[data-mail-attachments] [data-attachment-view]')).toBe('Ver');
+    await click('[data-mail-attachments] [data-attachment-view]');
+    await wait('[data-attachment-preview] iframe');
+    expect(await attr('[data-attachment-preview] iframe', 'src')).toMatch(/^blob:/);
+    expect(await attr('[data-attachment-preview] iframe', 'title')).toBe('documentos.pdf');
+  });
+
+  it('google-mail-inline-image: a imagem cid: da mensagem 2 vira data: no corpo e não aparece na lista de anexos', async () => {
+    await viewport(1440, 900);
+    await mockScenario('google-mail-inline-image');
+    await connectGoogle();
+    await openInbox(`?id=${M(2)}`);
+    await wait('[data-mail-body]');
+    const t0 = Date.now();
+    let srcdoc = '';
+    while (Date.now() - t0 < 8000) {
+      srcdoc = await evalJs<string>("document.querySelector('[data-mail-body]').getAttribute('srcdoc') ?? ''");
+      if (srcdoc.includes('data:image/png;base64,')) break;
+      await sleep(200);
+    }
+    expect(srcdoc).toContain('data:image/png;base64,');
+    expect(srcdoc).not.toContain('cid:logo-mock');
+    expect(await count('[data-mail-attachments]')).toBe(0);
   });
 });
 

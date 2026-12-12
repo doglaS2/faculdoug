@@ -91,10 +91,25 @@ export function base64UrlEncode(bytes: Uint8Array): string {
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+/** Caracteres de base64url decodificados por vez em base64UrlDecode (múltiplo de 4): cada string intermediária fica perto de 4 MB. */
+export const BASE64_DECODE_CHUNK_CHARS = 4_194_304;
+
 export function base64UrlDecode(s: string): Uint8Array {
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
-  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
-  return Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+  let end = s.length;
+  while (end > 0 && s.charCodeAt(end - 1) === 61) end -= 1; // '=' do fim, sem copiar a string
+  // comprimento % 4 === 1 não é base64 válido: o atob de 1 caractere lança o mesmo InvalidCharacterError de hoje
+  if (end % 4 === 1) atob(s.slice(end - 1, end));
+  const out = new Uint8Array(Math.floor((end * 3) / 4));
+  let offset = 0;
+  for (let start = 0; start < end; start += BASE64_DECODE_CHUNK_CHARS) {
+    const stop = Math.min(start + BASE64_DECODE_CHUNK_CHARS, end);
+    let part = s.slice(start, stop).replace(/-/g, '+').replace(/_/g, '/');
+    if (stop === end) part += '='.repeat((4 - (part.length % 4)) % 4);
+    const bin = atob(part);
+    for (let i = 0; i < bin.length; i++) out[offset++] = bin.charCodeAt(i);
+  }
+  if (offset !== out.length) throw new DOMException('The string to be decoded is not correctly encoded.', 'InvalidCharacterError');
+  return out;
 }
 
 function randomBase64Url(size: number): string {

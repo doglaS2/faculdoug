@@ -2,7 +2,7 @@
 // RFC 2047, endereços, corpo de `format=full` (texto, HTML, charset e anexos) e, na G3, a montagem do envio.
 // Sem Buffer nem node:*: bytes com TextEncoder/TextDecoder e base64 com btoa/atob.
 import { formatTz } from '../domain/time';
-import { cleanFilename } from './attachments';
+import { cleanFilename, cleanMimeType } from './attachments';
 import { GoogleParseError } from './errors';
 import { base64UrlDecode } from './oauth';
 
@@ -18,7 +18,7 @@ export interface GmailPart {
 export interface ParsedBody {
   text: string | null;
   html: string | null;
-  attachments: { filename: string; size: number }[];
+  attachments: { filename: string; size: number; mimeType: string; contentId: string | null }[];
 }
 
 /** Decodifica bytes no charset pedido; charset que o runtime não conhece cai para UTF-8. */
@@ -177,17 +177,38 @@ function decodeBodyBytes(bytes: Uint8Array, charset: string): string {
   }
 }
 
+/** `Content-ID` sem `<`/`>` nas pontas e com `trim`, ou `null`. */
+function contentIdOf(p: GmailPart): string | null {
+  const id = (headerOf(p, 'Content-ID') ?? '')
+    .trim()
+    .replace(/^<|>$/g, '')
+    .trim();
+  return id === '' ? null : id;
+}
+
+/**
+ * Parte de anexo (add-chat-mail-attachments §6.1): `filename` não vazio, ou imagem com `Content-ID` não vazio e
+ * com `body.attachmentId` ou `body.data` (imagem embutida `cid:`). Usado por `parseMessageBody` e `attachmentParts`.
+ */
+export function isAttachmentPart(p: GmailPart): boolean {
+  if (p.filename) return true;
+  return (p.mimeType ?? '').toLowerCase().startsWith('image/') && (headerOf(p, 'Content-ID') ?? '').trim() !== '' && Boolean(p.body?.attachmentId || p.body?.data);
+}
+
 /**
  * Corpo de `format=full` (design §7.2.1): texto = partes `text/plain` fora de anexos, concatenadas;
- * HTML = a primeira `text/html` fora de anexos; anexos = partes com `filename` não vazio.
+ * HTML = a primeira `text/html` fora de anexos; anexos = partes de `isAttachmentPart`, na ordem do percurso.
+ * Imagem embutida sem nome vira `imagem-<n>.<subtipo>`, com `n` = posição 1-based entre os anexos.
  */
 export function parseMessageBody(payload: GmailPart): ParsedBody {
   const texts: string[] = [];
   let html: string | null = null;
   const attachments: ParsedBody['attachments'] = [];
   const walk = (p: GmailPart) => {
-    if (p.filename) {
-      attachments.push({ filename: p.filename, size: typeof p.body?.size === 'number' ? p.body.size : 0 });
+    if (isAttachmentPart(p)) {
+      const mimeType = cleanMimeType(p.mimeType);
+      const filename = p.filename || `imagem-${attachments.length + 1}.${mimeType.split('/')[1]!}`;
+      attachments.push({ filename, size: typeof p.body?.size === 'number' ? p.body.size : 0, mimeType, contentId: contentIdOf(p) });
       return;
     }
     const type = (p.mimeType ?? '').toLowerCase();
@@ -209,9 +230,12 @@ export const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 
 const CRLF = '\r\n';
 
+/** Bytes por bloco do `String.fromCharCode(...bloco)` em `bytesToBase64`. */
+const BASE64_BLOCK_BYTES = 32768;
+
 function bytesToBase64(bytes: Uint8Array): string {
   let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
+  for (let i = 0; i < bytes.length; i += BASE64_BLOCK_BYTES) bin += String.fromCharCode(...bytes.subarray(i, i + BASE64_BLOCK_BYTES));
   return btoa(bin);
 }
 
@@ -253,22 +277,46 @@ export interface OutgoingMail {
   inReplyTo?: string | null;
   /** References da mensagem respondida (só em resposta). */
   references?: string | null;
+  /** Anexos (add-chat-mail-attachments §6.2): com pelo menos um, a mensagem vira `multipart/mixed`. */
+  attachments?: readonly { filename: string; contentType: string; bytes: Uint8Array }[];
 }
 
-/** Mensagem RFC 2822 com CRLF, na ordem de cabeçalhos de design §11, e o corpo em base64 com linhas de 76. */
+/** Base64 em linhas de 76 caracteres; vazio vira uma linha vazia. */
+const base64Lines = (bytes: Uint8Array): string[] => bytesToBase64(bytes).match(/.{1,76}/g) ?? [''];
+
+/**
+ * Mensagem RFC 2822 com CRLF, na ordem de cabeçalhos de design §11, e o corpo em base64 com linhas de 76. Com
+ * anexos (add-chat-mail-attachments §6.2): `multipart/mixed` com a parte de texto e uma parte por anexo, na ordem.
+ */
 export function buildRawMessage(m: OutgoingMail): string {
+  const files = m.attachments ?? [];
+  const boundary = files.length > 0 ? `faculdoug-${crypto.randomUUID()}` : null;
   const lines = [`From: ${oneLine(m.from)}`, `To: ${m.to.map(oneLine).join(', ')}`];
   if (m.cc.length > 0) lines.push(`Cc: ${m.cc.map(oneLine).join(', ')}`);
-  lines.push(`Subject: ${encodeSubject(m.subject)}`, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64');
+  lines.push(`Subject: ${encodeSubject(m.subject)}`, 'MIME-Version: 1.0');
+  if (boundary === null) lines.push('Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64');
+  else lines.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
   const inReplyTo = m.inReplyTo ? oneLine(m.inReplyTo) : '';
   if (inReplyTo !== '') {
     lines.push(`In-Reply-To: ${inReplyTo}`);
     const refs = m.references ? oneLine(m.references) : '';
     lines.push(`References: ${refs !== '' ? `${refs} ${inReplyTo}` : inReplyTo}`);
   }
-  const body = bytesToBase64(new TextEncoder().encode(m.body.replace(/\r?\n/g, CRLF)));
-  const bodyLines = body.match(/.{1,76}/g) ?? [''];
-  return [...lines, '', ...bodyLines, ''].join(CRLF);
+  const bodyLines = base64Lines(new TextEncoder().encode(m.body.replace(/\r?\n/g, CRLF)));
+  if (boundary === null) return [...lines, '', ...bodyLines, ''].join(CRLF);
+  const parts = [`--${boundary}`, 'Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', ...bodyLines];
+  for (const f of files) {
+    const { ascii, encoded } = filenameParams(f.filename);
+    parts.push(
+      `--${boundary}`,
+      `Content-Type: ${cleanMimeType(f.contentType)}; name="${ascii}"`,
+      `Content-Disposition: attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`,
+      'Content-Transfer-Encoding: base64',
+      '',
+      ...base64Lines(f.bytes),
+    );
+  }
+  return [...lines, '', ...parts, `--${boundary}--`, ''].join(CRLF);
 }
 
 /** `raw` do `messages.send`: base64url sem padding. */
@@ -338,7 +386,7 @@ export function replyQuote(original: { date: string; fromName: string; text: str
 export function attachmentParts(payload: GmailPart): GmailPart[] {
   const out: GmailPart[] = [];
   const walk = (p: GmailPart) => {
-    if (p.filename) {
+    if (isAttachmentPart(p)) {
       out.push(p);
       return;
     }
@@ -353,8 +401,14 @@ export function attachmentParts(payload: GmailPart): GmailPart[] {
  * aspas, barras e `\`; o nome ASCII troca o resto por `_`, e `filename*` leva o nome completo em UTF-8.
  */
 export function attachmentDisposition(filename: string): string {
+  const { ascii, encoded } = filenameParams(filename);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+/** Nome ASCII (o resto vira `_`) e nome UTF-8 codificado de `cleanFilename(filename)`, sem CR/LF nem aspas. */
+function filenameParams(filename: string): { ascii: string; encoded: string } {
   const clean = cleanFilename(filename);
   const ascii = clean.replace(/[^\x20-\x7e]/g, '_');
   const encoded = encodeURIComponent(clean).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
-  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+  return { ascii, encoded };
 }

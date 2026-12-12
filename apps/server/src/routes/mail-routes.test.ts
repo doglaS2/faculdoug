@@ -144,7 +144,7 @@ describe('GET /api/mail/messages/:id', () => {
       cc: [],
       text: 'Faltam documentos no seu cadastro. Veja o anexo.',
       html: null,
-      attachments: [{ filename: 'documentos.pdf', size: 48213 }],
+      attachments: [{ filename: 'documentos.pdf', size: 48213, mimeType: 'application/pdf', contentId: null }],
       gmailUrl: `https://mail.google.com/mail/?authuser=aluno.teste%40unipampa.edu.br#inbox/${M(3)}`,
     });
     const cols = await ctx.db.all<{ name: string }>("SELECT name FROM pragma_table_info('mail_messages')");

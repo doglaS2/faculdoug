@@ -312,7 +312,7 @@ export interface MailDetail extends MailSummary {
   cc: string[];
   text: string | null;
   html: string | null;
-  attachments: { filename: string; size: number }[];
+  attachments: { filename: string; size: number; mimeType: string; contentId: string | null }[];
   gmailUrl: string;
 }
 

@@ -51,6 +51,10 @@ export const SCENARIOS = [
   'moodle-down',
   'moodle-ajax-reject-once',
   'moodle-ajax-502-once',
+  // add-chat-mail-attachments (design §9): recusas de uma vez só e imagem embutida (cid:) na mensagem 2.
+  'google-chat-upload-reject',
+  'google-gmail-send-reject',
+  'google-mail-inline-image',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -163,6 +167,12 @@ export interface MockState {
     chatCreateCalls: number;
     /** Todo GET em /google/photos/* (G5). */
     photoCalls: number;
+    /** Inícios de upload retomável do Chat (add-chat-mail-attachments §9.1). */
+    chatUploadStarts: number;
+    /** PUTs de bloco de upload do Chat. */
+    chatUploadChunks: number;
+    /** GETs de mídia do Chat (`alt=media`). */
+    chatMediaCalls: number;
   };
 }
 
@@ -173,6 +183,8 @@ export interface MockGoogleState {
   refreshTokens: Map<string, { clientId: string; scopes: string[]; sub: string }>;
   /** Access tokens válidos. */
   accessTokens: Set<string>;
+  /** Access token para o `sub` da conta que o recebeu (add-chat-mail-attachments §9.1). */
+  accessTokenSubs: Map<string, string>;
   codeSeq: number;
   denied: boolean;
   narrowScope: boolean;
@@ -208,7 +220,7 @@ export interface MockGoogleState {
   /** `requestId` já usado em `messages.create` e o nome da mensagem criada (idempotência). */
   chatRequests: Map<string, string>;
   /** Envios de `messages.send`, na ordem. */
-  sent: { raw: string; threadId: string | null; id: string }[];
+  sent: { raw: string; threadId: string | null; id: string; sub: string }[];
   /** `google-people-disabled` (G5): a People API responde 403 `SERVICE_DISABLED`. */
   peopleDisabled: boolean;
   /** `google-chat-empty` (G5): `spaces/dm-colega/messages` devolve lista vazia. */
@@ -217,6 +229,16 @@ export interface MockGoogleState {
   noPeopleScopeNext: boolean;
   /** Cabeçalho `authorization` de cada GET em /google/photos/*, ou `null` sem ele (G5). */
   photoAuth: (string | null)[];
+  /** Sessões de upload retomável do Chat, por `up-<n>` (add-chat-mail-attachments §9.1). */
+  chatUploadSessions: Map<string, { space: string; filename: string; contentType: string; total: number; received: Uint8Array[]; sub: string }>;
+  /** Uploads concluídos do Chat, por `resourceName`. */
+  chatUploads: Map<string, { filename: string; contentType: string; bytes: Uint8Array; sub: string; uploadToken: string }>;
+  /** `google-chat-upload-reject`: o próximo início de upload responde 400. */
+  chatUploadRejectOnce: boolean;
+  /** `google-gmail-send-reject`: o próximo envio do Gmail responde 400. */
+  gmailSendRejectOnce: boolean;
+  /** `google-mail-inline-image`: a mensagem 2 vem em HTML com uma imagem `cid:`. */
+  mailInlineImage: boolean;
 }
 
 function createGoogleState(): MockGoogleState {
@@ -224,6 +246,7 @@ function createGoogleState(): MockGoogleState {
     codes: new Map(),
     refreshTokens: new Map(),
     accessTokens: new Set(),
+    accessTokenSubs: new Map(),
     codeSeq: 0,
     denied: false,
     narrowScope: false,
@@ -249,6 +272,11 @@ function createGoogleState(): MockGoogleState {
     chatEmpty: false,
     noPeopleScopeNext: false,
     photoAuth: [],
+    chatUploadSessions: new Map(),
+    chatUploads: new Map(),
+    chatUploadRejectOnce: false,
+    gmailSendRejectOnce: false,
+    mailInlineImage: false,
   };
 }
 
@@ -294,6 +322,9 @@ export function createState(): MockState {
       gmailAttachmentCalls: 0,
       chatCreateCalls: 0,
       photoCalls: 0,
+      chatUploadStarts: 0,
+      chatUploadChunks: 0,
+      chatMediaCalls: 0,
     },
   };
 }
@@ -347,6 +378,7 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       // Uma conexão feita depois do cenário recebe tokens novos, que valem.
       state.google.refreshTokens.clear();
       state.google.accessTokens.clear();
+      state.google.accessTokenSubs.clear();
       break;
     case 'google-narrow-scope':
       state.google.narrowScope = true;
@@ -398,6 +430,15 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'moodle-ajax-502-once':
       state.moodle502NextAjax = true;
+      break;
+    case 'google-chat-upload-reject':
+      state.google.chatUploadRejectOnce = true;
+      break;
+    case 'google-gmail-send-reject':
+      state.google.gmailSendRejectOnce = true;
+      break;
+    case 'google-mail-inline-image':
+      state.google.mailInlineImage = true;
       break;
     default:
       break;

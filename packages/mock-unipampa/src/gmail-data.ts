@@ -1,5 +1,6 @@
 // Caixa de entrada fictícia do Gmail (design §9 da change add-google-workspace-integration): 9 mensagens
 // na INBOX, 4 não lidas (1, 2, 3 e 9), mais a do cenário `google-new-mail`. Só nomes e endereços inventados.
+import { createHash } from 'node:crypto';
 import { MOCK_ACCOUNT } from './google-data';
 import type { MockState } from './scenarios';
 
@@ -227,24 +228,78 @@ export function messageResource(state: MockState, m: MockMail, format: string, m
   return { ...base, payload: { partId: '', ...m.body, headers: top } };
 }
 
+/**
+ * Mensagem 2 do cenário `google-mail-inline-image` (add-chat-mail-attachments §9.2): `multipart/related` com o
+ * HTML que cita `cid:logo-mock` e uma parte `image/png` sem `filename`, com `Content-ID: <logo-mock>`.
+ */
+export function inlineImageMail(m: MockMail, png: Uint8Array): MockMail {
+  const image: Omit<MockPart, 'partId'> = {
+    mimeType: 'image/png',
+    filename: '',
+    headers: [
+      { name: 'Content-Type', value: 'image/png' },
+      { name: 'Content-ID', value: '<logo-mock>' },
+    ],
+    body: { size: png.length, data: b64url(png) },
+  };
+  return { ...m, body: multipart('related', [htmlPart('<p>O período de ajuste de matrícula vai até sexta.</p><img src="cid:logo-mock" alt="logo">'), image]) };
+}
+
 /** Campos de um `raw` recebido em `messages.send`, para os testes conferirem o que o app enviou. */
 export interface ParsedSent {
   headers: Record<string, string>;
   /** `Subject` com as encoded-words decodificadas. */
   subject: string;
   body: string;
+  /** Partes com `Content-Disposition: attachment` de um `multipart/mixed` (add-chat-mail-attachments §9.2). */
+  attachments: { filename: string; contentType: string; size: number; sha256: string }[];
 }
 
-export function parseSentRaw(rawB64Url: string): ParsedSent {
-  const text = Buffer.from(rawB64Url, 'base64url').toString('utf8');
-  const split = text.indexOf('\r\n\r\n');
-  const head = (split >= 0 ? text.slice(0, split) : text).replace(/\r\n[ \t]/g, ' ');
+/** Cabeçalhos de um bloco MIME (linhas dobradas juntadas). */
+function headersOf(head: string): Record<string, string> {
   const headers: Record<string, string> = {};
-  for (const line of head.split('\r\n')) {
+  for (const line of head.replace(/\r\n[ \t]/g, ' ').split('\r\n')) {
     const i = line.indexOf(':');
     if (i > 0) headers[line.slice(0, i)] = line.slice(i + 1).trim();
   }
+  return headers;
+}
+
+const fromBase64 = (s: string) => Buffer.from(s.replace(/\s+/g, ''), 'base64');
+
+/** Nome do anexo: `filename*=UTF-8''` quando houver, senão `filename="..."`. */
+function dispositionName(value: string): string {
+  const star = /filename\*=UTF-8''([^;\s]+)/i.exec(value);
+  if (star) return decodeURIComponent(star[1]!);
+  return /filename="([^"]*)"/i.exec(value)?.[1] ?? '';
+}
+
+export function parseSentRaw(rawB64Url: string): ParsedSent {
+  const bytes = Buffer.from(rawB64Url, 'base64url');
+  const text = bytes.toString('latin1');
+  const split = text.indexOf('\r\n\r\n');
+  const headers = headersOf(Buffer.from(split >= 0 ? text.slice(0, split) : text, 'latin1').toString('utf8'));
   const subject = (headers.Subject ?? '').replace(/=\?UTF-8\?B\?([^?]*)\?=\s*/gi, (_, b: string) => Buffer.from(b, 'base64').toString('utf8')).trim();
-  const body = Buffer.from((split >= 0 ? text.slice(split + 4) : '').replace(/\s+/g, ''), 'base64').toString('utf8');
-  return { headers, subject, body };
+  const rest = split >= 0 ? text.slice(split + 4) : '';
+  const boundary = /^multipart\/mixed;\s*boundary="?([^";]+)"?/i.exec(headers['Content-Type'] ?? '')?.[1];
+  if (!boundary) return { headers, subject, body: fromBase64(rest).toString('utf8'), attachments: [] };
+  let body = '';
+  let bodySeen = false;
+  const attachments: ParsedSent['attachments'] = [];
+  const parts = rest.split(`--${boundary}`).slice(1);
+  for (const raw of parts) {
+    if (raw.startsWith('--')) break;
+    const chunk = raw.replace(/^\r\n/, '').replace(/\r\n$/, '');
+    const at = chunk.indexOf('\r\n\r\n');
+    const h = headersOf(at >= 0 ? chunk.slice(0, at) : chunk);
+    const content = fromBase64(at >= 0 ? chunk.slice(at + 4) : '');
+    const contentType = (h['Content-Type'] ?? '').split(';')[0]!.trim();
+    if (/^attachment/i.test(h['Content-Disposition'] ?? '')) {
+      attachments.push({ filename: dispositionName(h['Content-Disposition']!), contentType, size: content.length, sha256: createHash('sha256').update(content).digest('hex') });
+    } else if (!bodySeen && contentType.toLowerCase() === 'text/plain') {
+      body = content.toString('utf8');
+      bodySeen = true;
+    }
+  }
+  return { headers, subject, body, attachments };
 }

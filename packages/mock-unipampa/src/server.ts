@@ -43,11 +43,13 @@ import {
   listMessages,
   membershipResource,
   messageResource as chatMessageResource,
+  MOCK_CHAT_MEDIA,
+  MOCK_PIXEL_PNG_BASE64,
   SELF_USER,
   spaceMembers,
   spaceResource,
 } from './chat-data';
-import { inboxMails, isUnread, messageResource, MOCK_ATTACHMENTS, parseSentRaw } from './gmail-data';
+import { inboxMails, inlineImageMail, isUnread, messageResource, MOCK_ATTACHMENTS, parseSentRaw } from './gmail-data';
 import { currentTermHtml, diaryHtml, diaryListHtml, hoursHtml, isGuriReport, reportHtml, ruMenuHtml } from './guri-data';
 import {
   PERGAMUM_NOT_FOUND_MESSAGE,
@@ -75,6 +77,8 @@ function ajaxError(errorcode: string) {
 export function createMockApp(state: MockState = createState()) {
   const app = new Hono();
   const origin = (c: Context) => new URL(c.req.url).origin;
+  /** `sub` da conta dona do access token do Bearer (add-chat-mail-attachments §9.1), ou `''`. */
+  const subOf = (c: Context) => state.google.accessTokenSubs.get((c.req.header('authorization') ?? '').replace(/^Bearer /, '')) ?? '';
   const wwwroot = (c: Context) => `${origin(c)}/moodle`;
   const guriBase = (c: Context) => `${origin(c)}/guri/`;
 
@@ -416,6 +420,7 @@ export function createMockApp(state: MockState = createState()) {
       const access = `mock-access-${token()}`;
       state.google.refreshTokens.set(refresh, { clientId: entry.clientId, scopes, sub: account.sub });
       state.google.accessTokens.add(access);
+      state.google.accessTokenSubs.set(access, account.sub);
       const iat = Math.floor(Date.now() / 1000);
       return c.json({
         access_token: access,
@@ -431,6 +436,7 @@ export function createMockApp(state: MockState = createState()) {
       if (!entry || entry.clientId !== str('client_id')) return invalidGrant();
       const access = `mock-access-${token()}`;
       state.google.accessTokens.add(access);
+      state.google.accessTokenSubs.set(access, entry.sub);
       return c.json({ access_token: access, expires_in: 3600, scope: entry.scopes.join(' '), token_type: 'Bearer' });
     }
     return c.json({ error: 'unsupported_grant_type' }, 400);
@@ -513,7 +519,10 @@ export function createMockApp(state: MockState = createState()) {
   app.get('/google/gmail/v1/users/me/messages/:id', (c) => {
     const m = inboxMails(state).find((x) => x.id === c.req.param('id'));
     if (!m) return c.json({ error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } }, 404);
-    return c.json(messageResource(state, m, c.req.query('format') ?? 'full', c.req.queries('metadataHeaders') ?? []));
+    const format = c.req.query('format') ?? 'full';
+    // google-mail-inline-image (add-chat-mail-attachments §9.2): só o format=full da mensagem 2 muda.
+    const mail = state.google.mailInlineImage && m.n === 2 && format !== 'metadata' ? inlineImageMail(m, Buffer.from(MOCK_PIXEL_PNG_BASE64, 'base64')) : m;
+    return c.json(messageResource(state, mail, format, c.req.queries('metadataHeaders') ?? []));
   });
 
   // Chat (design §9): spaces, spaces.messages.list (filter createTime > e orderBy) e messages.create com requestId.
@@ -569,38 +578,183 @@ export function createMockApp(state: MockState = createState()) {
     return c.body(r.body, 200, { 'content-type': r.type });
   });
 
+  // Upload retomável do Chat (add-chat-mail-attachments §9.1): o POST abre a sessão e o PUT recebe os blocos.
+  const chatUploadNotFound = (c: Context) => c.json({ error: { code: 404, message: 'Not found', status: 'NOT_FOUND' } }, 404);
+  app.on(['POST', 'PUT'], '/google/chat/upload/v1/spaces/:space/:action', async (c) => {
+    if (c.req.param('action') !== 'attachments:upload' || c.req.query('uploadType') !== 'resumable') return chatUploadNotFound(c);
+    const space = c.req.param('space');
+    if (c.req.method === 'POST') {
+      state.counters.chatUploadStarts++;
+      if (state.google.chatUploadRejectOnce) {
+        state.google.chatUploadRejectOnce = false;
+        return c.json({ error: { code: 400, status: 'INVALID_ARGUMENT' } }, 400);
+      }
+      const meta = (await c.req.json().catch(() => ({}))) as { filename?: unknown };
+      const total = c.req.header('x-upload-content-length') ?? '';
+      if (typeof meta.filename !== 'string' || meta.filename === '' || !/^\d+$/.test(total)) {
+        return c.json({ error: { code: 400, message: 'Invalid upload request', status: 'INVALID_ARGUMENT' } }, 400);
+      }
+      const id = `up-${state.google.chatUploadSessions.size + 1}`;
+      state.google.chatUploadSessions.set(id, {
+        space,
+        filename: meta.filename,
+        contentType: c.req.header('x-upload-content-type') ?? 'application/octet-stream',
+        total: Number(total),
+        received: [],
+        sub: subOf(c),
+      });
+      return c.body(null, 200, { location: `${origin(c)}/google/chat/upload/v1/spaces/${space}/attachments:upload?uploadType=resumable&upload_id=${id}` });
+    }
+    const id = c.req.query('upload_id') ?? '';
+    const session = state.google.chatUploadSessions.get(id);
+    if (!session || session.space !== space || session.sub !== subOf(c)) return chatUploadNotFound(c);
+    state.counters.chatUploadChunks++;
+    const chunk = new Uint8Array(await c.req.arrayBuffer());
+    const received = session.received.reduce((n, b) => n + b.length, 0);
+    const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(c.req.header('content-range') ?? '');
+    const [a, b, total] = range ? [Number(range[1]), Number(range[2]), Number(range[3])] : [NaN, NaN, NaN];
+    if (!range || a !== received || total !== session.total || b < a || b >= total || chunk.length !== b - a + 1) {
+      return c.json({ error: { code: 400, message: 'Invalid content-range', status: 'INVALID_ARGUMENT' } }, 400);
+    }
+    session.received.push(chunk);
+    if (b + 1 < total) return c.body(null, 308, { range: `bytes=0-${b}` });
+    const n = id.slice('up-'.length);
+    const resourceName = `mock-upload-${n}`;
+    const uploadToken = `mock-token-${n}`;
+    const bytes = new Uint8Array(Buffer.concat(session.received));
+    state.google.chatUploads.set(resourceName, { filename: session.filename, contentType: session.contentType, bytes, sub: session.sub, uploadToken });
+    return c.json({ attachmentDataRef: { resourceName, attachmentUploadToken: uploadToken } });
+  });
+
+  // media.download do Chat: bytes fixos das mensagens do mock e os uploads concluídos; `range` dá 206.
+  app.get('/google/chat/v1/media/*', (c) => {
+    state.counters.chatMediaCalls++;
+    if (c.req.query('alt') !== 'media') return chatUploadNotFound(c);
+    const resourceName = decodeURIComponent(new URL(c.req.url).pathname.slice('/google/chat/v1/media/'.length));
+    const fixed = MOCK_CHAT_MEDIA[resourceName];
+    const uploaded = state.google.chatUploads.get(resourceName);
+    const bytes = fixed ?? uploaded?.bytes;
+    if (!bytes) return chatUploadNotFound(c);
+    const contentType =
+      uploaded?.contentType ??
+      currentSpaces(state)
+        .flatMap((s) => s.messages.flatMap((m) => m.attachment ?? []))
+        .find((a) => a.attachmentDataRef?.resourceName === resourceName)?.contentType ??
+      'application/octet-stream';
+    const range = /^bytes=(\d+)-(\d+)$/.exec(c.req.header('range') ?? '');
+    if (!range) return c.body(Buffer.from(bytes), 200, { 'content-type': contentType });
+    const start = Number(range[1]);
+    const end = Math.min(Number(range[2]), bytes.length - 1);
+    if (start > end) return c.body(null, 416, { 'content-range': `bytes */${bytes.length}` });
+    return c.body(Buffer.from(bytes.subarray(start, end + 1)), 206, { 'content-type': contentType, 'content-range': `bytes ${start}-${end}/${bytes.length}` });
+  });
+
   app.post('/google/chat/v1/spaces/:id/messages', async (c) => {
     state.counters.chatCreateCalls++;
     const s = chatSpace(c.req.param('id'));
     if (!s) return c.json({ error: { code: 404, message: 'Not found', status: 'NOT_FOUND' } }, 404);
-    const body = (await c.req.json().catch(() => ({}))) as { text?: unknown };
-    if (typeof body.text !== 'string' || body.text === '') return c.json({ error: { code: 400, message: 'Message text is empty', status: 'INVALID_ARGUMENT' } }, 400);
+    const body = (await c.req.json().catch(() => ({}))) as { text?: unknown; attachment?: unknown };
+    // Anexo (add-chat-mail-attachments §9.1): um item com o ref de um upload concluído pela mesma conta.
+    let uploadRef: { resourceName: string; filename: string; contentType: string } | null = null;
+    if (body.attachment !== undefined) {
+      const item = (Array.isArray(body.attachment) ? body.attachment[0] : undefined) as { attachmentDataRef?: { resourceName?: unknown; attachmentUploadToken?: unknown } } | undefined;
+      const ref = item?.attachmentDataRef;
+      const found = [...state.google.chatUploads.entries()].find(
+        ([name, u]) => (typeof ref?.resourceName === 'string' && ref.resourceName === name) || (typeof ref?.attachmentUploadToken === 'string' && ref.attachmentUploadToken === u.uploadToken),
+      );
+      if (!found || found[1].sub !== subOf(c)) return c.json({ error: { code: 400, message: 'Invalid attachment', status: 'INVALID_ARGUMENT' } }, 400);
+      uploadRef = { resourceName: found[0], filename: found[1].filename, contentType: found[1].contentType };
+    }
+    if ((typeof body.text !== 'string' || body.text === '') && uploadRef === null) return c.json({ error: { code: 400, message: 'Message text is empty', status: 'INVALID_ARGUMENT' } }, 400);
+    if (body.text !== undefined && typeof body.text !== 'string') return c.json({ error: { code: 400, message: 'Message text is empty', status: 'INVALID_ARGUMENT' } }, 400);
     const requestId = c.req.query('requestId') ?? '';
     const seen = requestId ? state.google.chatRequests.get(requestId) : undefined;
     const existing = seen ? currentSpaces(state).flatMap((x) => x.messages).find((m) => m.name === seen) : undefined;
     if (existing) return c.json(chatMessageResource(state, existing));
     const n = state.google.chatCreated.length + 1;
+    const msgName = `${s.name}/messages/criada-${n}`;
     const message = {
-      name: `${s.name}/messages/criada-${n}`,
+      name: msgName,
       sender: { name: SELF_USER, type: 'HUMAN' as const },
-      text: body.text,
+      text: typeof body.text === 'string' ? body.text : '',
       createdAtMs: state.clockNow ?? Date.now(),
       thread: { name: `${s.name}/threads/criada-${n}` },
+      ...(uploadRef
+        ? {
+            attachment: [
+              {
+                name: `${msgName}/attachments/a1`,
+                contentName: uploadRef.filename,
+                contentType: uploadRef.contentType,
+                source: 'UPLOADED_CONTENT' as const,
+                attachmentDataRef: { resourceName: uploadRef.resourceName },
+              },
+            ],
+          }
+        : {}),
     };
     state.google.chatCreated.push({ space: s.name, message });
     if (requestId) state.google.chatRequests.set(requestId, message.name);
     return c.json(chatMessageResource(state, message));
   });
 
+  /** `google-gmail-send-reject` (add-chat-mail-attachments §9.2): o próximo envio, por qualquer rota, responde 400. */
+  const gmailSendRejected = (c: Context) => {
+    if (!state.google.gmailSendRejectOnce) return null;
+    state.google.gmailSendRejectOnce = false;
+    return c.json({ error: { code: 400, status: 'FAILED_PRECONDITION', message: 'Message rejected' } }, 400);
+  };
+
   app.post('/google/gmail/v1/users/me/messages/send', async (c) => {
     state.counters.gmailSendCalls++;
+    const rejected = gmailSendRejected(c);
+    if (rejected) return rejected;
     const body = (await c.req.json().catch(() => ({}))) as { raw?: unknown; threadId?: unknown };
     if (typeof body.raw !== 'string' || body.raw === '' || /[+/=]/.test(body.raw)) {
       return c.json({ error: { code: 400, message: "Invalid value for ByteString: raw", status: 'INVALID_ARGUMENT' } }, 400);
     }
     const id = `sent-${state.google.sent.length + 1}`;
     const threadId = typeof body.threadId === 'string' && body.threadId !== '' ? body.threadId : null;
-    state.google.sent.push({ raw: body.raw, threadId, id });
+    state.google.sent.push({ raw: body.raw, threadId, id, sub: subOf(c) });
+    return c.json({ id, threadId: threadId ?? id, labelIds: ['SENT'] });
+  });
+
+  // Envio por upload multipart (add-chat-mail-attachments §9.2): parte 1 JSON, parte 2 message/rfc822.
+  app.post('/google/gmail/upload/v1/users/me/messages/send', async (c) => {
+    state.counters.gmailSendCalls++;
+    const invalid = () => c.json({ error: { code: 400, message: 'Invalid multipart request', status: 'INVALID_ARGUMENT' } }, 400);
+    if (c.req.query('uploadType') !== 'multipart') return invalid();
+    const rejected = gmailSendRejected(c);
+    if (rejected) return rejected;
+    const boundary = /^multipart\/related;\s*boundary="?([^";]+)"?/i.exec(c.req.header('content-type') ?? '')?.[1];
+    if (!boundary) return invalid();
+    const all = Buffer.from(await c.req.arrayBuffer());
+    const delim = Buffer.from(`--${boundary}`);
+    const parts: Buffer[] = [];
+    let at = all.indexOf(delim);
+    while (at >= 0) {
+      const next = all.indexOf(delim, at + delim.length);
+      if (next < 0) break;
+      parts.push(all.subarray(at + delim.length + 2, next - 2)); // sem o CRLF depois do delimitador e antes do próximo
+      at = next;
+    }
+    if (parts.length !== 2) return invalid();
+    const split = (p: Buffer) => {
+      const i = p.indexOf('\r\n\r\n');
+      return i < 0 ? null : { head: p.subarray(0, i).toString('utf8'), content: p.subarray(i + 4) };
+    };
+    const meta = split(parts[0]!);
+    const media = split(parts[1]!);
+    if (!meta || !media || !/content-type:\s*message\/rfc822/i.test(media.head)) return invalid();
+    let metadata: { threadId?: unknown };
+    try {
+      metadata = JSON.parse(meta.content.toString('utf8')) as { threadId?: unknown };
+    } catch {
+      return invalid();
+    }
+    const id = `sent-${state.google.sent.length + 1}`;
+    const threadId = typeof metadata.threadId === 'string' && metadata.threadId !== '' ? metadata.threadId : null;
+    state.google.sent.push({ raw: media.content.toString('base64url'), threadId, id, sub: subOf(c) });
     return c.json({ id, threadId: threadId ?? id, labelIds: ['SENT'] });
   });
 

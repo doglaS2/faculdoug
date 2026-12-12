@@ -99,6 +99,15 @@ export interface GoogleClientOptions extends ClientCredentials {
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 
+/** JSON de uma resposta 2xx: vazia vira `{}`; JSON inválido lança GoogleApiError('unexpected_status', status). */
+function parseJson<T>(res: HttpResponse): T {
+  try {
+    return (res.bytes.length === 0 ? {} : JSON.parse(res.text())) as T;
+  } catch {
+    throw new GoogleApiError('unexpected_status', res.status);
+  }
+}
+
 export class GoogleClient {
   readonly endpoints: GoogleEndpoints;
   private token: { value: string; expiresAt: number } | null = null;
@@ -132,33 +141,127 @@ export class GoogleClient {
   }
 
   /** GET autenticado que devolve o JSON da resposta 200. */
-  getJson<T>(service: GoogleService, url: string, signal?: AbortSignal): Promise<T> {
-    return this.request<T>(service, 'GET', url, undefined, signal);
+  async getJson<T>(service: GoogleService, url: string, signal?: AbortSignal): Promise<T> {
+    return parseJson<T>(await this.send(service, { method: 'GET', url }, signal));
   }
 
   /** POST com corpo JSON (string, `content-type: application/json`). */
-  postJson<T>(service: GoogleService, url: string, body: unknown, signal?: AbortSignal): Promise<T> {
-    return this.request<T>(service, 'POST', url, JSON.stringify(body), signal);
+  async postJson<T>(service: GoogleService, url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+    return parseJson<T>(await this.send(service, { method: 'POST', url, body: JSON.stringify(body) }, signal));
   }
 
-  private async request<T>(service: GoogleService, method: 'GET' | 'POST', url: string, body: string | undefined, signal?: AbortSignal): Promise<T> {
+  /**
+   * Início de upload retomável: POST com corpo JSON `metadata` e os cabeçalhos `x-upload-content-type` e
+   * `x-upload-content-length`. Devolve o cabeçalho `location` da resposta 200, que precisa ter a mesma origem de
+   * `url` (o token nunca vai para outro host). Sem `location`: GoogleApiError('unexpected_status', status).
+   */
+  async startResumableUpload(service: GoogleService, url: string, metadata: unknown, media: { contentType: string; length: number }, signal?: AbortSignal): Promise<string> {
+    const res = await this.send(
+      service,
+      {
+        method: 'POST',
+        url,
+        body: JSON.stringify(metadata),
+        headers: { 'content-type': 'application/json', 'x-upload-content-type': media.contentType, 'x-upload-content-length': String(media.length) },
+      },
+      signal,
+    );
+    const location = res.headers['location'];
+    if (!location) throw new GoogleApiError('unexpected_status', res.status);
+    let origin: string;
+    try {
+      origin = new URL(location).origin;
+    } catch {
+      throw new GoogleApiError('unexpected_status', res.status);
+    }
+    if (origin !== new URL(url).origin) throw new GoogleApiError('unexpected_status', res.status);
+    return location;
+  }
+
+  /**
+   * Um bloco de upload retomável: PUT em `sessionUrl` com `content-range: bytes <start>-<fim>/<total>`. 308 devolve
+   * `{ done: false }` (o `range` da resposta tem de ser exatamente `bytes=0-<fim>`); 200 ou 201 devolve o JSON.
+   * 429 reenvia o mesmo bloco com o backoff de `send`; 5xx lança `GoogleApiError('server_error', status)`.
+   */
+  async uploadChunk<T>(
+    service: GoogleService,
+    sessionUrl: string,
+    chunk: Uint8Array<ArrayBuffer>,
+    start: number,
+    total: number,
+    signal?: AbortSignal,
+  ): Promise<{ done: false } | { done: true; json: T }> {
+    const last = start + chunk.length - 1;
+    const res = await this.send(
+      service,
+      {
+        method: 'PUT',
+        url: sessionUrl,
+        body: chunk,
+        headers: { 'content-type': 'application/octet-stream', 'content-range': `bytes ${start}-${last}/${total}` },
+        okStatuses: [308],
+      },
+      signal,
+    );
+    if (res.status === 308) {
+      if (res.headers['range'] !== `bytes=0-${last}`) throw new GoogleApiError('unexpected_status', 308);
+      return { done: false };
+    }
+    if (res.status !== 200 && res.status !== 201) throw new GoogleApiError('unexpected_status', res.status);
+    return { done: true, json: parseJson<T>(res) };
+  }
+
+  /**
+   * GET de uma faixa de bytes com `range: bytes=<start>-<end>`. Aceita 200 e 206. O total vem do número depois da
+   * `/` de `content-range` em 206 (`*` ou ausente: GoogleApiError('unexpected_status', 206)); em 200, `bytes.length`.
+   */
+  async getRange(service: GoogleService, url: string, start: number, end: number, signal?: AbortSignal): Promise<{ status: 200 | 206; bytes: Uint8Array; total: number }> {
+    const res = await this.send(service, { method: 'GET', url, headers: { range: `bytes=${start}-${end}` }, okStatuses: [206] }, signal);
+    if (res.status === 200) return { status: 200, bytes: res.bytes, total: res.bytes.length };
+    if (res.status !== 206) throw new GoogleApiError('unexpected_status', res.status);
+    const m = /\/(\d+)\s*$/.exec(res.headers['content-range'] ?? '');
+    if (!m) throw new GoogleApiError('unexpected_status', 206);
+    return { status: 206, bytes: res.bytes, total: Number(m[1]) };
+  }
+
+  /** POST de `multipart/related` (upload `uploadType=multipart`): parte 1 JSON `metadata`, parte 2 `mediaType` com `media`. */
+  async postMultipartRelated<T>(service: GoogleService, url: string, metadata: unknown, mediaType: string, media: Uint8Array<ArrayBuffer>, signal?: AbortSignal): Promise<T> {
+    const boundary = `faculdoug-${crypto.randomUUID()}`;
+    const enc = new TextEncoder();
+    const head = enc.encode(
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mediaType}\r\n\r\n`,
+    );
+    const tail = enc.encode(`\r\n--${boundary}--`);
+    const body = new Uint8Array(head.length + media.length + tail.length);
+    body.set(head, 0);
+    body.set(media, head.length);
+    body.set(tail, head.length + media.length);
+    const res = await this.send(service, { method: 'POST', url, body, headers: { 'content-type': `multipart/related; boundary=${boundary}` } }, signal);
+    return parseJson<T>(res);
+  }
+
+  /** Requisição autenticada que devolve a resposta 2xx (ou com status em `okStatuses`) inteira. */
+  private async send(
+    service: GoogleService,
+    req: { method: 'GET' | 'POST' | 'PUT'; url: string; body?: string | Uint8Array<ArrayBuffer>; headers?: Record<string, string>; okStatuses?: readonly number[] },
+    signal?: AbortSignal,
+  ): Promise<HttpResponse> {
     let retried401 = false;
+    const hasContentType = Object.keys(req.headers ?? {}).some((k) => k.toLowerCase() === 'content-type');
     for (let attempt = 0; ; attempt++) {
       if (signal?.aborted) throw new SyncAborted();
       const token = await this.accessToken();
       const res = await this.opts.http[service].send({
-        method,
-        url,
-        headers: { authorization: `Bearer ${token.value}`, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
-        body,
+        method: req.method,
+        url: req.url,
+        headers: {
+          authorization: `Bearer ${token.value}`,
+          ...req.headers,
+          ...(typeof req.body === 'string' && !hasContentType ? { 'content-type': 'application/json' } : {}),
+        },
+        body: req.body,
       });
-      if (res.status >= 200 && res.status < 300) {
-        try {
-          return (res.bytes.length === 0 ? {} : JSON.parse(res.text())) as T;
-        } catch {
-          throw new GoogleApiError('unexpected_status', res.status);
-        }
-      }
+      if ((res.status >= 200 && res.status < 300) || req.okStatuses?.includes(res.status)) return res;
       if (res.status === 401) {
         // 401 depois de um refresh bem-sucedido: o token não vale mais.
         if (token.fresh || retried401) throw new GoogleAuthError('reconnect_required');

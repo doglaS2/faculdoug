@@ -45,7 +45,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: suporte a `google-chat-attachments :: Chat Attachments Stream Without Storage`
   - Touch: `packages/core/src/http/types.ts`, `http/fetch-client.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/http` verde, com o teste novo de `PUT` de 3 bytes (`content-length: 3`).
-- [ ] 1.3 `GoogleClient`: `send` interno, `startResumableUpload`, `uploadChunk`, `getRange`, `postMultipartRelated`; `GoogleEndpoints.chatUpload` e `gmailUpload` (design §4).
+- [x] 1.3 `GoogleClient`: `send` interno, `startResumableUpload`, `uploadChunk`, `getRange`, `postMultipartRelated`; `GoogleEndpoints.chatUpload` e `gmailUpload` (design §4).
   - Covers: suporte a `google-chat-attachments :: Chat Attachments Stream Without Storage`, `gmail-attachments :: Send E-mail With Attachments`
   - Touch: `packages/core/src/google/client.ts`, `google/client.test.ts`, `google/oauth.ts`, `google/oauth.test.ts` (os dois `toEqual` de `:143-160`)
   - Verify: `pnpm exec vitest run packages/core/src/google/client.test.ts packages/core/src/google/oauth.test.ts` verde, com os testes de `client.test.ts` de design §11.1; os dois `toEqual` de `googleEndpoints` em `oauth.test.ts:143-160` incluem `chatUpload` e `gmailUpload` com os valores de design §4.3; nenhum outro teste existente de `client.test.ts` foi alterado (`git diff origin/dev -- packages/core/src/google/client.test.ts` só acrescenta linhas).

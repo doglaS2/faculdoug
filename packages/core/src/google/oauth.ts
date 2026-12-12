@@ -52,6 +52,8 @@ export interface GoogleEndpoints {
   gmail: string;
   chat: string;
   people: string;
+  chatUpload: string;
+  gmailUpload: string;
 }
 
 /** Endpoints reais, ou `${base}/<serviço>/...` quando `GOOGLE_BASE_URL` está definida (design §5.7). */
@@ -65,6 +67,8 @@ export function googleEndpoints(baseUrl?: string): GoogleEndpoints {
       gmail: 'https://gmail.googleapis.com/gmail/v1',
       chat: 'https://chat.googleapis.com/v1',
       people: 'https://people.googleapis.com/v1',
+      chatUpload: 'https://chat.googleapis.com/upload/v1',
+      gmailUpload: 'https://gmail.googleapis.com/upload/gmail/v1',
     };
   }
   const b = baseUrl.replace(/\/+$/, '');
@@ -76,6 +80,8 @@ export function googleEndpoints(baseUrl?: string): GoogleEndpoints {
     gmail: `${b}/gmail/v1`,
     chat: `${b}/chat/v1`,
     people: `${b}/people/v1`,
+    chatUpload: `${b}/chat/upload/v1`,
+    gmailUpload: `${b}/gmail/upload/v1`,
   };
 }
 

@@ -148,6 +148,8 @@ describe('endpoints e URL de autorização', () => {
       gmail: 'https://gmail.googleapis.com/gmail/v1',
       chat: 'https://chat.googleapis.com/v1',
       people: 'https://people.googleapis.com/v1',
+      chatUpload: 'https://chat.googleapis.com/upload/v1',
+      gmailUpload: 'https://gmail.googleapis.com/upload/gmail/v1',
     });
     expect(googleEndpoints('http://127.0.0.1:4400/google/')).toEqual({
       auth: 'http://127.0.0.1:4400/google/oauth/auth',
@@ -157,6 +159,8 @@ describe('endpoints e URL de autorização', () => {
       gmail: 'http://127.0.0.1:4400/google/gmail/v1',
       chat: 'http://127.0.0.1:4400/google/chat/v1',
       people: 'http://127.0.0.1:4400/google/people/v1',
+      chatUpload: 'http://127.0.0.1:4400/google/chat/upload/v1',
+      gmailUpload: 'http://127.0.0.1:4400/google/gmail/upload/v1',
     });
   });
 

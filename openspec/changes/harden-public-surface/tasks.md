@@ -48,7 +48,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `apps/server/src/public-headers.ts`, `apps/server/src/public-headers.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/public-headers.test.ts`
   - Aceite: todos os casos de design §8.1 presentes e verdes, com as strings de CSP e de cabeçalho escritas por extenso no teste.
-- [ ] 1.2 Ligar os middlewares e o handler da página em `createApp`, como em design §5, e acrescentar o `describe` de design §8.2.
+- [x] 1.2 Ligar os middlewares e o handler da página em `createApp`, como em design §5, e acrescentar o `describe` de design §8.2.
   - Covers: `public-surface :: Security Response Headers :: API response carries the headers`; `public-surface :: Security Response Headers :: Rejected request carries the headers`; `public-surface :: Security Response Headers :: Google callback redirect carries the headers`; `public-surface :: App Page Content Security Policy :: Every SPA path gets the page policy`; `public-surface :: Strict Transport Security On Public Host :: Public host gets HSTS`; `public-surface :: Strict Transport Security On Public Host :: Local host gets no HSTS`; `public-surface :: Strict Transport Security On Public Host :: No public origin means no HSTS`; `public-surface :: Link Preview Metadata :: Preview tags with public origin`
   - Touch: `apps/server/src/app.ts`, `apps/server/src/app.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/app.test.ts apps/server/src/public-headers.test.ts`

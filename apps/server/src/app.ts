@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { studentDispatch } from './dispatch';
+import { appPageHandler, publicHeaders } from './public-headers';
 import { adminRoutes } from './routes/admin';
 import { googleCallbackRoute } from './routes/google-callback';
 import { healthRoutes } from './routes/health';
@@ -14,6 +13,7 @@ import type { ServerContext } from './server-context';
 /** App raiz (design §7.1 da change add-multi-user-sessions): rotas globais, despacho das rotas de aluno e front estático. */
 export function createApp(server: ServerContext): Hono {
   const app = new Hono();
+  app.use('*', ...publicHeaders(server.config));
   app.use('*', accessLog(server.logger));
   app.use('*', securityMiddleware(server.config));
 
@@ -25,8 +25,11 @@ export function createApp(server: ServerContext): Hono {
   app.all('/api/*', studentDispatch(server));
 
   // Front estático, com fallback de SPA para index.html em todo GET fora de /api.
+  const appPage = appPageHandler(server.config);
+  app.get('/', appPage);
+  app.get('/index.html', appPage);
   app.use('*', serveStatic({ root: server.config.webDist }));
-  app.get('*', (c) => c.html(readFileSync(join(server.config.webDist, 'index.html'), 'utf8')));
+  app.get('*', appPage);
 
   app.onError((err, c) => {
     server.logger.error({ err: errorForLog(err) }, 'erro não tratado');

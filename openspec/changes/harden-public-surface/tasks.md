@@ -82,7 +82,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 4. E2E
 
-- [ ] 4.1 Infraestrutura: `watchCsp`, `cspViolations` e `MAIL_SRCDOC_IMAGE_BLOCK` em `ab.ts`, `axe()` da mesma origem, cópia do `dist` com `__axe.js` no `global-setup.ts` e a checagem global no `fixture.ts`, como em design §8.5.
+- [x] 4.1 Infraestrutura: `watchCsp`, `cspViolations` e `MAIL_SRCDOC_IMAGE_BLOCK` em `ab.ts`, `axe()` da mesma origem, cópia do `dist` com `__axe.js` no `global-setup.ts` e a checagem global no `fixture.ts`, como em design §8.5.
   - Covers: `public-surface :: App Page Content Security Policy :: App navigation raises no violation` (infraestrutura)
   - Touch: `apps/web/e2e/support/ab.ts`, `apps/web/e2e/support/fixture.ts`, `apps/web/e2e/support/global-setup.ts`
   - Verify: `pnpm build` e `FACULDOUG_PHASE=hp1 pnpm e2e hours theme mail.spec`, com as portas livres (regra de E2E acima).

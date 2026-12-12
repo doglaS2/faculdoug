@@ -28,11 +28,11 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design e specs antes de qualquer código.
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design e specs antes de qualquer código.
   - Verify: a mensagem de aprovação do operador cita o fingerprint `sha256:` desta change.
-- [ ] 0.2 `git fetch origin` e criar a branch `feat-chat-mail-attachments` a partir de `origin/dev`. Todo o trabalho desta change vai nela.
+- [x] 0.2 `git fetch origin` e criar a branch `feat-chat-mail-attachments` a partir de `origin/dev`. Todo o trabalho desta change vai nela.
   - Verify: `git rev-parse --abbrev-ref HEAD` imprime `feat-chat-mail-attachments`; o comando de fingerprint acima imprime exatamente o fingerprint aprovado (diferente: parar e reportar).
-- [ ] 0.3 Confirmar que a migração M12 está livre.
+- [x] 0.3 Confirmar que a migração M12 está livre.
   - Verify: `git grep -n "// M12" -- packages/core/src/db/migrations.ts` não imprime nada e `git grep -n "// M11" -- packages/core/src/db/migrations.ts` imprime uma linha. Se M12 já existir, parar e reportar.
 
 ## 1. Core: base

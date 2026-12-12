@@ -1,8 +1,8 @@
 export interface HttpRequest {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'PUT';
   url: string;
   headers?: Record<string, string>;
-  body?: string | URLSearchParams | FormData;
+  body?: string | URLSearchParams | FormData | Uint8Array<ArrayBuffer>;
   timeoutMs?: number;
   /**
    * `'follow'` (padrão) segue os redirects como sempre; `'error'` lança `HttpTransportError('unexpected_redirect')`

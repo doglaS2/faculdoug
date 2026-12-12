@@ -41,7 +41,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `google-chat-attachments :: Send One Chat Attachment :: Blocked file type`, `gmail-attachments :: Send E-mail With Attachments :: Blocked file type`
   - Touch: `packages/core/src/google/attachments.ts` (novo), `google/attachments.test.ts` (novo), `google/mime.ts`, `google/mime.test.ts`, `packages/core/src/index.ts` (só a linha `export * from './google/attachments';`, logo depois de `export * from './google/chat';`, `index.ts:56`; design §2)
   - Verify: `pnpm exec vitest run packages/core/src/google/attachments.test.ts packages/core/src/google/mime.test.ts` verde, com os testes de design §11.1 para `attachments.test.ts` (a tabela de 11 nomes, `cleanFilename` e `cleanMimeType`) e os testes existentes de `attachmentDisposition` (`mime.test.ts:245-254`) sem alteração; `git diff -U0 origin/dev -- packages/core/src/index.ts` mostra uma linha acrescentada só, `+export * from './google/attachments';`, num trecho `@@` que começa logo depois da linha 56 de `origin/dev`.
-- [ ] 1.2 HTTP com `PUT` e corpo `Uint8Array` (design §3).
+- [x] 1.2 HTTP com `PUT` e corpo `Uint8Array` (design §3).
   - Covers: suporte a `google-chat-attachments :: Chat Attachments Stream Without Storage`
   - Touch: `packages/core/src/http/types.ts`, `http/fetch-client.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/http` verde, com o teste novo de `PUT` de 3 bytes (`content-length: 3`).

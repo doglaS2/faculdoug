@@ -102,7 +102,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `google-chat-attachments :: Send One Chat Attachment :: Attachment without text`, `Google rejects the attachment`, `View Chat Attachments :: Received attachments in a group message`, `Chat Attachments Belong To One Student :: Reference from before a restart` (lado do front)
   - Touch: `apps/web/src/routes/app/ChatTab.tsx`
   - Verify: `pnpm typecheck` e `pnpm lint` verdes; `git grep -n "CHAT_TRANSFER_BUSY_TEXT" -- apps/web/src/routes/app/ChatTab.tsx apps/web/src/routes/app/AttachmentCard.tsx` mostra pelo menos uma linha em cada arquivo.
-- [ ] 4.4 Compositor e leitor de e-mail com anexos, imagens `cid:`, o texto novo e o `errorText` do Gmail (design §8.6, §8.7 e §8.8).
+- [x] 4.4 Compositor e leitor de e-mail com anexos, imagens `cid:`, o texto novo e o `errorText` do Gmail (design §8.6, §8.7 e §8.8).
   - Covers: `gmail-attachments :: Send E-mail With Attachments` (textos do compositor), `View E-mail Attachments :: PDF opens in the app`, `Attachment above the download ceiling` (texto do leitor), `Inline E-mail Images :: Inline logo appears`
   - Touch: `apps/web/src/routes/app/Composer.tsx`, `routes/app/MailReader.tsx`
   - Verify: `pnpm typecheck` e `pnpm lint` verdes; `git grep -n "Não consegui baixar o anexo. Tente de novo ou abra no Gmail." -- apps/web/src/routes/app/MailReader.tsx` mostra uma linha só, a do `errorText`.

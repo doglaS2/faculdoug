@@ -12,8 +12,10 @@ import {
   type GuriClassRow,
 } from '../db/repositories/guri';
 import { setMeta } from '../db/repositories/meta';
+import { findCurriculum, gradeCodes } from '../curricula/index';
 import { insertNotification } from '../db/repositories/notifications';
 import { attendanceStatus, computeFrequencia } from '../domain/attendance';
+import { classifyHourGroup } from '../domain/hour-groups';
 import { autoLinks } from '../domain/linking';
 import { attendanceRiskNotification, newAbsenceNotification } from '../domain/notification-rules';
 import { isSameTerm, termKey, toTerm } from '../domain/semester';
@@ -26,9 +28,9 @@ import { parseDiary } from '../guri/parsers/diary';
 import { parseDiaryList } from '../guri/parsers/diary-list';
 import { parseHistorico } from '../guri/parsers/historico';
 import { parseHours } from '../guri/parsers/hours';
-import { parseIntegralizacao } from '../guri/parsers/integralizacao';
+import { capLabels, parseIntegralizacao } from '../guri/parsers/integralizacao';
 import { fetchGuriReport, type GuriReportId } from '../guri/reports';
-import type { GuriDiary } from '../guri/types';
+import type { GuriCourseHeader, GuriDiary } from '../guri/types';
 import { loadCurrentTerm } from '../queries/common';
 import { SyncAborted } from './moodle-sync';
 
@@ -48,6 +50,25 @@ export interface GuriSyncResult {
   partialErrorCode: string | null;
   /** Diários com `count_mismatch`; o resumo usou o cabeçalho (design.md §16). */
   countMismatches: number;
+  /** Cabeçalho da Integralização parseada nesta execução; `null` se falhou ou não tinha cabeçalho (design.md §5.6 de add-multi-course-curricula). */
+  course: GuriCourseHeader | null;
+  /** Currículo casado com a Integralização desta execução; `null` se não casou ou se o relatório falhou. */
+  curriculum: GuriCurriculumMatch | null;
+  unknownLabels: GuriUnknownLabelsResult;
+}
+
+export interface GuriCurriculumMatch {
+  slug: string;
+  matchedBy: 'emec' | 'codes';
+}
+
+/** Rótulos do GURI não reconhecidos nesta execução (cada lista passou por `capLabels`). */
+export interface GuriUnknownLabelsResult {
+  categories: string[];
+  totals: string[];
+  hourGroups: string[];
+  /** Integralização parseada nesta execução sem o campo `Curso:`. */
+  missingHeader: boolean;
 }
 
 export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
@@ -163,18 +184,28 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
   });
 
   // 5. Horas ACG/ACEE: substitui o retrato.
+  const unknownLabels: GuriUnknownLabelsResult = { categories: [], totals: [], hourGroups: [], missingHeader: false };
   try {
     const hours = parseHours(await page('/pta/aproveitamento'));
     await db.transaction((tx) => replaceHours(tx, hours));
+    unknownLabels.hourGroups = capLabels(hours.groups.map((g) => g.grupo).filter((g) => classifyHourGroup(g) === null));
   } catch (err) {
     partial(err);
   }
 
   // 5b. Histórico acadêmico (design.md §10 de add-academic-record): cada relatório substitui o seu
   // retrato; se um falha, o retrato anterior dele fica e o outro segue.
+  let course: GuriCourseHeader | null = null;
+  let curriculum: GuriCurriculumMatch | null = null;
   try {
     const integ = parseIntegralizacao(await report(5));
     await db.transaction((tx) => replaceAcademicComponents(tx, integ, now));
+    course = integ.header;
+    const match = findCurriculum(integ.header, gradeCodes(integ.components));
+    curriculum = match && { slug: match.curriculum.slug, matchedBy: match.matchedBy };
+    unknownLabels.categories = integ.unknown.categories;
+    unknownLabels.totals = integ.unknown.totals;
+    unknownLabels.missingHeader = integ.header === null;
   } catch (err) {
     partial(err);
   }
@@ -198,5 +229,5 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
     await setMeta(tx, 'last_guri_sync_at', String(now));
   });
 
-  return { partialErrorCode, countMismatches };
+  return { partialErrorCode, countMismatches, course, curriculum, unknownLabels };
 }

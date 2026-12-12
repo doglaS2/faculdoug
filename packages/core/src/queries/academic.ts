@@ -1,10 +1,14 @@
 import type { AcademicAttempt, AcademicRecordResponse } from '../api-types';
 import {
   academicSyncedAt,
+  GURI_COURSE_EMEC,
+  GURI_COURSE_NAME,
+  GURI_CURRICULUM_VERSION,
   listAcademicAttempts,
   listAcademicComponents,
   listAcademicTotals,
 } from '../db/repositories/academic';
+import { getMeta } from '../db/repositories/meta';
 import {
   compareAttempts,
   componentStatus,
@@ -46,8 +50,14 @@ export async function academicQuery(db: Reader): Promise<AcademicRecordResponse>
     });
     byCode.set(a.code, list);
   }
+  const [courseName, curriculumVersion, emec] = await Promise.all([
+    getMeta(db, GURI_COURSE_NAME),
+    getMeta(db, GURI_CURRICULUM_VERSION),
+    getMeta(db, GURI_COURSE_EMEC),
+  ]);
   return {
     syncedAt: await academicSyncedAt(db),
+    course: courseName === null ? null : { name: courseName, curriculumVersion, emec },
     components: (await listAcademicComponents(db)).map((c) => ({
       code: c.code,
       name: c.name,

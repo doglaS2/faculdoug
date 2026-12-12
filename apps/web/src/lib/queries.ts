@@ -113,7 +113,9 @@ export const useNotifications = (unread: boolean) =>
 
 export const useHours = () => useQuery({ queryKey: queryKeys.hours, queryFn: getHours });
 
-export const useAcademic = () => useQuery({ queryKey: queryKeys.academic, queryFn: getAcademic });
+/** `enabled: false` não busca (o AppShell só lê na Grade; design §6.6 de add-multi-course-curricula). */
+export const useAcademic = (opts?: { enabled?: boolean }) =>
+  useQuery({ queryKey: queryKeys.academic, queryFn: getAcademic, enabled: opts?.enabled });
 
 export const useLinks = () => useQuery({ queryKey: queryKeys.links, queryFn: getLinks });
 

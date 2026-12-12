@@ -28,6 +28,8 @@ export * from './domain/bytes';
 export * from './domain/time';
 export * from './domain/semester';
 export * from './domain/academic-status';
+export * from './domain/hour-groups';
+export * from './curricula/index';
 export * from './moodle/parsers/courses';
 export * from './moodle/parsers/action-events';
 export * from './moodle/parsers/course-state';

@@ -71,7 +71,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 3. Servidor
 
-- [ ] 3.1 Vagas de transferência: `chatTransferSlots` (4) e `gmailAttachmentSlots` (1) no `ServerContext` e em `AppContext.slots`; `release-stream.ts` com `releaseWhenSettled` (com `highWaterMark: 0`), `RELEASE_DEADLINE_MS`, `guardBodyIdle`, `BODY_IDLE_MS` e `BodyReadError` (design §14.2 e §14.4).
+- [x] 3.1 Vagas de transferência: `chatTransferSlots` (4) e `gmailAttachmentSlots` (1) no `ServerContext` e em `AppContext.slots`; `release-stream.ts` com `releaseWhenSettled` (com `highWaterMark: 0`), `RELEASE_DEADLINE_MS`, `guardBodyIdle`, `BODY_IDLE_MS` e `BodyReadError` (design §14.2 e §14.4).
   - Covers: `google-chat-attachments :: Attachment Transfers Share Server Capacity :: Stalled download frees its slot`, `Stalled upload frees its slot` (a guarda) e a base dos outros cenários
   - Touch: `apps/server/src/server-context.ts` (`:37-38` e `:97-98`), `apps/server/src/context.ts` (`:51` e `:196`), `apps/server/src/release-stream.ts` e `release-stream.test.ts` (novos)
   - Verify: `pnpm typecheck` verde exceto em `apps/server/src/routes/chat.ts` (chamada antiga de `createChatMessage`, corrigida na task 3.2), e `pnpm exec vitest run apps/server/src/release-stream.test.ts apps/server/src/semaphore.test.ts apps/server/src/sync.test.ts apps/server/src/google/scheduler.test.ts` verde, com o caso 8 do Chat de design §14.6 (fim, falha, cancelamento, `highWaterMark: 0`, prazo e os quatro casos de `guardBodyIdle`) e as vagas da M iguais.

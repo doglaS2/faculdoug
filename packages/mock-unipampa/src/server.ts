@@ -341,7 +341,7 @@ export function createMockApp(state: MockState = createState()) {
       isTestStudent(form.login, form.senha);
     if (!ok) return latin1(c, 'Usuário ou senha inválidos.');
     s.authenticated = true;
-    s.username = String(form.login);
+    s.username = typeof form.login === 'string' ? form.login : null;
     return latin1(c, `Location:${guriBase(c)}pta/painel`);
   });
 

@@ -1,6 +1,7 @@
-// F5.8: Grade curricular de Engenharia de Software (design.md §13.4 item 11), com dados fixos no cliente.
+// F5.8: Grade curricular (design.md §13.4 item 11). Desde add-multi-course-curricula (design §8.2, §8.3), a grade
+// vem da Integralização do mock (aluno de ES) e os ids são os códigos do GURI.
 import { describe, expect, it } from 'vitest';
-import { attr, axe, click, count, evalJs, open, reload, snap, theme, viewport, wait } from './support/ab';
+import { attr, axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
 
 const nodeState = (id: string) => attr(`[data-course-id="${id}"]`, 'data-node-state');
 
@@ -41,19 +42,49 @@ describe('Grade curricular', () => {
   it('cadeira selecionada: POO "Selecionada", Algoritmos "Pré-requisito" e o que ela tranca "Bloqueada"; "Limpar" desfaz', async () => {
     await viewport(1440, 900);
     await open('/app/grade');
-    await wait('[data-course-id="poo"]');
-    await click('[data-course-id="poo"]');
+    await wait('[data-course-id="AL0330"]');
+    await click('[data-course-id="AL0330"]');
     await wait('[data-inspector] [data-insp-title]');
-    expect(await nodeState('poo')).toBe('Selecionada');
-    expect(await nodeState('ap')).toBe('Pré-requisito');
-    for (const id of ['ed', 'aps', 'apa', 'rp4', 'rp5', 'rp6'])
-      expect(await nodeState(id), id).toBe('Bloqueada');
-    expect(await nodeState('lm')).toBeNull();
+    expect(await nodeState('AL0330')).toBe('Selecionada');
+    expect(await nodeState('AL0323')).toBe('Pré-requisito');
+    for (const id of ['AL0343', 'AL0346', 'AL0347']) expect(await nodeState(id), id).toBe('Bloqueada');
+    // Pré-requisitos do PPC 2025 (Anexo A): POO não é pré-requisito destas.
+    for (const id of ['AL0334', 'AL0332', 'AL0338']) expect(await nodeState(id), id).toBeNull();
+    expect(await nodeState('AL0324')).toBeNull();
     expect(await count('svg#dep-svg [data-dep-edge]')).toBeGreaterThan(0);
     await click('[data-clear-selection]');
     await wait(300);
     expect(await count('[data-node-tag]')).toBe(0);
     expect(await count('[data-insp-title]')).toBe(0);
+  });
+
+  it('selo do curso, dica, atalhos, filtros de área e oferta Ímpar/Par de ES', async () => {
+    await viewport(1440, 900);
+    await open('/app/grade');
+    await wait('[data-course-id="AL0330"]');
+    expect(await text('[data-course-badge]')).toBe('Engenharia de Software');
+    expect(await count('[data-grade-hint]')).toBe(1);
+    expect(await text('[data-grade-hint]')).toBe('Clique em uma cadeira para ver requisitos e o que ela tranca.');
+    expect(
+      await evalJs<[string | null, string][]>(
+        "[...document.querySelectorAll('[data-quick-select]')].map(e => [e.getAttribute('data-quick-select'), e.textContent.trim()])",
+      ),
+    ).toEqual([
+      ['AL0330', 'Testar POO'],
+      ['AL0334', 'Testar Estruturas'],
+      ['AL0326', 'Testar RP I'],
+    ]);
+    expect(
+      await evalJs<(string | null)[]>(
+        "[...document.querySelectorAll('[data-area-filter]')].map(e => e.getAttribute('data-area-filter'))",
+      ),
+    ).toEqual(['all', 'math', 'comp', 'es', 'prof', 'undef']);
+    expect(await count('[data-semester-offer]')).toBe(9);
+    expect(await text('[data-semester="2"] [data-semester-offer]')).toBe('Par');
+    await click('[data-course-id="AL0330"]');
+    await wait('[data-insp-sem]');
+    expect(await text('[data-insp-sem]')).toBe('2º Semestre · Oferta Par');
+    expect(await text('[data-insp-impact]')).toContain('só reabre em semestre par');
   });
 
   it('abrir a Grade não chama /api/courses, /api/dashboard nem /api/calendar', async () => {

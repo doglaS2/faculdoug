@@ -77,7 +77,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
 
 ## 5. E2E
 
-- [ ] 5.1 `grade.spec.ts` e `academic.spec.ts` com os ids de design §8.2 e as asserções de design §8.3.
+- [x] 5.1 `grade.spec.ts` e `academic.spec.ts` com os ids de design §8.2 e as asserções de design §8.3.
   - Covers: `course-curriculum :: Known Course Data`, `Grade Empty Without Integralização`, `ACG Minimums Per Course`
   - Touch: `apps/web/e2e/grade.spec.ts`, `apps/web/e2e/academic.spec.ts`
   - Verify: `pnpm build` e `FACULDOUG_PHASE=c1 pnpm e2e grade academic`

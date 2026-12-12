@@ -2,7 +2,7 @@ import type { AcademicComponent } from '@faculdoug/core';
 import { AlertTriangle, ArrowLeftCircle, Check, Layers, MousePointerClick, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAcademic } from '@/lib/queries';
-import { buildGrid, getChain, matchCurriculum, type Edge, type GridBox } from './grid';
+import { buildGrid, getChain, matchCurriculum, reconcileSelection, type Edge, type GridBox } from './grid';
 
 // Grade curricular copiada de docs/designs/grade-curricular/grade_curricular.html (design.md §13.4 item 11,
 // emenda F5.8). As caixas vêm da Integralização do aluno e o resto do currículo casado (design §6.3 e §6.4
@@ -356,6 +356,14 @@ export default function GradePage() {
     [academic.data],
   );
   const { ancestors, descendants } = getChain(grid, selectedId);
+
+  // Um novo sync pode tirar da grade a cadeira selecionada ou a área filtrada: volta ao neutro.
+  useEffect(() => {
+    const next = reconcileSelection(grid, selectedId, areaFilter);
+    if (next.selectedId !== selectedId) setSelectedId(next.selectedId);
+    if (next.areaFilter !== areaFilter) setAreaFilter(next.areaFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reconcilia só quando a grade muda; seleção e filtro mudam pela mão do aluno
+  }, [grid]);
 
   const selectCourse = useCallback((id: string | null, scrollIntoView: boolean) => {
     setSelectedId(id);

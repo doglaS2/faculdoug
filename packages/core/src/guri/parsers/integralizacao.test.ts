@@ -10,7 +10,7 @@ import {
   type Curriculum,
 } from '../../curricula/index';
 import { ParseError } from '../../errors';
-import { capLabels, parseIntegralizacao } from './integralizacao';
+import { capLabel, capLabels, parseIntegralizacao } from './integralizacao';
 
 /** Mesmo caminho do servidor (bytes latin1) e do cliente (`text('iso-8859-1')`). */
 const asGuri = (html: string) => new TextDecoder('iso-8859-1').decode(Buffer.from(html, 'latin1'));
@@ -210,6 +210,15 @@ describe('parseIntegralizacao', () => {
     expect(capLabels(r)).toEqual(r.slice(0, 20));
     expect(capLabels(['a'.repeat(90), 'a'.repeat(85)])).toEqual(['a'.repeat(80)]);
     expect(capLabels(['x', 'x', 'y'])).toEqual(['x', 'y']);
+  });
+
+  it('capLabel: corta em 80 code points sem partir par substituto', () => {
+    expect(capLabel('a'.repeat(90))).toBe('a'.repeat(80));
+    expect(capLabel('curto')).toBe('curto');
+    const emoji = capLabel('😀'.repeat(90));
+    expect([...emoji]).toHaveLength(80);
+    expect(emoji).toBe('😀'.repeat(80));
+    expect(capLabel(`${'a'.repeat(79)}😀z`)).toBe(`${'a'.repeat(79)}😀`);
   });
 
   // add-multi-course-curricula (design §7.3, §8.1): fixtures dos outros cursos.

@@ -118,6 +118,22 @@ export function buildGrid(components: AcademicComponent[], curriculum: Curriculu
   };
 }
 
+/**
+ * Seleção e filtro válidos para a grade atual. Depois de um novo sync, a cadeira selecionada pode ter saído
+ * da grade e a área filtrada pode não existir mais (ou o curso não ter filtros); nesses casos volta ao neutro.
+ */
+export function reconcileSelection(
+  grid: Grid,
+  selectedId: string | null,
+  areaFilter: string,
+): { selectedId: string | null; areaFilter: string } {
+  return {
+    selectedId: selectedId !== null && !grid.byId.has(selectedId) ? null : selectedId,
+    areaFilter:
+      areaFilter !== 'all' && (!grid.showAreaFilters || !Object.hasOwn(grid.areas, areaFilter)) ? 'all' : areaFilter,
+  };
+}
+
 /** Pré-requisitos (em cadeia, para trás) e o que a cadeira tranca (em cascata, para frente). */
 export function getChain(
   grid: Grid,

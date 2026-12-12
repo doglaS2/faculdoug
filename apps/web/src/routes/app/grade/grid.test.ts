@@ -6,7 +6,7 @@ import {
   type Curriculum,
 } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { buildGrid, matchCurriculum } from './grid';
+import { buildGrid, matchCurriculum, reconcileSelection } from './grid';
 
 const comp = (code: string, kind: AcademicComponent['kind'], idealSem: number | null, name = `NOME ${code}`): AcademicComponent =>
   ({ code, name, kind, ch: 0, situation: 'Não Vencido', status: 'nao_cursada', termLabel: null, idealSem, attempts: [] });
@@ -120,5 +120,32 @@ describe('matchCurriculum', () => {
     expect(
       matchCurriculum({ syncedAt: 1, course: { name: 'X', curriculumVersion: null, emec: '103441' }, components: [], totals: [] }),
     ).toEqual({ curriculum: CIENCIA_DA_COMPUTACAO, matchedBy: 'emec' });
+  });
+});
+
+describe('reconcileSelection', () => {
+  const es = buildGrid(rows(ENGENHARIA_DE_SOFTWARE, semsA, [], []), ENGENHARIA_DE_SOFTWARE);
+  const unknown = buildGrid([comp('XX0001', 'obrigatoria', 1)], null);
+  const area = Object.keys(es.areas)[0]!;
+
+  it('mantém id e área que continuam na grade', () => {
+    expect(es.showAreaFilters).toBe(true);
+    expect(reconcileSelection(es, 'AL0324', area)).toEqual({ selectedId: 'AL0324', areaFilter: area });
+    expect(reconcileSelection(es, null, 'all')).toEqual({ selectedId: null, areaFilter: 'all' });
+  });
+
+  it('id que saiu da grade vira null', () => {
+    expect(reconcileSelection(es, 'ZZ9999', 'all')).toEqual({ selectedId: null, areaFilter: 'all' });
+  });
+
+  it('área que não existe mais vira all', () => {
+    expect(reconcileSelection(es, 'AL0324', 'area-inexistente')).toEqual({ selectedId: 'AL0324', areaFilter: 'all' });
+    expect(reconcileSelection(es, null, 'toString')).toEqual({ selectedId: null, areaFilter: 'all' });
+  });
+
+  it('sem filtros de área, filtro ativo vira all', () => {
+    expect(unknown.showAreaFilters).toBe(false);
+    const key = Object.keys(unknown.areas)[0] ?? area;
+    expect(reconcileSelection(unknown, 'XX0001', key)).toEqual({ selectedId: 'XX0001', areaFilter: 'all' });
   });
 });

@@ -40,11 +40,16 @@ const fail = (): never => {
   throw new ParseError('integralizacao');
 };
 
+/** Corta um rótulo em 80 caracteres (code points), sem partir um par substituto. */
+export function capLabel(s: string): string {
+  return [...s].slice(0, 80).join('');
+}
+
 /** Corta cada rótulo em 80 caracteres (code points), tira repetidos depois do corte e fica com os 20 primeiros. */
 export function capLabels(labels: readonly string[]): string[] {
   const out: string[] = [];
   for (const l of labels) {
-    const cut = [...l].slice(0, 80).join('');
+    const cut = capLabel(l);
     if (!out.includes(cut)) out.push(cut);
     if (out.length === 20) break;
   }

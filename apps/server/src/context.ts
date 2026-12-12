@@ -3,6 +3,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  capLabel,
   GuriClient,
   isAuthCode,
   MoodleClient,
@@ -166,9 +167,9 @@ async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[];
     ctx.logger.info(
       {
         event: 'guri_course',
-        course: result.guri.course.name,
-        curriculumVersion: result.guri.course.curriculumVersion,
-        emec: result.guri.course.emec,
+        course: capLabel(result.guri.course.name),
+        curriculumVersion: result.guri.course.curriculumVersion === null ? null : capLabel(result.guri.course.curriculumVersion),
+        emec: result.guri.course.emec === null ? null : capLabel(result.guri.course.emec),
         curriculum: result.guri.curriculum?.slug ?? null,
         matchedBy: result.guri.curriculum?.matchedBy ?? null,
       },

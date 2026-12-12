@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
-import { createFetchHttpClient, GuriClient, MoodleClient } from '@faculdoug/core';
+import { createFetchHttpClient, GuriClient, MoodleClient, type HttpClient } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT } from './config';
@@ -40,8 +40,22 @@ afterEach(async () => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
+/** Cliente HTTP do GURI que reescreve o texto das respostas com `rewrite` (ex.: um nome de curso comprido). */
+function rewritingHttp(rewrite: (text: string) => string): HttpClient {
+  const inner = createFetchHttpClient({ userAgent: 't' });
+  return {
+    send: async (req) => {
+      const res = await inner.send(req);
+      return { ...res, text: (encoding) => rewrite(res.text(encoding)) };
+    },
+    clearCookies: () => inner.clearCookies(),
+    exportCookies: () => inner.exportCookies(),
+    importCookies: (serialized) => inner.importCookies(serialized),
+  };
+}
+
 /** Monta o app (opcionalmente com um cenário antes do login), faz o login, espera o sync e separa as linhas. */
-async function syncAs(matricula: string, password: string, scenario?: string) {
+async function syncAs(matricula: string, password: string, scenario?: string, rewrite?: (text: string) => string) {
   if (scenario) {
     await fetch(`${mock.url}/__scenario`, {
       method: 'POST',
@@ -71,7 +85,10 @@ async function syncAs(matricula: string, password: string, scenario?: string) {
     createMoodleClient: () =>
       new MoodleClient({ baseUrl: config.moodleBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
     createGuriClient: () =>
-      new GuriClient({ baseUrl: config.guriBaseUrl, http: createFetchHttpClient({ userAgent: 't' }) }),
+      new GuriClient({
+        baseUrl: config.guriBaseUrl,
+        http: rewrite ? rewritingHttp(rewrite) : createFetchHttpClient({ userAgent: 't' }),
+      }),
   });
   const login = await t.app.request(`${ORIGIN}/api/session`, {
     method: 'POST',
@@ -131,5 +148,14 @@ describe('log do curso lido da Integralização', () => {
       matchedBy: null,
     });
     expect(unknown).toHaveLength(0);
+  });
+
+  it('nome de curso com 120 caracteres sai cortado em 80 no log', async () => {
+    const long = 'C'.repeat(120);
+    const { course } = await syncAs('0000000000', 'senha-teste', undefined, (text) =>
+      text.replace('value="ALES - CURSO DE ENGENHARIA DE SOFTWARE   "', `value="${long}"`),
+    );
+    expect(course).toHaveLength(1);
+    expect(course[0]!.course).toBe('C'.repeat(80));
   });
 });

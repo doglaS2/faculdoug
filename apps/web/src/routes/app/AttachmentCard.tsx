@@ -38,13 +38,18 @@ export function AttachmentCard({ name, mimeType, size, load, autoLoad, errorText
   const urlRef = useRef<string | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
+  /** Última ação pedida, que "Tentar de novo" repete. */
+  const lastAction = useRef<'view' | 'download'>('view');
+  const alive = useRef(false);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-    },
-    [],
-  );
+      urlRef.current = null;
+    };
+  }, []);
 
   /** Carrega uma vez e guarda o Blob (a prévia e o "Baixar" usam o mesmo). */
   const fetchBlob = useCallback(async (): Promise<Blob | null> => {
@@ -61,8 +66,11 @@ export function AttachmentCard({ name, mimeType, size, load, autoLoad, errorText
   }, [blob, errorText]);
 
   const view = useCallback(async () => {
+    lastAction.current = 'view';
     setBusy('view');
     const b = await fetchBlob();
+    // o card pode ter saído da tela enquanto o anexo esperava na fila: nenhum blob URL órfão
+    if (!alive.current) return;
     if (b && !urlRef.current) {
       urlRef.current = URL.createObjectURL(b);
       setUrl(urlRef.current);
@@ -71,11 +79,14 @@ export function AttachmentCard({ name, mimeType, size, load, autoLoad, errorText
   }, [fetchBlob]);
 
   const download = async () => {
+    lastAction.current = 'download';
     setBusy('download');
     const b = await fetchBlob();
+    if (!alive.current) return;
     if (b) saveBlob(b, name);
     setBusy(null);
   };
+  const retry = () => void (lastAction.current === 'download' ? download() : view());
 
   const autoStarted = useRef(false);
   useEffect(() => {
@@ -132,7 +143,7 @@ export function AttachmentCard({ name, mimeType, size, load, autoLoad, errorText
           <p role="alert" className="text-[12px]" style={MUTED}>
             {failure}
           </p>
-          <button type="button" disabled={busy !== null} onClick={() => void view()} className={BTN} style={BTN_STYLE}>
+          <button type="button" disabled={busy !== null} onClick={retry} className={BTN} style={BTN_STYLE}>
             Tentar de novo
           </button>
         </div>

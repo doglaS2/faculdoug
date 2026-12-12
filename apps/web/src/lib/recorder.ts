@@ -142,8 +142,15 @@ export function useAudioRecorder(onAutoStop: (file: File) => void): { status: 'i
   const session = useRef<RecorderSession | null>(null);
   const autoStop = useRef(onAutoStop);
   autoStop.current = onAutoStop;
+  const alive = useRef(false);
 
-  useEffect(() => () => session.current?.cancel(), []);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      session.current?.cancel();
+    };
+  }, []);
 
   const start = useCallback(async () => {
     session.current?.cancel();
@@ -167,7 +174,13 @@ export function useAudioRecorder(onAutoStop: (file: File) => void): { status: 'i
     );
     session.current = s;
     setSeconds(0);
-    if ((await s.start()) === 'denied') {
+    const result = await s.start();
+    // outro clique ou a desmontagem durante o pedido de permissão: esta sessão não vale mais e solta o microfone
+    if (session.current !== s || !alive.current) {
+      s.cancel();
+      return;
+    }
+    if (result === 'denied') {
       session.current = null;
       toast('Permita o microfone no navegador para gravar áudio.');
       return;

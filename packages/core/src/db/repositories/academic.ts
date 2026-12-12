@@ -7,7 +7,7 @@ import type {
   GuriAcademicAttempt,
   GuriIntegralizacao,
 } from '../../guri/types';
-import { getMeta, setMeta } from './meta';
+import { deleteMeta, getMeta, setMeta } from './meta';
 
 type Exec = Pick<DbTx, 'all' | 'get' | 'run'>;
 
@@ -45,10 +45,15 @@ export interface AcademicTotalRow {
 
 export const ACADEMIC_COMPONENTS_SYNCED_AT = 'academic_components_synced_at';
 export const ACADEMIC_ATTEMPTS_SYNCED_AT = 'academic_attempts_synced_at';
+/** Cabeçalho da Integralização em `meta` (design.md §5.4 de add-multi-course-curricula). */
+export const GURI_COURSE_NAME = 'guri_course_name';
+export const GURI_CURRICULUM_VERSION = 'guri_curriculum_version';
+export const GURI_COURSE_EMEC = 'guri_course_emec';
 
 /**
  * Substitui componentes e totais pela Integralização. Código repetido: vale a primeira ocorrência
- * (`INSERT OR IGNORE` na ordem do relatório). `now` em segundos.
+ * (`INSERT OR IGNORE` na ordem do relatório). Grava também o curso do cabeçalho em `meta`; campo
+ * `null` (ou cabeçalho `null`) apaga a chave. `now` em segundos.
  */
 export async function replaceAcademicComponents(
   db: Exec,
@@ -69,6 +74,15 @@ export async function replaceAcademicComponents(
       'INSERT INTO academic_totals (position, key, label, required, completed) VALUES (?, ?, ?, ?, ?)',
       [i, t.key, t.label, t.required, t.completed],
     );
+  }
+  const course: [string, string | null][] = [
+    [GURI_COURSE_NAME, integ.header?.name ?? null],
+    [GURI_CURRICULUM_VERSION, integ.header?.curriculumVersion ?? null],
+    [GURI_COURSE_EMEC, integ.header?.emec ?? null],
+  ];
+  for (const [key, value] of course) {
+    if (value === null) await deleteMeta(db, key);
+    else await setMeta(db, key, value);
   }
   await setMeta(db, ACADEMIC_COMPONENTS_SYNCED_AT, String(now));
 }

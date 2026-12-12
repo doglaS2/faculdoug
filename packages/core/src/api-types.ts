@@ -426,9 +426,17 @@ export interface AcademicTotal {
   required: number;
   completed: number;
 }
+/** Curso do cabeçalho da Integralização (design.md §5.5 de add-multi-course-curricula). */
+export interface AcademicCourse {
+  name: string;
+  curriculumVersion: string | null;
+  emec: string | null;
+}
 export interface AcademicRecordResponse {
   /** Menor dos dois carimbos de meta (segundos); `null` se falta algum. */
   syncedAt: number | null;
+  /** Curso lido do cabeçalho da Integralização; null antes do primeiro sync com cabeçalho. */
+  course: AcademicCourse | null;
   /** Na ordem do relatório. */
   components: AcademicComponent[];
   totals: AcademicTotal[];

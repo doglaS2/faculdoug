@@ -80,7 +80,15 @@ describe('syncGuri: primeira sincronização', () => {
   it('grava termo atual do GURI, histórico de turmas, frequência, horas e vínculos automáticos', async () => {
     const r = await sync();
     expect(r.moodle).toEqual({ ran: true, errorCode: null, authCode: null });
-    expect(r.guri).toEqual({ ran: true, errorCode: null, authCode: null, countMismatches: 0 });
+    expect(r.guri).toEqual({
+      ran: true,
+      errorCode: null,
+      authCode: null,
+      countMismatches: 0,
+      course: { name: 'ALES - CURSO DE ENGENHARIA DE SOFTWARE', curriculumVersion: '2018T', emec: '1103689' },
+      curriculum: { slug: 'engenharia-de-software', matchedBy: 'emec' },
+      unknownLabels: { categories: [], totals: [], hourGroups: [], missingHeader: false },
+    });
 
     expect(await getMeta(db, 'current_term')).toBe('2026-2');
     expect(await getMeta(db, 'current_term_source')).toBe('guri');
@@ -291,15 +299,18 @@ describe('syncGuri: histórico acadêmico (add-academic-record §10)', () => {
       position: 0,
     });
     expect((await listAcademicTotals(db)).map((t) => [t.key, t.required, t.completed])).toEqual([
+      ['acg', 360, 20],
+      ['acee', 60, 60],
       ['cccg', 480, 60],
       ['obrigatorias', 1920, 360],
       ['tcc', 240, 0],
       ['estagio', 240, 0],
-      ['acg', 360, 20],
-      ['acee', 60, 60],
       ['acev', 300, 75],
-      [null, 3300, 575],
     ]);
+    // add-multi-course-curricula (design §5.4, §8.1): curso do cabeçalho em meta.
+    expect(await getMeta(db, 'guri_course_name')).toBe('ALES - CURSO DE ENGENHARIA DE SOFTWARE');
+    expect(await getMeta(db, 'guri_curriculum_version')).toBe('2018T');
+    expect(await getMeta(db, 'guri_course_emec')).toBe('1103689');
     const attempts = await listAcademicAttempts(db);
     expect(attempts).toHaveLength(11);
     expect(attempts.find((a) => a.code === 'AL0325')).toMatchObject({ situation: 'Reprovado por Frequência', term_year: 2024, term_period: 1, grade: 0 });
@@ -322,6 +333,9 @@ describe('syncGuri: histórico acadêmico (add-academic-record §10)', () => {
     await scenario('guri-report-broken');
     const r = await sync({ sources: ['guri'], now: NOW + 60 });
     expect(r.guri).toMatchObject({ ran: true, errorCode: 'parse_integralizacao' });
+    // add-multi-course-curricula (design §5.6): relatório não parseado, sem curso nem currículo.
+    expect(r.guri).toMatchObject({ course: null, curriculum: null, unknownLabels: { missingHeader: false } });
+    expect(await getMeta(db, 'guri_course_name')).toBe('ALES - CURSO DE ENGENHARIA DE SOFTWARE');
     expect(await listAcademicComponents(db)).toEqual(components);
     expect(await listAcademicTotals(db)).toEqual(totals);
     expect(await listAcademicAttempts(db)).toHaveLength(11);
@@ -329,6 +343,28 @@ describe('syncGuri: histórico acadêmico (add-academic-record §10)', () => {
     expect(await getMeta(db, 'academic_attempts_synced_at')).toBe(String(NOW + 60));
     // O resto da sincronização seguiu.
     expect(await getMeta(db, 'last_guri_sync_at')).toBe(String(NOW + 60));
+  });
+
+  // add-multi-course-curricula (design §5.6, §7.1, §8.1): rótulos que o parser não reconhece.
+  it('guri-unknown-labels: sem curso, ES casada por códigos e os rótulos não reconhecidos; o curso sai de meta', async () => {
+    await sync({ sources: ['guri'] });
+    await scenario('guri-unknown-labels');
+    const r = await sync({ sources: ['guri'], now: NOW + 60 });
+    expect(r.guri).toMatchObject({
+      ran: true,
+      errorCode: null,
+      course: null,
+      curriculum: { slug: 'engenharia-de-software', matchedBy: 'codes' },
+    });
+    expect(r.guri.unknownLabels).toEqual({
+      categories: ['Práticas Fictícias'],
+      totals: ['Total Fictício'],
+      hourGroups: ['Grupo Fictício'],
+      missingHeader: true,
+    });
+    expect(await getMeta(db, 'guri_course_name')).toBeNull();
+    expect(await getMeta(db, 'guri_curriculum_version')).toBeNull();
+    expect(await getMeta(db, 'guri_course_emec')).toBeNull();
   });
 
   it('guri-report-bad-redirect: erro de parse do relatório sem nenhum GET no redirect, e nenhum log ou erro com a URL do relatório', async () => {

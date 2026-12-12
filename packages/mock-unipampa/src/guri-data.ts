@@ -173,8 +173,11 @@ export function currentTermHtml(): string {
   return renderCurrentTerm(CURRENT_TERM.year, CURRENT_TERM.semestre);
 }
 
-export function hoursHtml(): string {
-  return renderHours(guriHours());
+/** `unknownLabels`: cenário `guri-unknown-labels` (design §7.1 de add-multi-course-curricula), com um grupo a mais no fim. */
+export function hoursHtml(unknownLabels = false): string {
+  const h = guriHours();
+  if (unknownLabels) h.groups.push({ grupo: 'Grupo Fictício', chSolicitada: '0h', chAprovada: '0h', periodo: '2026/1', requests: [] });
+  return renderHours(h);
 }
 
 /** Relatórios de `pta/relatorios/geraRelatorio`: 4 = Histórico Escolar, 5 = Integralização. */
@@ -183,10 +186,37 @@ export type GuriReportId = keyof typeof GURI_REPORTS;
 
 export const isGuriReport = (n: number): n is GuriReportId => n === 4 || n === 5;
 
-/** Relatório fictício; `broken` tira o `#data_table2` da Integralização (cenário `guri-report-broken`). */
-export function reportHtml(n: GuriReportId, broken = false): string {
-  const html = read(GURI_REPORTS[n]);
-  return broken && n === 5 ? html.replace('id="data_table2"', 'id="tabela_componentes"') : html;
+/** Insere `rows` antes do primeiro `</tbody>` depois de `marker`. */
+function beforeTbodyEnd(html: string, marker: string, rows: string): string {
+  const at = html.indexOf('</tbody>', html.indexOf(marker));
+  return html.slice(0, at) + rows + html.slice(at);
+}
+
+/**
+ * Cenário `guri-unknown-labels` (design §7.1 de add-multi-course-curricula): categoria e total que o
+ * parser não reconhece, e cabeçalho sem o par `Curso:`.
+ */
+function withUnknownLabels(html: string): string {
+  const hidden = '<td class="hidden"></td>'.repeat(6);
+  let out = beforeTbodyEnd(
+    html,
+    'id="data_table2"',
+    `<tr><td colspan="7"><b>Práticas Fictícias</b></td>${hidden}</tr>\n<tr><td>AL9201</td><td>PRÁTICA FICTÍCIA</td><td>0.00</td><td>0</td><td>Não Vencido</td><td>Não Consta</td><td>1</td></tr>\n`,
+  );
+  out = beforeTbodyEnd(out, 'id="data_table_estrutura"', '<tr><td>Total Fictício</td><td>10</td><td>0</td></tr>\n');
+  return out.replace(/<label>Curso:<\/label><input[^>]*>/, '');
+}
+
+/**
+ * Relatório fictício. `broken` tira o `#data_table2` da Integralização (cenário `guri-report-broken`);
+ * `course` escolhe `integralizacao-<course>.html` (design §7.1 de add-multi-course-curricula);
+ * `unknownLabels` aplica o cenário `guri-unknown-labels`. O relatório 4 é o mesmo para todos.
+ */
+export function reportHtml(n: GuriReportId, broken = false, course: string | null = null, unknownLabels = false): string {
+  if (n === 4) return read(GURI_REPORTS[4]);
+  let html = read(course === null ? GURI_REPORTS[5] : `integralizacao-${course}.html`);
+  if (unknownLabels) html = withUnknownLabels(html);
+  return broken ? html.replace('id="data_table2"', 'id="tabela_componentes"') : html;
 }
 
 const RU_DAYS: readonly [label: string, slug: string][] = [

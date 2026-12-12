@@ -50,7 +50,15 @@ const Total = z
   })
   .strict();
 const AcademicResponse: z.ZodType<AcademicRecordResponse> = z
-  .object({ syncedAt: z.number().int().nullable(), components: z.array(Component), totals: z.array(Total) })
+  .object({
+    syncedAt: z.number().int().nullable(),
+    course: z
+      .object({ name: z.string(), curriculumVersion: z.string().nullable(), emec: z.string().nullable() })
+      .strict()
+      .nullable(),
+    components: z.array(Component),
+    totals: z.array(Total),
+  })
   .strict();
 
 // ---------- ambiente ----------
@@ -117,8 +125,8 @@ const loginAndSync = async () => {
 };
 
 describe('GET /api/academic', () => {
-  it('antes da primeira sincronização: 200 com syncedAt null e listas vazias', async () => {
-    expect(await academic()).toEqual({ syncedAt: null, components: [], totals: [] });
+  it('antes da primeira sincronização: 200 com syncedAt null, course null e listas vazias', async () => {
+    expect(await academic()).toEqual({ syncedAt: null, course: null, components: [], totals: [] });
   });
 
   it('segue as proteções de /api/*: sem X-Faculdoug é 403', async () => {
@@ -180,11 +188,21 @@ describe('GET /api/academic', () => {
     expect(r.components.map((c) => c.code).slice(0, 3)).toEqual(['AL9001', 'AL9002', 'AL0324']);
     expect(r.totals.find((t) => t.key === 'acg')).toEqual({
       key: 'acg',
-      label: 'Atividades Complementares de Graduação',
+      label: 'Atividades Complementares de Graduação(ACGs)',
       required: 360,
       completed: 20,
     });
-    expect(r.totals).toHaveLength(8);
+    expect(r.totals).toHaveLength(7);
+  });
+
+  // add-multi-course-curricula (design §5.5, §8.1): curso do cabeçalho da Integralização.
+  it('depois da sincronização: course com o cabeçalho de ES', async () => {
+    await loginAndSync();
+    expect((await academic()).course).toEqual({
+      name: 'ALES - CURSO DE ENGENHARIA DE SOFTWARE',
+      curriculumVersion: '2018T',
+      emec: '1103689',
+    });
   });
 
   it('tentativa sem componente na Integralização fica de fora', async () => {

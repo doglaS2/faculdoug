@@ -19,4 +19,8 @@ export async function setMeta(db: Exec, key: string, value: string): Promise<voi
   ]);
 }
 
+export async function deleteMeta(db: Exec, key: string): Promise<void> {
+  await db.run('DELETE FROM meta WHERE key = ?', [key]);
+}
+
 

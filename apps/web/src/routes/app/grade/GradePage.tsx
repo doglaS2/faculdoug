@@ -1,22 +1,14 @@
 import type { AcademicComponent } from '@faculdoug/core';
-import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeftCircle, Check, Layers, MousePointerClick, X } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getAcademic } from '@/lib/api';
-import {
-  AREAS,
-  byId,
-  COURSES,
-  dependentsMap,
-  getChain,
-  type AreaId,
-  type Edge,
-} from './curriculo-engenharia-de-software';
+import { useAcademic } from '@/lib/queries';
+import { buildGrid, getChain, matchCurriculum, reconcileSelection, type Edge, type GridBox } from './grid';
 
 // Grade curricular copiada de docs/designs/grade-curricular/grade_curricular.html (design.md §13.4 item 11,
-// emenda F5.8), com os dados fixos de curriculo-engenharia-de-software.ts. Filtros por área, linhas de
-// dependência, seleção em cascata, inspetor e arrastar para rolar funcionam no cliente, como no .html. A moldura
-// (com o título e a dica da topbar) fica no AppShell.
+// emenda F5.8). As caixas vêm da Integralização do aluno e o resto do currículo casado (design §6.3 e §6.4
+// de add-multi-course-curricula, em grid.ts). Filtros por área, linhas de dependência, seleção em cascata,
+// inspetor e arrastar para rolar funcionam no cliente, como no .html. A moldura (com o título, o selo do curso
+// e a dica da topbar) fica no AppShell.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -62,7 +54,6 @@ function StatusMark({ status }: { status: AcademicStatus | undefined }) {
     </span>
   );
 }
-const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 interface Box {
   id: string;
@@ -141,6 +132,7 @@ function drawEdges(
   board: HTMLElement,
   svg: SVGSVGElement,
   nodeEls: Map<string, HTMLElement>,
+  boxes: GridBox[],
   activeEdges: Edge[],
   showAllLines: boolean,
   hasSelection: boolean,
@@ -152,7 +144,7 @@ function drawEdges(
 
   const activeKeySet = new Set(activeEdges.map((e) => `${e.from}->${e.to}`));
   const ambientEdges: Edge[] = showAllLines
-    ? COURSES.flatMap((c) =>
+    ? boxes.flatMap((c) =>
         c.prereqs
           .filter((p) => !activeKeySet.has(`${p}->${c.id}`))
           .map((p) => ({ from: p, to: c.id, kind: 'ambient' as const })),
@@ -164,7 +156,7 @@ function drawEdges(
   const cardRects: Box[] = [];
   let minCardTop = Infinity;
   let maxCardBottom = 0;
-  for (const c of COURSES) {
+  for (const c of boxes) {
     const el = nodeEls.get(c.id);
     if (!el) continue;
     const r = el.getBoundingClientRect();
@@ -317,22 +309,9 @@ function drawEdges(
 }
 
 /** Situação e tentativas da cadeira no inspetor (design §8.1 de add-academic-record). */
-function AcademicBlock({
-  component,
-  hasData,
-}: {
-  component: AcademicComponent | undefined;
-  hasData: boolean;
-}) {
-  if (!hasData) {
-    return (
-      <p data-academic className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
-        Sincronize o GURI para ver a situação desta cadeira.
-      </p>
-    );
-  }
-  const status = component?.status ?? 'nao_cursada';
-  const attempts = component?.attempts ?? [];
+function AcademicBlock({ component }: { component: AcademicComponent }) {
+  const status = component.status;
+  const attempts = component.attempts;
   const pill =
     status === 'reprovada'
       ? { backgroundColor: DANGER_SOFT, color: 'var(--danger)' }
@@ -361,23 +340,30 @@ function AcademicBlock({
   );
 }
 
-/** Grade curricular de Engenharia de Software (design.md §13.4 item 11). */
+/** Grade curricular do curso do aluno, montada da Integralização (design §6.4 de add-multi-course-curricula). */
 export default function GradePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [areaFilter, setAreaFilter] = useState<AreaId | 'all'>('all');
+  /** `'all'` ou a chave de uma área de `grid.areas` (`string | 'all'` de design §6.4, que o lint reduz a `string`). */
+  const [areaFilter, setAreaFilter] = useState<string>('all');
   const [showAllLines, setShowAllLines] = useState(false);
   const [popTick, setPopTick] = useState(0);
   const boardRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const nodeEls = useRef(new Map<string, HTMLButtonElement>());
-  const { ancestors, descendants } = getChain(selectedId);
-  // Carregando ou com erro, a Grade funciona como antes, sem marca de situação.
-  const academic = useQuery({ queryKey: ['academic'], queryFn: getAcademic });
-  const componentByCode = useMemo(
-    () => new Map((academic.data?.components ?? []).map((c) => [c.code, c])),
+  const academic = useAcademic();
+  const grid = useMemo(
+    () => buildGrid(academic.data?.components ?? [], matchCurriculum(academic.data)?.curriculum ?? null),
     [academic.data],
   );
-  const hasAcademic = componentByCode.size > 0;
+  const { ancestors, descendants } = getChain(grid, selectedId);
+
+  // Um novo sync pode tirar da grade a cadeira selecionada ou a área filtrada: volta ao neutro.
+  useEffect(() => {
+    const next = reconcileSelection(grid, selectedId, areaFilter);
+    if (next.selectedId !== selectedId) setSelectedId(next.selectedId);
+    if (next.areaFilter !== areaFilter) setAreaFilter(next.areaFilter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reconcilia só quando a grade muda; seleção e filtro mudam pela mão do aluno
+  }, [grid]);
 
   const selectCourse = useCallback((id: string | null, scrollIntoView: boolean) => {
     setSelectedId(id);
@@ -421,7 +407,8 @@ export default function GradePage() {
           boardRef.current,
           svgRef.current,
           nodeEls.current,
-          getChain(selectedId).edges,
+          grid.boxes,
+          getChain(grid, selectedId).edges,
           showAllLines,
           selectedId !== null,
         );
@@ -438,7 +425,7 @@ export default function GradePage() {
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', onResize);
     };
-  }, [selectedId, showAllLines, areaFilter]);
+  }, [grid, selectedId, showAllLines, areaFilter]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -448,7 +435,9 @@ export default function GradePage() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  // Arrastar o quadro para rolar na horizontal (o clique fora de uma cadeira limpa a seleção).
+  // Arrastar o quadro para rolar na horizontal (o clique fora de uma cadeira limpa a seleção). Liga quando o
+  // quadro aparece (grade vazia não tem quadro).
+  const hasBoard = grid.boxes.length > 0;
   useEffect(() => {
     const board = boardRef.current;
     if (!board) return;
@@ -481,11 +470,25 @@ export default function GradePage() {
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
     };
-  }, []);
+  }, [hasBoard]);
 
-  const selected = selectedId ? byId.get(selectedId) : undefined;
+  // Carregando: nada na tela, sem `data-grade-page` (os E2E só seguem com o quadro ou a frase vazia).
+  if (academic.isPending)
+    return <main className="enter-fade flex min-w-0 flex-1 flex-col gap-4 px-4 py-2 lg:px-8" />;
+  // Sem caixa (sem dados, erro sem cache ou resposta sem componente da grade): só a frase (design §6.5).
+  if (!hasBoard) {
+    return (
+      <main data-grade-page className="enter-fade flex min-w-0 flex-1 flex-col gap-4 px-4 py-2 lg:px-8">
+        <p data-grade-empty className="text-[14px]" style={{ color: 'var(--text-muted)' }}>
+          Sincronize o GURI para ver a sua grade.
+        </p>
+      </main>
+    );
+  }
+
+  const selected = selectedId ? grid.byId.get(selectedId) : undefined;
   const chip = (id: string, bg: string, color: string) => {
-    const c = byId.get(id)!;
+    const c = grid.byId.get(id)!;
     return (
       <button
         key={id}
@@ -499,7 +502,7 @@ export default function GradePage() {
       </button>
     );
   };
-  const bySem = (a: string, b: string) => byId.get(a)!.sem - byId.get(b)!.sem;
+  const bySem = (a: string, b: string) => grid.byId.get(a)!.sem - grid.byId.get(b)!.sem;
 
   return (
     <main data-grade-page className="enter-fade flex min-w-0 flex-1 flex-col gap-4 px-4 py-2 lg:px-8">
@@ -518,27 +521,28 @@ export default function GradePage() {
           >
             Todas
           </button>
-          {(Object.entries(AREAS) as [AreaId, (typeof AREAS)[AreaId]][]).map(([key, meta]) => {
-            const active = areaFilter === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                data-area-filter={key}
-                aria-pressed={active}
-                title={meta.label}
-                onClick={() => setAreaFilter(active ? 'all' : key)}
-                className="focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[999px] px-3.5 py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:px-3"
-                style={{
-                  backgroundColor: active ? 'var(--accent)' : 'var(--surface)',
-                  color: active ? 'var(--accent-2)' : 'var(--text-muted)',
-                }}
-              >
-                <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: meta.color }} />
-                <span>{meta.short}</span>
-              </button>
-            );
-          })}
+          {grid.showAreaFilters &&
+            Object.entries(grid.areas).map(([key, meta]) => {
+              const active = areaFilter === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  data-area-filter={key}
+                  aria-pressed={active}
+                  title={meta.label}
+                  onClick={() => setAreaFilter(active ? 'all' : key)}
+                  className="focus-ring inline-flex min-h-[44px] items-center gap-2 rounded-[999px] px-3.5 py-1.5 text-[12px] font-medium transition-colors sm:min-h-0 sm:px-3"
+                  style={{
+                    backgroundColor: active ? 'var(--accent)' : 'var(--surface)',
+                    color: active ? 'var(--accent-2)' : 'var(--text-muted)',
+                  }}
+                >
+                  <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: meta.color }} />
+                  <span>{meta.short}</span>
+                </button>
+              );
+            })}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -560,26 +564,24 @@ export default function GradePage() {
               <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--block-line)' }} />
               Bloqueada se reprovar
             </span>
-            {hasAcademic ? (
-              <span
-                data-status-legend
-                className="inline-flex items-center gap-3 font-medium"
-                style={{ color: 'var(--text-muted)' }}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3 w-3" style={{ color: 'var(--success)' }} aria-hidden="true" />
-                  Concluída
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--accent-2)' }} />
-                  Cursando
-                </span>
-                <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--danger)' }}>
-                  <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--danger)' }} />
-                  Reprovada
-                </span>
+            <span
+              data-status-legend
+              className="inline-flex items-center gap-3 font-medium"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Check className="h-3 w-3" style={{ color: 'var(--success)' }} aria-hidden="true" />
+                Concluída
               </span>
-            ) : null}
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--accent-2)' }} />
+                Cursando
+              </span>
+              <span className="inline-flex items-center gap-1.5" style={{ color: 'var(--danger)' }}>
+                <span className="h-2 w-2 rounded-[999px]" style={{ backgroundColor: 'var(--danger)' }} />
+                Reprovada
+              </span>
+            </span>
           </div>
           <button
             id="toggle-all-lines"
@@ -616,103 +618,112 @@ export default function GradePage() {
           className="pointer-events-none absolute left-0 top-0 z-10 overflow-visible"
         />
         <div id="semesters-track" className="relative z-20 flex min-w-max items-start gap-12 pb-10 pt-2">
-          {SEMESTERS.map((sem) => {
+          {grid.semesters.map((sem) => {
             const isOdd = sem % 2 === 1;
             return (
               <div key={sem} className="flex w-[198px] shrink-0 flex-col gap-3.5" data-semester={sem}>
                 <div className="flex items-center justify-between px-1">
                   <span className="text-[13px] font-semibold">{sem}º Semestre</span>
-                  <span
-                    className="rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"
-                    style={{
-                      backgroundColor: isOdd ? 'var(--accent)' : 'var(--surface-2)',
-                      color: isOdd ? 'var(--accent-2)' : 'var(--text-muted)',
-                    }}
-                  >
-                    {isOdd ? 'Ímpar' : 'Par'}
-                  </span>
+                  {grid.showOffer && (
+                    <span
+                      data-semester-offer
+                      className="rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"
+                      style={{
+                        backgroundColor: isOdd ? 'var(--accent)' : 'var(--surface-2)',
+                        color: isOdd ? 'var(--accent-2)' : 'var(--text-muted)',
+                      }}
+                    >
+                      {isOdd ? 'Ímpar' : 'Par'}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-col gap-4">
-                  {COURSES.filter((c) => c.sem === sem).map((course) => {
-                    const isSelected = selectedId === course.id;
-                    const isPrereq = ancestors.has(course.id);
-                    const isBlocked = descendants.has(course.id);
-                    const areaDim = areaFilter !== 'all' && course.area !== areaFilter;
-                    const graphDim = selectedId !== null && !isSelected && !isPrereq && !isBlocked;
-                    const depCount = (dependentsMap.get(course.id) ?? []).length;
-                    const reqCount = course.prereqs.length;
-                    const tag = isSelected
-                      ? { text: 'Selecionada', bg: 'var(--primary)', color: 'var(--primary-fg)' }
-                      : isPrereq
-                        ? { text: 'Pré-requisito', bg: 'var(--prereq-pill-bg)', color: 'var(--prereq-text)' }
-                        : isBlocked
-                          ? { text: 'Bloqueada', bg: 'var(--block-pill-bg)', color: 'var(--block-text)' }
-                          : null;
-                    const status = course.code ? componentByCode.get(course.code)?.status : undefined;
-                    // A seleção do simulador tem prioridade visual sobre a reprovação.
-                    const failedLook = status === 'reprovada' && !isSelected && !isPrereq && !isBlocked;
-                    return (
-                      <button
-                        key={course.id}
-                        ref={(el) => {
-                          if (el) nodeEls.current.set(course.id, el);
-                          else nodeEls.current.delete(course.id);
-                        }}
-                        type="button"
-                        data-course-id={course.id}
-                        data-node-state={tag ? tag.text : undefined}
-                        data-status={status}
-                        style={
-                          failedLook
-                            ? { backgroundColor: DANGER_SOFT, boxShadow: '0 0 0 1.6px var(--danger)' }
-                            : undefined
-                        }
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          selectCourse(selectedId === course.id ? null : course.id, false);
-                        }}
-                        className={
-                          'course-node focus-ring flex min-h-[82px] w-full flex-col justify-between rounded-[12px] p-3 text-left' +
-                          (isSelected ? ' is-selected' : '') +
-                          (isPrereq ? ' is-prereq' : '') +
-                          (isBlocked ? ' is-blocked' : '') +
-                          (areaDim || graphDim ? ' is-dimmed' : '')
-                        }
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="flex items-center gap-1.5">
-                            <span
-                              className="h-2.5 w-2.5 rounded-[999px]"
-                              style={{ backgroundColor: AREAS[course.area].color }}
-                            />
-                            <StatusMark status={status} />
-                          </span>
-                          {tag ? (
-                            <span
-                              data-node-tag
-                              className="node-status-tag rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"
-                              style={{ backgroundColor: tag.bg, color: tag.color }}
-                            >
-                              {tag.text}
+                  {grid.boxes
+                    .filter((c) => c.sem === sem)
+                    .map((course) => {
+                      const isSelected = selectedId === course.id;
+                      const isPrereq = ancestors.has(course.id);
+                      const isBlocked = descendants.has(course.id);
+                      const areaDim = areaFilter !== 'all' && course.area !== areaFilter;
+                      const graphDim = selectedId !== null && !isSelected && !isPrereq && !isBlocked;
+                      const depCount = (grid.dependentsMap.get(course.id) ?? []).length;
+                      const reqCount = course.prereqs.length;
+                      const tag = isSelected
+                        ? { text: 'Selecionada', bg: 'var(--primary)', color: 'var(--primary-fg)' }
+                        : isPrereq
+                          ? {
+                              text: 'Pré-requisito',
+                              bg: 'var(--prereq-pill-bg)',
+                              color: 'var(--prereq-text)',
+                            }
+                          : isBlocked
+                            ? { text: 'Bloqueada', bg: 'var(--block-pill-bg)', color: 'var(--block-text)' }
+                            : null;
+                      const status = course.component?.status;
+                      // A seleção do simulador tem prioridade visual sobre a reprovação.
+                      const failedLook = status === 'reprovada' && !isSelected && !isPrereq && !isBlocked;
+                      return (
+                        <button
+                          key={course.id}
+                          ref={(el) => {
+                            if (el) nodeEls.current.set(course.id, el);
+                            else nodeEls.current.delete(course.id);
+                          }}
+                          type="button"
+                          data-course-id={course.id}
+                          data-node-state={tag ? tag.text : undefined}
+                          data-status={status}
+                          style={
+                            failedLook
+                              ? { backgroundColor: DANGER_SOFT, boxShadow: '0 0 0 1.6px var(--danger)' }
+                              : undefined
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            selectCourse(selectedId === course.id ? null : course.id, false);
+                          }}
+                          className={
+                            'course-node focus-ring flex min-h-[82px] w-full flex-col justify-between rounded-[12px] p-3 text-left' +
+                            (isSelected ? ' is-selected' : '') +
+                            (isPrereq ? ' is-prereq' : '') +
+                            (isBlocked ? ' is-blocked' : '') +
+                            (areaDim || graphDim ? ' is-dimmed' : '')
+                          }
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="flex items-center gap-1.5">
+                              <span
+                                className="h-2.5 w-2.5 rounded-[999px]"
+                                style={{ backgroundColor: grid.areas[course.area]?.color }}
+                              />
+                              <StatusMark status={status} />
                             </span>
-                          ) : (
-                            <span
-                              className="node-hint-counts flex items-center gap-1.5 text-[10px] font-medium"
-                              style={{ color: 'var(--text-muted)' }}
-                            >
-                              {reqCount > 0 ? (
-                                <span title={`${reqCount} pré-requisito(s)`}>←{reqCount}</span>
-                              ) : null}
-                              {depCount > 0 ? (
-                                <span title={`Libera ${depCount} cadeira(s)`}>→{depCount}</span>
-                              ) : null}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-2 text-[13px] font-semibold leading-snug">{course.name}</p>
-                      </button>
-                    );
-                  })}
+                            {tag ? (
+                              <span
+                                data-node-tag
+                                className="node-status-tag rounded-[999px] px-2 py-0.5 text-[10px] font-semibold"
+                                style={{ backgroundColor: tag.bg, color: tag.color }}
+                              >
+                                {tag.text}
+                              </span>
+                            ) : (
+                              <span
+                                className="node-hint-counts flex items-center gap-1.5 text-[10px] font-medium"
+                                style={{ color: 'var(--text-muted)' }}
+                              >
+                                {reqCount > 0 ? (
+                                  <span title={`${reqCount} pré-requisito(s)`}>←{reqCount}</span>
+                                ) : null}
+                                {depCount > 0 ? (
+                                  <span title={`Libera ${depCount} cadeira(s)`}>→{depCount}</span>
+                                ) : null}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-2 text-[13px] font-semibold leading-snug">{course.name}</p>
+                        </button>
+                      );
+                    })}
                 </div>
               </div>
             );
@@ -743,26 +754,22 @@ export default function GradePage() {
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  ['poo', 'Testar POO'],
-                  ['ed', 'Testar Estruturas'],
-                  ['rp1', 'Testar RP I'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-quick-select={id}
-                  onClick={() => selectCourse(id, true)}
-                  className="focus-ring rounded-[999px] px-3 py-1.5 text-[12px] font-medium transition-opacity hover:opacity-85"
-                  style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            {grid.shortcuts.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {grid.shortcuts.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-quick-select={id}
+                    onClick={() => selectCourse(id, true)}
+                    className="focus-ring rounded-[999px] px-3 py-1.5 text-[12px] font-medium transition-opacity hover:opacity-85"
+                    style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div id="inspector-active" className="space-y-4">
@@ -771,28 +778,35 @@ export default function GradePage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className="h-2.5 w-2.5 rounded-[999px]"
-                    style={{ backgroundColor: AREAS[selected.area].color }}
+                    style={{ backgroundColor: grid.areas[selected.area]?.color }}
                   />
                   <h2 data-insp-title className="text-[16px] font-semibold">
                     {selected.name}
                   </h2>
                   <span
+                    data-insp-sem
                     className="rounded-[999px] px-2.5 py-0.5 text-[11px] font-semibold"
                     style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
                   >
-                    {selected.sem}º Semestre · {selected.sem % 2 === 1 ? 'Oferta Ímpar' : 'Oferta Par'}
+                    {grid.showOffer
+                      ? `${selected.sem}º Semestre · ${selected.sem % 2 === 1 ? 'Oferta Ímpar' : 'Oferta Par'}`
+                      : `${selected.sem}º Semestre`}
                   </span>
                   <span
                     className="rounded-[999px] px-2.5 py-0.5 text-[11px] font-medium"
                     style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
                   >
-                    {AREAS[selected.area].label}
+                    {grid.areas[selected.area]?.label}
                   </span>
                 </div>
                 <p data-insp-impact className="text-[13px]" style={{ color: 'var(--text-muted)' }}>
-                  {descendants.size > 0
-                    ? `Se reprovar nesta cadeira, ${descendants.size} cadeira${descendants.size > 1 ? 's ficam bloqueadas' : ' fica bloqueada'} em cascata (e ela só reabre em semestre ${selected.sem % 2 === 1 ? 'ímpar' : 'par'}).`
-                    : `Nenhuma cadeira posterior depende desta. Oferta regular em semestre ${selected.sem % 2 === 1 ? 'ímpar' : 'par'}.`}
+                  {grid.showOffer
+                    ? descendants.size > 0
+                      ? `Se reprovar nesta cadeira, ${descendants.size} cadeira${descendants.size > 1 ? 's ficam bloqueadas' : ' fica bloqueada'} em cascata (e ela só reabre em semestre ${selected.sem % 2 === 1 ? 'ímpar' : 'par'}).`
+                      : `Nenhuma cadeira posterior depende desta. Oferta regular em semestre ${selected.sem % 2 === 1 ? 'ímpar' : 'par'}.`
+                    : descendants.size > 0
+                      ? `Se reprovar nesta cadeira, ${descendants.size} cadeira${descendants.size > 1 ? 's ficam bloqueadas' : ' fica bloqueada'} em cascata.`
+                      : 'Nenhuma cadeira posterior depende desta.'}
                 </p>
               </div>
               <button
@@ -807,9 +821,7 @@ export default function GradePage() {
                 <span>Limpar</span>
               </button>
             </div>
-            {selected.code ? (
-              <AcademicBlock component={componentByCode.get(selected.code)} hasData={hasAcademic} />
-            ) : null}
+            {selected.component && <AcademicBlock component={selected.component} />}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
                 <p

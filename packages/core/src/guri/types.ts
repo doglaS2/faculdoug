@@ -86,9 +86,27 @@ export interface GuriAcademicTotal {
   completed: number;
 }
 
+export interface GuriCourseHeader {
+  /** Texto do campo `Curso:` com trim. */
+  name: string;
+  /** Texto do campo `Versão Currículo:` com trim; null se o campo faltar ou vier vazio. */
+  curriculumVersion: string | null;
+  /** Texto do campo `Código EMEC do curso:` com trim; null se o campo faltar ou vier vazio. */
+  emec: string | null;
+}
+
+export interface GuriUnknownLabels {
+  /** Cabeçalhos de categoria de `#data_table2` que caíram em `outro`. */
+  categories: string[];
+  /** Rótulos de total com valor exigido que ficaram com `key: null`. */
+  totals: string[];
+}
+
 export interface GuriIntegralizacao {
+  header: GuriCourseHeader | null;
   components: GuriAcademicComponent[];
   totals: GuriAcademicTotal[];
+  unknown: GuriUnknownLabels;
 }
 
 /** Tentativa do Histórico Escolar (design.md §4.3). `termPeriod` 0 = período especial. */

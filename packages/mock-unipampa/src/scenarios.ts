@@ -51,6 +51,8 @@ export const SCENARIOS = [
   'moodle-down',
   'moodle-ajax-reject-once',
   'moodle-ajax-502-once',
+  // add-multi-course-curricula (design §7.1): rótulos que o parser não reconhece.
+  'guri-unknown-labels',
   // add-chat-mail-attachments (design §9): recusas de uma vez só e imagem embutida (cid:) na mensagem 2.
   'google-chat-upload-reject',
   'google-gmail-send-reject',
@@ -78,9 +80,22 @@ export const TEST_STUDENT_2 = {
   moodleUserId: 3,
 } as const;
 
-/** A matrícula e a senha são de um dos dois alunos de teste. */
+/**
+ * Um aluno fictício por curso (design §7.1 da change add-multi-course-curricula): a Integralização
+ * servida segue o `course`; as outras páginas são as mesmas de todos.
+ */
+export const COURSE_STUDENTS = [
+  { username: '0000000011', password: 'senha-teste-cc', fullName: 'ALUNO TESTE CC', moodleUserId: 2, course: 'cc' },
+  { username: '0000000012', password: 'senha-teste-civil', fullName: 'ALUNO TESTE CIVIL', moodleUserId: 2, course: 'civil' },
+  { username: '0000000013', password: 'senha-teste-eletrica', fullName: 'ALUNO TESTE ELETRICA', moodleUserId: 2, course: 'eletrica' },
+  { username: '0000000014', password: 'senha-teste-mecanica', fullName: 'ALUNO TESTE MECANICA', moodleUserId: 2, course: 'mecanica' },
+  { username: '0000000015', password: 'senha-teste-telecom', fullName: 'ALUNO TESTE TELECOM', moodleUserId: 2, course: 'telecom' },
+  { username: '0000000016', password: 'senha-teste-outro', fullName: 'ALUNO TESTE OUTRO', moodleUserId: 2, course: 'desconhecido' },
+] as const;
+
+/** A matrícula e a senha são de um dos alunos de teste. */
 export function isTestStudent(username: unknown, password: unknown): boolean {
-  return [TEST_STUDENT, TEST_STUDENT_2].some((s) => s.username === username && s.password === password);
+  return [TEST_STUDENT, TEST_STUDENT_2, ...COURSE_STUDENTS].some((s) => s.username === username && s.password === password);
 }
 
 export interface MockPergamumRequest {
@@ -95,7 +110,8 @@ export interface MockState {
   /** Instante (ms) usado pelo mock para prazos relativos; `null` = relógio real. */
   clockNow: number | null;
   moodleSessions: Map<string, { sesskey: string; authenticated: boolean; logintoken: string }>;
-  guriSessions: Map<string, { authenticated: boolean }>;
+  /** Sessões do GURI; `username` é gravado no login (design §7.1 de add-multi-course-curricula). */
+  guriSessions: Map<string, { authenticated: boolean; username: string | null }>;
   /** `expired-session`: a próxima chamada AJAX do Moodle devolve `servicerequireslogin`. */
   moodleExpireNextAjax: boolean;
   /** `moodle-ajax-reject-once`: próxima chamada AJAX devolve `servicerequireslogin` sem apagar a sessão. */

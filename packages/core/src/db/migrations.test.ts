@@ -193,9 +193,9 @@ describe('M9 (add-academic-record)', () => {
     await runMigrations(db);
     const comp = (code: string, situation: string) => ({ code, name: code, kind: 'obrigatoria' as const, ch: 60, situation, termLabel: null, idealSem: 1 });
     const total = { key: 'acg' as const, label: 'ACG', required: 360, completed: 0 };
-    await db.transaction((tx) => replaceAcademicComponents(tx, { components: [comp('OLD', 'Vencido')], totals: [total, total] }, 5));
+    await db.transaction((tx) => replaceAcademicComponents(tx, { header: null, components: [comp('OLD', 'Vencido')], totals: [total, total], unknown: { categories: [], totals: [] } }, 5));
     await db.transaction((tx) =>
-      replaceAcademicComponents(tx, { components: [comp('A', 'Matrícula'), comp('B', 'Vencido'), comp('A', 'Vencido')], totals: [total] }, 10),
+      replaceAcademicComponents(tx, { header: null, components: [comp('A', 'Matrícula'), comp('B', 'Vencido'), comp('A', 'Vencido')], totals: [total], unknown: { categories: [], totals: [] } }, 10),
     );
     expect((await listAcademicComponents(db)).map((c) => [c.code, c.situation, c.position])).toEqual([
       ['A', 'Matrícula', 0],

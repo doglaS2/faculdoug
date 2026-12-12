@@ -32,13 +32,13 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design e specs antes de qualquer código.
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design e specs antes de qualquer código.
   - Verify: a mensagem de aprovação do operador cita o fingerprint `sha256:` desta change.
-- [ ] 0.2 No clone `C:\faculdoug-harden`: `git fetch origin`, confirmar que a spec está na `dev` e criar a branch `feat-harden-public-surface` a partir de `origin/dev`; depois `pnpm install --frozen-lockfile`.
+- [x] 0.2 No clone `C:\faculdoug-harden`: `git fetch origin`, confirmar que a spec está na `dev` e criar a branch `feat-harden-public-surface` a partir de `origin/dev`; depois `pnpm install --frozen-lockfile`.
   - Verify: `git ls-tree -d origin/dev openspec/changes/harden-public-surface` imprime uma linha; `git rev-parse --abbrev-ref HEAD` imprime `feat-harden-public-surface`; o comando de fingerprint acima imprime exatamente o fingerprint aprovado. Qualquer diferença: parar e reportar.
-- [ ] 0.3 Registrar se o código de `add-chat-mail-attachments` já está na `dev`.
+- [x] 0.3 Registrar se o código de `add-chat-mail-attachments` já está na `dev`.
   - Verify: `git ls-tree origin/dev apps/web/src/routes/app/AttachmentCard.tsx` imprime uma linha (anexos na `dev`) ou nada (anexos fora). Anotar o resultado para o corpo do PR (task 7.1). Os dois casos seguem o mesmo plano (design §9).
-- [ ] 0.4 Conferir as âncoras do design no código da branch.
+- [x] 0.4 Conferir as âncoras do design no código da branch.
   - Verify: cada comando imprime exatamente uma linha: `git grep -n "app.get('\*', (c) => c.html(readFileSync" -- apps/server/src/app.ts`; `git grep -n "MOCK_URL}/__axe.js" -- apps/web/e2e/support/ab.ts`; `git grep -n "lastFixture.loginStatus = login.status;" -- apps/web/e2e/support/fixture.ts`; `git grep -n "FACULDOUG_WEB_DIST: webDist" -- apps/web/e2e/support/global-setup.ts`; `git grep -n "^### Atualização automática" -- docs/guia-de-configuracao.md`; `git grep -n "Falha em qualquer checagem devolve" -- docs/arquitetura.md`. Outro número de linhas: parar e reportar.
 
 ## 1. Cabeçalhos do servidor

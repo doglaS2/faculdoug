@@ -16,12 +16,13 @@ import {
   openChatMedia,
   refreshChatSpace,
   saveSentChatMessage,
+  storedChatAttachments,
+  SyncAborted,
   toChatMessage,
   uploadChatAttachment,
   type ChatAttachmentRef,
   type ChatMessage,
   type ChatSpace,
-  type StoredChatAttachment,
 } from '@faculdoug/core';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -49,16 +50,6 @@ const MAX_ISSUED_REFS = 50;
 
 /** Chave de `issuedRefs` (§14.3). */
 const refKey = (ref: ChatAttachmentRef) => JSON.stringify([ref.resourceName ?? null, ref.attachmentUploadToken ?? null]);
-
-/** Anexos guardados numa linha de `chat_messages`; JSON inválido vira lista vazia. */
-function storedAttachmentsOf(json: string): StoredChatAttachment[] {
-  try {
-    const v: unknown = JSON.parse(json);
-    return Array.isArray(v) ? (v as StoredChatAttachment[]) : [];
-  } catch {
-    return [];
-  }
-}
 
 /** Rotas do Chat (design §7.4 e §10 da change add-google-workspace-integration). */
 export function chatRoutes(ctx: AppContext) {
@@ -198,6 +189,8 @@ export function chatRoutes(ctx: AppContext) {
       } catch (err) {
         if (err instanceof AttachmentLengthMismatch || err instanceof BodyReadError) return c.json({ error: 'invalid_body' }, 400);
         if (isAttachmentRejected(err)) return rejected(c, err);
+        // o navegador desistiu durante o backoff de 429: não é falha do Google
+        if (err instanceof SyncAborted) return new Response(null, { status: 499 });
         return unreachable(c, err, 'chat_upload_failed');
       } finally {
         release();
@@ -212,7 +205,7 @@ export function chatRoutes(ctx: AppContext) {
       if (!space || !MESSAGE_ID.test(msg) || !ATTACHMENT_INDEX.test(n)) return c.json({ error: 'not_found' }, 404);
       const row = await getChatMessage(ctx.db, `${space.name}/messages/${msg}`);
       if (!row) return c.json({ error: 'not_found' }, 404);
-      const attachment = storedAttachmentsOf(row.attachments_json)[Number(n)];
+      const attachment = storedChatAttachments(row.attachments_json)[Number(n)];
       if (!attachment || attachment.source !== 'uploaded' || !attachment.resourceName) return c.json({ error: 'not_found' }, 404);
       const client = ctx.google.apiClient();
       if (!client) return c.json({ error: 'google_unreachable' }, 502);
@@ -226,6 +219,7 @@ export function chatRoutes(ctx: AppContext) {
         media = await openChatMedia(client, attachment.resourceName, c.req.raw.signal);
       } catch (err) {
         release();
+        if (err instanceof SyncAborted) return new Response(null, { status: 499 });
         return unreachable(c, err, 'chat_attachment_failed');
       }
       return new Response(releaseWhenSettled(media.stream, release), {

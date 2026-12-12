@@ -379,6 +379,24 @@ describe('anexos do Chat: rotas (add-chat-mail-attachments §7.3 a §7.5)', () =
     expect((await download('grupo-es', 'g%2E4', '1234')).status).toBe(404);
   });
 
+  it('item que não é objeto no meio de attachments_json: a API e o download usam o índice original (§5.2)', async () => {
+    await connect();
+    const row = (await ctx.db.get<{ a: string }>('SELECT attachments_json AS a FROM chat_messages WHERE name = ?', ['spaces/grupo-es/messages/g4']))!;
+    const [pdf, ...rest] = JSON.parse(row.a) as unknown[];
+    await ctx.db.run('UPDATE chat_messages SET attachments_json = ? WHERE name = ?', [JSON.stringify([pdf, 7, ...rest]), 'spaces/grupo-es/messages/g4']);
+    const g4 = (await messages('grupo-es')).body.find((m) => m.name.endsWith('/g4'))!;
+    expect(g4.attachments.map((a) => [a.index, a.name])).toEqual([
+      [0, 'rascunho.pdf'],
+      [2, 'foto.png'],
+      [3, 'planilha.xlsx'],
+    ]);
+    const res = await download('grupo-es', 'g4', 2);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toBe(`attachment; filename="foto.png"; filename*=UTF-8''foto.png`);
+    expect(Buffer.from(await res.arrayBuffer()).equals(Buffer.from(MOCK_CHAT_MEDIA['mock-media-g4-png']!))).toBe(true);
+    expect((await download('grupo-es', 'g4', 1)).status).toBe(404);
+  });
+
   it('a prévia do grupo diz "Anexo: rascunho.pdf e mais 2" e a mensagem traz os três anexos', async () => {
     await connect();
     expect((await spaces()).body.find((s) => s.id === 'grupo-es')!.lastMessage).toMatchObject({ text: 'Anexo: rascunho.pdf e mais 2' });
@@ -563,6 +581,32 @@ describe('anexos: isolamento entre alunos', () => {
     ctrl.enqueue(new Uint8Array([2]));
     ctrl.close();
     expect((await first).status).toBe(201);
+    expect((await upload('grupo-es')).status).toBe(201);
+  });
+
+  it('11. navegador desiste durante o backoff de 429: upload e download respondem 499, sem log de erro, e a vaga volta', async () => {
+    await connect();
+    // as 4 vagas seguradas juntas: se uma tivesse vazado, a quarta ficaria na fila
+    const slotsFree = async () => {
+      const held = Promise.all([1, 2, 3, 4].map(() => t.server.chatTransferSlots.acquire()));
+      expect(await settlesNow(held)).toBe(true);
+      for (const release of await held) release!();
+    };
+    for (const start of [(signal: AbortSignal) => upload('grupo-es', NOTA, { signal }), (signal: AbortSignal) => download('grupo-es', 'g4', 0, { signal })]) {
+      mock.state.google.rateLimitLeft = 2;
+      const ac = new AbortController();
+      const pending = start(ac.signal);
+      await until(() => mock.state.google.rateLimitLeft === 1);
+      ac.abort();
+      const res = await pending;
+      expect(res.status).toBe(499);
+      expect(await res.text()).toBe('');
+      expect(mock.state.google.rateLimitLeft).toBe(1);
+      mock.state.google.rateLimitLeft = 0;
+      await slotsFree();
+    }
+    expect(logs.join('')).not.toMatch(/chat_upload_failed|chat_attachment_failed/);
+    expect(mock.state.counters.chatUploadStarts).toBe(0);
     expect((await upload('grupo-es')).status).toBe(201);
   });
 

@@ -18,7 +18,9 @@ import {
   openChatMedia,
   parseChatAttachments,
   refreshChatSpace,
+  storedChatAttachments,
   syncChat,
+  toChatMessage,
   toChatMessageInput,
   uploadChatAttachment,
 } from './chat';
@@ -357,6 +359,22 @@ describe('conversationName e toChatMessageInput', () => {
       { contentName: 'x', contentType: 'application/octet-stream', source: 'other', resourceName: null, driveFileId: null },
       { contentName: 'anexo', contentType: 'application/octet-stream', source: 'other', resourceName: null, driveFileId: null },
     ]);
+  });
+
+  it('storedChatAttachments: item que não é objeto no meio vira null e o seguinte mantém o índice de attachments_json (§5.2)', () => {
+    const a = { contentName: 'a.pdf', contentType: 'application/pdf', source: 'uploaded', resourceName: 'r1', driveFileId: null };
+    const c = { contentName: 'c.png', contentType: 'image/png', source: 'uploaded', resourceName: 'r3', driveFileId: null };
+    const json = JSON.stringify([a, 7, c]);
+    expect(storedChatAttachments(json)).toEqual([a, null, c]);
+    expect(storedChatAttachments(null)).toEqual([]);
+    expect(storedChatAttachments('lixo')).toEqual([]);
+    expect(storedChatAttachments('{}')).toEqual([]);
+    const row = { name: 'spaces/x/messages/m', sender_id: 'users/1', sender_name: 'Ana', text: '', create_time: 0, thread_name: null, attachments_json: json };
+    expect(toChatMessage(row, '1').attachments.map((x) => [x.index, x.name])).toEqual([
+      [0, 'a.pdf'],
+      [2, 'c.png'],
+    ]);
+    expect(chatPreviewText('', json)).toBe('Anexo: a.pdf e mais 1');
   });
 
   it('formato inesperado vira GoogleParseError chat', () => {

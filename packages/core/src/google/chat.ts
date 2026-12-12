@@ -65,11 +65,16 @@ export function parseChatAttachments(value: unknown): StoredChatAttachment[] {
   return out;
 }
 
-/** Lista guardada de uma linha; JSON inválido na coluna vira lista vazia. */
-function storedAttachments(json: string): StoredChatAttachment[] {
+/**
+ * Lista guardada de uma linha (`attachments_json`), na posição original: o índice do array é o índice do
+ * anexo (design §5.2), então um item que não é objeto vira `null` em vez de sair e deslocar os seguintes.
+ * Coluna nula ou JSON inválido vira lista vazia.
+ */
+export function storedChatAttachments(json: string | null): (StoredChatAttachment | null)[] {
+  if (json === null) return [];
   try {
     const v: unknown = JSON.parse(json);
-    return Array.isArray(v) ? (v as unknown[]).filter((a): a is StoredChatAttachment => typeof a === 'object' && a !== null) : [];
+    return Array.isArray(v) ? (v as unknown[]).map((a) => (typeof a === 'object' && a !== null ? (a as StoredChatAttachment) : null)) : [];
   } catch {
     return [];
   }
@@ -81,7 +86,7 @@ function storedAttachments(json: string): StoredChatAttachment[] {
  */
 export function chatPreviewText(text: string, attachmentsJson: string): string {
   if (text.trim() !== '') return text;
-  const list = storedAttachments(attachmentsJson);
+  const list = storedChatAttachments(attachmentsJson).filter((a) => a !== null);
   if (list.length === 0) return '';
   return `Anexo: ${list[0]!.contentName}${list.length > 1 ? ` e mais ${list.length - 1}` : ''}`;
 }
@@ -308,13 +313,19 @@ export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<Chat
 
 /** Anexos da API a partir da coluna: `other` vira `unavailable`; o `resourceName` não sai. */
 function toChatAttachments(json: string): ChatAttachment[] {
-  return storedAttachments(json).map((a, index) => ({
-    index,
-    name: a.contentName,
-    mimeType: a.contentType,
-    kind: a.source === 'other' ? 'unavailable' : a.source,
-    driveUrl: a.source === 'drive' && a.driveFileId ? `https://drive.google.com/file/d/${encodeURIComponent(a.driveFileId)}/view` : null,
-  }));
+  return storedChatAttachments(json).flatMap((a, index) =>
+    a === null
+      ? []
+      : [
+          {
+            index,
+            name: a.contentName,
+            mimeType: a.contentType,
+            kind: a.source === 'other' ? 'unavailable' : a.source,
+            driveUrl: a.source === 'drive' && a.driveFileId ? `https://drive.google.com/file/d/${encodeURIComponent(a.driveFileId)}/view` : null,
+          },
+        ],
+  );
 }
 
 export function toChatMessage(r: Pick<ChatMessageRow, 'name' | 'sender_id' | 'sender_name' | 'text' | 'create_time' | 'thread_name' | 'attachments_json'>, googleSub: string): ChatMessage {

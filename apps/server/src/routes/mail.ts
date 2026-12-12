@@ -23,6 +23,7 @@ import {
   normalizeName,
   sendMail,
   sendMailWithAttachments,
+  SyncAborted,
   parseMessageBody,
   reclassifyMailIn,
   replaceMailRules,
@@ -212,13 +213,13 @@ export function mailRoutes(ctx: AppContext) {
       const release = await ctx.slots.gmailAttachment.acquire(c.req.raw.signal);
       if (release === null) return new Response(null, { status: 499 });
       try {
-        const full = await fetchMailFull(client, base.id);
+        const full = await fetchMailFull(client, base.id, c.req.raw.signal);
         const part = attachmentParts(full.payload)[n];
         if (!part) {
           release();
           return c.json({ error: 'not_found' }, 404);
         }
-        const bytes = await fetchAttachmentBytes(client, base.id, part);
+        const bytes = await fetchAttachmentBytes(client, base.id, part, c.req.raw.signal);
         // o nome que a tela mostra (imagem embutida sem nome vira imagem-<n>.<ext>, §6.1)
         const filename = parseMessageBody(full.payload).attachments[n]?.filename ?? '';
         const body = new ReadableStream<Uint8Array>({
@@ -239,6 +240,8 @@ export function mailRoutes(ctx: AppContext) {
         });
       } catch (err) {
         release();
+        // o navegador desistiu durante o backoff de 429: não é falha do Google
+        if (err instanceof SyncAborted) return new Response(null, { status: 499 });
         return unreachable(c, err, 'mail_attachment_failed');
       }
     })

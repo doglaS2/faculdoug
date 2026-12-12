@@ -316,6 +316,28 @@ describe('anexos do Gmail: teto e vaga (add-chat-mail-attachments §6.1, §7.7)'
   });
 });
 
+describe('anexos do Gmail: cancelamento (add-chat-mail-attachments §7.7)', () => {
+  it('navegador desiste durante o backoff de 429: 499 sem corpo, sem log de erro, e a vaga do Gmail volta', async () => {
+    await connect();
+    mock.state.google.rateLimitLeft = 2;
+    const ac = new AbortController();
+    const pending = req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API, signal: ac.signal });
+    for (let i = 0; i < 200 && mock.state.google.rateLimitLeft !== 1; i++) await pause(10);
+    expect(mock.state.google.rateLimitLeft).toBe(1);
+    ac.abort();
+    const res = await pending;
+    expect(res.status).toBe(499);
+    expect(await res.text()).toBe('');
+    expect(mock.state.google.rateLimitLeft).toBe(1);
+    expect(logs.join('')).not.toContain('mail_attachment_failed');
+    const slot = ctx.slots.gmailAttachment.acquire();
+    expect(await settlesNow(slot)).toBe(true);
+    (await slot)!();
+    mock.state.google.rateLimitLeft = 0;
+    expect((await req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API })).status).toBe(200);
+  });
+});
+
 describe('anexos: isolamento entre alunos', () => {
   it('1. sem cookie: o download responde 401 not_authenticated sem chamar o Gmail', async () => {
     await connect();

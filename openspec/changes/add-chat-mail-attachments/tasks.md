@@ -56,7 +56,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 2. Core: Chat e Gmail
 
-- [ ] 2.1 Chat: migração M12, `attachments_json` no repositório, `parseChatAttachments`, `toChatMessageInput` sem `[anexo]`, `ChatAttachment` na API, `chatPreviewText` na lista e na notificação, `getChatMessage` (design §5.1 a §5.3).
+- [x] 2.1 Chat: migração M12, `attachments_json` no repositório, `parseChatAttachments`, `toChatMessageInput` sem `[anexo]`, `ChatAttachment` na API, `chatPreviewText` na lista e na notificação, `getChatMessage` (design §5.1 a §5.3).
   - Covers: `google-chat-attachments :: View Chat Attachments :: Received attachments in a group message`, `Chat Attachment Preview Text :: Group preview with three attachments`
   - Touch: `packages/core/src/db/migrations.ts`, `db/migrations.test.ts`, `db/repositories/chat-messages.ts`, `google/chat.ts`, `google/chat.test.ts`, `api-types.ts` (só o campo e o tipo novos), `apps/web/src/lib/chat.test.ts:6`
   - Verify: `pnpm exec vitest run packages/core/src/db packages/core/src/google/chat.test.ts` verde, com os testes de design §11.1 sobre `g4`, `chatPreviewText`, notificação e migração (versão final 12). O typecheck pode ficar vermelho só em `apps/server` e `apps/web` até as tasks 3.2 e 4.3.

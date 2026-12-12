@@ -8,7 +8,7 @@ import { runMigrations } from '../db/migrations';
 import type { ChatSpaceRow } from '../db/repositories/chat-spaces';
 import { setMeta } from '../db/repositories/meta';
 import { createFetchHttpClient } from '../http/fetch-client';
-import { chatMessagesQuery, conversationName, refreshChatSpace, syncChat, toChatMessageInput } from './chat';
+import { chatMessagesQuery, chatPreviewText, conversationName, parseChatAttachments, refreshChatSpace, syncChat, toChatMessageInput } from './chat';
 import { GoogleClient, singleGoogleHttp } from './client';
 import { googleEndpoints } from './oauth';
 
@@ -90,12 +90,20 @@ describe('syncChat', () => {
     expect((await spaceRow(SPACE_SPACE))!.display_name).toBe('Monitoria de Cálculo');
   });
 
-  it('remetente sem nome vira "Alguém", só anexo vira "[anexo]" e o texto é guardado como veio', async () => {
+  it('remetente sem nome vira "Alguém", só anexo fica com texto vazio e os anexos guardados, e o texto é guardado como veio', async () => {
     await syncChat(db, client, NOW);
-    const rows = await db.all<{ name: string; sender_name: string; text: string; thread_name: string }>('SELECT name, sender_name, text, thread_name FROM chat_messages ORDER BY name');
+    const rows = await db.all<{ name: string; sender_name: string; text: string; thread_name: string; attachments_json: string }>(
+      'SELECT name, sender_name, text, thread_name, attachments_json FROM chat_messages ORDER BY name',
+    );
     const by = (n: string) => rows.find((r) => r.name.endsWith(`/messages/${n}`))!;
     expect(by('s2').sender_name).toBe('Alguém');
-    expect(by('g4').text).toBe('[anexo]');
+    expect(by('g4').text).toBe('');
+    expect(JSON.parse(by('g4').attachments_json)).toEqual([
+      { contentName: 'rascunho.pdf', contentType: 'application/pdf', source: 'uploaded', resourceName: 'mock-media-g4-pdf', driveFileId: null },
+      { contentName: 'foto.png', contentType: 'image/png', source: 'uploaded', resourceName: 'mock-media-g4-png', driveFileId: null },
+      { contentName: 'planilha.xlsx', contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', source: 'drive', resourceName: null, driveFileId: 'mock-drive-1' },
+    ]);
+    expect(by('g1').attachments_json).toBe('[]');
     expect(by('g2').text).toBe('<b>oi</b>');
     expect(by('dm1').thread_name).toBe(`${DM_SPACE}/threads/dm1`);
   });
@@ -177,6 +185,21 @@ describe('syncChat', () => {
     const last = await db.get<{ title: string; body: string }>("SELECT title, body FROM notifications WHERE kind = 'chat_message' ORDER BY id DESC LIMIT 1");
     expect(last).toEqual({ title: 'Colega Fictício no Chat', body: '2 mensagens novas em Colega Fictício' });
     expect(await syncChat(db, client, NOW + 900)).toBe(0);
+  });
+
+  it('chat_message de uma mensagem só com anexo diz "Anexo: <nome>" (add-chat-mail-attachments §5.3)', async () => {
+    await syncChat(db, client, NOW);
+    const message: MockChatMessage = {
+      name: `${DM_SPACE}/messages/so-anexo`,
+      sender: { ...COLEGA, type: 'HUMAN' },
+      attachment: [{ name: `${DM_SPACE}/messages/so-anexo/attachments/a1`, contentName: 'foto.png', contentType: 'image/png', source: 'UPLOADED_CONTENT', attachmentDataRef: { resourceName: 'mock-media-g4-png' } }],
+      createdAtMs: Date.now() + 1000,
+      thread: { name: `${DM_SPACE}/threads/so-anexo` },
+    };
+    mock.state.google.chatCreated.push({ space: DM_SPACE, message });
+    expect(await syncChat(db, client, NOW + 300)).toBe(1);
+    const n = await db.get<{ title: string; body: string }>("SELECT title, body FROM notifications WHERE kind = 'chat_message'");
+    expect(n).toEqual({ title: 'Colega Fictício no Chat', body: 'Anexo: foto.png' });
   });
 
   it('mensagem nova do próprio aluno ou num SPACE não notifica', async () => {
@@ -286,6 +309,40 @@ describe('conversationName e toChatMessageInput', () => {
     expect(conversationName('DIRECT_MESSAGE', '', [], [], SELF_USER)).toBe('Conversa');
     expect(conversationName('DIRECT_MESSAGE', '', [], [{ sender_id: 'users/9', sender_name: 'Alguém' }, { sender_id: SELF_USER, sender_name: 'Aluno Teste' }], SELF_USER)).toBe('Conversa');
     expect(conversationName('GROUP_CHAT', '', [], [], SELF_USER)).toBe('Conversa');
+  });
+
+  it('chatPreviewText: texto, um anexo, três anexos e vazio', () => {
+    const one = JSON.stringify([{ contentName: 'a.pdf', contentType: 'application/pdf', source: 'uploaded', resourceName: 'r', driveFileId: null }]);
+    const three = JSON.stringify(parseChatAttachments([
+      { contentName: 'rascunho.pdf', attachmentDataRef: { resourceName: 'r1' } },
+      { contentName: 'b.png', source: 'UPLOADED_CONTENT', attachmentDataRef: { resourceName: 'r2' } },
+      { contentName: 'c.xlsx', source: 'DRIVE_FILE', driveDataRef: { driveFileId: 'd' } },
+    ]));
+    expect(chatPreviewText('Oi', one)).toBe('Oi');
+    expect(chatPreviewText('', one)).toBe('Anexo: a.pdf');
+    expect(chatPreviewText('  ', three)).toBe('Anexo: rascunho.pdf e mais 2');
+    expect(chatPreviewText('', '[]')).toBe('');
+    expect(chatPreviewText('', 'lixo')).toBe('');
+  });
+
+  it('parseChatAttachments: não array, item que não é objeto e fontes desconhecidas', () => {
+    expect(parseChatAttachments(undefined)).toEqual([]);
+    expect(parseChatAttachments({})).toEqual([]);
+    expect(
+      parseChatAttachments([
+        null,
+        'x',
+        { contentName: 'a"b\r\n.txt', contentType: 'Text/Plain; charset=utf-8', attachmentDataRef: { resourceName: 'r' } },
+        { contentName: '', source: 'DRIVE_FILE', driveDataRef: { driveFileId: '' } },
+        { contentName: 'x', source: 'UPLOADED_CONTENT' },
+        { source: 'OUTRA', attachmentDataRef: { resourceName: 'r' } },
+      ]),
+    ).toEqual([
+      { contentName: 'a_b__.txt', contentType: 'text/plain', source: 'uploaded', resourceName: 'r', driveFileId: null },
+      { contentName: 'anexo', contentType: 'application/octet-stream', source: 'other', resourceName: null, driveFileId: null },
+      { contentName: 'x', contentType: 'application/octet-stream', source: 'other', resourceName: null, driveFileId: null },
+      { contentName: 'anexo', contentType: 'application/octet-stream', source: 'other', resourceName: null, driveFileId: null },
+    ]);
   });
 
   it('formato inesperado vira GoogleParseError chat', () => {

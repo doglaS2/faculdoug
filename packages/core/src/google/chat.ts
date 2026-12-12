@@ -2,7 +2,7 @@
 // espaços, mensagens dos espaços com atividade nova ou ainda sem cursor (primeira vez: as 50 mais novas, sem
 // janela de data; depois, incremental por `createTime`), no máximo 500 por espaço, nome de DM pelos participantes
 // (ou pelos remetentes) e uma notificação por conversa e por execução.
-import type { ChatMessage, ChatSpace } from '../api-types';
+import type { ChatAttachment, ChatMessage, ChatSpace } from '../api-types';
 import { createLock, type DbAdapter, type DbTx } from '../db/adapter';
 import { listChatSenders, trimChatMessages, upsertChatMessages, type ChatMessageInput, type ChatMessageRow } from '../db/repositories/chat-messages';
 import { listChatSpaceMembers } from '../db/repositories/chat-people';
@@ -11,6 +11,7 @@ import { getMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
 import { chatMessageNotification } from '../domain/notification-rules';
 import { unixToIso } from '../domain/time';
+import { cleanFilename, cleanMimeType } from './attachments';
 import type { GoogleClient } from './client';
 import { GoogleParseError } from './errors';
 
@@ -37,11 +38,58 @@ interface ApiMessage {
 
 const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
+/** Anexo guardado em `chat_messages.attachments_json` (add-chat-mail-attachments §5.1). */
+export interface StoredChatAttachment {
+  contentName: string; // cleanFilename(contentName) ou 'anexo'
+  contentType: string; // cleanMimeType(contentType)
+  source: 'uploaded' | 'drive' | 'other';
+  resourceName: string | null; // attachmentDataRef.resourceName, só quando source = 'uploaded'
+  driveFileId: string | null; // driveDataRef.driveFileId, só quando source = 'drive'
+}
+
+/** `attachment` da API para a lista guardada: não array vira `[]`; item que não é objeto é ignorado. */
+export function parseChatAttachments(value: unknown): StoredChatAttachment[] {
+  if (!Array.isArray(value)) return [];
+  const out: StoredChatAttachment[] = [];
+  for (const item of value as unknown[]) {
+    if (typeof item !== 'object' || item === null) continue;
+    const a = item as { contentName?: unknown; contentType?: unknown; source?: unknown; attachmentDataRef?: { resourceName?: unknown }; driveDataRef?: { driveFileId?: unknown } };
+    const base = { contentName: cleanFilename(typeof a.contentName === 'string' ? a.contentName : ''), contentType: cleanMimeType(typeof a.contentType === 'string' ? a.contentType : null) };
+    const driveFileId = a.driveDataRef?.driveFileId;
+    const resourceName = a.attachmentDataRef?.resourceName;
+    if (a.source === 'DRIVE_FILE' && nonEmpty(driveFileId)) out.push({ ...base, source: 'drive', resourceName: null, driveFileId });
+    else if ((a.source === 'UPLOADED_CONTENT' || a.source === undefined) && nonEmpty(resourceName)) out.push({ ...base, source: 'uploaded', resourceName, driveFileId: null });
+    else out.push({ ...base, source: 'other', resourceName: null, driveFileId: null });
+  }
+  return out;
+}
+
+/** Lista guardada de uma linha; JSON inválido na coluna vira lista vazia. */
+function storedAttachments(json: string): StoredChatAttachment[] {
+  try {
+    const v: unknown = JSON.parse(json);
+    return Array.isArray(v) ? (v as StoredChatAttachment[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Texto da prévia e da notificação (add-chat-mail-attachments §5.3): o texto, ou `Anexo: <nome>` (com
+ * ` e mais <n>`) quando a mensagem só tem anexo, ou `''`.
+ */
+export function chatPreviewText(text: string, attachmentsJson: string): string {
+  if (text.trim() !== '') return text;
+  const list = storedAttachments(attachmentsJson);
+  if (list.length === 0) return '';
+  return `Anexo: ${list[0]!.contentName}${list.length > 1 ? ` e mais ${list.length - 1}` : ''}`;
+}
+
 /** Mensagem da API para a linha de `chat_messages`; formato inesperado vira `GoogleParseError('chat')`. */
 export function toChatMessageInput(spaceName: string, m: ApiMessage): ChatMessageInput & { createTimeRaw: string } {
   const ms = typeof m.createTime === 'string' ? Date.parse(m.createTime) : NaN;
   if (!nonEmpty(m.name) || !nonEmpty(m.sender?.name) || Number.isNaN(ms)) throw new GoogleParseError('chat');
-  const text = typeof m.text === 'string' && m.text !== '' ? m.text : Array.isArray(m.attachment) && m.attachment.length > 0 ? '[anexo]' : '';
+  const text = typeof m.text === 'string' ? m.text : '';
   return {
     name: m.name,
     space_name: spaceName,
@@ -50,6 +98,7 @@ export function toChatMessageInput(spaceName: string, m: ApiMessage): ChatMessag
     text,
     create_time: Math.floor(ms / 1000),
     thread_name: nonEmpty(m.thread?.name) ? m.thread.name : null,
+    attachments_json: JSON.stringify(parseChatAttachments(m.attachment)),
     createTimeRaw: m.createTime as string,
   };
 }
@@ -200,7 +249,8 @@ export async function syncChat(db: DbAdapter, client: GoogleClient, now: number,
     const r = await fetchSpace(db, client, { name: s.name, lastActiveAt: s.lastActiveAt }, signal);
     if (!r || r.first || r.fresh.length === 0 || r.type === 'SPACE') continue;
     const last = r.fresh.reduce((a, b) => (b.create_time > a.create_time || (b.create_time === a.create_time && b.name > a.name) ? b : a));
-    if (await insertNotification(db, chatMessageNotification({ last, count: r.fresh.length, displayName: r.displayName, spaceId: s.name.slice('spaces/'.length) }, now))) created++;
+    const preview = { ...last, text: chatPreviewText(last.text, last.attachments_json) };
+    if (await insertNotification(db, chatMessageNotification({ last: preview, count: r.fresh.length, displayName: r.displayName, spaceId: s.name.slice('spaces/'.length) }, now))) created++;
   }
   return created;
 }
@@ -228,12 +278,13 @@ export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<Chat
     unseen: number;
     last_sender: string | null;
     last_text: string | null;
+    last_attachments: string | null;
     last_time: number | null;
     avatar: string | null;
   }>(
     `SELECT s.name, s.space_type, s.display_name, MAX(COALESCE(s.last_active_at, 0), COALESCE(l.create_time, 0)) AS active_at,
        (SELECT COUNT(*) FROM chat_messages m WHERE m.space_name = s.name AND m.sender_id <> ? AND m.create_time > COALESCE(s.seen_at, s.first_synced_at)) AS unseen,
-       l.sender_name AS last_sender, l.text AS last_text, l.create_time AS last_time,
+       l.sender_name AS last_sender, l.text AS last_text, l.attachments_json AS last_attachments, l.create_time AS last_time,
        p.photo_data_url AS avatar
      FROM chat_spaces s
      LEFT JOIN chat_messages l ON l.name = (SELECT name FROM chat_messages WHERE space_name = s.name ORDER BY create_time DESC, name DESC LIMIT 1)
@@ -248,14 +299,33 @@ export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<Chat
     type: r.space_type,
     displayName: r.display_name,
     lastActiveAt: r.active_at === 0 ? null : unixToIso(r.active_at),
-    lastMessage: r.last_time === null ? null : { senderName: r.last_sender ?? UNKNOWN_SENDER, text: r.last_text ?? '', createdAt: unixToIso(r.last_time) },
+    lastMessage: r.last_time === null ? null : { senderName: r.last_sender ?? UNKNOWN_SENDER, text: chatPreviewText(r.last_text ?? '', r.last_attachments ?? '[]'), createdAt: unixToIso(r.last_time) },
     unseenCount: r.unseen,
     avatar: r.avatar ?? null,
   }));
 }
 
-export function toChatMessage(r: Pick<ChatMessageRow, 'name' | 'sender_id' | 'sender_name' | 'text' | 'create_time' | 'thread_name'>, googleSub: string): ChatMessage {
-  return { name: r.name, senderName: r.sender_name, mine: r.sender_id === `users/${googleSub}`, text: r.text, createdAt: unixToIso(r.create_time), threadName: r.thread_name };
+/** Anexos da API a partir da coluna: `other` vira `unavailable`; o `resourceName` não sai. */
+function toChatAttachments(json: string): ChatAttachment[] {
+  return storedAttachments(json).map((a, index) => ({
+    index,
+    name: a.contentName,
+    mimeType: a.contentType,
+    kind: a.source === 'other' ? 'unavailable' : a.source,
+    driveUrl: a.source === 'drive' && a.driveFileId ? `https://drive.google.com/file/d/${encodeURIComponent(a.driveFileId)}/view` : null,
+  }));
+}
+
+export function toChatMessage(r: Pick<ChatMessageRow, 'name' | 'sender_id' | 'sender_name' | 'text' | 'create_time' | 'thread_name' | 'attachments_json'>, googleSub: string): ChatMessage {
+  return {
+    name: r.name,
+    senderName: r.sender_name,
+    mine: r.sender_id === `users/${googleSub}`,
+    text: r.text,
+    createdAt: unixToIso(r.create_time),
+    threadName: r.thread_name,
+    attachments: toChatAttachments(r.attachments_json),
+  };
 }
 
 /** `GET /api/chat/spaces/:id/messages`: as últimas 200, em ordem crescente. */

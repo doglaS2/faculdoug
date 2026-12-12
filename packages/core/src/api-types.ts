@@ -357,6 +357,16 @@ export interface ChatMessage {
   text: string;
   createdAt: ISO;
   threadName: string | null;
+  attachments: ChatAttachment[];
+}
+
+/** Anexo de uma mensagem do Chat (add-chat-mail-attachments §5.2). O `resourceName` nunca sai do servidor. */
+export interface ChatAttachment {
+  index: number; // posição em attachments_json
+  name: string; // contentName
+  mimeType: string; // contentType
+  kind: 'uploaded' | 'drive' | 'unavailable';
+  driveUrl: string | null; // só em drive
 }
 
 /** `GET /api/assignments/:cmid/submission-form` (design.md §12). */

@@ -88,7 +88,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
 
 ## 6. Documentação e gates
 
-- [ ] 6.1 Nota da grade por curso em `docs/arquitetura.md`, como parágrafo depois da tabela de rotas (design §9).
+- [x] 6.1 Nota da grade por curso em `docs/arquitetura.md`, como parágrafo depois da tabela de rotas (design §9).
   - Touch: `docs/arquitetura.md`
   - Verify: `grep -n "curricula/" docs/arquitetura.md` mostra a frase
 - [ ] 6.2 Gates do fim: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm check:secrets` e `FACULDOUG_PHASE=c1 pnpm e2e`, todos verdes (design §3).

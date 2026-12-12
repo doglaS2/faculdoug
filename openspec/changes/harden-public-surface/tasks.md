@@ -69,7 +69,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 3. Documentação
 
-- [ ] 3.1 Inserir `### Proteger a VM` em `docs/guia-de-configuracao.md` com o texto exato de design §7.1 e criar o `describe` de design §7.2.
+- [x] 3.1 Inserir `### Proteger a VM` em `docs/guia-de-configuracao.md` com o texto exato de design §7.1 e criar o `describe` de design §7.2.
   - Covers: `server-operations :: VM Hardening Guide` (os três cenários)
   - Touch: `docs/guia-de-configuracao.md`, `scripts/guia.test.ts`
   - Verify: `pnpm exec vitest run scripts/guia.test.ts`

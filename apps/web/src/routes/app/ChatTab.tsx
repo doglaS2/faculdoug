@@ -1,9 +1,15 @@
-import type { ChatMessage, ChatSpace } from '@faculdoug/core';
+import type { ChatAttachmentRef, ChatMessage, ChatSpace } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Hash, Loader2, Send, User, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Hash, Loader2, Mic, Paperclip, Send, User, Users, X } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { markChatSeen, sendChatMessage } from '@/lib/api';
+import { toast } from 'sonner';
+import { ApiError, fetchChatAttachment, markChatSeen, sendChatMessage, uploadChatAttachment } from '@/lib/api';
+import { CHAT_TRANSFER_BUSY_TEXT, chatFileProblem, previewKind } from '@/lib/attachments';
+import { formatSize } from '@/lib/mail';
+import { canRecord, useAudioRecorder } from '@/lib/recorder';
+import { AttachmentCard } from './AttachmentCard';
+import { RecorderBar } from './RecorderBar';
 import { chatTime, composerRows, groupChatByDay, linkifyChat } from '@/lib/chat';
 import { featureScopeWarning } from '@/lib/google';
 import { queryKeys, useChatMessages, useChatSpaces, useGoogleStatus } from '@/lib/queries';
@@ -211,7 +217,18 @@ interface Pending {
   clientId: string;
   text: string;
   status: 'sending' | 'failed';
+  /** Anexo escolhido ou gravado (add-chat-mail-attachments §8.5); `ref` é o do upload já feito, reaproveitado. */
+  file: File | null;
+  ref: ChatAttachmentRef | null;
+  /** Progresso do upload, de 0 a 1. */
+  progress: number;
+  /** Por que falhou: o Google recusou o arquivo, outra transferência ocupa a vez, ou o resto. */
+  failure: 'rejected' | 'busy' | null;
 }
+
+/** Botões de anexar e gravar do compositor do Chat (§8.8). */
+const COMPOSER_ICON_BTN = `${INBOX_BTN} h-10 shrink-0 rounded-[12px] lg:rounded-[10px]`;
+const COMPOSER_ICON_STYLE = { backgroundColor: 'var(--surface-2)', color: 'var(--text)' } as const;
 
 function MessageText({ text }: { text: string }) {
   return (
@@ -233,9 +250,24 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
   const queryClient = useQueryClient();
   const { data: messages, isPending, isError, refetch } = useChatMessages(space.id);
   const [draft, setDraft] = useState('');
+  const [file, setFile] = useState<File | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
   const endRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const inFlight = useRef(new Set<string>());
+
+  /** Arquivo escolhido ou gravado: recusado vira toast; senão substitui o chip (um só por mensagem). */
+  const choose = (f: File | null | undefined) => {
+    if (!f) return;
+    const problem = chatFileProblem(f);
+    if (problem !== null) {
+      toast(problem);
+      return;
+    }
+    setFile(f);
+  };
+  const recorder = useAudioRecorder(choose);
+  const recordable = canRecord();
 
   // Ao abrir, e a cada mensagem nova de outra pessoa com a conversa aberta: marca como vista (o badge some).
   const loaded = messages !== undefined;
@@ -256,28 +288,44 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
   const deliver = async (p: Pending) => {
     if (inFlight.current.has(p.clientId)) return;
     inFlight.current.add(p.clientId);
-    setPending((list) => list.map((x) => (x.clientId === p.clientId ? { ...x, status: 'sending' } : x)));
+    const update = (patch: Partial<Pending>) => setPending((list) => list.map((x) => (x.clientId === p.clientId ? { ...x, ...patch } : x)));
+    update({ status: 'sending', failure: null, progress: 0 });
+    let ref = p.ref;
     try {
-      const sent = await sendChatMessage(space.id, { text: p.text, clientId: p.clientId });
+      if (p.file && ref === null) {
+        // a nova tentativa reaproveita o ref já obtido; só sobe de novo se ele expirou (§14.3)
+        ref = (await uploadChatAttachment(space.id, p.file, p.file.name, (fraction) => update({ progress: fraction }))).ref;
+        update({ ref });
+      }
+      const sent = await sendChatMessage(space.id, { text: p.text, clientId: p.clientId, attachment: ref });
       queryClient.setQueryData<ChatMessage[]>(queryKeys.chatMessages(space.id), (old) => (old && !old.some((m) => m.name === sent.name) ? [...old, sent] : old));
       setPending((list) => list.filter((x) => x.clientId !== p.clientId));
       void queryClient.invalidateQueries({ queryKey: queryKeys.chatSpaces });
-    } catch {
+    } catch (err) {
       // nunca reenvia sozinho: o balão mostra "Não enviada. Tentar de novo"
-      setPending((list) => list.map((x) => (x.clientId === p.clientId ? { ...x, status: 'failed' } : x)));
+      const code = err instanceof ApiError ? err.code : null;
+      if (code === 'attachment_expired') update({ status: 'failed', ref: null });
+      else if (code === 'blocked_file_type' || code === 'attachment_rejected') update({ status: 'failed', failure: 'rejected' });
+      else if (code === 'chat_transfer_busy') update({ status: 'failed', failure: 'busy' });
+      else update({ status: 'failed' });
     } finally {
       inFlight.current.delete(p.clientId);
     }
   };
 
   const sending = pending.some((p) => p.status === 'sending');
+  const canSubmit = !sending && (draft.trim() !== '' || file !== null);
   const submit = () => {
-    const text = draft.trim();
-    if (text === '' || text.length > 4096 || sending) return;
-    const p: Pending = { clientId: crypto.randomUUID(), text: draft, status: 'sending' };
+    if (!canSubmit || draft.length > 4096) return;
+    const p: Pending = { clientId: crypto.randomUUID(), text: draft, status: 'sending', file, ref: null, progress: 0, failure: null };
     setPending((list) => [...list, p]);
     setDraft('');
+    setFile(null);
     void deliver(p);
+  };
+  const stopRecording = async () => {
+    const recorded = await recorder.stop();
+    if (recorded) choose(recorded);
   };
 
   const Icon = TYPE_ICON[space.type];
@@ -330,7 +378,24 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
                     className="max-w-[80%] rounded-[14px] px-3 py-2 text-[14px] leading-relaxed"
                     style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', ...(m.mine ? { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' } : { backgroundColor: 'var(--surface-2)', color: 'var(--text)' }) }}
                   >
-                    <MessageText text={m.text} />
+                    {m.text !== '' ? <MessageText text={m.text} /> : null}
+                    {m.attachments.length > 0 ? (
+                      <div className="my-1 space-y-1.5" style={{ whiteSpace: 'normal' }}>
+                        {m.attachments.map((a) => (
+                          <AttachmentCard
+                            key={a.index}
+                            name={a.name}
+                            mimeType={a.mimeType}
+                            size={null}
+                            load={() => fetchChatAttachment(space.id, m.name, a.index, a.mimeType)}
+                            autoLoad={previewKind(a.mimeType) === 'image'}
+                            errorText="Não consegui abrir o anexo."
+                            driveUrl={a.driveUrl}
+                            unavailable={a.kind === 'unavailable'}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
                     <span className="ml-2 align-bottom text-[11px]">{chatTime(m.createdAt)}</span>
                   </div>
                 </div>
@@ -342,14 +407,32 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
           <div key={p.clientId} data-chat-pending={p.status} className="flex flex-col items-end">
             <div className="max-w-[80%] rounded-[14px] px-3 py-2 text-[14px] leading-relaxed" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}>
               {p.text}
+              {p.file ? (
+                <span data-chat-pending-file className="flex items-center gap-1.5 text-[13px]">
+                  <Paperclip className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                  {p.file.name}
+                </span>
+              ) : null}
             </div>
             {p.status === 'sending' ? (
               <span className="px-1 text-[12px]" style={{ color: 'var(--text-muted)' }}>
-                Enviando…
+                {p.file && p.ref === null ? `Enviando anexo… ${Math.round(p.progress * 100)}%` : 'Enviando…'}
+              </span>
+            ) : p.failure === 'rejected' ? (
+              <span className="flex items-center gap-2 px-1 text-[12px]" style={{ color: 'var(--text)' }}>
+                O Google recusou este arquivo.
+                <button
+                  type="button"
+                  data-chat-discard
+                  onClick={() => setPending((list) => list.filter((x) => x.clientId !== p.clientId))}
+                  className="focus-ring rounded-[6px] px-1 font-semibold underline underline-offset-2"
+                >
+                  Descartar
+                </button>
               </span>
             ) : (
               <button type="button" data-chat-retry onClick={() => void deliver(p)} className="focus-ring rounded-[6px] px-1 text-[12px] font-semibold underline underline-offset-2" style={{ color: 'var(--text)' }}>
-                Não enviada. Tentar de novo
+                {p.failure === 'busy' ? CHAT_TRANSFER_BUSY_TEXT : 'Não enviada. Tentar de novo'}
               </button>
             )}
           </div>
@@ -357,6 +440,24 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
         <div ref={endRef} />
       </div>
 
+      {file ? (
+        <ul data-chat-attachment-chip className="mx-3 mb-1 space-y-1.5 rounded-[12px] p-3 lg:mx-4" style={{ backgroundColor: 'var(--surface-2)' }}>
+          <li className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text)' }}>
+            <Paperclip className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
+            <span className="truncate font-medium">{file.name}</span>
+            <span style={{ color: 'var(--text-muted)' }}>{formatSize(file.size)}</span>
+            <button
+              type="button"
+              aria-label="Remover anexo"
+              onClick={() => setFile(null)}
+              className="focus-ring ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-[12px] font-semibold disabled:opacity-60"
+              style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </li>
+        </ul>
+      ) : null}
       <form
         className="flex shrink-0 items-end gap-2 border-t px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:px-4 lg:py-3"
         style={{ borderColor: 'var(--border)' }}
@@ -365,29 +466,52 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
           submit();
         }}
       >
-        <textarea
-          data-chat-input
-          aria-label="Mensagem"
-          placeholder="Escreva uma mensagem"
-          value={draft}
-          maxLength={4096}
-          rows={composerRows(draft)}
-          onChange={(e) => setDraft(e.target.value)}
-          onFocus={() => setTimeout(() => endRef.current?.scrollIntoView({ block: 'end' }), 150)}
-          onKeyDown={(e) => {
-            // Enter envia; Shift+Enter quebra linha
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              submit();
-            }
+        <button type="button" data-chat-attach aria-label="Anexar arquivo" onClick={() => fileRef.current?.click()} className={COMPOSER_ICON_BTN} style={COMPOSER_ICON_STYLE}>
+          <Paperclip className="h-4 w-4" aria-hidden />
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          className="sr-only"
+          aria-label="Arquivo do anexo"
+          data-chat-file
+          onChange={(e) => {
+            choose(e.target.files?.[0]);
+            e.target.value = '';
           }}
-          className="focus-ring block min-h-10 min-w-0 flex-1 resize-none rounded-[12px] px-3 py-2 text-[16px] leading-relaxed lg:rounded-[10px] lg:text-[14px]"
-          style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
         />
+        {recordable && recorder.status === 'idle' ? (
+          <button type="button" data-chat-record aria-label="Gravar áudio" onClick={() => void recorder.start()} className={COMPOSER_ICON_BTN} style={COMPOSER_ICON_STYLE}>
+            <Mic className="h-4 w-4" aria-hidden />
+          </button>
+        ) : null}
+        {recorder.status === 'recording' ? (
+          <RecorderBar seconds={recorder.seconds} onCancel={() => recorder.cancel()} onStop={() => void stopRecording()} />
+        ) : (
+          <textarea
+            data-chat-input
+            aria-label="Mensagem"
+            placeholder="Escreva uma mensagem"
+            value={draft}
+            maxLength={4096}
+            rows={composerRows(draft)}
+            onChange={(e) => setDraft(e.target.value)}
+            onFocus={() => setTimeout(() => endRef.current?.scrollIntoView({ block: 'end' }), 150)}
+            onKeyDown={(e) => {
+              // Enter envia; Shift+Enter quebra linha
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            className="focus-ring block min-h-10 min-w-0 flex-1 resize-none rounded-[12px] px-3 py-2 text-[16px] leading-relaxed lg:rounded-[10px] lg:text-[14px]"
+            style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+          />
+        )}
         <button
           type="submit"
           data-chat-send
-          disabled={sending || draft.trim() === ''}
+          disabled={!canSubmit}
           className={`${INBOX_BTN_PRIMARY} h-10 shrink-0 rounded-[12px] disabled:opacity-50 lg:rounded-[10px]`}
           style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
         >

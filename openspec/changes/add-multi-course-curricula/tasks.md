@@ -81,7 +81,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Covers: `course-curriculum :: Known Course Data`, `Grade Empty Without Integralização`, `ACG Minimums Per Course`
   - Touch: `apps/web/e2e/grade.spec.ts`, `apps/web/e2e/academic.spec.ts`
   - Verify: `pnpm build` e `FACULDOUG_PHASE=c1 pnpm e2e grade academic`
-- [ ] 5.2 `COURSE_STUDENTS` no suporte e `grade-courses.spec.ts` (design §8.4).
+- [x] 5.2 `COURSE_STUDENTS` no suporte e `grade-courses.spec.ts` (design §8.4).
   - Covers: `course-curriculum :: Grade Built From The Student's Integralização`, `Known Course Data`, `Unknown Course Fallback`, `ACG Minimums Per Course`, `Unipampa Na Comunidade Counted As ACEE`
   - Touch: `apps/web/e2e/support/fixture.ts`, `apps/web/e2e/grade-courses.spec.ts` (novo)
   - Verify: `FACULDOUG_PHASE=c1 pnpm e2e grade-courses`; anotar o tempo do arquivo para o PR (estimativa de design §8.4: 3 min)

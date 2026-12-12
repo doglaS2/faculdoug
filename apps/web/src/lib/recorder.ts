@@ -95,7 +95,7 @@ export class RecorderSession {
     const recorder = this.recorder;
     if (recorder === null) return Promise.resolve(null);
     return new Promise((resolve) => {
-      recorder.onstop = () => {
+      const finish = () => {
         this.stopTracks();
         this.recorder = null;
         if (this.seconds === 0) {
@@ -107,6 +107,12 @@ export class RecorderSession {
         this.chunks = [];
         resolve(new File([blob], recordingFileName(this.deps.now(), recorder.mimeType), { type: cleanMimeType(recorder.mimeType) }));
       };
+      // o gravador pode ter parado sozinho (microfone desconectado): fecha com o que já chegou
+      if (recorder.state === 'inactive') {
+        finish();
+        return;
+      }
+      recorder.onstop = finish;
       recorder.stop();
     });
   }
@@ -191,10 +197,12 @@ export function useAudioRecorder(onAutoStop: (file: File) => void): { status: 'i
   const stop = useCallback(async () => {
     const s = session.current;
     session.current = null;
-    const file = s ? await s.stop() : null;
-    setStatus('idle');
-    setSeconds(0);
-    return file;
+    try {
+      return s ? await s.stop() : null;
+    } finally {
+      setStatus('idle');
+      setSeconds(0);
+    }
   }, []);
 
   const cancel = useCallback(() => {

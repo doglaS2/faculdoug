@@ -133,3 +133,19 @@ describe('RecorderSession', () => {
     expect(f.events.onAutoStop).not.toHaveBeenCalled();
   });
 });
+
+describe('RecorderSession: gravador que parou sozinho', () => {
+  it('stop com o gravador já inativo resolve com o que chegou e para as trilhas', async () => {
+    vi.useFakeTimers();
+    const f = fakes();
+    const s = new RecorderSession(f.deps, f.events);
+    await s.start();
+    await vi.advanceTimersByTimeAsync(2_000);
+    f.recorder.ondataavailable?.({ data: new Blob(['ab']) });
+    f.recorder.state = 'inactive';
+    const file = await s.stop();
+    expect(file?.size).toBe(2);
+    expect(f.recorder.stop).not.toHaveBeenCalled();
+    for (const t of f.tracks) expect(t.stop).toHaveBeenCalled();
+  });
+});

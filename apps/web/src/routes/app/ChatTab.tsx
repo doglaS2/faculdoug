@@ -314,7 +314,7 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
   };
 
   const sending = pending.some((p) => p.status === 'sending');
-  const canSubmit = !sending && (draft.trim() !== '' || file !== null);
+  const canSubmit = !sending && recorder.status === 'idle' && (draft.trim() !== '' || file !== null);
   const submit = () => {
     if (!canSubmit || draft.length > 4096) return;
     const p: Pending = { clientId: crypto.randomUUID(), text: draft, status: 'sending', file, ref: null, progress: 0, failure: null };

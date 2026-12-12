@@ -48,7 +48,11 @@ export function Composer({ mode, selfEmail, onClose }: { mode: ComposeMode; self
   const [files, setFiles] = useState<{ id: string; file: File }[]>([]);
   const [progress, setProgress] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const addFiles = (list: Iterable<File>) => setFiles((fs) => [...fs, ...Array.from(list, (file) => ({ id: crypto.randomUUID(), file }))]);
+  const addFiles = (list: Iterable<File>) => {
+    // copia já: o FileList do input é vivo e esvazia quando o valor do input é zerado
+    const added = Array.from(list, (file) => ({ id: crypto.randomUUID(), file }));
+    setFiles((fs) => [...fs, ...added]);
+  };
   const recorder = useAudioRecorder((file) => addFiles([file]));
   const recordable = canRecord();
   const [confirmDiscard, setConfirmDiscard] = useState(false);

@@ -630,7 +630,12 @@ export function createMockApp(state: MockState = createState()) {
   app.get('/google/chat/v1/media/*', (c) => {
     state.counters.chatMediaCalls++;
     if (c.req.query('alt') !== 'media') return chatUploadNotFound(c);
-    const resourceName = decodeURIComponent(new URL(c.req.url).pathname.slice('/google/chat/v1/media/'.length));
+    let resourceName: string;
+    try {
+      resourceName = decodeURIComponent(new URL(c.req.url).pathname.slice('/google/chat/v1/media/'.length));
+    } catch {
+      return chatUploadNotFound(c);
+    }
     const fixed = MOCK_CHAT_MEDIA[resourceName];
     const uploaded = state.google.chatUploads.get(resourceName);
     const bytes = fixed ?? uploaded?.bytes;
@@ -748,7 +753,7 @@ export function createMockApp(state: MockState = createState()) {
     if (!meta || !media || !/content-type:\s*message\/rfc822/i.test(media.head)) return invalid();
     let metadata: { threadId?: unknown };
     try {
-      metadata = JSON.parse(meta.content.toString('utf8')) as { threadId?: unknown };
+      metadata = (JSON.parse(meta.content.toString('utf8')) ?? {}) as { threadId?: unknown };
     } catch {
       return invalid();
     }

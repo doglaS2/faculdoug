@@ -60,7 +60,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `google-chat-attachments :: View Chat Attachments :: Received attachments in a group message`, `Chat Attachment Preview Text :: Group preview with three attachments`
   - Touch: `packages/core/src/db/migrations.ts`, `db/migrations.test.ts`, `db/repositories/chat-messages.ts`, `google/chat.ts`, `google/chat.test.ts`, `api-types.ts` (só o campo e o tipo novos), `apps/web/src/lib/chat.test.ts:6`
   - Verify: `pnpm exec vitest run packages/core/src/db packages/core/src/google/chat.test.ts` verde, com os testes de design §11.1 sobre `g4`, `chatPreviewText`, notificação e migração (versão final 12). O typecheck pode ficar vermelho só em `apps/server` e `apps/web` até as tasks 3.2 e 4.3.
-- [ ] 2.2 Chat: `uploadChatAttachment`, `AttachmentLengthMismatch` (mensagem fixa `'attachment_length_mismatch'`), `createChatMessage` com anexo, `openChatMedia` (design §5.4 a §5.6 e §14.5).
+- [x] 2.2 Chat: `uploadChatAttachment`, `AttachmentLengthMismatch` (mensagem fixa `'attachment_length_mismatch'`), `createChatMessage` com anexo, `openChatMedia` (design §5.4 a §5.6 e §14.5).
   - Covers: `google-chat-attachments :: Chat Attachments Stream Without Storage :: Upload in blocks`, `Declared length mismatch`, `Send One Chat Attachment :: Attachment without text`
   - Touch: `packages/core/src/google/chat.ts`, `google/chat.test.ts`, `packages/core/src/errors.ts`
   - Verify: `pnpm exec vitest run packages/core/src/google/chat.test.ts` verde, com os testes de design §11.1 sobre upload (3 blocos para 20 MiB + 5 bytes), criação (as três linhas de §5.5) e download (3 faixas e 1 faixa). O typecheck pode ficar vermelho só em `apps/server/src/routes/chat.ts` até a task 3.2.

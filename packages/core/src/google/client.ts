@@ -219,9 +219,10 @@ export class GoogleClient {
     const res = await this.send(service, { method: 'GET', url, headers: { range: `bytes=${start}-${end}` }, okStatuses: [206] }, signal);
     if (res.status === 200) return { status: 200, bytes: res.bytes, total: res.bytes.length };
     if (res.status !== 206) throw new GoogleApiError('unexpected_status', res.status);
-    const m = /\/(\d+)\s*$/.exec(res.headers['content-range'] ?? '');
-    if (!m) throw new GoogleApiError('unexpected_status', 206);
-    return { status: 206, bytes: res.bytes, total: Number(m[1]) };
+    // `bytes <início>-<fim>/<total>`: o início tem de ser o pedido (add-chat-mail-attachments §5.6)
+    const m = /^bytes (\d+)-\d+\/(\d+)\s*$/.exec(res.headers['content-range'] ?? '');
+    if (!m || Number(m[1]) !== start) throw new GoogleApiError('unexpected_status', 206);
+    return { status: 206, bytes: res.bytes, total: Number(m[2]) };
   }
 
   /** POST de `multipart/related` (upload `uploadType=multipart`): parte 1 JSON `metadata`, parte 2 `mediaType` com `media`. */

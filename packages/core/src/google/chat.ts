@@ -4,6 +4,7 @@
 // (ou pelos remetentes) e uma notificação por conversa e por execução.
 import type { ChatAttachment, ChatMessage, ChatSpace } from '../api-types';
 import { createLock, type DbAdapter, type DbTx } from '../db/adapter';
+import { AttachmentLengthMismatch } from '../errors';
 import { listChatSenders, trimChatMessages, upsertChatMessages, type ChatMessageInput, type ChatMessageRow } from '../db/repositories/chat-messages';
 import { listChatSpaceMembers } from '../db/repositories/chat-people';
 import { getChatSpace, setChatSpaceCursor, setChatSpaceName, upsertChatSpaces, type ChatSpaceType } from '../db/repositories/chat-spaces';
@@ -11,9 +12,9 @@ import { getMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
 import { chatMessageNotification } from '../domain/notification-rules';
 import { unixToIso } from '../domain/time';
-import { cleanFilename, cleanMimeType } from './attachments';
+import { CHAT_CHUNK_BYTES, cleanFilename, cleanMimeType } from './attachments';
 import type { GoogleClient } from './client';
-import { GoogleParseError } from './errors';
+import { GoogleApiError, GoogleParseError } from './errors';
 
 type Exec = Pick<DbTx, 'all' | 'get' | 'run'>;
 
@@ -349,7 +350,122 @@ export async function saveSentChatMessage(db: DbAdapter, spaceName: string, m: A
   return { ...row, client_id: clientId };
 }
 
-/** `messages.create` com `requestId = clientId` (idempotente no Google). */
-export async function createChatMessage(client: GoogleClient, spaceName: string, text: string, requestId: string, signal?: AbortSignal): Promise<ApiMessage> {
-  return client.postJson<ApiMessage>('chat', `${client.endpoints.chat}/${spaceName}/messages?requestId=${encodeURIComponent(requestId)}`, { text }, signal);
+/** Referência de um upload do Chat (`attachmentDataRef` da resposta do `media.upload`). */
+export interface ChatAttachmentRef {
+  resourceName?: string;
+  attachmentUploadToken?: string;
+}
+
+/**
+ * `messages.create` com `requestId = clientId` (idempotente no Google). Com anexo, o corpo leva
+ * `attachment: [{ attachmentDataRef }]`, e o `text` sai quando está vazio (add-chat-mail-attachments §5.5).
+ */
+export async function createChatMessage(
+  client: GoogleClient,
+  spaceName: string,
+  input: { text: string; attachment: ChatAttachmentRef | null },
+  requestId: string,
+  signal?: AbortSignal,
+): Promise<ApiMessage> {
+  const hasText = input.text.trim() !== '';
+  const body = input.attachment === null ? { text: input.text } : { ...(hasText ? { text: input.text } : {}), attachment: [{ attachmentDataRef: input.attachment }] };
+  return client.postJson<ApiMessage>('chat', `${client.endpoints.chat}/${spaceName}/messages?requestId=${encodeURIComponent(requestId)}`, body, signal);
+}
+
+/**
+ * Upload em blocos de CHAT_CHUNK_BYTES (add-chat-mail-attachments §5.4): inicia a sessão retomável com metadata
+ * `{ filename }`, lê `source` acumulando blocos exatos de CHAT_CHUNK_BYTES (o último com o resto) e envia cada um
+ * com `uploadChunk`. Só um bloco fica em memória. Mais ou menos bytes que `file.length`: AttachmentLengthMismatch,
+ * antes de enviar o último bloco. Erro da leitura de `source` é relançado como veio. Devolve `attachmentDataRef`.
+ */
+export async function uploadChatAttachment(
+  client: GoogleClient,
+  spaceName: string,
+  file: { filename: string; contentType: string; length: number; source: ReadableStream<Uint8Array> },
+  signal?: AbortSignal,
+): Promise<ChatAttachmentRef> {
+  const total = file.length;
+  const sessionUrl = await client.startResumableUpload(
+    'chat',
+    `${client.endpoints.chatUpload}/${spaceName}/attachments:upload?uploadType=resumable`,
+    { filename: file.filename },
+    { contentType: file.contentType, length: total },
+    signal,
+  );
+  const reader = file.source.getReader();
+  /** Próximo pedaço não vazio, ou `null` no fim do stream. */
+  const nextPiece = async (): Promise<Uint8Array | null> => {
+    for (;;) {
+      const r = await reader.read();
+      if (r.done) return null;
+      if (r.value.length > 0) return r.value;
+    }
+  };
+  let rest: Uint8Array | null = null; // parte do pedaço que atravessou o fim do bloco anterior
+  for (let start = 0; start < total; ) {
+    const size = Math.min(CHAT_CHUNK_BYTES, total - start);
+    const block = new Uint8Array(size);
+    let filled = 0;
+    while (filled < size) {
+      const piece: Uint8Array | null = rest ?? (await nextPiece());
+      rest = null;
+      if (piece === null) throw new AttachmentLengthMismatch();
+      const take = Math.min(piece.length, size - filled);
+      block.set(piece.subarray(0, take), filled);
+      filled += take;
+      if (take < piece.length) rest = piece.subarray(take);
+    }
+    const last = start + size === total;
+    // bytes além do declarado: aborta antes de mandar o último bloco
+    if (last && (rest !== null || (await nextPiece()) !== null)) throw new AttachmentLengthMismatch();
+    const res = await client.uploadChunk<{ attachmentDataRef?: unknown }>('chat', sessionUrl, block, start, total, signal);
+    if (res.done !== last) throw new GoogleApiError('unexpected_status', 200);
+    start += size;
+    if (res.done) {
+      const ref = res.json.attachmentDataRef as { resourceName?: unknown; attachmentUploadToken?: unknown } | null | undefined;
+      if (typeof ref !== 'object' || ref === null) throw new GoogleParseError('chat');
+      const out: ChatAttachmentRef = {};
+      if (typeof ref.resourceName === 'string') out.resourceName = ref.resourceName;
+      if (typeof ref.attachmentUploadToken === 'string') out.attachmentUploadToken = ref.attachmentUploadToken;
+      if (out.resourceName === undefined && out.attachmentUploadToken === undefined) throw new GoogleParseError('chat');
+      return out;
+    }
+  }
+  throw new AttachmentLengthMismatch();
+}
+
+/**
+ * Stream do conteúdo de um anexo enviado ao Chat, em faixas de CHAT_CHUNK_BYTES (add-chat-mail-attachments §5.6).
+ * A primeira faixa é pedida antes de devolver (descobre `total`); as seguintes, no `pull`. Resposta 200 na
+ * primeira faixa: o stream entrega esses bytes e fecha. Faixa fora do esperado falha o stream com GoogleApiError.
+ * O `cancel` e o `signal` impedem só as faixas seguintes.
+ */
+export async function openChatMedia(client: GoogleClient, resourceName: string, signal?: AbortSignal): Promise<{ total: number; stream: ReadableStream<Uint8Array> }> {
+  const url = `${client.endpoints.chat}/media/${resourceName.split('/').map(encodeURIComponent).join('/')}?alt=media`;
+  const first = await client.getRange('chat', url, 0, CHAT_CHUNK_BYTES - 1, signal);
+  const total = first.total;
+  if (first.status === 206 && first.bytes.length !== Math.min(CHAT_CHUNK_BYTES - 1, total - 1) + 1) throw new GoogleApiError('unexpected_status', 206);
+  let next = first.bytes.length;
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (first.bytes.length > 0) controller.enqueue(first.bytes);
+      if (first.status === 200 || next >= total) controller.close();
+    },
+    async pull(controller) {
+      const start = next;
+      const end = Math.min(start + CHAT_CHUNK_BYTES, total) - 1;
+      const r = await client.getRange('chat', url, start, end, signal);
+      if (r.status !== 206 || r.total !== total) throw new GoogleApiError('unexpected_status', r.status);
+      if (r.bytes.length !== end - start + 1) throw new GoogleApiError('unexpected_status', 206);
+      if (cancelled) return;
+      controller.enqueue(r.bytes);
+      next = end + 1;
+      if (next >= total) controller.close();
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  return { total, stream };
 }

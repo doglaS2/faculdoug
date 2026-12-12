@@ -8,7 +8,20 @@ import { runMigrations } from '../db/migrations';
 import type { ChatSpaceRow } from '../db/repositories/chat-spaces';
 import { setMeta } from '../db/repositories/meta';
 import { createFetchHttpClient } from '../http/fetch-client';
-import { chatMessagesQuery, chatPreviewText, conversationName, parseChatAttachments, refreshChatSpace, syncChat, toChatMessageInput } from './chat';
+import { AttachmentLengthMismatch } from '../errors';
+import { CHAT_CHUNK_BYTES } from './attachments';
+import {
+  chatMessagesQuery,
+  chatPreviewText,
+  conversationName,
+  createChatMessage,
+  openChatMedia,
+  parseChatAttachments,
+  refreshChatSpace,
+  syncChat,
+  toChatMessageInput,
+  uploadChatAttachment,
+} from './chat';
 import { GoogleClient, singleGoogleHttp } from './client';
 import { googleEndpoints } from './oauth';
 
@@ -348,5 +361,123 @@ describe('conversationName e toChatMessageInput', () => {
   it('formato inesperado vira GoogleParseError chat', () => {
     expect(() => toChatMessageInput(DM_SPACE, { name: 'x', createTime: 'nada', sender: { name: 'users/1' } })).toThrow('parse_google_chat');
     expect(() => toChatMessageInput(DM_SPACE, { createTime: '2026-01-01T00:00:00Z', sender: { name: 'users/1' } })).toThrow('parse_google_chat');
+  });
+});
+
+describe('anexos do Chat: upload, criação e download (add-chat-mail-attachments §5.4 a §5.6)', () => {
+  const BIG = 20 * 1024 * 1024 + 5;
+  const bytesOf = (n: number) => {
+    const b = new Uint8Array(n);
+    for (let i = 0; i < n; i++) b[i] = (i * 31 + 7) % 256;
+    return b;
+  };
+  /** Stream com pedaços de tamanhos irregulares (um pedaço atravessa o fim de cada bloco). */
+  const streamOf = (bytes: Uint8Array, piece = 3_000_001) =>
+    new ReadableStream<Uint8Array>({
+      start(c) {
+        for (let i = 0; i < bytes.length; i += piece) c.enqueue(bytes.slice(i, i + piece));
+        c.close();
+      },
+    });
+  const upload = (bytes: Uint8Array, length = bytes.length, source = streamOf(bytes)) =>
+    uploadChatAttachment(client, GROUP_SPACE, { filename: 'grande.bin', contentType: 'application/octet-stream', length, source });
+
+  it('20 MiB + 5 bytes sobem em 3 blocos e o mock guarda os bytes exatos', async () => {
+    const bytes = bytesOf(BIG);
+    const ref = await upload(bytes);
+    expect(ref).toEqual({ resourceName: 'mock-upload-1', attachmentUploadToken: 'mock-token-1' });
+    expect(mock.state.counters.chatUploadChunks).toBe(3);
+    const stored = mock.state.google.chatUploads.get('mock-upload-1')!;
+    expect(stored.bytes.length).toBe(BIG);
+    expect(Buffer.from(stored.bytes).equals(Buffer.from(bytes))).toBe(true);
+    expect(stored).toMatchObject({ filename: 'grande.bin', contentType: 'application/octet-stream' });
+    expect(mock.state.google.chatUploadSessions.get('up-1')!.space).toBe('grupo-es');
+  });
+
+  it('comprimento menor ou maior que o declarado lança AttachmentLengthMismatch sem concluir o upload', async () => {
+    const bytes = bytesOf(10);
+    expect(await upload(bytes.slice(0, 5), 10).catch((e: unknown) => e)).toBeInstanceOf(AttachmentLengthMismatch);
+    expect(await upload(bytesOf(15), 10).catch((e: unknown) => e)).toBeInstanceOf(AttachmentLengthMismatch);
+    // o excedente chega num pedaço separado, depois do último bloco já completo
+    const extra = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(bytes);
+        c.enqueue(new Uint8Array([1]));
+        c.close();
+      },
+    });
+    const err = await upload(bytes, 10, extra).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(AttachmentLengthMismatch);
+    expect((err as Error).message).toBe('attachment_length_mismatch');
+    expect(mock.state.google.chatUploads.size).toBe(0);
+  });
+
+  it('erro da leitura do source é relançado sem troca de classe e o bloco em montagem não é enviado', async () => {
+    class Leitura extends Error {}
+    const source = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new Uint8Array(3));
+        c.error(new Leitura('x'));
+      },
+    });
+    expect(await upload(new Uint8Array(0), 10, source).catch((e: unknown) => e)).toBeInstanceOf(Leitura);
+    expect(mock.state.counters.chatUploadChunks).toBe(0);
+  });
+
+  it('createChatMessage: texto sem anexo, texto com anexo e anexo sem texto', async () => {
+    const ref = await upload(bytesOf(4));
+    const bodies = () => mock.state.google.chatCreated.map((c) => ({ text: c.message.text, attachment: c.message.attachment?.length ?? 0 }));
+    await createChatMessage(client, GROUP_SPACE, { text: 'Oi', attachment: null }, 'r-1');
+    await createChatMessage(client, GROUP_SPACE, { text: 'Com anexo', attachment: ref }, 'r-2');
+    const only = await createChatMessage(client, GROUP_SPACE, { text: '  ', attachment: ref }, 'r-3');
+    expect(bodies()).toEqual([
+      { text: 'Oi', attachment: 0 },
+      { text: 'Com anexo', attachment: 1 },
+      { text: '', attachment: 1 },
+    ]);
+    expect(only).toMatchObject({ text: '', attachment: [{ contentName: 'grande.bin', attachmentDataRef: { resourceName: ref.resourceName } }] });
+  });
+
+  it('createChatMessage manda exatamente os corpos da tabela de §5.5', async () => {
+    const sent: unknown[] = [];
+    const fake = { endpoints: googleEndpoints('http://g.test'), postJson: (_s: string, _u: string, body: unknown) => (sent.push(body), Promise.resolve({})) } as unknown as GoogleClient;
+    const ref = { resourceName: 'r' };
+    await createChatMessage(fake, GROUP_SPACE, { text: 'a', attachment: null }, 'x');
+    await createChatMessage(fake, GROUP_SPACE, { text: 'a', attachment: ref }, 'x');
+    await createChatMessage(fake, GROUP_SPACE, { text: ' ', attachment: ref }, 'x');
+    expect(sent).toEqual([{ text: 'a' }, { text: 'a', attachment: [{ attachmentDataRef: ref }] }, { attachment: [{ attachmentDataRef: ref }] }]);
+  });
+
+  it('openChatMedia de 20 MiB + 5 bytes entrega os bytes exatos em 3 faixas e foto.png em 1', async () => {
+    const bytes = bytesOf(BIG);
+    const ref = await upload(bytes);
+    const read = async (stream: ReadableStream<Uint8Array>) => {
+      const parts: Uint8Array[] = [];
+      const reader = stream.getReader();
+      for (let r = await reader.read(); !r.done; r = await reader.read()) parts.push(r.value);
+      return Buffer.concat(parts);
+    };
+    const media = await openChatMedia(client, ref.resourceName!);
+    expect(media.total).toBe(BIG);
+    expect((await read(media.stream)).equals(Buffer.from(bytes))).toBe(true);
+    expect(mock.state.counters.chatMediaCalls).toBe(3);
+    const ranges = mock.state.google.requests.filter((r) => r.startsWith('/google/chat/v1/media/'));
+    expect(ranges).toHaveLength(3);
+
+    const png = await openChatMedia(client, 'mock-media-g4-png');
+    expect(png.total).toBe(68);
+    expect((await read(png.stream)).length).toBe(68);
+    expect(mock.state.counters.chatMediaCalls).toBe(4);
+    expect(CHAT_CHUNK_BYTES).toBe(8_388_608);
+  });
+
+  it('openChatMedia: cancelar o stream impede as faixas seguintes', async () => {
+    const ref = await upload(bytesOf(BIG));
+    const media = await openChatMedia(client, ref.resourceName!);
+    const reader = media.stream.getReader();
+    expect((await reader.read()).value!.length).toBe(CHAT_CHUNK_BYTES);
+    await reader.cancel();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(mock.state.counters.chatMediaCalls).toBeLessThanOrEqual(2);
   });
 });

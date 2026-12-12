@@ -1,11 +1,12 @@
 // G4.3: rotas do Chat (design §7.4 e §10 da change add-google-workspace-integration).
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ChatMessage, ChatSpace } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { COLEGA, DM_SPACE } from '../../../../packages/mock-unipampa/src/chat-data';
+import { COLEGA, DM_SPACE, MOCK_CHAT_MEDIA } from '../../../../packages/mock-unipampa/src/chat-data';
+import { MOCK_ACCOUNT, OTHER_ACCOUNT } from '../../../../packages/mock-unipampa/src/google-data';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT } from '../config';
 import { type AppContext } from '../context';
@@ -44,14 +45,21 @@ function colegaSays(text: string, atMs = Date.now() + 1000) {
   mock.state.google.chatCreated.push({ space: DM_SPACE, message: { name: `${DM_SPACE}/messages/${text.replace(/\W/g, '')}`, sender: { ...COLEGA, type: 'HUMAN' }, text, createdAtMs: atMs, thread: { name: 't' } } });
 }
 
-async function connect() {
+async function connect(student: AppContext = ctx) {
   t.server.googleClient.save(CLIENT);
   const { authUrl } = (await (await req('/api/google/connect', { method: 'POST', headers: MUT })).json()) as { authUrl: string };
   const res = await fetch(authUrl, { redirect: 'manual' });
   // O mock devolve para /api/google/callback; a volta passa pelo app com o cookie do aluno.
   await app.request(res.headers.get('location')!, { headers: API });
-  await ctx.google.scheduler.idle();
+  await student.google.scheduler.idle();
 }
+
+/** Opções do app de teste (usadas também para reabrir o app com o mesmo `dataDir`, §14.6 caso 4). */
+const appOptions = () => ({
+  config: { ...loadConfig({}), port: PORT, dataDir, moodleBaseUrl: `${mock.url}/moodle`, guriBaseUrl: `${mock.url}/guri/`, googleBaseUrl: `${mock.url}/google`, webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank') },
+  logger: createLogger({ write: (s: string) => void logs.push(s) }),
+  syncRunner: () => Promise.resolve(),
+});
 
 beforeAll(async () => {
   mock = await startMock({ port: 0 });
@@ -63,11 +71,7 @@ beforeEach(async () => {
   await fetch(`${mock.url}/__reset`, { method: 'POST' });
   dataDir = mkdtempSync(join(tmpdir(), 'faculdoug-chat-routes-'));
   logs = [];
-  t = await createTestApp({
-    config: { ...loadConfig({}), port: PORT, dataDir, moodleBaseUrl: `${mock.url}/moodle`, guriBaseUrl: `${mock.url}/guri/`, googleBaseUrl: `${mock.url}/google`, webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank') },
-    logger: createLogger({ write: (s: string) => void logs.push(s) }),
-    syncRunner: () => Promise.resolve(),
-  });
+  t = await createTestApp(appOptions());
   ctx = t.ctx;
   app = t.app;
 });
@@ -255,5 +259,325 @@ describe('POST /api/chat/spaces/:id/messages', () => {
   it('segue o MVP §7.2: sem Origin é 403', async () => {
     await connect();
     expect((await req('/api/chat/spaces/dm-colega/seen', { method: 'POST', headers: API })).status).toBe(403);
+  });
+});
+
+// ---------- anexos (change add-chat-mail-attachments, design §7.3 a §7.5, §10, §11.2 e §14.6) ----------
+
+const NOTA = new TextEncoder().encode('Nota fictícia de teste.\n');
+const UPLOAD = (id: string) => `/api/chat/spaces/${id}/attachments`;
+/** Upload com `content-length` explícito (o Request de `app.request` não o acrescenta). */
+const upload = (id: string, bytes: Uint8Array = NOTA, opts: { name?: string | null; type?: string; headers?: Record<string, string>; signal?: AbortSignal } = {}) =>
+  req(UPLOAD(id), {
+    method: 'POST',
+    headers: {
+      ...API,
+      Origin: ORIGIN,
+      'content-type': opts.type ?? 'text/plain',
+      'content-length': String(bytes.length),
+      ...(opts.name === null ? {} : { 'x-file-name': encodeURIComponent(opts.name ?? 'nota.txt') }),
+      ...opts.headers,
+    },
+    body: bytes,
+    signal: opts.signal,
+  });
+/** Upload com corpo em stream controlado pelo teste. */
+const streamUpload = (id: string, body: ReadableStream<Uint8Array>, length: number) =>
+  req(UPLOAD(id), {
+    method: 'POST',
+    headers: { ...API, Origin: ORIGIN, 'content-type': 'text/plain', 'content-length': String(length), 'x-file-name': 'nota.txt' },
+    body,
+    duplex: 'half',
+  });
+const refOf = async (res: Response) => ((await res.json()) as { ref: { resourceName?: string; attachmentUploadToken?: string } }).ref;
+const download = (space: string, msg: string, n: number | string, init: RequestInit = {}) => req(`/api/chat/spaces/${space}/messages/${msg}/attachments/${n}`, { headers: API, ...init });
+const tree = () => new Set(readdirSync(dataDir, { recursive: true, encoding: 'utf8' }));
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function until(cond: () => boolean) {
+  for (let i = 0; i < 200 && !cond(); i++) await pause(10);
+  expect(cond()).toBe(true);
+}
+/** Resolve na hora (`true`) ou continua pendente depois de 50 ms (`false`). */
+const settlesNow = (p: Promise<unknown>) => Promise.race([p.then(() => true), pause(50).then(() => false)]);
+
+describe('anexos do Chat: rotas (add-chat-mail-attachments §7.3 a §7.5)', () => {
+  it('upload 201 devolve o ref; o mock guarda os bytes e o nome', async () => {
+    await connect();
+    const res = await upload('grupo-es');
+    expect(res.status).toBe(201);
+    expect(await refOf(res)).toEqual({ resourceName: 'mock-upload-1', attachmentUploadToken: 'mock-token-1' });
+    const stored = mock.state.google.chatUploads.get('mock-upload-1')!;
+    expect(Buffer.from(stored.bytes).equals(Buffer.from(NOTA))).toBe(true);
+    expect(stored).toMatchObject({ filename: 'nota.txt', contentType: 'text/plain' });
+  });
+
+  it('409 sem a função chat, 404, 411, 400, 413 pelo content-length, 422 blocked_file_type e 403 sem Origin', async () => {
+    expect((await upload('grupo-es')).status).toBe(409);
+    await connect();
+    expect((await upload('nao-existe')).status).toBe(404);
+    const noLength = await req(UPLOAD('grupo-es'), { method: 'POST', headers: { ...API, Origin: ORIGIN, 'x-file-name': 'a.txt' }, body: NOTA });
+    expect([noLength.status, await noLength.json()]).toEqual([411, { error: 'length_required' }]);
+    expect((await upload('grupo-es', NOTA, { headers: { 'content-length': '1e3' } })).status).toBe(411);
+    expect((await upload('grupo-es', new Uint8Array(0))).status).toBe(400);
+    expect((await upload('grupo-es', NOTA, { name: null })).status).toBe(400);
+    const badName = await req(UPLOAD('grupo-es'), { method: 'POST', headers: { ...API, Origin: ORIGIN, 'content-length': String(NOTA.length), 'x-file-name': '%E0%A4%A' }, body: NOTA });
+    expect([badName.status, await badName.json()]).toEqual([400, { error: 'invalid_body' }]);
+    const big = await upload('grupo-es', NOTA, { headers: { 'content-length': '209715201' } });
+    expect([big.status, await big.json()]).toEqual([413, { error: 'file_too_large' }]);
+    const exe = await upload('grupo-es', NOTA, { name: 'virus.exe' });
+    expect([exe.status, await exe.json()]).toEqual([422, { error: 'blocked_file_type' }]);
+    const noOrigin = await req(UPLOAD('grupo-es'), { method: 'POST', headers: { ...API, 'content-length': String(NOTA.length), 'x-file-name': 'nota.txt' }, body: NOTA });
+    expect(noOrigin.status).toBe(403);
+    expect(mock.state.counters.chatUploadStarts).toBe(0);
+  });
+
+  it('422 attachment_rejected quando o Google recusa o upload, com log só do evento', async () => {
+    await connect();
+    await scenario('google-chat-upload-reject');
+    const res = await upload('grupo-es');
+    expect([res.status, await res.json()]).toEqual([422, { error: 'attachment_rejected' }]);
+    expect(logs.join('')).toContain('chat_attachment_rejected');
+    expect(logs.join('')).not.toContain('nota.txt');
+  });
+
+  it('a rota de upload nunca junta o corpo: chat.ts não usa arrayBuffer, blob, parseBody, formData nem bodyLimit', () => {
+    const source = readFileSync(join(REPO_ROOT, 'apps/server/src/routes/chat.ts'), 'utf8');
+    for (const forbidden of ['arrayBuffer(', '.blob(', 'parseBody(', 'formData(', 'bodyLimit']) expect(source).not.toContain(forbidden);
+    expect(source.match(/ctx\.slots\.chatTransfer\.acquire/g)).toHaveLength(1);
+  });
+
+  it('envio com anexo e texto vazio cria a mensagem com o anexo; vazio sem anexo 400; corpo antigo continua 201', async () => {
+    await connect();
+    const ref = await refOf(await upload('grupo-es'));
+    const res = await send('grupo-es', { text: '', clientId: randomUUID(), attachment: ref });
+    expect(res.status).toBe(201);
+    const m = (await res.json()) as ChatMessage;
+    expect(m).toMatchObject({ text: '', mine: true, attachments: [{ index: 0, name: 'nota.txt', mimeType: 'text/plain', kind: 'uploaded', driveUrl: null }] });
+    expect(mock.state.google.chatCreated.at(-1)!.message.attachment).toHaveLength(1);
+    expect((await send('grupo-es', { text: '  ', clientId: randomUUID() })).status).toBe(400);
+    expect((await send('grupo-es', { text: '', clientId: randomUUID(), attachment: null })).status).toBe(400);
+    expect((await send('grupo-es', { text: 'oi', clientId: randomUUID() })).status).toBe(201);
+    // o ref foi consumido pelo envio aceito
+    expect((await send('grupo-es', { text: '', clientId: randomUUID(), attachment: ref })).status).toBe(409);
+  });
+
+  it('download de g4: índice 0 devolve os bytes como arquivo; Drive (2) e índice 9 são 404', async () => {
+    await connect();
+    const res = await download('grupo-es', 'g4', 0);
+    expect(res.status).toBe(200);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    expect(bytes.equals(Buffer.from(MOCK_CHAT_MEDIA['mock-media-g4-pdf']!))).toBe(true);
+    expect(res.headers.get('content-type')).toBe('application/octet-stream');
+    expect(res.headers.get('content-disposition')).toBe(`attachment; filename="rascunho.pdf"; filename*=UTF-8''rascunho.pdf`);
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(res.headers.get('content-length')).toBe(String(bytes.length));
+    expect((await download('grupo-es', 'g4', 2)).status).toBe(404);
+    expect((await download('grupo-es', 'g4', 9)).status).toBe(404);
+    expect((await download('grupo-es', 'nao-existe', 0)).status).toBe(404);
+    expect((await download('grupo-es', 'g4', 'x')).status).toBe(404);
+    expect((await download('grupo-es', 'g%2E4', '1234')).status).toBe(404);
+  });
+
+  it('a prévia do grupo diz "Anexo: rascunho.pdf e mais 2" e a mensagem traz os três anexos', async () => {
+    await connect();
+    expect((await spaces()).body.find((s) => s.id === 'grupo-es')!.lastMessage).toMatchObject({ text: 'Anexo: rascunho.pdf e mais 2' });
+    const g4 = (await messages('grupo-es')).body.find((m) => m.name.endsWith('/g4'))!;
+    expect(g4.attachments).toEqual([
+      { index: 0, name: 'rascunho.pdf', mimeType: 'application/pdf', kind: 'uploaded', driveUrl: null },
+      { index: 1, name: 'foto.png', mimeType: 'image/png', kind: 'uploaded', driveUrl: null },
+      { index: 2, name: 'planilha.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', kind: 'drive', driveUrl: 'https://drive.google.com/file/d/mock-drive-1/view' },
+    ]);
+    expect(JSON.stringify(g4)).not.toContain('mock-media');
+  });
+
+  it('nada novo em dataDir (árvore inteira) depois de upload e download, e o log não tem o nome do arquivo', async () => {
+    await connect();
+    const before = tree();
+    const ref = await refOf(await upload('grupo-es', NOTA, { name: 'segredo-do-aluno.txt' }));
+    const sent = (await (await send('grupo-es', { text: '', clientId: randomUUID(), attachment: ref })).json()) as ChatMessage;
+    await (await download('grupo-es', sent.name.split('/').at(-1)!, 0)).arrayBuffer();
+    await (await download('grupo-es', 'g4', 0)).arrayBuffer();
+    const after = tree();
+    expect([...after].filter((p) => !before.has(p))).toEqual([]);
+    expect(logs.join('')).not.toContain('segredo-do-aluno');
+    expect(logs.join('')).not.toContain('rascunho.pdf');
+  });
+
+  it('corpo menor ou maior que o content-length: 400 invalid_body e nenhum upload concluído', async () => {
+    await connect();
+    for (const size of [5, 15]) {
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(new Uint8Array(size));
+          c.close();
+        },
+      });
+      const res = await streamUpload('grupo-es', body, 10);
+      expect([res.status, await res.json()]).toEqual([400, { error: 'invalid_body' }]);
+    }
+    expect(mock.state.google.chatUploads.size).toBe(0);
+  });
+});
+
+describe('anexos: isolamento entre alunos', () => {
+  /** Aluno B (0000000001) com o Google conectado como OTHER_ACCOUNT; deixa o cookie de A no pote. */
+  async function studentB() {
+    const a = t.cookie();
+    const b = await t.addStudent('0000000001');
+    t.setCookie(b.cookie);
+    await scenario('google-other-account');
+    await connect(b.ctx);
+    t.setCookie(a);
+    return { ...b, as: <T>(fn: () => Promise<T>) => withCookie(b.cookie, fn) };
+  }
+  async function withCookie<T>(cookie: string, fn: () => Promise<T>): Promise<T> {
+    const previous = t.cookie();
+    t.setCookie(cookie);
+    try {
+      return await fn();
+    } finally {
+      t.setCookie(previous);
+    }
+  }
+
+  it('1. sem cookie: upload, envio com anexo e download respondem 401 sem chamar o Google', async () => {
+    await connect();
+    const calls = mock.state.google.requests.length;
+    t.setCookie(null);
+    for (const res of [
+      await upload('grupo-es'),
+      await send('grupo-es', { text: '', clientId: randomUUID(), attachment: { resourceName: 'x' } }),
+      await download('grupo-es', 'x', 0),
+    ]) {
+      expect([res.status, await res.json()]).toEqual([401, { error: 'not_authenticated' }]);
+    }
+    expect(mock.state.google.requests.length).toBe(calls);
+  });
+
+  it('2. a mensagem com anexo de A não está na base de B: 404 e nenhuma chamada de mídia', async () => {
+    await connect();
+    const b = await studentB();
+    const ref = await refOf(await upload('grupo-es'));
+    const sent = (await (await send('grupo-es', { text: '', clientId: randomUUID(), attachment: ref })).json()) as ChatMessage;
+    const media = mock.state.counters.chatMediaCalls;
+    const res = await b.as(() => download('grupo-es', sent.name.split('/').at(-1)!, 0));
+    expect(res.status).toBe(404);
+    expect(mock.state.counters.chatMediaCalls).toBe(media);
+  });
+
+  it('3. o ref de A enviado por B é 409 attachment_expired sem chamar o Google; A usa o mesmo ref', async () => {
+    await connect();
+    const b = await studentB();
+    const ref = await refOf(await upload('grupo-es'));
+    const creates = mock.state.counters.chatCreateCalls;
+    const res = await b.as(() => send('grupo-es', { text: '', clientId: randomUUID(), attachment: ref }));
+    expect([res.status, await res.json()]).toEqual([409, { error: 'attachment_expired' }]);
+    expect(mock.state.counters.chatCreateCalls).toBe(creates);
+    expect((await send('grupo-es', { text: '', clientId: randomUUID(), attachment: ref })).status).toBe(201);
+  });
+
+  it('4. um ref de antes de reabrir o app é 409 attachment_expired', async () => {
+    await connect();
+    const ref = await refOf(await upload('grupo-es'));
+    await ctx.google.scheduler.stop();
+    await ctx.scheduler.stop();
+    const masterKey = t.masterKey;
+    await t.close();
+    t = await createTestApp({ ...appOptions(), masterKey });
+    ctx = t.ctx;
+    app = t.app;
+    const res = await send('grupo-es', { text: '', clientId: randomUUID(), attachment: ref });
+    expect([res.status, await res.json()]).toEqual([409, { error: 'attachment_expired' }]);
+  });
+
+  it('5. a resposta do upload tem só a chave ref, sem a URL da sessão', async () => {
+    await connect();
+    const text = await (await upload('grupo-es')).text();
+    expect(Object.keys(JSON.parse(text) as object)).toEqual(['ref']);
+    expect(text).not.toContain('upload_id');
+    expect(text).not.toContain('/upload/');
+  });
+
+  it('6. cada sessão de upload no mock guarda o sub de quem a abriu', async () => {
+    await connect();
+    const b = await studentB();
+    expect((await upload('grupo-es')).status).toBe(201);
+    expect((await b.as(() => upload('grupo-es'))).status).toBe(201);
+    expect([...mock.state.google.chatUploadSessions.values()].map((s) => s.sub)).toEqual([MOCK_ACCOUNT.sub, OTHER_ACCOUNT.sub]);
+  });
+
+  it('7. vagas: a quinta transferência espera; download completo ou cancelado libera; desistir na fila dá 499', async () => {
+    await connect();
+    const slots = t.server.chatTransferSlots;
+    const held = await Promise.all([1, 2, 3, 4].map(() => slots.acquire()));
+    const pending = upload('grupo-es');
+    await pause(200);
+    expect(mock.state.counters.chatUploadStarts).toBe(0);
+    held.pop()!();
+    expect((await pending).status).toBe(201);
+
+    // download completo libera a vaga
+    await (await download('grupo-es', 'g4', 0)).arrayBuffer();
+    const fourth = slots.acquire();
+    expect(await settlesNow(fourth)).toBe(true);
+    (await fourth)!();
+
+    // download cancelado pelo leitor depois do primeiro pedaço também libera
+    const res = await download('grupo-es', 'g4', 0);
+    const reader = res.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    const again = slots.acquire();
+    expect(await settlesNow(again)).toBe(true);
+
+    // com as 4 tomadas, o navegador que desiste na fila recebe 499 sem corpo
+    const ac = new AbortController();
+    setTimeout(() => ac.abort(), 100);
+    const starts = mock.state.counters.chatUploadStarts;
+    const aborted = await upload('grupo-es', NOTA, { signal: ac.signal });
+    expect(aborted.status).toBe(499);
+    expect(await aborted.text()).toBe('');
+    expect(mock.state.counters.chatUploadStarts).toBe(starts);
+    (await again)!();
+    for (const release of held) release!();
+  });
+
+  it('9. uma transferência por aluno: a segunda de A é 429, a de B segue; depois A volta a subir', async () => {
+    await connect();
+    const b = await studentB();
+    let ctrl!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        ctrl = c;
+        c.enqueue(new Uint8Array([1]));
+      },
+    });
+    const first = streamUpload('grupo-es', body, 2);
+    await until(() => mock.state.counters.chatUploadStarts === 1);
+    for (const res of [await upload('grupo-es'), await download('grupo-es', 'g4', 0)]) {
+      expect([res.status, await res.json()]).toEqual([429, { error: 'chat_transfer_busy' }]);
+    }
+    expect(mock.state.counters.chatUploadStarts).toBe(1);
+    expect((await b.as(() => upload('grupo-es'))).status).toBe(201);
+    ctrl.enqueue(new Uint8Array([2]));
+    ctrl.close();
+    expect((await first).status).toBe(201);
+    expect((await upload('grupo-es')).status).toBe(201);
+  });
+
+  it('10. corpo interrompido: 400 invalid_body, não 500, e a vaga volta', async () => {
+    await connect();
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new Uint8Array(3));
+        c.error(new Error('rede'));
+      },
+    });
+    const res = await streamUpload('grupo-es', body, 10);
+    expect([res.status, await res.json()]).toEqual([400, { error: 'invalid_body' }]);
+    const all = await Promise.all([1, 2, 3, 4].map(() => settlesNow(t.server.chatTransferSlots.acquire().then((r) => r!()))));
+    expect(all).toEqual([true, true, true, true]);
+    expect((await upload('grupo-es')).status).toBe(201);
   });
 });

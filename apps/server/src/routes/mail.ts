@@ -65,6 +65,11 @@ export function isGoogleFailure(err: unknown): boolean {
   return err instanceof GoogleApiError || err instanceof GoogleAuthError || err instanceof GoogleParseError || err instanceof HttpTransportError;
 }
 
+/** 400 do Google num envio com anexo: o Google recusou o conteúdo (tipo bloqueado dentro de arquivo compactado, etc.). */
+export function isAttachmentRejected(err: unknown): boolean {
+  return err instanceof GoogleApiError && err.code === 'unexpected_status' && err.status === 400;
+}
+
 /** Rotas da caixa de entrada (design §7.2.1, §7.3 e §10 da change add-google-workspace-integration). */
 export function mailRoutes(ctx: AppContext) {
   /**

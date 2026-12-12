@@ -123,9 +123,9 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 7. Validação
 
-- [ ] 7.1 Testes focados de todas as tasks juntos.
+- [x] 7.1 Testes focados de todas as tasks juntos.
   - Verify: `pnpm exec vitest run packages/core/src/google packages/core/src/http packages/core/src/db packages/mock-unipampa apps/server/src/routes/chat-routes.test.ts apps/server/src/routes/mail-send.test.ts apps/server/src/routes/mail-routes.test.ts apps/server/src/app.test.ts apps/server/src/release-stream.test.ts apps/server/src/isolation.test.ts apps/web/src/lib` verde.
-- [ ] 7.2 Gates, cada um com código de saída 0.
+- [x] 7.2 Gates, cada um com código de saída 0.
   - Verify: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets`, nessa ordem, todos verdes. A saída real de cada um vai para o corpo do PR.
 - [ ] 7.3 E2E completo, uma execução só, com 4317 e 4400 livres e nenhum outro E2E na máquina.
   - Verify: `pnpm e2e` verde (todos os arquivos de `apps/web/e2e`). Duração esperada perto de 70 minutos.

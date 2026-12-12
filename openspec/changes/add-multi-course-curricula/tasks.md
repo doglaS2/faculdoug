@@ -55,7 +55,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
 
 ## 3. Montagem da grade
 
-- [ ] 3.1 `grid.ts` com `matchCurriculum`, `buildGrid` (inclusive `showOffer`), `getChain` e `CATEGORY_AREAS` (design §6.3). `curriculo-engenharia-de-software.ts` continua até a 4.1.
+- [x] 3.1 `grid.ts` com `matchCurriculum`, `buildGrid` (inclusive `showOffer`), `getChain` e `CATEGORY_AREAS` (design §6.3). `curriculo-engenharia-de-software.ts` continua até a 4.1.
   - Covers: `course-curriculum :: Grade Built From The Student's Integralização`, `Known Course Data`, `Unknown Course Fallback`
   - Touch: `apps/web/src/routes/app/grade/grid.ts`, `grid.test.ts` (novos)
   - Verify: `pnpm vitest run apps/web/src/routes/app/grade/grid.test.ts` com os casos de design §8.1

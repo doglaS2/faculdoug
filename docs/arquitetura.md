@@ -184,9 +184,11 @@ Rotas (`routes/`, todas sob `/api`):
 | `notes.ts` | `GET`, `POST /notes`, `PATCH`, `DELETE /notes/:id` |
 | `assignments.ts` | formulário de entrega, envio de arquivo e envio para avaliação, por `cmid` |
 | `google.ts` | `/google/status`, `/google/connect`, `/google/connection`, `/google/sync` |
-| `mail.ts` | `/mail/messages`, leitura, anexos, marcar como lido, `/mail/send`, `/mail/rules` |
-| `chat.ts` | `/chat/spaces`, mensagens de um espaço, envio, marcar como visto |
+| `mail.ts` | `/mail/messages`, leitura, anexos, marcar como lido, `/mail/send`, envio com anexos (multipart), `/mail/rules` |
+| `chat.ts` | `/chat/spaces`, mensagens de um espaço, envio, marcar como visto, upload e download de anexo |
 | `library.ts` | `/library/search`, `/library/titles/:id/copies`, `/library/bibliography` |
+
+As transferências de anexo usam o `requestTimeout` de 1 hora do servidor e vagas globais próprias, fora das de sincronização: `chatTransferSlots` (4) para upload e download do Chat e `gmailAttachmentSlots` (1) para o envio com anexos e o download de anexo do Gmail. Cada aluno tem no máximo uma transferência do Chat por vez (a segunda recebe 429), e o corpo de um upload que fica 60 s sem byte é encerrado com 400.
 
 ### 5.3 Segurança (`security.ts`)
 
@@ -241,8 +243,8 @@ Pausa de autenticação (`authProblem`):
 - Concessão parcial é aceita: só as funcionalidades com todos os escopos sincronizam.
 - `invalid_grant` ou token revogado grava `meta.google_auth_problem = reconnect_required` e pausa o Google até nova conexão.
 - Agenda: retrato de janela fixa, com substituição completa a cada ciclo.
-- Gmail: retrato dos 200 ids mais novos da caixa de entrada e dos não lidos, com metadata só dos ids novos. O corpo completo é lido ao abrir a mensagem. Anexos são servidos como `application/octet-stream` com `nosniff` e `no-store`.
-- Chat: espaços e mensagens dos espaços com atividade nova. Primeira vez, as 50 mais novas; depois incremental por `createTime`; até 500 por espaço. Uma notificação por conversa e por execução.
+- Gmail: retrato dos 200 ids mais novos da caixa de entrada e dos não lidos, com metadata só dos ids novos. O corpo completo é lido ao abrir a mensagem. Anexos recebidos são servidos como `application/octet-stream` com `nosniff` e `no-store`, até 25 MB; imagens `cid:` viram `data:` no front. O envio com anexos usa o upload `multipart` do Gmail, até 25 MB somados (o teto de download continua 25 MB).
+- Chat: espaços e mensagens dos espaços com atividade nova. Primeira vez, as 50 mais novas; depois incremental por `createTime`; até 500 por espaço. Uma notificação por conversa e por execução. Anexos: um por mensagem, até 200 MB, com upload retomável em blocos de 8 MiB e download por faixas de 8 MiB; os metadados ficam em `chat_messages.attachments_json`, anexo do Drive vira link e nada é gravado em disco.
 - Pessoas: participantes das DMs e dos grupos sem nome, e foto pela People API. A foto é baixada por um `HttpClient` sem `Authorization` e sem seguir redirect, e validada antes de guardar uma cópia local.
 
 ### 5.7 Biblioteca e RU

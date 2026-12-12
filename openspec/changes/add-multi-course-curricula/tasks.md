@@ -66,7 +66,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Covers: `course-curriculum :: Grade Built From The Student's Integralização`, `Known Course Data`, `Unknown Course Fallback`, `Grade Empty Without Integralização`
   - Touch: `apps/web/src/lib/queries.ts`, `apps/web/src/routes/app/grade/GradePage.tsx`, `apps/web/src/routes/app/grade/curriculo-engenharia-de-software.ts` (removido junto com o último import)
   - Verify: `pnpm --filter @faculdoug/web typecheck`; E2E da 5.1
-- [ ] 4.2 Selo do curso e dica do topo só com a grade (design §6.6).
+- [x] 4.2 Selo do curso e dica do topo só com a grade (design §6.6).
   - Covers: `course-curriculum :: Known Course Data`, `Unknown Course Fallback`, `Grade Empty Without Integralização`
   - Touch: `apps/web/src/components/app/AppShell.tsx`
   - Verify: E2E da 5.1 e 5.2

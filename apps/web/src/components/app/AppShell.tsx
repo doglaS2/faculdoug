@@ -1,3 +1,4 @@
+import { gradeCodes } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -22,7 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { motion, MotionConfig, useMotionValue, useReducedMotion, useSpring, useTransform, useVelocity } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -31,7 +32,8 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { startSync } from '@/lib/api';
 import { greetingLabel } from '@/lib/format';
-import { queryKeys, useDashboard, useNotifications, useRefreshAfterSync, useSession } from '@/lib/queries';
+import { matchCurriculum } from '@/routes/app/grade/grid';
+import { queryKeys, useAcademic, useDashboard, useNotifications, useRefreshAfterSync, useSession } from '@/lib/queries';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
 import { triggerWaveThemeChange } from '@/lib/theme-wave';
 import { CloudBackdrop, pauseCloudSync, resumeCloudSync } from './CloudBackdrop';
@@ -561,11 +563,16 @@ function Topbar({
   title,
   greeting,
   lastSyncedLabel,
+  gradeReady,
+  courseLabel,
 }: {
   screen: ScreenId | null;
   title: string;
   greeting: string | null;
   lastSyncedLabel: string;
+  /** A Grade tem caixas: só então o selo e a dica aparecem (design §6.6 de add-multi-course-curricula). */
+  gradeReady: boolean;
+  courseLabel: string | null;
 }) {
   if (screen === 'inicio') {
     // inicio-v2/inicio.html no desktop; no mobile (<640px), cabeçalho limpo em 1 linha com status tocável + sino.
@@ -608,18 +615,23 @@ function Topbar({
       ) : screen === 'grade' ? (
         <>
           <h1 className="truncate text-[22px] font-semibold tracking-[-0.025em] sm:sr-only">Grade Curricular</h1>
-          <div className="hidden sm:flex items-center gap-2.5">
-            <span
-              className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
-            >
-              <GitBranch className="h-3.5 w-3.5" />
-              Engenharia de Software
-            </span>
-            <span className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-              Clique em uma cadeira para ver requisitos e o que ela tranca.
-            </span>
-          </div>
+          {gradeReady && (
+            <div className="hidden sm:flex items-center gap-2.5">
+              {courseLabel !== null && (
+                <span
+                  data-course-badge
+                  className="inline-flex items-center gap-1.5 rounded-[999px] px-3 py-1 text-[12px] font-semibold"
+                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
+                >
+                  <GitBranch className="h-3.5 w-3.5" />
+                  {courseLabel}
+                </span>
+              )}
+              <span data-grade-hint className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                Clique em uma cadeira para ver requisitos e o que ela tranca.
+              </span>
+            </div>
+          )}
         </>
       ) : greeting ? (
         <h1 data-greeting className="text-[22px] sm:text-[24px] font-semibold tracking-tight" style={{ color: 'var(--text)' }}>
@@ -913,6 +925,17 @@ export function AppShell() {
   const screen = screenOf(path);
   const isHome = screen === 'inicio';
   const { data: dashboard } = useDashboard({ enabled: isHome });
+  // Selo do curso e dica da Grade (design §6.6 de add-multi-course-curricula): só com a grade montada.
+  const academic = useAcademic({ enabled: screen === 'grade' });
+  const { gradeReady, courseLabel } = useMemo(() => {
+    const ready = gradeCodes(academic.data?.components ?? []).length > 0;
+    return {
+      gradeReady: ready,
+      courseLabel: ready
+        ? (matchCurriculum(academic.data)?.curriculum.displayName ?? academic.data?.course?.name.trim() ?? null)
+        : null,
+    };
+  }, [academic.data]);
   const title = PAGE_TITLES[path] ?? (path.startsWith('/app/cadeiras/') ? 'Cadeiras' : 'faculdoug');
   const unread = unreadList?.length ?? 0;
   const firstName = dashboard?.firstName ?? null;
@@ -951,7 +974,14 @@ export function AppShell() {
 
             <div className={mainColumnClass(screen)}>
               <ShellBanners />
-              <Topbar screen={screen} title={title} greeting={greeting} lastSyncedLabel={lastSyncedLabel} />
+              <Topbar
+                screen={screen}
+                title={title}
+                greeting={greeting}
+                lastSyncedLabel={lastSyncedLabel}
+                gradeReady={gradeReady}
+                courseLabel={courseLabel}
+              />
               <Outlet />
               <BottomNav unread={unread} path={path} screen={screen} />
             </div>

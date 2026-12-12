@@ -90,7 +90,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 4. Front
 
-- [ ] 4.1 Regras puras e gravador: `lib/attachments.ts` (com `CHAT_TRANSFER_BUSY_TEXT` e `serialLane`), `lib/recorder.ts` com o hook, `RecorderBar` com as classes de design §8.8 (design §8.2, §8.3 e §8.8).
+- [x] 4.1 Regras puras e gravador: `lib/attachments.ts` (com `CHAT_TRANSFER_BUSY_TEXT` e `serialLane`), `lib/recorder.ts` com o hook, `RecorderBar` com as classes de design §8.8 (design §8.2, §8.3 e §8.8).
   - Covers: `google-chat-attachments :: Record Audio In The App` (nome do arquivo, limite, microfone negado), regras de recusa das duas capabilities
   - Touch: `apps/web/src/lib/attachments.ts`, `lib/attachments.test.ts`, `lib/recorder.ts` (funções puras, `RecorderSession` e o hook), `lib/recorder.test.ts`, `routes/app/RecorderBar.tsx` (todos novos)
   - Verify: `pnpm exec vitest run apps/web/src/lib/attachments.test.ts apps/web/src/lib/recorder.test.ts` verde, com os testes de design §11.3, inclusive `RecorderSession` (negado, auto-stop em 300 s, menos de 1 s, cancelar).

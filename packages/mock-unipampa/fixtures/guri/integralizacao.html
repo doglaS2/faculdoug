@@ -2,80 +2,82 @@
 <html lang="pt-br">
 <head><meta charset="iso-8859-1"><title>GURI - Relatórios</title></head>
 <body>
-<!-- Fixture fictício no layout real da Integralização (design.md §1 e §11 de add-academic-record). -->
+<!-- Fixture fictício no layout real da Integralização (design.md §7.2 de add-multi-course-curricula). -->
 <div class="container">
   <h3>Integralização Curricular</h3>
   <div class="row">
-    <label>Nome</label><input type="text" readonly="readonly" value="ALUNO TESTE" />
-    <label>CPF</label><input type="text" readonly="readonly" value="000.000.000-00" />
-    <label>RG</label><input type="text" readonly="readonly" value="0000000000" />
-    <label>Curso</label><input type="text" readonly="readonly" value="ENGENHARIA DE SOFTWARE" />
+    <label>Matrícula:</label><input type="text" readonly="readonly" value="0000000000" />
+    <label>CPF:</label><input type="text" readonly="readonly" value="000.000.000-00" />
+    <label>Discente:</label><input type="text" readonly="readonly" value="ALUNO TESTE" />
+    <label>RG:</label><input type="text" readonly="readonly" value="0000000000" />
+    <label>Curso:</label><input type="text" readonly="readonly" value="ALES - CURSO DE ENGENHARIA DE SOFTWARE   " />
+    <label>Versão Currículo:</label><input type="text" readonly="readonly" value="2018T " />
+    <label>Código EMEC do curso:</label><input type="text" readonly="readonly" value="1103689" />
   </div>
   <h4>Estrutura Curricular</h4>
   <table class="table table-bordered" id="data_table_estrutura">
-    <thead><tr><th>Componente</th><th>Exigida</th><th>Vencida</th></tr></thead>
+    <thead><tr><th>Estrutura Curricular</th><th>Carga Horária Exigida</th><th>Carga Horária Vencida</th></tr></thead>
     <tbody>
-<tr><td>Componentes Curriculares</td><td></td><td></td></tr>
-<tr><td>&nbsp;&nbsp;Componentes Curriculares Complementares de Graduação</td><td>480</td><td>60</td></tr>
-<tr><td>&nbsp;&nbsp;Demais Componentes Curriculares Obrigatórios</td><td>1920</td><td>360</td></tr>
-<tr><td>&nbsp;&nbsp;Trabalho de Conclusão de Curso</td><td>240</td><td>0</td></tr>
-<tr><td>&nbsp;&nbsp;Estágio Obrigatório</td><td>240</td><td>0</td></tr>
+<tr><td>Atividades Complementares de Graduação(ACGs)</td><td>360</td><td>20</td></tr>
+<tr><td>Atividades Curriculares de Extensão</td><td></td><td></td></tr>
+<tr><td>Unipampa Cidadã</td><td>60</td><td>60</td></tr>
+<tr><td>Componentes Curriculares Complementares de Graduação(CCCGs)</td><td>480</td><td>60</td></tr>
+<tr><td>Componentes Curriculares Obrigatórios de Graduação</td><td></td><td></td></tr>
+<tr><td>Demais Componentes Curriculares Obrigatórios de Graduação</td><td>1920</td><td>360</td></tr>
+<tr><td>Trabalho de Conclusão de Curso</td><td>240</td><td>0</td></tr>
+<tr><td>Estágio Obrigatório</td><td>240</td><td>0</td></tr>
     </tbody>
   </table>
   <table class="table table-bordered" id="data_table_estrutura">
-    <thead><tr><th>Atividade</th><th>Exigida</th><th>Vencida</th></tr></thead>
+    <thead><tr><th>Estrutura Curricular de Extensão Vinculada</th><th>Carga Horária Exigida</th><th>Carga Horária Vencida</th></tr></thead>
     <tbody>
-<tr><td>Atividades</td><td></td><td></td></tr>
-<tr><td>&nbsp;&nbsp;Atividades Complementares de Graduação</td><td>360</td><td>20</td></tr>
-<tr><td>&nbsp;&nbsp;Unipampa Cidadã</td><td>60</td><td>60</td></tr>
-<tr><td>&nbsp;&nbsp;Atividades Curriculares de Extensão Vinculadas</td><td>300</td><td>75</td></tr>
-<tr><td>Carga Horária Total do Curso</td><td>3300</td><td>575</td></tr>
+<tr><td>Atividades Curriculares de Extensão Vinculadas (ACEVs)</td><td>300</td><td>75</td></tr>
     </tbody>
   </table>
   <h4>Componentes Curriculares</h4>
   <table class="table table-bordered" id="data_table2">
-    <thead><tr><th>Código</th><th>Componente</th><th>C.H.</th><th>Créditos</th><th>Situação</th><th>Período/Ano</th><th>Período Ideal</th></tr></thead>
+    <thead><tr><th>Código</th><th>Disciplina</th><th>C.H.</th><th>Créd.</th><th>Situação</th><th>Período/Ano</th><th>Período Ideal</th></tr></thead>
     <tbody>
-<tr><td colspan="7" class="bg-info"><b>Componentes Curriculares Complementares de Graduação (CCCGs)</b></td></tr>
+<tr><td colspan="7"><b>Componentes Curriculares Complementares de Graduação(CCCGs)</b></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td></tr>
 <tr><td>AL9001</td><td>TÓPICOS FICTÍCIOS DE COMPUTAÇÃO</td><td>60.00</td><td>4</td><td>Matrícula</td><td>2. Semestre/2026</td><td></td></tr>
 <tr><td>AL9002</td><td>OFICINA FICTÍCIA (EAD)</td><td>60.00</td><td>4</td><td>Vencido</td><td>Período Letivo Especial - Inverno/2026</td><td></td></tr>
-<tr><td colspan="7" class="bg-info"><b>Demais Componentes Curriculares Obrigatórios</b></td></tr>
+<tr><td colspan="7"><b>Demais Componentes Curriculares Obrigatórios de Graduação</b></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td></tr>
 <tr><td>AL0324</td><td>LÓGICA MATEMÁTICA</td><td>60.00</td><td>4</td><td>Matrícula</td><td>2. Semestre/2026</td><td>1</td></tr>
-<tr><td>AL0325</td><td>MATEMÁTICA DISCRETA</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>1</td></tr>
+<tr><td>AL0325</td><td>MATEMÁTICA DISCRETA</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>1</td></tr>
 <tr><td>AL0323</td><td>ALGORITMOS E PROGRAMAÇÃO</td><td>120.00</td><td>8</td><td>Vencido</td><td>1. Semestre/2024</td><td>1</td></tr>
 <tr><td>AL0326</td><td>RESOLUÇÃO DE PROBLEMAS I</td><td>120.00</td><td>8</td><td>Vencido</td><td>1. Semestre/2024</td><td>1</td></tr>
 <tr><td>AL0327</td><td>BANCO DE DADOS</td><td>60.00</td><td>4</td><td>Vencido</td><td>2. Semestre/2024</td><td>2</td></tr>
 <tr><td>AL0330</td><td>PROGRAMAÇÃO ORIENTADA A OBJETOS</td><td>60.00</td><td>4</td><td>Vencido</td><td>2. Semestre/2024</td><td>2</td></tr>
-<tr><td>AL0331</td><td>RESOLUÇÃO DE PROBLEMAS II</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>2</td></tr>
-<tr><td>AL0329</td><td>INTERAÇÃO HUMANO-COMPUTADOR</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>2</td></tr>
-<tr><td>AL0328</td><td>COMPUTAÇÃO E SOCIEDADE</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>2</td></tr>
-<tr><td>AL0333</td><td>ARQUITETURA E ORGANIZAÇÃO DE COMPUTADORES</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
-<tr><td>AL0334</td><td>ESTRUTURAS DE DADOS</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
-<tr><td>AL0336</td><td>LINGUAGENS FORMAIS</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
-<tr><td>AL0332</td><td>ANÁLISE E PROJETO DE SOFTWARE</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
-<tr><td>AL0337</td><td>RESOLUÇÃO DE PROBLEMAS III</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
-<tr><td>AL0335</td><td>INOVAÇÃO E CRIATIVIDADE</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
-<tr><td>AL0022</td><td>PROBABILIDADE E ESTATÍSTICA</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
-<tr><td>AL0338</td><td>ANÁLISE E PROJETO DE ALGORITMO</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
-<tr><td>AL0341</td><td>SISTEMAS OPERACIONAIS</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
-<tr><td>AL0340</td><td>PROCESSO E QUALIDADE DE SOFTWARE</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
-<tr><td>AL0343</td><td>RESOLUÇÃO DE PROBLEMAS IV</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
-<tr><td>AL0342</td><td>VERIFICAÇÃO E VALIDAÇÃO</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
-<tr><td>AL0344</td><td>REDES DE COMPUTADORES</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>5</td></tr>
-<tr><td>AL0345</td><td>MEDIÇÃO E ANÁLISE</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>5</td></tr>
-<tr><td>AL0346</td><td>RESOLUÇÃO DE PROBLEMAS V</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>5</td></tr>
-<tr><td>AL0104</td><td>ADMINISTRAÇÃO E EMPREENDEDORISMO</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>5</td></tr>
-<tr><td>AL0339</td><td>METODOLOGIA DA PESQUISA ACADÊMICA</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>6</td></tr>
-<tr><td>AL0347</td><td>RESOLUÇÃO DE PROBLEMAS VI</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>6</td></tr>
-<tr><td>AL0125</td><td>ENGENHARIA ECONÔMICA</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>7</td></tr>
-<tr><td>AL0348</td><td>ÉTICA E LEGISLAÇÃO</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>7</td></tr>
-<tr><td>AL0349</td><td>TEORIA DA COMPUTAÇÃO</td><td>60.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>8</td></tr>
-<tr><td colspan="7" class="bg-info"><b>Estágio Obrigatório</b></td></tr>
-<tr><td>AL0352</td><td>ESTÁGIO OBRIGATÓRIO</td><td>240.00</td><td>16</td><td>Não Vencido</td><td>Não Consta</td><td>9</td></tr>
-<tr><td colspan="7" class="bg-info"><b>Trabalho de Conclusão de Curso</b></td></tr>
-<tr><td>AL0350</td><td>TRABALHO DE CONCLUSÃO DE CURSO I</td><td>120.00</td><td>8</td><td>Não Vencido</td><td>Não Consta</td><td>7</td></tr>
-<tr><td>AL0351</td><td>TRABALHO DE CONCLUSÃO DE CURSO II</td><td>120.00</td><td>8</td><td>Não Vencido</td><td>Não Consta</td><td>8</td></tr>
-<tr><td colspan="7" class="bg-info"><b>Unipampa Cidadã</b></td></tr>
+<tr><td>AL0331</td><td>RESOLUÇÃO DE PROBLEMAS II</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>2</td></tr>
+<tr><td>AL0329</td><td>INTERAÇÃO HUMANO-COMPUTADOR</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>2</td></tr>
+<tr><td>AL0328</td><td>COMPUTAÇÃO E SOCIEDADE</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>2</td></tr>
+<tr><td>AL0333</td><td>ARQUITETURA E ORGANIZAÇÃO DE COMPUTADORES</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
+<tr><td>AL0334</td><td>ESTRUTURAS DE DADOS</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
+<tr><td>AL0336</td><td>LINGUAGENS FORMAIS</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
+<tr><td>AL0332</td><td>ANÁLISE E PROJETO DE SOFTWARE</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
+<tr><td>AL0337</td><td>RESOLUÇÃO DE PROBLEMAS III</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
+<tr><td>AL0335</td><td>INOVAÇÃO E CRIATIVIDADE</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>3</td></tr>
+<tr><td>AL0022</td><td>PROBABILIDADE E ESTATÍSTICA</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
+<tr><td>AL0338</td><td>ANÁLISE E PROJETO DE ALGORITMO</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
+<tr><td>AL0341</td><td>SISTEMAS OPERACIONAIS</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
+<tr><td>AL0340</td><td>PROCESSO E QUALIDADE DE SOFTWARE</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
+<tr><td>AL0343</td><td>RESOLUÇÃO DE PROBLEMAS IV</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
+<tr><td>AL0342</td><td>VERIFICAÇÃO E VALIDAÇÃO</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>4</td></tr>
+<tr><td>AL0344</td><td>REDES DE COMPUTADORES</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>5</td></tr>
+<tr><td>AL0345</td><td>MEDIÇÃO E ANÁLISE</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>5</td></tr>
+<tr><td>AL0346</td><td>RESOLUÇÃO DE PROBLEMAS V</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>5</td></tr>
+<tr><td>AL0104</td><td>ADMINISTRAÇÃO E EMPREENDEDORISMO</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>5</td></tr>
+<tr><td>AL0339</td><td>METODOLOGIA DA PESQUISA ACADÊMICA</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>6</td></tr>
+<tr><td>AL0347</td><td>RESOLUÇÃO DE PROBLEMAS VI</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>6</td></tr>
+<tr><td>AL0125</td><td>ENGENHARIA ECONÔMICA</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>7</td></tr>
+<tr><td>AL0348</td><td>ÉTICA E LEGISLAÇÃO</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>7</td></tr>
+<tr><td>AL0349</td><td>TEORIA DA COMPUTAÇÃO</td><td>0.00</td><td>4</td><td>Não Vencido</td><td>Não Consta</td><td>8</td></tr>
+<tr><td colspan="7"><b>Estágio Obrigatório</b></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td></tr>
+<tr><td>AL0352</td><td>ESTÁGIO OBRIGATÓRIO</td><td>0.00</td><td>16</td><td>Não Vencido</td><td>Não Consta</td><td>9</td></tr>
+<tr><td colspan="7"><b>Trabalho de Conclusão de Curso</b></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td></tr>
+<tr><td>AL0350</td><td>TRABALHO DE CONCLUSÃO DE CURSO I</td><td>0.00</td><td>8</td><td>Não Vencido</td><td>Não Consta</td><td>7</td></tr>
+<tr><td>AL0351</td><td>TRABALHO DE CONCLUSÃO DE CURSO II</td><td>0.00</td><td>8</td><td>Não Vencido</td><td>Não Consta</td><td>8</td></tr>
+<tr><td colspan="7"><b>Unipampa Cidadã</b></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td><td class="hidden"></td></tr>
 <tr><td>UNICI</td><td>UNIPAMPA CIDADÃ</td><td>60.00</td><td>4</td><td>Vencido</td><td>1. Semestre/2026</td><td></td></tr>
     </tbody>
   </table>

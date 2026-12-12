@@ -1,4 +1,4 @@
-import type { AcademicAttempt, AcademicComponent, AcademicTotal } from '@faculdoug/core';
+import { classifyHourGroup, type AcademicAttempt, type AcademicComponent, type AcademicTotal, type Curriculum } from '@faculdoug/core';
 import { ArrowUpRight, Award, CheckCircle2, Hourglass, X, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { usePauseCloud } from '@/components/app/CloudBackdrop';
@@ -13,6 +13,7 @@ import {
   type HourTone,
 } from '@/lib/hours';
 import { useAcademic, useHours } from '@/lib/queries';
+import { matchCurriculum } from './grade/grid';
 
 // Horas copiado de docs/designs/horas/horas.html (design.md §13.4, emenda F5.6), com as adaptações de §13.4
 // item 1 ("Horas"): ícone sempre Award, cards sem seleção, sem os chips de filtro e sem categoria e semestre por
@@ -57,12 +58,24 @@ const GRADUATION_ROWS: readonly [AcademicTotalKey, string][] = [
 
 const pctOf = (completed: number, required: number) => (required <= 0 ? 100 : Math.min(100, Math.round((completed / required) * 100)));
 const formatGrade = (grade: number) => `Média ${grade.toFixed(2).replace('.', ',')}`;
-/** Sem acento e em minúsculas, para casar as palavras-chave dos grupos de ACG. */
-const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 function GraduationProgress({ totals }: { totals: AcademicTotal[] }) {
   const byKey = new Map(totals.filter((t) => t.key !== null).map((t) => [t.key!, t]));
-  const rows = GRADUATION_ROWS.flatMap(([key, label]) => {
+  // ACEE soma todos os totais `acee` (Unipampa Cidadã e, em alguns cursos, Unipampa na Comunidade; design §6.7
+  // de add-multi-course-curricula).
+  const acee = totals.filter((t) => t.key === 'acee');
+  const rows = GRADUATION_ROWS.flatMap(([key, label]): { key: AcademicTotalKey; label: string; required: number; completed: number }[] => {
+    if (key === 'acee') {
+      if (acee.length === 0) return [];
+      return [
+        {
+          key,
+          label: acee.length > 1 ? 'Extensão – Unipampa Cidadã e na Comunidade (ACEE)' : label,
+          required: acee.reduce((acc, t) => acc + t.required, 0),
+          completed: acee.reduce((acc, t) => acc + t.completed, 0),
+        },
+      ];
+    }
     const t = byKey.get(key);
     return t ? [{ ...t, key, label }] : [];
   });
@@ -214,13 +227,16 @@ function CccgList({ components }: { components: AcademicComponent[] }) {
   );
 }
 
-/** Mínimos do PPC de Engenharia de Software (normas de ACG, art. 9). */
-const ACG_GROUPS: readonly { id: string; label: string; min: number; note?: string; keywords: string[] }[] = [
-  { id: 'I', label: 'I – Ensino', min: 36, keywords: ['ensino'] },
-  { id: 'II', label: 'II – Pesquisa', min: 36, keywords: ['pesquisa'] },
-  { id: 'III', label: 'III – Extensão', min: 0, note: 'não obrigatório: a Unipampa Cidadã já cobre', keywords: ['extensao'] },
-  { id: 'IV', label: 'IV – Culturais, sociais e de gestão', min: 36, keywords: ['cultur', 'social', 'gestao'] },
+/** Grupos de ACG do PPC; o mínimo e a nota do grupo III vêm do currículo do curso (design §6.7 de add-multi-course-curricula). */
+const ACG_GROUPS: readonly { id: 'I' | 'II' | 'III' | 'IV'; label: string }[] = [
+  { id: 'I', label: 'I – Ensino' },
+  { id: 'II', label: 'II – Pesquisa' },
+  { id: 'III', label: 'III – Extensão' },
+  { id: 'IV', label: 'IV – Culturais, sociais e de gestão' },
 ];
+
+/** Horas com vírgula decimal (`7.5` vira `7,5`). */
+const fmt = (n: number) => String(n).replace('.', ',');
 
 /**
  * Horas aprovadas por grupo do PPC; grupos ACEE ficam fora e o que não casar vai para "Outros grupos"
@@ -230,39 +246,51 @@ function acgByGroup(groups: { grupo: string; chAprovada: number }[]): { approved
   const approved = new Map(ACG_GROUPS.map((g) => [g.id, 0]));
   let others: number | null = null;
   for (const g of groups) {
-    const name = plain(g.grupo);
-    if (name.startsWith('acee')) continue;
-    const match = ACG_GROUPS.find((def) => def.keywords.some((k) => name.includes(k)));
-    if (match) approved.set(match.id, approved.get(match.id)! + g.chAprovada);
+    const cls = classifyHourGroup(g.grupo);
+    if (cls === 'acee') continue;
+    if (cls !== null) approved.set(cls, approved.get(cls)! + g.chAprovada);
     else others = (others ?? 0) + g.chAprovada;
   }
   return { approved, others };
 }
 
-function AcgGroups({ groups }: { groups: { grupo: string; chAprovada: number }[] }) {
+function AcgGroups({
+  groups,
+  curriculum,
+  acgRequired,
+}: {
+  groups: { grupo: string; chAprovada: number }[];
+  curriculum: Curriculum;
+  acgRequired: number | null;
+}) {
   const { approved, others } = acgByGroup(groups);
+  const min = curriculum.acgMinimum;
   return (
     <section data-acg-groups aria-labelledby="acg-groups-title" className="glass-surface space-y-3 rounded-[14px] p-5">
       <h2 id="acg-groups-title" className="text-[18px] font-semibold" style={{ color: 'var(--text)' }}>
         ACG por grupo
       </h2>
       <ul className="space-y-2">
-        {ACG_GROUPS.map((g) => (
-          <li key={g.id} data-acg-group={g.id} className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
-            <span className="font-semibold" style={{ color: 'var(--text)' }}>
-              <span data-acg-group-label>{g.label}</span>
-              {g.note ? (
-                <span className="font-normal" style={{ color: 'var(--text-muted)' }}>
-                  {' '}
-                  ({g.note})
-                </span>
-              ) : null}
-            </span>
-            <span data-acg-group-hours className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-              {g.min > 0 ? `${approved.get(g.id)} / ${g.min} h` : `${approved.get(g.id)} h`}
-            </span>
-          </li>
-        ))}
+        {ACG_GROUPS.map((g) => {
+          const groupMin = g.id === 'III' ? 0 : min;
+          const note = g.id === 'III' ? curriculum.acgGroupIIINote : null;
+          return (
+            <li key={g.id} data-acg-group={g.id} className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
+              <span className="font-semibold" style={{ color: 'var(--text)' }}>
+                <span data-acg-group-label>{g.label}</span>
+                {note ? (
+                  <span className="font-normal" style={{ color: 'var(--text-muted)' }}>
+                    {' '}
+                    ({note})
+                  </span>
+                ) : null}
+              </span>
+              <span data-acg-group-hours className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                {groupMin > 0 ? `${approved.get(g.id)} / ${fmt(groupMin)} h` : `${approved.get(g.id)} h`}
+              </span>
+            </li>
+          );
+        })}
         {others !== null ? (
           <li data-acg-group="outros" className="flex flex-wrap items-baseline justify-between gap-2 text-[13px]">
             <span className="font-semibold" style={{ color: 'var(--text)' }}>
@@ -275,8 +303,9 @@ function AcgGroups({ groups }: { groups: { grupo: string; chAprovada: number }[]
         ) : null}
       </ul>
       <p className="text-[12px]" style={{ color: 'var(--text-muted)' }}>
-        Mínimo de 36 h nos grupos I, II e IV. O resto, até 360 h, vale de qualquer grupo. Horas da Unipampa Cidadã não
-        contam como ACG.
+        {acgRequired !== null
+          ? `Mínimo de ${fmt(min)} h nos grupos I, II e IV. O resto, até ${acgRequired} h, vale de qualquer grupo. Horas da Unipampa Cidadã não contam como ACG.`
+          : `Mínimo de ${fmt(min)} h nos grupos I, II e IV. Horas da Unipampa Cidadã não contam como ACG.`}
       </p>
     </section>
   );
@@ -308,6 +337,9 @@ export default function HoursPage() {
   const categories = data ? mapHourCategories(data) : [];
   const requests = data ? mapHourRequests(data) : [];
   const { totalApproved } = summarizeHours(categories);
+  // "ACG por grupo" só para um curso reconhecido, com o mínimo do PPC dele (design §6.7 de add-multi-course-curricula).
+  const curriculum = matchCurriculum(academic.data)?.curriculum ?? null;
+  const acgRequired = academic.data?.totals.find((t) => t.key === 'acg')?.required ?? null;
 
   return (
     <main className="enter-fade mx-auto w-full max-w-[1200px] flex-1 space-y-6 px-4 py-4 lg:px-8">
@@ -316,7 +348,7 @@ export default function HoursPage() {
         <CccgList components={academic.data?.components ?? []} />
         <div className="space-y-6">
           {/* Sem /api/hours ainda, nada de "0 / 36 h" falso. */}
-          {data ? <AcgGroups groups={data.groups} /> : null}
+          {data && curriculum ? <AcgGroups groups={data.groups} curriculum={curriculum} acgRequired={acgRequired} /> : null}
           <AcgHowTo />
         </div>
       </div>

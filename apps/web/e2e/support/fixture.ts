@@ -8,6 +8,16 @@ import { adminFetch } from './admin';
 export const TEST_USER = { username: '0000000000', password: 'senha-teste' } as const;
 export const TEST_STUDENT_2 = { username: '0000000001', password: 'senha-teste-2' } as const;
 
+/** Um aluno fictício por curso (design §7.1 e §8.4 da change add-multi-course-curricula). */
+export const COURSE_STUDENTS = {
+  cc: { username: '0000000011', password: 'senha-teste-cc' },
+  civil: { username: '0000000012', password: 'senha-teste-civil' },
+  eletrica: { username: '0000000013', password: 'senha-teste-eletrica' },
+  mecanica: { username: '0000000014', password: 'senha-teste-mecanica' },
+  telecom: { username: '0000000015', password: 'senha-teste-telecom' },
+  desconhecido: { username: '0000000016', password: 'senha-teste-outro' },
+} as const;
+
 const HEADERS = { Origin: APP_URL, 'X-Faculdoug': '1' };
 
 /** Cookie `faculdoug_session` do aluno atual, usado por `apiFetch`. */

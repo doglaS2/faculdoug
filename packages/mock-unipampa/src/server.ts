@@ -55,7 +55,16 @@ import {
   pergamumCopies,
   searchPergamumCatalog,
 } from './pergamum-data';
-import { applyScenario, createState, isScenario, isTestStudent, resetState, TEST_STUDENT, type MockState } from './scenarios';
+import {
+  applyScenario,
+  COURSE_STUDENTS,
+  createState,
+  isScenario,
+  isTestStudent,
+  resetState,
+  TEST_STUDENT,
+  type MockState,
+} from './scenarios';
 
 const fixturesDir = fileURLToPath(new URL('../fixtures/', import.meta.url));
 const fixture = (path: string) => readFileSync(fixturesDir + path, 'utf8');
@@ -281,6 +290,8 @@ export function createMockApp(state: MockState = createState()) {
   });
 
   // ---------- GURI ----------
+  /** Curso do aluno fictício pela matrícula (design §7.1 de add-multi-course-curricula). */
+  const courseOf = (m: string) => COURSE_STUDENTS.find((x) => x.username === m)?.course ?? null;
   const guriSession = (c: Context) => {
     let id = getCookie(c, 'PHPSESSID');
     if (!id) {
@@ -289,7 +300,7 @@ export function createMockApp(state: MockState = createState()) {
     }
     let s = state.guriSessions.get(id);
     if (!s) {
-      s = { authenticated: false };
+      s = { authenticated: false, username: null };
       state.guriSessions.set(id, s);
     }
     return s;
@@ -330,6 +341,7 @@ export function createMockApp(state: MockState = createState()) {
       isTestStudent(form.login, form.senha);
     if (!ok) return latin1(c, 'Usuário ou senha inválidos.');
     s.authenticated = true;
+    s.username = typeof form.login === 'string' ? form.login : null;
     return latin1(c, `Location:${guriBase(c)}pta/painel`);
   });
 
@@ -352,10 +364,11 @@ export function createMockApp(state: MockState = createState()) {
     const html = diaryHtml(state, guriBase(c), Number(c.req.param('id')));
     return html === null ? latin1(c, '<h3>Plano não encontrado</h3>', 404) : latin1(c, html);
   });
-  app.get('/guri/pta/aproveitamento', (c) => latin1(c, hoursHtml()));
+  app.get('/guri/pta/aproveitamento', (c) => latin1(c, hoursHtml(state.scenario === 'guri-unknown-labels')));
 
   // Relatórios (design §11 de add-academic-record): o POST só devolve o JSON com o redirect.
   app.post('/guri/pta/relatorios/geraRelatorio', async (c) => {
+    const s = guriSession(c);
     const form = await c.req.parseBody({ all: true });
     const field = (v: unknown) => (Array.isArray(v) ? v : v === undefined ? [] : [v]).map(String);
     state.guri.reportPosts.push({
@@ -366,7 +379,7 @@ export function createMockApp(state: MockState = createState()) {
     const n = Number(form.hdnRelatorio);
     if (!isGuriReport(n)) return latin1(c, '<h3>Relatório inválido</h3>', 404);
     const base = state.scenario === 'guri-report-bad-redirect' ? 'https://outro-host.invalid/guri/' : guriBase(c);
-    const redirect = `${base}pta/relatorios/visualizaRelatorio/${n}/${TEST_STUDENT.username}/123`;
+    const redirect = `${base}pta/relatorios/visualizaRelatorio/${n}/${s.username ?? TEST_STUDENT.username}/123`;
     return c.body(new Uint8Array(Buffer.from(JSON.stringify({ ocorrencia: 'Redirecionando', redirect }), 'latin1')), 200, {
       'content-type': 'application/json; charset=ISO-8859-1',
     });
@@ -374,7 +387,15 @@ export function createMockApp(state: MockState = createState()) {
   app.get('/guri/pta/relatorios/visualizaRelatorio/:n/:m/:x', (c) => {
     const n = Number(c.req.param('n'));
     if (!isGuriReport(n)) return latin1(c, '<h3>Relatório inválido</h3>', 404);
-    return latin1(c, reportHtml(n, state.scenario === 'guri-report-broken'));
+    return latin1(
+      c,
+      reportHtml(
+        n,
+        state.scenario === 'guri-report-broken',
+        courseOf(c.req.param('m')),
+        state.scenario === 'guri-unknown-labels',
+      ),
+    );
   });
 
   // ---------- Google (design §9 da change add-google-workspace-integration) ----------

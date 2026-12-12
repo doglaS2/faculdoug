@@ -43,7 +43,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 1. Cabeçalhos do servidor
 
-- [ ] 1.1 Criar `apps/server/src/public-headers.ts` com `inlineScriptHashes`, `appPageCsp`, `injectOriginTags`, `DEFAULT_CSP`, `publicHeaders` e `appPageHandler`, exatamente como em design §4, e o teste de design §8.1.
+- [x] 1.1 Criar `apps/server/src/public-headers.ts` com `inlineScriptHashes`, `appPageCsp`, `injectOriginTags`, `DEFAULT_CSP`, `publicHeaders` e `appPageHandler`, exatamente como em design §4, e o teste de design §8.1.
   - Covers: `public-surface :: Security Response Headers :: Unhandled error carries the headers`; `public-surface :: Security Response Headers :: Microphone stays available to the app itself`; `public-surface :: App Page Content Security Policy :: Inline theme scripts are allowed by hash`; `public-surface :: App Page Content Security Policy :: Attachment previews are allowed`; `public-surface :: Strict Transport Security On Public Host` (os quatro cenários); `public-surface :: Link Preview Metadata :: No absolute tags without public origin`
   - Touch: `apps/server/src/public-headers.ts`, `apps/server/src/public-headers.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/public-headers.test.ts`

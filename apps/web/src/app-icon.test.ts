@@ -49,4 +49,11 @@ describe('prévia de link e robots', () => {
       'User-agent: *\nAllow: /apple-touch-icon.png\nDisallow: /app\nDisallow: /api\nDisallow: /admin\nDisallow: /login\n',
     );
   });
+
+  it('og-image.png é um PNG 1200×630', () => {
+    const png = readFileSync(join(WEB, 'public', 'og-image.png'));
+    expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    expect(png.readUInt32BE(16)).toBe(1200);
+    expect(png.readUInt32BE(20)).toBe(630);
+  });
 });

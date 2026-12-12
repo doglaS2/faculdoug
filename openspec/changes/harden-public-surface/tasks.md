@@ -61,7 +61,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `apps/web/index.html`, `apps/web/public/robots.txt`, `apps/web/src/app-icon.test.ts`
   - Verify: `pnpm exec vitest run apps/web/src/app-icon.test.ts`
   - Aceite: os três primeiros casos de design §8.3 verdes; `git diff origin/dev -- apps/web/index.html` só acrescenta as 7 linhas.
-- [ ] 2.2 Criar `docs/designs/og-image/og-image.html` conforme design §6.3 e gerar `apps/web/public/og-image.png` com os comandos de lá.
+- [x] 2.2 Criar `docs/designs/og-image/og-image.html` conforme design §6.3 e gerar `apps/web/public/og-image.png` com os comandos de lá.
   - Covers: `public-surface :: Link Preview Metadata :: Preview tags with public origin`
   - Touch: `docs/designs/og-image/og-image.html`, `apps/web/public/og-image.png`, `apps/web/src/app-icon.test.ts`
   - Verify: o `eval` de design §6.3 imprimiu `true` antes do screenshot; `pnpm exec vitest run apps/web/src/app-icon.test.ts`.

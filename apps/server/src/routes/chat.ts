@@ -216,6 +216,8 @@ export function chatRoutes(ctx: AppContext) {
       if (!attachment || attachment.source !== 'uploaded' || !attachment.resourceName) return c.json({ error: 'not_found' }, 404);
       const client = ctx.google.apiClient();
       if (!client) return c.json({ error: 'google_unreachable' }, 502);
+      // calculado antes da vaga: nada entre a vaga e a resposta pode lançar sem devolvê-la
+      const disposition = attachmentDisposition(attachment.contentName);
       const release = await enterChatTransfer(c.req.raw.signal);
       if (release === 'busy') return c.json({ error: 'chat_transfer_busy' }, 429);
       if (release === null) return new Response(null, { status: 499 });
@@ -230,7 +232,7 @@ export function chatRoutes(ctx: AppContext) {
         status: 200,
         headers: {
           'content-type': 'application/octet-stream',
-          'content-disposition': attachmentDisposition(attachment.contentName),
+          'content-disposition': disposition,
           'content-length': String(media.total),
           'x-content-type-options': 'nosniff',
           'cache-control': 'no-store',

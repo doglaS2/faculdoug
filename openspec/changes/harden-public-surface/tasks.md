@@ -87,7 +87,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `apps/web/e2e/support/ab.ts`, `apps/web/e2e/support/fixture.ts`, `apps/web/e2e/support/global-setup.ts`
   - Verify: `pnpm build` e `FACULDOUG_PHASE=hp1 pnpm e2e hours theme mail.spec`, com as portas livres (regra de E2E acima).
   - Aceite: os três specs verdes (`hours` chama `axe()`; `theme` usa os scripts inline; `mail.spec` abre o e-mail com imagem remota bloqueada e "Mostrar imagens"). O número impresso por `ls -d "$TEMP"/faculdoug-e2e-web-* 2>/dev/null | wc -l` depois do E2E é igual ao impresso antes dele.
-- [ ] 4.2 Criar `apps/web/e2e/public-surface.spec.ts` com os passos de design §8.4.
+- [x] 4.2 Criar `apps/web/e2e/public-surface.spec.ts` com os passos de design §8.4.
   - Covers: `public-surface :: App Page Content Security Policy :: Inline theme scripts are allowed by hash`; `public-surface :: App Page Content Security Policy :: App navigation raises no violation`; `public-surface :: Crawler Policy :: robots.txt is served`; `public-surface :: Link Preview Metadata :: Preview tags with public origin`; `public-surface :: Security Response Headers :: API response carries the headers`
   - Touch: `apps/web/e2e/public-surface.spec.ts`
   - Verify: `FACULDOUG_PHASE=hp1 pnpm e2e public-surface`, com as portas livres.

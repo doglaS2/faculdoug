@@ -129,12 +129,12 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Verify: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets`, nessa ordem, todos verdes. A saída real de cada um vai para o corpo do PR.
 - [ ] 7.3 E2E completo, uma execução só, com 4317 e 4400 livres e nenhum outro E2E na máquina.
   - Verify: `pnpm e2e` verde (todos os arquivos de `apps/web/e2e`). Duração esperada perto de 70 minutos.
-- [ ] 7.4 Validação estrita da change.
+- [x] 7.4 Validação estrita da change.
   - Verify: `npx openspec validate add-chat-mail-attachments --strict --no-interactive` imprime `Change 'add-chat-mail-attachments' is valid`.
 
 ## 8. Entrega
 
-- [ ] 8.1 Push da branch e PR para `dev`, nunca para `main`. Corpo na primeira pessoa do singular ("implementei", "testei"), listando as tasks feitas e a saída real dos gates de 7.2 e 7.3, sem menção a ferramenta de IA. Não fazer merge: merge só por ordem do operador.
+- [x] 8.1 Push da branch e PR para `dev`, nunca para `main`. Corpo na primeira pessoa do singular ("implementei", "testei"), listando as tasks feitas e a saída real dos gates de 7.2 e 7.3, sem menção a ferramenta de IA. Não fazer merge: merge só por ordem do operador.
   - Verify: `gh pr view --json baseRefName,state` mostra `"baseRefName":"dev"` e `"state":"OPEN"`.
 
 ## 9. Verificação real (com o operador presente, depois do deploy na VPS)

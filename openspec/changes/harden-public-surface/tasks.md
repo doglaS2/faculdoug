@@ -100,20 +100,20 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 5. Gates
 
-- [ ] 5.1 `pnpm lint`
+- [x] 5.1 `pnpm lint`
   - Verify: código de saída 0.
-- [ ] 5.2 `pnpm typecheck`
+- [x] 5.2 `pnpm typecheck`
   - Verify: código de saída 0.
-- [ ] 5.3 `pnpm test`
+- [x] 5.3 `pnpm test`
   - Verify: código de saída 0, nenhum teste falhando.
-- [ ] 5.4 `pnpm build`
+- [x] 5.4 `pnpm build`
   - Verify: código de saída 0; `apps/web/dist/robots.txt` e `apps/web/dist/og-image.png` existem.
-- [ ] 5.5 `pnpm check:secrets`
+- [x] 5.5 `pnpm check:secrets`
   - Verify: código de saída 0.
-- [ ] 5.6 E2E completo: `FACULDOUG_PHASE=hp1 pnpm e2e`, com as portas livres (regra de E2E acima). Ele cobre sob a CSP real e com a checagem global: login e logout (`login.spec.ts`, `multi-user.spec.ts`), admin com TOTP (`admin.spec.ts`), ida e volta do Google (`google-account.spec.ts`), envio ao Moodle (`submission.spec.ts`), leitor de e-mail (`mail.spec.ts`) e, se os anexos já estiverem na branch, as prévias deles.
+- [x] 5.6 E2E completo: `FACULDOUG_PHASE=hp1 pnpm e2e`, com as portas livres (regra de E2E acima). Ele cobre sob a CSP real e com a checagem global: login e logout (`login.spec.ts`, `multi-user.spec.ts`), admin com TOTP (`admin.spec.ts`), ida e volta do Google (`google-account.spec.ts`), envio ao Moodle (`submission.spec.ts`), leitor de e-mail (`mail.spec.ts`) e, se os anexos já estiverem na branch, as prévias deles.
   - Verify: código de saída 0. Exceção única: se a única falha for `apps/web/e2e/chat.spec.ts:94` (`expected 'flow-end' to be 'flex-end'`, falha anterior do HeadlessChrome 160 do agent-browser), registrar no corpo do PR com a saída literal e seguir. Não alterar essa asserção. Qualquer outra falha: parar e reportar; violação de CSP segue a regra de violação acima.
   - Aceite: anotar no PR o tempo total da suíte.
-- [ ] 5.7 `npx openspec validate harden-public-surface --strict --no-interactive`
+- [x] 5.7 `npx openspec validate harden-public-surface --strict --no-interactive`
   - Verify: imprime `Change 'harden-public-surface' is valid`.
 
 ## 6. Operação (com o operador presente, depois do deploy da `main` na VPS)

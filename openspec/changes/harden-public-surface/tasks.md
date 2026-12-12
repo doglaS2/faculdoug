@@ -92,7 +92,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `apps/web/e2e/public-surface.spec.ts`
   - Verify: `FACULDOUG_PHASE=hp1 pnpm e2e public-surface`, com as portas livres.
   - Aceite: os quatro `it` de design §8.4, com os 7 passos, verdes, inclusive o passo 7 (o detector acusa a violação provocada).
-- [ ] 4.3 Prova de que o navegador não faz `fetch` para outra origem (design §8.6).
+- [x] 4.3 Prova de que o navegador não faz `fetch` para outra origem (design §8.6).
   - Covers: `public-surface :: App Page Content Security Policy` (justificativa de `connect-src 'self'`)
   - Touch: nenhum arquivo
   - Verify: o comando `git grep` de design §8.6.

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setMeta, type MailDetail, type MailListResponse, type MailRule } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { MOCK_MAILS } from '../../../../packages/mock-unipampa/src/gmail-data';
+import { MOCK_ATTACHMENTS, MOCK_MAILS } from '../../../../packages/mock-unipampa/src/gmail-data';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT } from '../config';
 import { type AppContext } from '../context';
@@ -35,14 +35,37 @@ const putRules = (rules: unknown) => req('/api/mail/rules', { method: 'PUT', hea
 const unreadOf = async (id: string) => (await ctx.db.get<{ unread: number }>('SELECT unread FROM mail_messages WHERE id = ?', [id]))?.unread;
 
 /** Conecta pela rota (mock + /api/google/callback) e espera a sincronização Google disparada pelo retorno. */
-async function connect() {
+async function connect(student: AppContext = ctx) {
   t.server.googleClient.save(CLIENT);
   const { authUrl } = (await (await req('/api/google/connect', { method: 'POST', headers: MUT })).json()) as { authUrl: string };
   const res = await fetch(authUrl, { redirect: 'manual' });
   // O mock devolve para /api/google/callback; a volta passa pelo app com o cookie do aluno.
   await app.request(res.headers.get('location')!, { headers: API });
-  await ctx.google.scheduler.idle();
+  await student.google.scheduler.idle();
 }
+
+/** Aluno B (0000000001) com o Google conectado como OTHER_ACCOUNT (add-chat-mail-attachments §14.6); o pote volta ao cookie de A. */
+async function studentB() {
+  const a = t.cookie();
+  const b = await t.addStudent('0000000001');
+  t.setCookie(b.cookie);
+  await fetch(`${mock.url}/__scenario`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'google-other-account' }) });
+  await connect(b.ctx);
+  t.setCookie(a);
+  return b;
+}
+async function asCookie<T>(cookie: string, fn: () => Promise<T>): Promise<T> {
+  const previous = t.cookie();
+  t.setCookie(cookie);
+  try {
+    return await fn();
+  } finally {
+    t.setCookie(previous);
+  }
+}
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Resolve na hora (`true`) ou continua pendente depois de 50 ms (`false`). */
+const settlesNow = (p: Promise<unknown>) => Promise.race([p.then(() => true), pause(50).then(() => false)]);
 
 beforeAll(async () => {
   mock = await startMock({ port: 0 });
@@ -260,5 +283,85 @@ describe('regras', () => {
       expect(await res.json()).toEqual({ error: 'invalid_body' });
     }
     expect(await (await req('/api/mail/rules', { headers: API })).json()).toEqual(before);
+  });
+});
+
+describe('anexos do Gmail: teto e vaga (add-chat-mail-attachments §6.1, §7.7)', () => {
+  it('25 MiB baixa com content-length 26214400; 25 MiB + 1 byte é 502 google_unreachable', async () => {
+    await connect();
+    const original = MOCK_ATTACHMENTS['anexo-docs-3']!;
+    try {
+      MOCK_ATTACHMENTS['anexo-docs-3'] = new Uint8Array(26_214_400);
+      const ok = await req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API });
+      expect(ok.status).toBe(200);
+      expect(ok.headers.get('content-length')).toBe('26214400');
+      expect((await ok.arrayBuffer()).byteLength).toBe(26_214_400);
+      MOCK_ATTACHMENTS['anexo-docs-3'] = new Uint8Array(26_214_401);
+      const big = await req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API });
+      expect([big.status, await big.json()]).toEqual([502, { error: 'google_unreachable' }]);
+    } finally {
+      MOCK_ATTACHMENTS['anexo-docs-3'] = original;
+    }
+  });
+
+  it('imagem embutida sem nome é baixada com o nome imagem-<n>.png que a tela mostra', async () => {
+    await fetch(`${mock.url}/__scenario`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'google-mail-inline-image' }) });
+    await connect();
+    const detail = (await (await req(`/api/mail/messages/${M(2)}`, { headers: API })).json()) as MailDetail;
+    expect(detail.attachments).toEqual([{ filename: 'imagem-1.png', size: 68, mimeType: 'image/png', contentId: 'logo-mock' }]);
+    const res = await req(`/api/mail/messages/${M(2)}/attachments/0`, { headers: API });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-disposition')).toBe(`attachment; filename="imagem-1.png"; filename*=UTF-8''imagem-1.png`);
+    expect((await res.arrayBuffer()).byteLength).toBe(68);
+  });
+});
+
+describe('anexos: isolamento entre alunos', () => {
+  it('1. sem cookie: o download responde 401 not_authenticated sem chamar o Gmail', async () => {
+    await connect();
+    const calls = mock.state.google.requests.length;
+    t.setCookie(null);
+    const res = await req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API });
+    expect([res.status, await res.json()]).toEqual([401, { error: 'not_authenticated' }]);
+    expect(mock.state.google.requests.length).toBe(calls);
+  });
+
+  it('2. mensagem fora da base de B: 404 sem chamar o Gmail; A recebe os bytes', async () => {
+    await connect();
+    const b = await studentB();
+    await b.ctx.db.run('DELETE FROM mail_messages WHERE id = ?', [M(3)]);
+    const before = mock.state.counters.gmailAttachmentCalls;
+    const res = await asCookie(b.cookie, () => req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API }));
+    expect(res.status).toBe(404);
+    expect(mock.state.counters.gmailAttachmentCalls).toBe(before);
+    const own = await req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API });
+    expect(own.status).toBe(200);
+    expect(Buffer.from(await own.arrayBuffer()).equals(Buffer.from(MOCK_ATTACHMENTS['anexo-docs-3']!))).toBe(true);
+  });
+
+  it('3. com a vaga do Gmail tomada o download espera sem chamar o Gmail; ao liberar responde 200', async () => {
+    await connect();
+    const held = (await t.server.gmailAttachmentSlots.acquire())!;
+    const before = mock.state.counters.gmailAttachmentCalls;
+    const pending = req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API });
+    await pause(200);
+    expect(mock.state.counters.gmailAttachmentCalls).toBe(before);
+    held();
+    const res = await pending;
+    expect(res.status).toBe(200);
+    await res.arrayBuffer();
+  });
+
+  it('4. a vaga só volta depois que o corpo é lido', async () => {
+    await connect();
+    const res = await req(`/api/mail/messages/${M(3)}/attachments/0`, { headers: API });
+    expect(res.status).toBe(200);
+    const next = t.server.gmailAttachmentSlots.acquire();
+    await pause(200);
+    expect(await settlesNow(next)).toBe(false);
+    const bytes = await res.arrayBuffer();
+    expect(await settlesNow(next)).toBe(true);
+    (await next)!();
+    expect(res.headers.get('content-length')).toBe(String(bytes.byteLength));
   });
 });

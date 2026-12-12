@@ -62,7 +62,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
 
 ## 4. Telas
 
-- [ ] 4.1 `useAcademic({ enabled })`; `GradePage` sobre a grade montada, `AcademicBlock` sem `hasData`, oferta só com `grid.showOffer` e a grade vazia (design §6.4, §6.5).
+- [x] 4.1 `useAcademic({ enabled })`; `GradePage` sobre a grade montada, `AcademicBlock` sem `hasData`, oferta só com `grid.showOffer` e a grade vazia (design §6.4, §6.5).
   - Covers: `course-curriculum :: Grade Built From The Student's Integralização`, `Known Course Data`, `Unknown Course Fallback`, `Grade Empty Without Integralização`
   - Touch: `apps/web/src/lib/queries.ts`, `apps/web/src/routes/app/grade/GradePage.tsx`, `apps/web/src/routes/app/grade/curriculo-engenharia-de-software.ts` (removido junto com o último import)
   - Verify: `pnpm --filter @faculdoug/web typecheck`; E2E da 5.1

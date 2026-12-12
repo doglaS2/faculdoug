@@ -74,7 +74,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `docs/guia-de-configuracao.md`, `scripts/guia.test.ts`
   - Verify: `pnpm exec vitest run scripts/guia.test.ts`
   - Aceite: o `describe` novo e todos os existentes verdes, sem mudança nos existentes.
-- [ ] 3.2 Acrescentar os itens de design §7.3 em `docs/arquitetura.md` §5.3.
+- [x] 3.2 Acrescentar os itens de design §7.3 em `docs/arquitetura.md` §5.3.
   - Covers: documentação durável de `public-surface`
   - Touch: `docs/arquitetura.md`
   - Verify: `git grep -n "microphone=(self)" -- docs/arquitetura.md` imprime uma linha, dentro de §5.3.

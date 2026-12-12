@@ -197,6 +197,10 @@ O servidor escuta só em `127.0.0.1`. Mesmo assim, valida cada requisição:
 - Origin: requisição que muda estado (`POST`, `PUT`, `PATCH`, `DELETE`) precisa de `Origin` na lista (a origem local, a pública e, em desenvolvimento, `http://localhost:5173`).
 - Nenhum header CORS é emitido.
 - Falha em qualquer checagem devolve `403 { error: 'forbidden' }`.
+- Toda resposta sai com os cabeçalhos de `public-headers.ts`: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, COOP e CORP `same-origin` e `Permissions-Policy: camera=(), microphone=(self), geolocation=()` (o microfone é do gravador de áudio).
+- A página do app (`/`, `/index.html` e o fallback da SPA) tem CSP própria. Os scripts inline do tema entram por hash SHA-256, calculado sobre o `index.html` servido; `blob:` (prévias de anexo e PDF) e `cid:` (imagens embutidas do e-mail) estão liberados só onde a página precisa. As outras respostas usam `default-src 'none'; frame-ancestors 'none'`.
+- `Strict-Transport-Security: max-age=31536000` só sai quando o `Host` é o de `FACULDOUG_PUBLIC_ORIGIN`; sem a variável, nunca sai.
+- Com `FACULDOUG_PUBLIC_ORIGIN`, o servidor injeta `og:url`, `og:image` e `twitter:image` absolutos e as tags `og:image:*` no `index.html`.
 - O log é `pino` com redação de `password`, `senha`, cookies (inclusive `set-cookie` da resposta), `authorization` e campos de token e segredo do Google. O log de acesso grava só método, caminho (com ids trocados por `:id`) e status. Nenhum log contém matrícula, `userId`, e-mail ou nome.
 - Nenhum corpo, HTML, URL de relatório ou URL de foto é logado.
 

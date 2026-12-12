@@ -92,7 +92,7 @@ Regra do executor: se algo do design não puder ser feito como escrito, pare e r
   - Touch: `docs/arquitetura.md`
   - Verify: `grep -n "curricula/" docs/arquitetura.md` mostra a frase
 - [ ] 6.2 Gates do fim: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm check:secrets` e `FACULDOUG_PHASE=c1 pnpm e2e`, todos verdes (design §3).
-- [ ] 6.3 `npx openspec validate add-multi-course-curricula --strict --no-interactive` verde.
+- [x] 6.3 `npx openspec validate add-multi-course-curricula --strict --no-interactive` verde.
 - [ ] 6.4 Abrir o PR para `dev`, com texto na primeira pessoa do singular e a divergência aceita do par `par-grade` (design §8.3) registrada.
 
 ## 7. Release e homologação (operador presente)

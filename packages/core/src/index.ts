@@ -54,6 +54,7 @@ export * from './google/classify';
 export * from './google/mime';
 export * from './google/gmail';
 export * from './google/chat';
+export * from './google/attachments';
 export * from './google/oauth';
 export * from './google/client';
 export * from './google/calendar';

@@ -37,7 +37,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 1. Core: base
 
-- [ ] 1.1 Constantes e regras de arquivo (design §2), incluindo a troca da limpeza de `attachmentDisposition` por `cleanFilename`.
+- [x] 1.1 Constantes e regras de arquivo (design §2), incluindo a troca da limpeza de `attachmentDisposition` por `cleanFilename`.
   - Covers: `google-chat-attachments :: Send One Chat Attachment :: Blocked file type`, `gmail-attachments :: Send E-mail With Attachments :: Blocked file type`
   - Touch: `packages/core/src/google/attachments.ts` (novo), `google/attachments.test.ts` (novo), `google/mime.ts`, `google/mime.test.ts`, `packages/core/src/index.ts` (só a linha `export * from './google/attachments';`, logo depois de `export * from './google/chat';`, `index.ts:56`; design §2)
   - Verify: `pnpm exec vitest run packages/core/src/google/attachments.test.ts packages/core/src/google/mime.test.ts` verde, com os testes de design §11.1 para `attachments.test.ts` (a tabela de 11 nomes, `cleanFilename` e `cleanMimeType`) e os testes existentes de `attachmentDisposition` (`mime.test.ts:245-254`) sem alteração; `git diff -U0 origin/dev -- packages/core/src/index.ts` mostra uma linha acrescentada só, `+export * from './google/attachments';`, num trecho `@@` que começa logo depois da linha 56 de `origin/dev`.

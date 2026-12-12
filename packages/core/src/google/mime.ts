@@ -2,6 +2,7 @@
 // RFC 2047, endereços, corpo de `format=full` (texto, HTML, charset e anexos) e, na G3, a montagem do envio.
 // Sem Buffer nem node:*: bytes com TextEncoder/TextDecoder e base64 com btoa/atob.
 import { formatTz } from '../domain/time';
+import { cleanFilename } from './attachments';
 import { GoogleParseError } from './errors';
 import { base64UrlDecode } from './oauth';
 
@@ -352,11 +353,7 @@ export function attachmentParts(payload: GmailPart): GmailPart[] {
  * aspas, barras e `\`; o nome ASCII troca o resto por `_`, e `filename*` leva o nome completo em UTF-8.
  */
 export function attachmentDisposition(filename: string): string {
-  const clean =
-    filename
-      .replace(/[\u0000-\u001f\u007f"\\/]/g, '_')
-      .trim()
-      .slice(0, 200) || 'anexo';
+  const clean = cleanFilename(filename);
   const ascii = clean.replace(/[^\x20-\x7e]/g, '_');
   const encoded = encodeURIComponent(clean).replace(/['()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;

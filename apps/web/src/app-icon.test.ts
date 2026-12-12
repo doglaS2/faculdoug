@@ -24,3 +24,29 @@ describe('ícone e nome do app', () => {
     expect(existsSync(join(WEB, 'public', 'favicon.ico'))).toBe(true);
   });
 });
+
+describe('prévia de link e robots', () => {
+  const PREVIEW = [
+    '<meta name="description" content="GURI e Moodle reunidos em um só sistema. Acompanhe prazos, frequência, horas complementares e o calendário de entregas sem trocar de aba." />',
+    '<meta property="og:type" content="website" />',
+    '<meta property="og:site_name" content="FaculDoug" />',
+    '<meta property="og:locale" content="pt_BR" />',
+    '<meta property="og:title" content="FaculDoug" />',
+    '<meta property="og:description" content="GURI e Moodle reunidos em um só sistema. Acompanhe prazos, frequência, horas complementares e o calendário de entregas sem trocar de aba." />',
+    '<meta name="twitter:card" content="summary_large_image" />',
+  ];
+
+  it('index.html tem as tags de prévia sem URL', () => {
+    for (const line of PREVIEW) expect(html).toContain(line);
+  });
+
+  it('index.html não tem og:image, og:url nem twitter:image, que só o servidor põe', () => {
+    for (const tag of ['og:image', 'og:url', 'twitter:image']) expect(html).not.toContain(tag);
+  });
+
+  it('robots.txt libera o apple-touch-icon e bloqueia /app, /api, /admin e /login', () => {
+    expect(readFileSync(join(WEB, 'public', 'robots.txt'), 'utf8').replace(/\r\n/g, '\n')).toBe(
+      'User-agent: *\nAllow: /apple-touch-icon.png\nDisallow: /app\nDisallow: /api\nDisallow: /admin\nDisallow: /login\n',
+    );
+  });
+});

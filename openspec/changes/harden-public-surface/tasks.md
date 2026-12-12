@@ -56,7 +56,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 2. Página e arquivos públicos
 
-- [ ] 2.1 Acrescentar as 7 linhas de design §6.1 em `apps/web/index.html` e criar `apps/web/public/robots.txt` com o conteúdo de design §6.2.
+- [x] 2.1 Acrescentar as 7 linhas de design §6.1 em `apps/web/index.html` e criar `apps/web/public/robots.txt` com o conteúdo de design §6.2.
   - Covers: `public-surface :: Link Preview Metadata`; `public-surface :: Crawler Policy :: robots.txt is served`
   - Touch: `apps/web/index.html`, `apps/web/public/robots.txt`, `apps/web/src/app-icon.test.ts`
   - Verify: `pnpm exec vitest run apps/web/src/app-icon.test.ts`

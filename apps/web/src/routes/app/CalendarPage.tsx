@@ -270,6 +270,7 @@ export default function CalendarPage() {
         panelClassName="popup-card relative max-h-[86dvh] w-full max-w-[460px] overflow-y-auto overscroll-contain rounded-[22px] p-5 sm:p-6 space-y-5"
         panelStyle={{ color: 'var(--text)' }}
         contentProps={{ 'data-day-panel': selected ?? '' }}
+        blurFrame
       >
         <div
           aria-hidden="true"

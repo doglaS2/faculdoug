@@ -2,6 +2,7 @@ import { formatTz } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
 import { axe, click, count, evalJs, open, press, reload, snap, theme, viewport, wait } from './support/ab';
 import { apiFetch } from './support/fixture';
+import { clickAt, waitBlurFrame } from './support/blur-frame';
 import { SCROLLBAR, scrollbarOf } from './support/scrollbar';
 
 async function firstDeadline(): Promise<{ eventId: number; dueAt: string }> {
@@ -74,5 +75,60 @@ describe('Calendário', () => {
       await wait('[data-calendar-day]');
       await axe({ skipContrast: true });
     }
+  });
+
+  // Emenda técnica (blur-frame.ts): o desfoque do design sai do fundo e vai para faixas em volta do painel, para
+  // o painel rolar sem o Chromium refazer o blur a cada quadro.
+  it('painel do dia: fundo sem backdrop-filter, quatro faixas com blur(8px) em volta e fechamento por Esc e clique fora', async () => {
+    await viewport(1440, 900);
+    await theme('dark');
+    await open('/app/calendario');
+    await wait('[data-calendar-day]');
+    const day = await evalJs<string>("document.querySelector('[data-calendar-day]:not([disabled])').getAttribute('data-calendar-day')");
+    await click(`[data-calendar-day="${day}"]`);
+    await wait('[data-day-panel]');
+
+    const state = await waitBlurFrame('[data-day-panel]');
+    expect(state.overlayMode).toBe('strips');
+    expect(state.overlayFilter).toBe('none');
+    expect(state.strips.map((s) => s.side)).toEqual(['top', 'bottom', 'left', 'right']);
+    expect(state.strips.every((s) => s.filter === 'blur(8px)')).toBe(true);
+    expect(state.crossing).toEqual([]);
+
+    // Teclado e foco continuam dentro do painel.
+    await press('Tab');
+    expect(await evalJs<boolean>("document.querySelector('[data-day-panel]').contains(document.activeElement)")).toBe(true);
+
+    await press('Escape');
+    await wait(300);
+    expect(await count('[data-day-panel]')).toBe(0);
+    expect(await count('[data-blur-strip]')).toBe(0);
+
+    // Clique numa faixa (fora do painel) fecha como o clique no fundo.
+    await click(`[data-calendar-day="${day}"]`);
+    await wait('[data-day-panel]');
+    const reopened = await waitBlurFrame('[data-day-panel]');
+    const left = reopened.strips.find((s) => s.side === 'left')!;
+    await clickAt((left.left + left.right) / 2, (left.top + left.bottom) / 2);
+    await wait(300);
+    expect(await count('[data-day-panel]')).toBe(0);
+    expect(await count('[data-blur-strip]')).toBe(0);
+  });
+
+  it('painel do dia no celular (bottom sheet): sobra só a faixa de cima', async () => {
+    await viewport(390, 844);
+    await open('/app/calendario');
+    await wait('[data-calendar-day]');
+    const day = await evalJs<string>("document.querySelector('[data-calendar-day]:not([disabled])').getAttribute('data-calendar-day')");
+    await click(`[data-calendar-day="${day}"]`);
+    await wait('[data-day-panel]');
+    const state = await waitBlurFrame('[data-day-panel]');
+    expect(state.overlayFilter).toBe('none');
+    expect(state.strips.map((s) => s.side)).toEqual(['top']);
+    expect(state.strips[0]!.filter).toBe('blur(8px)');
+    expect(state.crossing).toEqual([]);
+    await press('Escape');
+    await wait(300);
+    expect(await count('[data-day-panel]')).toBe(0);
   });
 });

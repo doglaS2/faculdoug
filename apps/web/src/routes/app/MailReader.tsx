@@ -14,6 +14,7 @@ import { useTheme } from '@/lib/theme';
 import { safeHttpUrl } from '@/lib/url';
 import { AttachmentCard } from './AttachmentCard';
 import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
+import { IFRAME_OVER_CANVAS_OPACITY } from '@/lib/iframe-layer';
 
 // Leitura do e-mail (design §12.4 e §15): o HTML de terceiros vai num iframe sandbox sem script nem mesma origem,
 // com `stripActiveTags` e CSP própria; imagens remotas só depois de "Mostrar imagens". No tema escuro o corpo é
@@ -182,7 +183,7 @@ export function MailReader({
                 srcDoc={srcdoc}
                 data-mail-look={look}
                 className="h-[70vh] w-full rounded-[12px]"
-                style={{ backgroundColor: LOOK_BG[look], border: '1px solid var(--border)' }}
+                style={{ backgroundColor: LOOK_BG[look], border: '1px solid var(--border)', opacity: IFRAME_OVER_CANVAS_OPACITY }}
               />
             </div>
           ) : (

@@ -5,6 +5,8 @@ import { useTheme } from '@/lib/theme';
 // Shader de nuvens em WebGL nas rotas `/app/*` (`#cloud-shader-canvas`, tela inteira `fixed inset-0`).
 // Paleta global #0131CD (Klein Blue) + #FFFFFF + #B9FC01 (Acid Lime) em claro e escuro.
 // Suspende o loop requestAnimationFrame quando pausado/oculto/theme-switching.
+// will-change: transform dá ao canvas a própria camada composta: sem ela, sob áreas roláveis e controles com
+// backdrop-filter, o Chromium deixava faixas do canvas sem pintar e o `--bg` da página aparecia por elas.
 
 const VS = `attribute vec2 a_pos; void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
 const FS = `
@@ -213,7 +215,7 @@ export function CloudBackdrop() {
       aria-hidden="true"
       data-cloud-backdrop
       data-shader-speed={reduced ? '0' : '1'}
-      className="pointer-events-none fixed inset-0 z-0 h-full w-full"
+      className="pointer-events-none fixed inset-0 z-0 h-full w-full will-change-transform"
     />
   );
 }

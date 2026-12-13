@@ -121,11 +121,16 @@
 :root {
   --radius: 10px;
   --elevation: 0 1px 2px rgb(17 20 57 / 0.06), 0 8px 24px rgb(17 20 57 / 0.06);
+  /* barra de rolagem: --text-muted translúcido sobre trilho transparente (scrollbars.test.ts confere o contraste) */
+  --scrollbar-thumb: rgb(65 81 125 / 0.45);
+  --scrollbar-track: transparent;
 }
 
 .dark {
   /* tema escuro: sem sombra, com borda de 1 px --border */
   --elevation: 0 0 0 1px var(--border);
+  --scrollbar-thumb: rgb(158 178 232 / 0.4);
+  --scrollbar-track: transparent;
 }
 
 /* Troca de tema por View Transitions (tokens.css dos designs do aprovador): onda circular limpa. */
@@ -160,6 +165,18 @@ html.theme-switching *::after {
   }
   html.dark {
     color-scheme: dark;
+  }
+  /*
+   * Barras de rolagem do app inteiro, nos dois temas. scrollbar-color é herdado, então o valor no html
+   * vale para a página e para todo elemento rolável; scrollbar-width não é herdado e vai em cada elemento.
+   * Fica na camada base de propósito: regras fora de camada, como .no-scrollbar e o .grade-board copiado
+   * do design, continuam vencendo sem precisar de especificidade extra.
+   */
+  html {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+  * {
+    scrollbar-width: thin;
   }
   body {
     @apply bg-background text-foreground;

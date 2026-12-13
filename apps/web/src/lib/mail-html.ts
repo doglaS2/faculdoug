@@ -43,6 +43,13 @@ const BASE_CSS =
   'img{max-width:100%;height:auto}table{max-width:100%}p{margin:0 0 12px}' +
   'blockquote{margin:12px 0;padding-left:12px;border-left:3px solid currentColor;opacity:.85}';
 
+/**
+ * Barra de rolagem do documento do iframe, que não herda as variáveis do app: mesmos valores de
+ * --scrollbar-thumb em globals.css, escritos por extenso. Estilo inline, já permitido pela CSP (`style-src 'unsafe-inline'`).
+ */
+const SCROLLBAR_LIGHT_CSS = 'html{scrollbar-width:thin;scrollbar-color:rgb(65 81 125 / 0.45) transparent}';
+const SCROLLBAR_DARK_CSS = 'html{scrollbar-width:thin;scrollbar-color:rgb(158 178 232 / 0.4) transparent}';
+
 /** CSS de cada aparência (design §12.4, emenda da auditoria G2–G4). */
 export function mailLookCss(look: MailLook): string {
   if (look === 'dark') {
@@ -51,13 +58,14 @@ export function mailLookCss(look: MailLook): string {
     return (
       ':root{color-scheme:dark}' +
       BASE_CSS +
+      SCROLLBAR_DARK_CSS +
       'html,body{background:#16162A!important;color:#E7E8F2!important}' +
       'body *{color:inherit!important;background-color:transparent!important;background-image:none!important;border-color:#2E2E48!important}' +
       'a,a *{color:#C4B5FD!important}hr{border-color:#2E2E48!important}'
     );
   }
-  if (look === 'light') return ':root{color-scheme:light}' + BASE_CSS + 'body{background:#F5F6FB;color:#111439}a{color:#5B21B6}';
-  return ':root{color-scheme:light}' + BASE_CSS + 'body{background:#fff;color:#111439}';
+  if (look === 'light') return ':root{color-scheme:light}' + BASE_CSS + SCROLLBAR_LIGHT_CSS + 'body{background:#F5F6FB;color:#111439}a{color:#5B21B6}';
+  return ':root{color-scheme:light}' + BASE_CSS + SCROLLBAR_LIGHT_CSS + 'body{background:#fff;color:#111439}';
 }
 
 /** `srcdoc` do iframe (design §12.4): CSP, `<base target="_blank">`, o CSS da aparência e o HTML já sem as tags ativas. */

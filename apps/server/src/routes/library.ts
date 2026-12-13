@@ -37,15 +37,20 @@ const TITLE_ID = /^\d{1,10}$/;
 
 type LibraryRouteName = 'search' | 'copies' | 'bibliography';
 
+/**
+ * `pergamum_unreachable` só quando o Pergamum está fora do ar: rede, timeout, redirect (página de
+ * manutenção), 5xx ou 200 sem JSON (página de manutenção em HTML). 4xx e resposta sem a estrutura
+ * esperada são erro do lado do app e viram `pergamum_unexpected`, com mensagem genérica na web.
+ */
 function handleLibraryError(ctx: AppContext, c: Context, route: LibraryRouteName, err: unknown) {
   let error: Extract<LibraryError, 'pergamum_unreachable' | 'pergamum_unexpected'>;
   let reason: string;
   if (err instanceof PergamumStatusError) {
-    error = 'pergamum_unreachable';
+    error = err.status >= 500 || err.status === 200 ? 'pergamum_unreachable' : 'pergamum_unexpected';
     reason = `${err.name}:${err.status}`;
   } else if (err instanceof HttpTransportError) {
     error = 'pergamum_unreachable';
-    reason = err.name;
+    reason = `${err.name}:${err.kind}`;
   } else if (err instanceof ParseError) {
     error = 'pergamum_unexpected';
     reason = err.name;

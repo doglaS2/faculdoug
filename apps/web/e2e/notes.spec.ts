@@ -1,7 +1,8 @@
 // F3.2 e F3.3: mural de anotações (design.md §11) e integração com Calendário, Detalhe e Início.
 import { describe, expect, it } from 'vitest';
-import { APP_URL, attr, axe, click, count, dragBy, evalJs, fill, focus, open, press, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { ab, APP_URL, attr, axe, click, count, dragBy, evalJs, fill, focus, open, press, reload, snap, text, theme, viewport, wait } from './support/ab';
 import { apiFetch } from './support/fixture';
+import { SCROLLBAR, scrollbarOf } from './support/scrollbar';
 
 interface ApiNote {
   id: number;
@@ -56,8 +57,27 @@ describe('mural de anotações (F3.2)', () => {
     const n = await createNote({ text: 'Arrastar esta', x: 100, y: 100 });
     await openBoard();
     await wait(noteSel(n.id));
+    // Registra cada frame do post-it durante e depois do arraste: ao soltar, nenhum frame pode voltar a (100,100).
+    await evalJs(`(() => {
+      const el = document.querySelector('${noteSel(n.id)}');
+      const log = [];
+      window.__noteFrames = log;
+      let n = 0;
+      const tick = () => {
+        log.push({ left: el.offsetLeft, top: el.offsetTop, dragging: el.dataset.dragging === 'true' });
+        if (++n < 600) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      return true;
+    })()`);
     await dragBy(noteSel(n.id), 300, 200);
     const list = await until((l) => l.find((x) => x.id === n.id)!.x === 400);
+    const frames = await evalJs<{ left: number; top: number; dragging: boolean }[]>('window.__noteFrames');
+    const firstDrag = frames.findIndex((f) => f.dragging);
+    expect(firstDrag).toBeGreaterThanOrEqual(0);
+    const afterDrop = frames.slice(firstDrag).filter((f) => !f.dragging);
+    expect(afterDrop.length).toBeGreaterThan(0);
+    expect(afterDrop.filter((f) => f.left === 100 && f.top === 100)).toEqual([]);
     const moved = list.find((x) => x.id === n.id)!;
     expect({ x: moved.x, y: moved.y }).toEqual({ x: 400, y: 300 });
     expect(moved.z).toBeGreaterThan(Math.max(...list.filter((x) => x.id !== n.id).map((x) => x.z)));
@@ -68,6 +88,36 @@ describe('mural de anotações (F3.2)', () => {
     );
     expect({ left: pos.left, top: pos.top }).toEqual({ left: 400, top: 300 });
     expect(Number(pos.z)).toBe(moved.z);
+  });
+
+  it('se o PATCH do arraste falha, o post-it volta à posição salva e não fica preso onde foi solto', async () => {
+    await viewport(1440, 900);
+    const n = await createNote({ text: 'Arraste sem rede', x: 100, y: 100 });
+    await openBoard();
+    await wait(noteSel(n.id));
+    await ab(['network', 'route', `${APP_URL}/api/notes/${n.id}`, '--abort']);
+    try {
+      await dragBy(noteSel(n.id), 300, 200);
+      const start = Date.now();
+      let pos = { left: -1, top: -1 };
+      while (Date.now() - start < 5000) {
+        pos = await evalJs<{ left: number; top: number }>(
+          `(() => { const el = document.querySelector('${noteSel(n.id)}'); return { left: el.offsetLeft, top: el.offsetTop }; })()`,
+        );
+        if (pos.left === 100 && pos.top === 100) break;
+        await sleep(150);
+      }
+      expect(pos).toEqual({ left: 100, top: 100 });
+      await sleep(1000);
+      const after = await evalJs<{ left: number; top: number }>(
+        `(() => { const el = document.querySelector('${noteSel(n.id)}'); return { left: el.offsetLeft, top: el.offsetTop }; })()`,
+      );
+      expect(after).toEqual({ left: 100, top: 100 });
+    } finally {
+      await ab(['network', 'unroute']);
+    }
+    const saved = (await notes()).find((x) => x.id === n.id)!;
+    expect({ x: saved.x, y: saved.y }).toEqual({ x: 100, y: 100 });
   });
 
   it('focus no post-it e Shift+ArrowRight movem 64 px e salvam; ArrowDown move 16 px', async () => {
@@ -190,6 +240,9 @@ describe('mural de anotações (F3.2)', () => {
       await reload();
       await wait('[data-note-board] [data-note-id]');
       await axe({ skipContrast: true });
+      // barra de rolagem do mural e da página seguem o tema (regra global de globals.css)
+      expect(await scrollbarOf('[data-note-board-scroll]')).toBe(SCROLLBAR[t]);
+      expect(await scrollbarOf('html')).toBe(SCROLLBAR[t]);
     }
     await viewport(390, 844);
     await openBoard();

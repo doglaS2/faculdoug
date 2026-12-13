@@ -123,12 +123,17 @@ export function formatAlegrete(c: LibraryCopies): { tone: AlegreteTone; lines: s
   return { tone, lines };
 }
 
+/** `pergamum_unreachable` é o Pergamum fora do ar; qualquer outro erro é nosso e fica genérico. */
 export function libraryErrorText(code: string | null | undefined): string {
   if (code === 'pergamum_unreachable') {
-    return 'Não consegui falar com o Pergamum agora. Tente de novo em instantes.';
-  }
-  if (code === 'pergamum_unexpected') {
-    return 'O Pergamum respondeu num formato que o app não reconhece.';
+    return 'O Pergamum da UNIPAMPA está fora do ar e não respondeu. Não é um problema do app. Tente de novo em alguns minutos; se continuar, avise a biblioteca do campus.';
   }
   return 'Não consegui carregar. Tente de novo em instantes.';
+}
+
+export function libraryCopiesErrorText(code: string | null | undefined): string {
+  if (code === 'pergamum_unreachable') {
+    return 'O Pergamum está fora do ar agora. Não consegui consultar os exemplares.';
+  }
+  return 'Não consegui consultar os exemplares.';
 }

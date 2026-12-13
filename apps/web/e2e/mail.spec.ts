@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { attr, axe, click, count, evalJs, fill, MOCK_URL, open, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
 import { connectGoogle, googleSyncNow, mockScenario, apiFetch } from './support/fixture';
+import { SCROLLBAR, scrollbarOf } from './support/scrollbar';
 
 const M = (n: number) => `18f00000000000${n.toString(16).padStart(2, '0')}`;
 const NEW_MAIL = M(10);
@@ -66,6 +67,9 @@ describe('Caixa de entrada: aba E-mail', () => {
     await wait('[data-mail-body]');
     expect(await attr('[data-mail-body]', 'data-mail-look')).toBe('dark');
     expect(await attr('[data-mail-body]', 'srcdoc')).toContain('color-scheme:dark');
+    // barras de rolagem no tema: lista pelo estilo computado; corpo pelo srcdoc (o sandbox não deixa ler o documento do iframe)
+    expect(await scrollbarOf('[data-mail-list] ul')).toBe(SCROLLBAR.dark);
+    expect(await attr('[data-mail-body]', 'srcdoc')).toContain('scrollbar-color:rgb(158 178 232 / 0.4) transparent');
     await sleep(400);
     await shot('google-caixa-leitor-dark.png');
     await click('[data-mail-original]');
@@ -76,6 +80,8 @@ describe('Caixa de entrada: aba E-mail', () => {
     await click(`[data-mail-item="${M(1)}"]`);
     await wait('[data-mail-body]');
     expect(await attr('[data-mail-body]', 'data-mail-look')).toBe('light');
+    expect(await scrollbarOf('[data-mail-list] ul')).toBe(SCROLLBAR.light);
+    expect(await attr('[data-mail-body]', 'srcdoc')).toContain('scrollbar-color:rgb(65 81 125 / 0.45) transparent');
     expect(await count('[data-mail-original]')).toBe(0);
     await sleep(400);
     await shot('google-caixa-leitor-light.png');

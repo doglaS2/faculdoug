@@ -61,6 +61,10 @@ describe('srcdoc e CSP', () => {
     const original = buildMailSrcdoc('<p>oi</p>', false, 'original');
     expect(original).toContain('body{background:#fff;color:#111439}');
     expect(original).not.toContain('!important');
+    // barra de rolagem do iframe nos valores de --scrollbar-thumb de globals.css (o iframe não herda as variáveis)
+    expect(light).toContain('html{scrollbar-width:thin;scrollbar-color:rgb(65 81 125 / 0.45) transparent}');
+    expect(original).toContain('html{scrollbar-width:thin;scrollbar-color:rgb(65 81 125 / 0.45) transparent}');
+    expect(dark).toContain('html{scrollbar-width:thin;scrollbar-color:rgb(158 178 232 / 0.4) transparent}');
     // a aparência nunca afrouxa a segurança: mesma CSP e as tags ativas continuam fora
     for (const doc of [light, dark, original]) {
       expect(doc).toContain("form-action 'none'");

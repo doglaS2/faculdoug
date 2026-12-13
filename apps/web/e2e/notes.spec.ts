@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { APP_URL, attr, axe, click, count, dragBy, evalJs, fill, focus, open, press, reload, snap, text, theme, viewport, wait } from './support/ab';
 import { apiFetch } from './support/fixture';
+import { SCROLLBAR, scrollbarOf } from './support/scrollbar';
 
 interface ApiNote {
   id: number;
@@ -190,6 +191,9 @@ describe('mural de anotações (F3.2)', () => {
       await reload();
       await wait('[data-note-board] [data-note-id]');
       await axe({ skipContrast: true });
+      // barra de rolagem do mural e da página seguem o tema (regra global de globals.css)
+      expect(await scrollbarOf('[data-note-board-scroll]')).toBe(SCROLLBAR[t]);
+      expect(await scrollbarOf('html')).toBe(SCROLLBAR[t]);
     }
     await viewport(390, 844);
     await openBoard();

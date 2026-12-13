@@ -1,7 +1,8 @@
 import { formatTz } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { axe, click, count, evalJs, open, reload, snap, theme, viewport, wait } from './support/ab';
+import { axe, click, count, evalJs, open, press, reload, snap, theme, viewport, wait } from './support/ab';
 import { apiFetch } from './support/fixture';
+import { SCROLLBAR, scrollbarOf } from './support/scrollbar';
 
 async function firstDeadline(): Promise<{ eventId: number; dueAt: string }> {
   const res = await apiFetch('/api/dashboard', { headers: { 'X-Faculdoug': '1' } });
@@ -55,6 +56,13 @@ describe('Calendário', () => {
       await reload();
       await wait('[data-calendar-day]');
       await axe({ skipContrast: true });
+      // painel do dia rola com a barra do tema (regra global de globals.css)
+      const day = await evalJs<string>("document.querySelector('[data-calendar-day]:not([disabled])').getAttribute('data-calendar-day')");
+      await click(`[data-calendar-day="${day}"]`);
+      await wait('[data-day-panel]');
+      expect(await scrollbarOf('[data-day-panel]')).toBe(SCROLLBAR[t]);
+      await press('Escape');
+      await wait(300);
     }
     await viewport(390, 844);
     await open('/app/calendario');

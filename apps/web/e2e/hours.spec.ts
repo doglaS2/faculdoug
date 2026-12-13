@@ -1,6 +1,7 @@
 // F2.5 / H1: tela Horas, anel na Home e ausência de metas manuais em Configurações.
 import { describe, expect, it } from 'vitest';
-import { attr, axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { attr, axe, click, count, evalJs, open, press, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { clickAt, waitBlurFrame } from './support/blur-frame';
 
 const GROUP = 'ACEE - Unipampa Cidadã';
 const groupSel = `[data-hour-group="${GROUP}"]`;
@@ -70,6 +71,37 @@ describe('Horas', () => {
     await click('[data-shell-bottom-nav] button[data-bottom-item]');
     await wait('[role="dialog"] [data-more-item="horas"]');
     expect(await count('[role="dialog"] [data-more-item="horas"]')).toBe(1);
+  });
+
+  // Emenda técnica (blur-frame.ts): o mesmo desfoque do design, em faixas em volta do painel de detalhes.
+  it('detalhes da solicitação: fundo sem backdrop-filter, quatro faixas com blur(8px) e fechamento por Esc e clique fora', async () => {
+    await viewport(1440, 900);
+    await theme('dark');
+    await open('/app/horas');
+    await wait('[data-hour-request="90001"]');
+    await click('[data-hour-request="90001"]');
+    await wait('[data-request-dialog="90001"]');
+
+    const state = await waitBlurFrame('[data-request-dialog]');
+    expect(state.overlayMode).toBe('strips');
+    expect(state.overlayFilter).toBe('none');
+    expect(state.strips.map((s) => s.side)).toEqual(['top', 'bottom', 'left', 'right']);
+    expect(state.strips.every((s) => s.filter === 'blur(8px)')).toBe(true);
+    expect(state.crossing).toEqual([]);
+
+    await press('Escape');
+    await wait(300);
+    expect(await count('[data-request-dialog]')).toBe(0);
+    expect(await count('[data-blur-strip]')).toBe(0);
+
+    await click('[data-hour-request="90001"]');
+    await wait('[data-request-dialog="90001"]');
+    const reopened = await waitBlurFrame('[data-request-dialog]');
+    const top = reopened.strips.find((s) => s.side === 'top')!;
+    await clickAt((top.left + top.right) / 2, (top.top + top.bottom) / 2);
+    await wait(300);
+    expect(await count('[data-request-dialog]')).toBe(0);
+    expect(await count('[data-blur-strip]')).toBe(0);
   });
 
   it('screenshots nos dois temas e axe', async () => {

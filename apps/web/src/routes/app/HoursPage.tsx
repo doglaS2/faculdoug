@@ -489,6 +489,7 @@ export default function HoursPage() {
         panelClassName="popup-card relative w-full max-w-md rounded-[20px] p-6 space-y-5"
         panelStyle={{ color: 'var(--text)' }}
         contentProps={{ 'data-request-dialog': selected?.code ?? '' }}
+        blurFrame
       >
         <HtmlDialogClose
           aria-label="Fechar detalhes"

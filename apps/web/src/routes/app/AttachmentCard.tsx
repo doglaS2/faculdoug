@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, saveBlob } from '@/lib/api';
 import { CHAT_TRANSFER_BUSY_TEXT, previewKind } from '@/lib/attachments';
 import { formatSize } from '@/lib/mail';
+import { IFRAME_OVER_CANVAS_OPACITY } from '@/lib/iframe-layer';
 
 // Anexo do Chat e do e-mail (change add-chat-mail-attachments, design §8.4 e §8.8): imagem, áudio, vídeo e PDF abrem
 // no app a partir de um `blob:`; todo anexo baixável tem "Baixar"; Drive vira link; o resto fica indisponível.
@@ -161,7 +162,7 @@ export function AttachmentCard({ name, mimeType, size, load, autoLoad, errorText
           ) : kind === 'video' ? (
             <video controls src={url} onError={() => setMediaError(true)} style={{ maxHeight: 320 }} />
           ) : (
-            <iframe title={name} src={url} style={{ height: 480, width: '100%' }} />
+            <iframe title={name} src={url} style={{ height: 480, width: '100%', opacity: IFRAME_OVER_CANVAS_OPACITY }} />
           )}
         </div>
       ) : busy === 'view' && kind === 'image' && autoLoad ? (

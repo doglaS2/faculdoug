@@ -1,7 +1,8 @@
 // globalSetup do Vitest E2E: sobe o mock e o servidor em modo mock (design.md §10 e §10.1).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createAdmin } from '../../../server/src/admin/accounts';
@@ -101,11 +102,17 @@ export default async function setup() {
   const masterKeyFile = join(serverDir, 'master.key');
   writeFileSync(masterKeyFile, masterKey.toString('hex'), { mode: 0o600 });
   const webDist = webDistForE2E();
+  // Cópia do dist com o axe na mesma origem do app: a CSP da página só libera script de 'self' (change
+  // harden-public-surface, design §3.9).
+  const servedDist = mkdtempSync(join(tmpdir(), 'faculdoug-e2e-web-'));
+  cpSync(webDist, servedDist, { recursive: true });
+  copyFileSync(createRequire(join(REPO_ROOT, 'package.json')).resolve('axe-core/axe.min.js'), join(servedDist, '__axe.js'));
   const children: ChildProcess[] = [];
   const teardown = () => {
     for (const c of children) killTree(c);
     rmSync(dataDir, { recursive: true, force: true });
     rmSync(serverDir, { recursive: true, force: true });
+    rmSync(servedDist, { recursive: true, force: true });
     rmSync(ADMIN_COOKIE_FILE, { force: true });
     rmSync(DATA_DIR_FILE, { force: true });
   };
@@ -134,7 +141,7 @@ export default async function setup() {
           FACULDOUG_PORT: '4317',
           FACULDOUG_MASTER_KEY_FILE: masterKeyFile,
           FACULDOUG_DATA_DIR: dataDir,
-          FACULDOUG_WEB_DIST: webDist,
+          FACULDOUG_WEB_DIST: servedDist,
           FACULDOUG_MANUAL_SYNC_MIN_INTERVAL_MS: '0',
           MOODLE_BASE_URL: `${MOCK_URL}/moodle`,
           GURI_BASE_URL: `${MOCK_URL}/guri/`,

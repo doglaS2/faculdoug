@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>FaculDoug: imagem de prévia de link (og-image.png)</title>
+    <!--
+      Template de apps/web/public/og-image.png (1200x630), change harden-public-surface, design §6.3.
+      Autocontido e sem rede. Regenere com os comandos do agent-browser de design §6.3; não edite o PNG à mão.
+      As linhas de texto usam <text> de SVG porque o atributo y fixa a linha de base exatamente.
+    -->
+    <style>
+      @font-face {
+        font-family: 'Geist Variable';
+        src: url('../../../apps/web/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2') format('woff2');
+        font-weight: 100 900;
+      }
+      html,
+      body {
+        width: 1200px;
+        height: 630px;
+        margin: 0;
+        overflow: hidden;
+        background: #0131cd;
+      }
+      svg {
+        display: block;
+        font-family: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+      }
+      .marca {
+        fill: #ffffff;
+        font-weight: 700;
+        font-size: 168px;
+        letter-spacing: -0.02em;
+      }
+      .lema {
+        fill: #b9fc01;
+        font-weight: 600;
+        font-size: 52px;
+      }
+      .aviso {
+        fill: #ffffff;
+        opacity: 0.8;
+        font-weight: 400;
+        font-size: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="1200" height="630" viewBox="0 0 1200 630" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FACULDOUG. GURI e Moodle num só lugar">
+      <text class="marca" x="600" y="330" text-anchor="middle">FACULDOUG</text>
+      <text class="lema" x="600" y="410" text-anchor="middle">GURI e Moodle num só lugar</text>
+      <text class="aviso" x="600" y="582" text-anchor="middle">Não é um sistema oficial da Unipampa.</text>
+    </svg>
+  </body>
+</html>

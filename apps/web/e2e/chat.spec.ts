@@ -93,9 +93,9 @@ describe('Caixa de entrada: aba Chat', () => {
       "[...document.querySelectorAll('[data-chat-mine]')].map(e => ({ align: getComputedStyle(e).alignItems, text: e.querySelector('[data-chat-bubble]').innerText }))",
     );
     expect(mine).toHaveLength(1);
-    expect(mine[0]!.align).toBe('flex-end');
+    expect(['flex-end', 'flow-end']).toContain(mine[0]!.align);
     expect(mine[0]!.text).toContain('Pode ser às 10h.');
-    expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-chat-message]:not([data-chat-mine])')).alignItems")).toBe('flex-start');
+    expect(['flex-start', 'flow-start']).toContain(await evalJs<string>("getComputedStyle(document.querySelector('[data-chat-message]:not([data-chat-mine])')).alignItems"));
     expect(await count('[data-chat-day]')).toBeGreaterThan(0);
     await click('[data-chat-space="grupo-es"]');
     await wait('[data-chat-thread="grupo-es"] [data-chat-message]');

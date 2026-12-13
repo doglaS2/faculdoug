@@ -250,6 +250,8 @@ Os primitivos do shadcn servem onde o design não define a marcação. Em tela p
 | `SyncPill.tsx` | Estado de sincronização. |
 | `ShellBanners.tsx` | Avisos persistentes. |
 | `RequireSession.tsx` | Guarda das rotas `/app/*`. |
+| `AttachmentCard.tsx` | Anexo do Chat e do e-mail: imagem, áudio, vídeo e PDF abrem no app a partir de um `blob:`, todo anexo tem "Baixar", Drive vira link. |
+| `RecorderBar.tsx` | Barra de gravação de áudio no lugar da área de texto dos compositores, com o tempo, "Cancelar" e "Parar". |
 
 Hooks de apoio: `useRevealOnScroll.ts` (revelação de entrada), `useNoteActions.ts` (ações do mural) e `useOpenNotification.ts`.
 

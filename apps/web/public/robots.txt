@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /apple-touch-icon.png
+Disallow: /app
+Disallow: /api
+Disallow: /admin
+Disallow: /login

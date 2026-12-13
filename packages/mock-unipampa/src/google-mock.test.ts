@@ -1,7 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { MOCK_MAILS, NEW_MAIL } from './gmail-data';
-import { GROUP_CALENDAR, HIDDEN_CALENDAR, MOCK_ACCOUNT, PRIMARY_CALENDAR } from './google-data';
+import { MOCK_PIXEL_PNG_BASE64 } from './chat-data';
+import { MOCK_ATTACHMENTS, MOCK_MAILS, NEW_MAIL, parseSentRaw } from './gmail-data';
+import { GROUP_CALENDAR, HIDDEN_CALENDAR, MOCK_ACCOUNT, OTHER_ACCOUNT, PRIMARY_CALENDAR } from './google-data';
 import { startMock, type RunningMock } from './server';
 
 let mock: RunningMock;
@@ -308,7 +309,7 @@ describe('mock Google: Gmail send (G3)', () => {
     expect(await res.json()).toEqual({ id: 'sent-1', threadId: 't-1', labelIds: ['SENT'] });
     expect(mock.state.counters.gmailSendCalls).toBe(1);
     const state = (await (await fetch(`${mock.url}/__state`)).json()) as { gmailSent: { headers: Record<string, string>; subject: string; body: string; threadId: string }[] };
-    expect(state.gmailSent).toEqual([{ id: 'sent-1', threadId: 't-1', headers: { From: 'a@x.br', To: 'b@x.br', Subject: '=?UTF-8?B?T2zDoQ==?=' }, subject: 'Olá', body: 'Oi!' }]);
+    expect(state.gmailSent).toEqual([{ id: 'sent-1', threadId: 't-1', headers: { From: 'a@x.br', To: 'b@x.br', Subject: '=?UTF-8?B?T2zDoQ==?=' }, subject: 'Olá', body: 'Oi!', attachments: [] }]);
   });
 
   it('raw que não é base64url é 400', async () => {
@@ -507,5 +508,209 @@ describe('mock Google: participantes, People API e fotos (G5)', () => {
     await scenario('google-no-people-scope');
     await fetch(`${mock.url}/__reset`, { method: 'POST' });
     expect(mock.state.google.noPeopleScopeNext).toBe(false);
+  });
+});
+describe('mock Google: anexos do Chat e do Gmail (add-chat-mail-attachments §9)', () => {
+  const UP = `/chat/upload/v1/spaces/grupo-es/attachments:upload?uploadType=resumable`;
+  const start = (token: string, total: number, filename = 'nota.txt') =>
+    fetch(`${G}${UP}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'x-upload-content-type': 'text/plain', 'x-upload-content-length': String(total) },
+      body: JSON.stringify({ filename }),
+    });
+  const put = (location: string, token: string, bytes: Uint8Array, range: string) =>
+    fetch(location, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-range': range }, body: bytes });
+
+  it('início do upload devolve location; dois PUTs contíguos terminam em 200 com attachmentDataRef', async () => {
+    const t = await connect();
+    const res = await start(t.access_token, 6);
+    expect(res.status).toBe(200);
+    const location = res.headers.get('location')!;
+    expect(location).toBe(`${G}${UP}&upload_id=up-1`);
+    expect(mock.state.counters.chatUploadStarts).toBe(1);
+    const first = await put(location, t.access_token, new Uint8Array([1, 2, 3]), 'bytes 0-2/6');
+    expect(first.status).toBe(308);
+    expect(first.headers.get('range')).toBe('bytes=0-2');
+    const last = await put(location, t.access_token, new Uint8Array([4, 5, 6]), 'bytes 3-5/6');
+    expect(last.status).toBe(200);
+    expect(await last.json()).toEqual({ attachmentDataRef: { resourceName: 'mock-upload-1', attachmentUploadToken: 'mock-token-1' } });
+    expect(mock.state.counters.chatUploadChunks).toBe(2);
+    expect(Array.from(mock.state.google.chatUploads.get('mock-upload-1')!.bytes)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('PUT fora de ordem é 400', async () => {
+    const t = await connect();
+    const location = (await start(t.access_token, 6)).headers.get('location')!;
+    expect((await put(location, t.access_token, new Uint8Array([4, 5, 6]), 'bytes 3-5/6')).status).toBe(400);
+    expect((await put(location, t.access_token, new Uint8Array([1, 2, 3]), 'bytes 0-2/7')).status).toBe(400);
+    expect(mock.state.google.chatUploadSessions.get('up-1')!.received).toEqual([]);
+  });
+
+  it('media sem range é 200 e com range é 206 com content-range', async () => {
+    const t = await connect();
+    const png = Buffer.from(MOCK_PIXEL_PNG_BASE64, 'base64');
+    const full = await fetch(`${G}/chat/v1/media/mock-media-g4-png?alt=media`, { headers: { authorization: `Bearer ${t.access_token}` } });
+    expect(full.status).toBe(200);
+    expect(full.headers.get('content-type')).toBe('image/png');
+    expect(Buffer.from(await full.arrayBuffer()).equals(png)).toBe(true);
+    const part = await fetch(`${G}/chat/v1/media/mock-media-g4-png?alt=media`, { headers: { authorization: `Bearer ${t.access_token}`, range: 'bytes=0-9' } });
+    expect(part.status).toBe(206);
+    expect(part.headers.get('content-range')).toBe(`bytes 0-9/${png.length}`);
+    expect(Buffer.from(await part.arrayBuffer()).equals(png.subarray(0, 10))).toBe(true);
+    const tail = await fetch(`${G}/chat/v1/media/mock-media-g4-pdf?alt=media`, { headers: { authorization: `Bearer ${t.access_token}`, range: 'bytes=0-99999' } });
+    expect(tail.status).toBe(206);
+    expect(tail.headers.get('content-range')).toBe(`bytes 0-${MOCK_ATTACHMENTS['anexo-docs-3']!.length - 1}/${MOCK_ATTACHMENTS['anexo-docs-3']!.length}`);
+    expect((await fetch(`${G}/chat/v1/media/nao-existe?alt=media`, { headers: { authorization: `Bearer ${t.access_token}` } })).status).toBe(404);
+    expect(mock.state.counters.chatMediaCalls).toBe(4);
+  });
+
+  it('messages.create sem texto com anexo enviado é 200; sem anexo é 400', async () => {
+    const t = await connect();
+    const location = (await start(t.access_token, 2)).headers.get('location')!;
+    const ref = ((await (await put(location, t.access_token, new Uint8Array([7, 8]), 'bytes 0-1/2')).json()) as { attachmentDataRef: { resourceName: string; attachmentUploadToken: string } }).attachmentDataRef;
+    const create = (body: unknown) =>
+      fetch(`${G}/chat/v1/spaces/grupo-es/messages`, { method: 'POST', headers: { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const ok = await create({ attachment: [{ attachmentDataRef: ref }] });
+    expect(ok.status).toBe(200);
+    const msg = (await ok.json()) as { name: string; text: string; attachment: unknown[] };
+    expect(msg.text).toBe('');
+    expect(msg.attachment).toEqual([
+      { name: `${msg.name}/attachments/a1`, contentName: 'nota.txt', contentType: 'text/plain', source: 'UPLOADED_CONTENT', attachmentDataRef: { resourceName: ref.resourceName } },
+    ]);
+    expect((await create({})).status).toBe(400);
+    expect((await create({ attachment: [{ attachmentDataRef: { resourceName: 'desconhecido' } }] })).status).toBe(400);
+  });
+
+  it('upload multipart do Gmail grava em sent com sub e parseSentRaw devolve os anexos', async () => {
+    const t = await connect();
+    const b = 'faculdoug-x';
+    const raw = [
+      'From: aluno.teste@unipampa.edu.br',
+      'To: b@x.br',
+      'Subject: =?UTF-8?B?T2zDoQ==?=',
+      'MIME-Version: 1.0',
+      'Content-Type: multipart/mixed; boundary="B1"',
+      '',
+      '--B1',
+      'Content-Type: text/plain; charset="UTF-8"',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from('Oi!').toString('base64'),
+      '--B1',
+      'Content-Type: text/plain; name="nota.txt"',
+      'Content-Disposition: attachment; filename="nota.txt"; filename*=UTF-8\'\'nota.txt',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from('abc').toString('base64'),
+      '--B1--',
+      '',
+    ].join('\r\n');
+    const body = Buffer.concat([
+      Buffer.from(`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{"threadId":"t-9"}\r\n--${b}\r\nContent-Type: message/rfc822\r\n\r\n`),
+      Buffer.from(raw),
+      Buffer.from(`\r\n--${b}--`),
+    ]);
+    const res = await fetch(`${G}/gmail/upload/v1/users/me/messages/send?uploadType=multipart`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${t.access_token}`, 'content-type': `multipart/related; boundary=${b}` },
+      body,
+    });
+    expect(await res.json()).toEqual({ id: 'sent-1', threadId: 't-9', labelIds: ['SENT'] });
+    expect(mock.state.counters.gmailSendCalls).toBe(1);
+    const sent = mock.state.google.sent[0]!;
+    expect(sent.sub).toBe(MOCK_ACCOUNT.sub);
+    expect(sent.threadId).toBe('t-9');
+    const parsed = parseSentRaw(sent.raw);
+    expect(parsed.subject).toBe('Olá');
+    expect(parsed.body).toBe('Oi!');
+    expect(parsed.attachments).toEqual([{ filename: 'nota.txt', contentType: 'text/plain', size: 3, sha256: createHash('sha256').update('abc').digest('hex') }]);
+  });
+
+  it('google-chat-upload-reject e google-gmail-send-reject respondem 400 uma vez e a chamada seguinte funciona', async () => {
+    const t = await connect();
+    await scenario('google-chat-upload-reject');
+    expect((await start(t.access_token, 1)).status).toBe(400);
+    expect((await start(t.access_token, 1)).status).toBe(200);
+    await scenario('google-gmail-send-reject');
+    const send = () =>
+      fetch(`${G}/gmail/v1/users/me/messages/send`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ raw: Buffer.from('From: a@x.br\r\n\r\nT2kh\r\n').toString('base64url') }),
+      });
+    const rejected = await send();
+    expect(rejected.status).toBe(400);
+    expect(await rejected.json()).toEqual({ error: { code: 400, status: 'FAILED_PRECONDITION', message: 'Message rejected' } });
+    expect((await send()).status).toBe(200);
+  });
+
+  it('google-mail-inline-image: o format=full da mensagem 2 traz a parte image/png com Content-ID', async () => {
+    const t = await connect();
+    await scenario('google-mail-inline-image');
+    const m2 = MOCK_MAILS.find((m) => m.n === 2)!;
+    type Part = { mimeType: string; filename: string; headers: { name: string; value: string }[]; body: { data?: string }; parts?: Part[] };
+    const full = (await (await api(`/gmail/v1/users/me/messages/${m2.id}?format=full`, t.access_token)).json()) as { payload: Part };
+    expect(full.payload.mimeType).toBe('multipart/related');
+    const image = full.payload.parts!.find((p) => p.mimeType === 'image/png')!;
+    expect(image.filename).toBe('');
+    expect(image.headers).toContainEqual({ name: 'Content-ID', value: '<logo-mock>' });
+    expect(Buffer.from(image.body.data!, 'base64url').toString('base64')).toBe(MOCK_PIXEL_PNG_BASE64);
+    const meta = (await (await api(`/gmail/v1/users/me/messages/${m2.id}?format=metadata`, t.access_token)).json()) as { payload: { mimeType: string } };
+    expect(meta.payload.mimeType).toBe('text/plain');
+  });
+});
+
+describe('anexos do Chat: contas separadas', () => {
+  const UP = `/chat/upload/v1/spaces/grupo-es/attachments:upload?uploadType=resumable`;
+  async function other() {
+    await scenario('google-other-account');
+    return connect();
+  }
+
+  it('upload aberto por uma conta e continuado com o token de outra é 404; o token certo continua do mesmo ponto', async () => {
+    const a = await connect();
+    const b = await other();
+    const location = (
+      await fetch(`${G}${UP}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${a.access_token}`, 'content-type': 'application/json', 'x-upload-content-length': '4' },
+        body: JSON.stringify({ filename: 'nota.txt' }),
+      })
+    ).headers.get('location')!;
+    const put = (token: string, bytes: number[], range: string) =>
+      fetch(location, { method: 'PUT', headers: { authorization: `Bearer ${token}`, 'content-range': range }, body: new Uint8Array(bytes) });
+    expect((await put(a.access_token, [1, 2], 'bytes 0-1/4')).status).toBe(308);
+    const wrong = await put(b.access_token, [3, 4], 'bytes 2-3/4');
+    expect(wrong.status).toBe(404);
+    expect(((await wrong.json()) as { error: { status: string } }).error.status).toBe('NOT_FOUND');
+    expect(mock.state.google.chatUploadSessions.get('up-1')!.received.reduce((n, x) => n + x.length, 0)).toBe(2);
+    expect((await put(a.access_token, [3, 4], 'bytes 2-3/4')).status).toBe(200);
+    expect(Array.from(mock.state.google.chatUploads.get('mock-upload-1')!.bytes)).toEqual([1, 2, 3, 4]);
+    expect(mock.state.google.chatUploadSessions.get('up-1')!.sub).toBe(MOCK_ACCOUNT.sub);
+  });
+
+  it('messages.create com o ref de um upload de outra conta é 400 e nenhuma mensagem é criada', async () => {
+    const a = await connect();
+    const b = await other();
+    const location = (
+      await fetch(`${G}${UP}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${a.access_token}`, 'content-type': 'application/json', 'x-upload-content-length': '1' },
+        body: JSON.stringify({ filename: 'nota.txt' }),
+      })
+    ).headers.get('location')!;
+    const ref = ((await (await fetch(location, { method: 'PUT', headers: { authorization: `Bearer ${a.access_token}`, 'content-range': 'bytes 0-0/1' }, body: new Uint8Array([1]) })).json()) as {
+      attachmentDataRef: unknown;
+    }).attachmentDataRef;
+    const before = mock.state.counters.chatCreateCalls;
+    const res = await fetch(`${G}/chat/v1/spaces/grupo-es/messages`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${b.access_token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ attachment: [{ attachmentDataRef: ref }] }),
+    });
+    expect(res.status).toBe(400);
+    expect(mock.state.counters.chatCreateCalls).toBe(before + 1);
+    expect(mock.state.google.chatCreated).toEqual([]);
+    expect(OTHER_ACCOUNT.sub).not.toBe(MOCK_ACCOUNT.sub);
   });
 });

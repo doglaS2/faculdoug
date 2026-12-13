@@ -2,6 +2,7 @@
 // (3 mensagens, a última dele), o grupo "Trabalho de ES" (4) e o espaço "Monitoria de Cálculo" (2), mais a
 // mensagem do cenário `google-new-chat`. Desde a G5 (change improve-chat-people, design §9), a DM antiga com
 // "Colega Dois" e os participantes de cada espaço. Só nomes inventados.
+import { MOCK_ATTACHMENTS } from './gmail-data';
 import { MOCK_ACCOUNT } from './google-data';
 import type { MockState } from './scenarios';
 
@@ -22,7 +23,14 @@ export interface MockChatMessage {
   name: string;
   sender: { name: string; displayName?: string; type: 'HUMAN' };
   text?: string;
-  attachment?: { name: string; contentName: string }[];
+  attachment?: {
+    name: string;
+    contentName: string;
+    contentType?: string;
+    source?: 'UPLOADED_CONTENT' | 'DRIVE_FILE';
+    attachmentDataRef?: { resourceName: string };
+    driveDataRef?: { driveFileId: string };
+  }[];
   /** Idade em relação ao relógio do mock (mensagens fixas) ou instante absoluto (criadas/cenário). */
   ageMs?: number;
   createdAtMs?: number;
@@ -75,7 +83,20 @@ export function baseSpaces(): MockSpace[] {
         msg(GROUP_SPACE, 'g1', human(COLEGA_DOIS), 'Pessoal, o diagrama está em https://exemplo.org/diagrama', 30 * HOUR_MS),
         msg(GROUP_SPACE, 'g2', human(COLEGA), '<b>oi</b>', 29 * HOUR_MS),
         msg(GROUP_SPACE, 'g3', self, 'Vou revisar hoje à noite.', 28 * HOUR_MS),
-        { ...msg(GROUP_SPACE, 'g4', human(COLEGA_DOIS), '', 27 * HOUR_MS), attachment: [{ name: `${GROUP_SPACE}/messages/g4/attachments/a1`, contentName: 'rascunho.pdf' }] },
+        {
+          ...msg(GROUP_SPACE, 'g4', human(COLEGA_DOIS), '', 27 * HOUR_MS),
+          attachment: [
+            { name: `${GROUP_SPACE}/messages/g4/attachments/a1`, contentName: 'rascunho.pdf', contentType: 'application/pdf', source: 'UPLOADED_CONTENT', attachmentDataRef: { resourceName: 'mock-media-g4-pdf' } },
+            { name: `${GROUP_SPACE}/messages/g4/attachments/a2`, contentName: 'foto.png', contentType: 'image/png', source: 'UPLOADED_CONTENT', attachmentDataRef: { resourceName: 'mock-media-g4-png' } },
+            {
+              name: `${GROUP_SPACE}/messages/g4/attachments/a3`,
+              contentName: 'planilha.xlsx',
+              contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+              source: 'DRIVE_FILE',
+              driveDataRef: { driveFileId: 'mock-drive-1' },
+            },
+          ],
+        },
       ],
     },
     {
@@ -95,6 +116,15 @@ export function baseSpaces(): MockSpace[] {
     },
   ];
 }
+
+/** PNG 1×1 válido de 68 bytes (add-chat-mail-attachments §9.1), também usado na imagem `cid:` do Gmail. */
+export const MOCK_PIXEL_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNgAAIAAAUAAen63NgAAAAASUVORK5CYII=';
+
+/** Bytes fixos dos anexos enviados ao Chat das mensagens do mock, por `resourceName` (`media.download`). */
+export const MOCK_CHAT_MEDIA: Record<string, Uint8Array> = {
+  'mock-media-g4-pdf': MOCK_ATTACHMENTS['anexo-docs-3']!,
+  'mock-media-g4-png': new Uint8Array(Buffer.from(MOCK_PIXEL_PNG_BASE64, 'base64')),
+};
 
 /** Mensagem do colega do cenário `google-new-chat`. */
 export const NEW_CHAT_ID = 'dm-nova';

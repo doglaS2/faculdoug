@@ -137,3 +137,38 @@ describe('Guia: multiusuário', () => {
     expect(flat(sectionOf('## Homologação'))).toContain('O Google só conecta contas @unipampa.edu.br.');
   });
 });
+
+// Change harden-public-surface, design §7.2: a subseção "Proteger a VM", antes de "Atualização automática".
+describe('Guia: proteger a VM', () => {
+  const start = readme.indexOf('## Rodar numa VPS (opcional)');
+  const vps = readme.slice(start, readme.indexOf('\n## ', start + 1));
+  const protect = vps.slice(vps.indexOf('\n### Proteger a VM\n'), vps.indexOf('\n### Atualização automática\n'));
+
+  it('a subseção existe na seção da VPS, antes de "Atualização automática"', () => {
+    expect(vps).toContain('\n### Proteger a VM\n');
+    expect(vps.indexOf('\n### Proteger a VM\n')).toBeLessThan(vps.indexOf('\n### Atualização automática\n'));
+  });
+
+  it('traz cada passo, verificação e rollback', () => {
+    for (const text of [
+      'PasswordAuthentication no',
+      'PermitRootLogin no',
+      'echo chave-ok',
+      'Permission denied (publickey).',
+      'sudo rm /etc/ssh/sshd_config.d/10-faculdoug.conf && sudo systemctl restart ssh',
+      'sudo ufw allow OpenSSH',
+      'sudo ufw disable',
+      'apt-config dump APT::Periodic::Unattended-Upgrade',
+      'APT::Periodic::Unattended-Upgrade "1";',
+      '/etc/faculdoug/env',
+      'strict-transport-security: max-age=31536000',
+      'não use `tailscale funnel`',
+    ])
+      expect(flat(protect), text).toContain(text);
+  });
+
+  it('libera o SSH antes de ligar o ufw', () => {
+    expect(protect.indexOf('sudo ufw allow OpenSSH')).toBeGreaterThan(-1);
+    expect(protect.indexOf('sudo ufw allow OpenSSH')).toBeLessThan(protect.indexOf('sudo ufw enable'));
+  });
+});

@@ -1,6 +1,7 @@
 // G3.2: compositor de e-mail (design §11 e §12.4 da change add-google-workspace-integration).
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { attr, axe, click, count, evalJs, fill, MOCK_URL, open, press, shot, snap, text, theme, viewport, wait } from './support/ab';
+import { attr, axe, click, count, evalJs, fill, MOCK_URL, open, press, REPO_ROOT, shot, snap, text, theme, upload, viewport, wait } from './support/ab';
 import { connectGoogle, mockScenario } from './support/fixture';
 
 const M = (n: number) => `18f00000000000${n.toString(16).padStart(2, '0')}`;
@@ -12,7 +13,9 @@ interface SentMail {
   headers: Record<string, string>;
   subject: string;
   body: string;
+  attachments: { filename: string; contentType: string; size: number; sha256: string }[];
 }
+const FIXTURE = (name: string) => join(REPO_ROOT, 'apps/web/e2e/fixtures', name);
 const mockState = async () => (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { gmailSendCalls: number }; gmailSent: SentMail[]; googleRequests: string[] };
 
 async function until(what: string, check: () => Promise<boolean>, timeoutMs = 8000): Promise<void> {
@@ -204,5 +207,44 @@ describe('Caixa de entrada: envio de e-mail', () => {
     await wait('[data-mail-composer="reply"]');
     await sleep(300);
     await shot('google-caixa-responder-light.png');
+  });
+
+  it('anexar nota.txt e pixel.png: chips, linha de uso e o mock recebe os dois anexos', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox();
+    await click('[data-mail-compose]');
+    await wait('[data-mail-composer="new"]');
+    await fill('[data-mail-composer-to]', 'ana.exemplo@unipampa.edu.br');
+    await fill('[data-mail-composer-subject]', 'Arquivos da lista');
+    await upload('[data-mail-composer-file]', FIXTURE('nota.txt'), FIXTURE('pixel.png'));
+    await until('dois chips', async () => (await count('[data-mail-composer-attachment]')) === 2);
+    expect(await text('[data-mail-composer-usage]')).toBe('106 B de 25 MB');
+    expect(await attr('[data-mail-composer-send]', 'disabled')).toBeNull();
+    await axe();
+    await click('[data-mail-composer-send]');
+    await until('toast', async () => (await evalJs<string>('document.body.innerText')).includes('E-mail enviado.'), 15000);
+    const s = await mockState();
+    expect(s.gmailSent).toHaveLength(1);
+    expect(s.gmailSent[0]!.attachments.map((a) => a.filename)).toEqual(['nota.txt', 'pixel.png']);
+  });
+
+  it('google-gmail-send-reject: mostra "O Gmail recusou um dos anexos. Remova-o e tente de novo." e o segundo clique envia', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openInbox();
+    await click('[data-mail-compose]');
+    await wait('[data-mail-composer="new"]');
+    await fill('[data-mail-composer-to]', 'ana.exemplo@unipampa.edu.br');
+    await fill('[data-mail-composer-subject]', 'Com anexo');
+    await upload('[data-mail-composer-file]', FIXTURE('nota.txt'));
+    await wait('[data-mail-composer-attachment]');
+    await mockScenario('google-gmail-send-reject');
+    await click('[data-mail-composer-send]');
+    await wait('[data-mail-composer-error]');
+    expect(await text('[data-mail-composer-error]')).toBe('O Gmail recusou um dos anexos. Remova-o e tente de novo.');
+    expect((await mockState()).gmailSent).toHaveLength(0);
+    await click('[data-mail-composer-send]');
+    await until('envio', async () => (await mockState()).gmailSent.length === 1, 15000);
   });
 });

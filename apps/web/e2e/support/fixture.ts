@@ -1,8 +1,8 @@
 // Sequência de antes de cada teste (design.md §10 e §17.1 da change add-multi-user-sessions): reset do mock, saída e
 // exclusão de todas as contas pelo admin, sem cliente Google, login via API com o cookie do aluno nos dois lados (fixture
 // e navegador) e a espera da sincronização ociosa disparada pelo login.
-import { afterAll, beforeEach } from 'vitest';
-import { ab, APP_URL, close, MOCK_URL } from './ab';
+import { afterAll, afterEach, beforeEach, expect } from 'vitest';
+import { ab, APP_URL, close, cspViolations, MOCK_URL, watchCsp } from './ab';
 import { adminFetch } from './admin';
 
 export const TEST_USER = { username: '0000000000', password: 'senha-teste' } as const;
@@ -230,6 +230,12 @@ beforeEach(async () => {
   lastFixture.loginStatus = login.status;
   if (login.status !== 200) throw new Error(`login via API respondeu ${login.status}`);
   await waitSyncIdle();
+  await watchCsp();
+});
+
+// Toda a suíte falha em qualquer violação de CSP (change harden-public-surface, design §3.8).
+afterEach(async () => {
+  expect(await cspViolations()).toEqual([]);
 });
 
 afterAll(async () => {

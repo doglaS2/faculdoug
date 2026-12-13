@@ -12,6 +12,8 @@ export interface ChatMessageRow {
   create_time: number;
   thread_name: string | null;
   client_id: string | null;
+  /** JSON de `StoredChatAttachment[]` (add-chat-mail-attachments §5.1). */
+  attachments_json: string;
 }
 
 export type ChatMessageInput = Omit<ChatMessageRow, 'client_id'>;
@@ -32,11 +34,12 @@ export async function upsertChatMessages(db: Exec, messages: readonly ChatMessag
   for (const m of messages) {
     const existed = existing.has(m.name);
     await db.run(
-      `INSERT INTO chat_messages (name, space_name, sender_id, sender_name, text, create_time, thread_name, client_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO chat_messages (name, space_name, sender_id, sender_name, text, create_time, thread_name, client_id, attachments_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(name) DO UPDATE SET sender_id = excluded.sender_id, sender_name = excluded.sender_name, text = excluded.text,
-         create_time = excluded.create_time, thread_name = excluded.thread_name, client_id = COALESCE(chat_messages.client_id, excluded.client_id)`,
-      [m.name, m.space_name, m.sender_id, m.sender_name, m.text, m.create_time, m.thread_name, clientId],
+         create_time = excluded.create_time, thread_name = excluded.thread_name, client_id = COALESCE(chat_messages.client_id, excluded.client_id),
+         attachments_json = excluded.attachments_json`,
+      [m.name, m.space_name, m.sender_id, m.sender_name, m.text, m.create_time, m.thread_name, clientId, m.attachments_json],
     );
     if (!existed) inserted.add(m.name);
   }
@@ -55,6 +58,11 @@ export async function trimChatMessages(db: Exec, spaceName: string): Promise<voi
 /** Remetentes do espaço na ordem em que apareceram. */
 export function listChatSenders(db: Exec, spaceName: string): Promise<{ sender_id: string; sender_name: string }[]> {
   return db.all('SELECT sender_id, sender_name FROM chat_messages WHERE space_name = ? ORDER BY create_time, name', [spaceName]);
+}
+
+/** Mensagem pelo `name` completo (`spaces/<id>/messages/<id>`), na base do aluno (add-chat-mail-attachments §7.5). */
+export function getChatMessage(db: Exec, name: string): Promise<ChatMessageRow | undefined> {
+  return db.get<ChatMessageRow>('SELECT * FROM chat_messages WHERE name = ?', [name]);
 }
 
 export function getChatMessageByClientId(db: Exec, clientId: string): Promise<ChatMessageRow | undefined> {

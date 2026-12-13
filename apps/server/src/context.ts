@@ -49,7 +49,7 @@ export interface AppContext {
   /** `<dataDir>/users/<userId>`. */
   dataDir: string;
   /** Vagas globais de sincronização (design §6.6), as instâncias do `ServerContext`. */
-  slots: { unipampa: Semaphore; google: Semaphore };
+  slots: { unipampa: Semaphore; google: Semaphore; chatTransfer: Semaphore; gmailAttachment: Semaphore };
   sessions: SessionStore;
   db: NodeDb;
   moodle: MoodleClient;
@@ -216,7 +216,7 @@ async function buildStudentContext(
     userId: user.id,
     matricula: user.matricula,
     dataDir,
-    slots: { unipampa: server.unipampaSlots, google: server.googleSlots },
+    slots: { unipampa: server.unipampaSlots, google: server.googleSlots, chatTransfer: server.chatTransferSlots, gmailAttachment: server.gmailAttachmentSlots },
     sessions,
     db,
     moodle: opts.createMoodleClient(),

@@ -106,6 +106,15 @@ export const evalJs = async <T = unknown>(js: string) => (await data<{ result: T
 export const theme = (t: 'light' | 'dark') => ab(['set', 'media', t]);
 export const reducedMotion = () => ab(['set', 'media', 'light', 'reduced-motion']);
 export const viewport = (w: number, h: number) => ab(['set', 'viewport', String(w), String(h)]);
+/** Violação esperada: a CSP do srcdoc do leitor de e-mail bloqueia imagem remota antes de "Mostrar imagens". */
+export const MAIL_SRCDOC_IMAGE_BLOCK = 'violates the following Content Security Policy directive: "img-src data: cid:".';
+/** Limpa o console da sessão; as violações de CSP contam a partir daqui. */
+export const watchCsp = () => ab(['console', '--clear']);
+/** Violações de CSP no console da sessão desde o último watchCsp(), sem a violação esperada do leitor de e-mail. */
+export async function cspViolations(): Promise<string[]> {
+  const { messages } = await data<{ messages: { text: string; type: string }[] }>(['console']);
+  return messages.map((m) => m.text).filter((t) => t.includes('Content Security Policy') && !t.includes(MAIL_SRCDOC_IMAGE_BLOCK));
+}
 
 export async function opacityOf(sel: string): Promise<number> {
   return Number(await evalJs<string>(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).opacity`));
@@ -188,7 +197,7 @@ export async function snap(name: string, { settleMs = 0 }: { settleMs?: number }
  */
 export async function axe(opts: { skipContrast?: boolean; include?: string } = {}): Promise<void> {
   await evalJs(
-    `window.axe ? true : new Promise((res, rej) => { const s = document.createElement('script'); s.src = '${MOCK_URL}/__axe.js'; s.onload = () => res(true); s.onerror = () => rej(new Error('axe não carregou')); document.head.appendChild(s); })`,
+    `window.axe ? true : new Promise((res, rej) => { const s = document.createElement('script'); s.src = '${APP_URL}/__axe.js'; s.onload = () => res(true); s.onerror = () => rej(new Error('axe não carregou')); document.head.appendChild(s); })`,
   );
   const ids = await evalJs<string[]>(
     `axe.run(${[opts.include ? `{ include: [${JSON.stringify(opts.include)}] }` : null, opts.skipContrast ? "{ rules: { 'color-contrast': { enabled: false } } }" : null].filter(Boolean).join(', ')}).then(r => r.violations.filter(v => ['serious','critical'].includes(v.impact)).map(v => v.id + ' em ' + v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')))`,

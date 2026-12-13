@@ -78,7 +78,12 @@ export function accessLog(logger: Logger): MiddlewareHandler {
   return async (c, next) => {
     await next();
     // O id do aluno na área do admin não vai para o log (design §9.4 da change add-multi-user-sessions).
-    const path = c.req.path.replace(/^(\/api\/admin\/students\/)[^/]+/, '$1:id');
+    // Nem os ids de espaço e de mensagem do Chat e do Gmail (add-chat-mail-attachments §14.5).
+    const path = c.req.path
+      .replace(/^(\/api\/admin\/students\/)[^/]+/, '$1:id')
+      .replace(/^(\/api\/chat\/spaces\/)[^/]+/, '$1:id')
+      .replace(/^(\/api\/chat\/spaces\/:id\/messages\/)[^/]+/, '$1:msg')
+      .replace(/^(\/api\/mail\/messages\/)[^/]+/, '$1:id');
     logger.info({ method: c.req.method, path, status: c.res.status }, 'request');
   };
 }

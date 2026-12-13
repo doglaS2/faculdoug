@@ -1,8 +1,10 @@
 // G2.2: parse de cabeçalhos e do corpo do Gmail (design §7.2 e §7.2.1 da change add-google-workspace-integration).
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { attachmentDisposition, attachmentParts, buildRawMessage, decodeMimeHeader, encodeSubject, htmlToQuoteText, parseAddressList, parseFrom, parseMessageBody, rawToBase64Url, replyAllCc, replyQuote, replySubject, type GmailPart } from './mime';
 import { GoogleParseError } from './errors';
 import { base64UrlEncode } from './oauth';
+import { parseSentRaw } from '../../../mock-unipampa/src/gmail-data';
 
 const enc = (s: string) => base64UrlEncode(new TextEncoder().encode(s));
 const part = (mimeType: string, data: string | Uint8Array, opts: { charset?: string; filename?: string; size?: number } = {}): GmailPart => {
@@ -102,8 +104,8 @@ describe('parseMessageBody', () => {
       text: 'primeira\nsegunda',
       html: '<p>x</p>',
       attachments: [
-        { filename: 'documentos.pdf', size: 48213 },
-        { filename: 'notas.txt', size: 11 },
+        { filename: 'documentos.pdf', size: 48213, mimeType: 'application/pdf', contentId: null },
+        { filename: 'notas.txt', size: 11, mimeType: 'text/plain', contentId: null },
       ],
     });
   });
@@ -251,5 +253,92 @@ describe('anexos para download', () => {
     expect(evil).not.toContain('\\');
     expect(evil.split('"').length).toBe(3);
     expect(attachmentDisposition('')).toBe(`attachment; filename="anexo"; filename*=UTF-8''anexo`);
+  });
+});
+
+describe('envio com anexos (add-chat-mail-attachments §6.2)', () => {
+  const base = { from: 'aluno.teste@unipampa.edu.br', to: ['ana.exemplo@unipampa.edu.br'], cc: [], subject: 'Olá', body: 'Oi!' };
+  const b64url = (raw: string) => Buffer.from(raw, 'utf8').toString('base64url');
+  const sha = (bytes: Uint8Array) => Promise.resolve(createHash('sha256').update(bytes).digest('hex'));
+
+  it('sem anexo (ausente ou vazio) a saída é a mesma de antes', () => {
+    expect(buildRawMessage({ ...base, attachments: [] })).toBe(buildRawMessage(base));
+    expect(buildRawMessage(base)).toContain('Content-Type: text/plain; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n');
+  });
+
+  it('nome hostil vira name="a_b;c__X-Evil: 1.pdf", sem CR/LF e com duas aspas por parâmetro', () => {
+    const raw = buildRawMessage({ ...base, attachments: [{ filename: 'a"b;c\r\nX-Evil: 1.pdf', contentType: 'application/pdf', bytes: new Uint8Array([1]) }] });
+    const typeLine = raw.split('\r\n').find((l) => l.startsWith('Content-Type: application/pdf'))!;
+    const dispLine = raw.split('\r\n').find((l) => l.startsWith('Content-Disposition: attachment'))!;
+    expect(typeLine).toBe('Content-Type: application/pdf; name="a_b;c__X-Evil: 1.pdf"');
+    expect(dispLine.startsWith('Content-Disposition: attachment; filename="a_b;c__X-Evil: 1.pdf"; filename*=UTF-8\'\'')).toBe(true);
+    expect(typeLine.split('"')).toHaveLength(3);
+    expect(dispLine.split('"')).toHaveLength(3);
+    expect(raw.split('\r\n').some((l) => l.startsWith('X-Evil'))).toBe(false);
+  });
+
+  it('dois anexos (um acentuado) montam o multipart/mixed de §6.2, conferido por parseSentRaw', async () => {
+    const pdf = new Uint8Array(100).map((_, i) => (i * 7) % 256);
+    const txt = new TextEncoder().encode('relatório\n');
+    const raw = buildRawMessage({
+      ...base,
+      inReplyTo: '<m@x>',
+      references: '<r@x>',
+      attachments: [
+        { filename: 'documento.pdf', contentType: 'application/pdf', bytes: pdf },
+        { filename: 'relatório.txt', contentType: 'text/plain', bytes: txt },
+      ],
+    });
+    const m = /^Content-Type: multipart\/mixed; boundary="(faculdoug-[0-9a-f-]{36})"$/m.exec(raw);
+    expect(m).not.toBeNull();
+    const b = m![1]!;
+    const head = raw.slice(0, raw.indexOf('\r\n\r\n')).split('\r\n');
+    expect(head.map((l) => l.split(':')[0])).toEqual(['From', 'To', 'Subject', 'MIME-Version', 'Content-Type', 'In-Reply-To', 'References']);
+    expect(head).not.toContain('Content-Transfer-Encoding: base64');
+    expect(raw.split(`--${b}\r\n`)).toHaveLength(4);
+    expect(raw.endsWith(`--${b}--\r\n`)).toBe(true);
+    expect(raw).toContain(`--${b}\r\nContent-Type: text/plain; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n`);
+    expect(raw).toContain(`Content-Type: text/plain; name="relat_rio.txt"\r\nContent-Disposition: attachment; filename="relat_rio.txt"; filename*=UTF-8''relat%C3%B3rio.txt\r\n`);
+    for (const line of raw.split('\r\n')) expect(line.length).toBeLessThanOrEqual(998);
+    const parsed = parseSentRaw(b64url(raw));
+    expect(parsed.body).toBe('Oi!');
+    expect(parsed.headers['In-Reply-To']).toBe('<m@x>');
+    expect(parsed.headers.References).toBe('<r@x> <m@x>');
+    expect(parsed.attachments).toEqual([
+      { filename: 'documento.pdf', contentType: 'application/pdf', size: 100, sha256: await sha(pdf) },
+      { filename: 'relatório.txt', contentType: 'text/plain', size: txt.length, sha256: await sha(txt) },
+    ]);
+  });
+
+  it('corpo vazio com anexo vira a parte de texto com base64 vazio', () => {
+    const raw = buildRawMessage({ ...base, body: '', attachments: [{ filename: 'a.txt', contentType: 'text/plain', bytes: new Uint8Array([97]) }] });
+    expect(raw).toMatch(/Content-Type: text\/plain; charset="UTF-8"\r\nContent-Transfer-Encoding: base64\r\n\r\n\r\n--faculdoug-/);
+    expect(parseSentRaw(b64url(raw))).toMatchObject({ body: '', attachments: [{ filename: 'a.txt', size: 1 }] });
+  });
+
+  it('anexo grande (bytesToBase64 em blocos) volta igual', async () => {
+    const big = new Uint8Array(100_000).map((_, i) => (i * 13) % 256);
+    const parsed = parseSentRaw(b64url(buildRawMessage({ ...base, attachments: [{ filename: 'g.bin', contentType: 'application/octet-stream', bytes: big }] })));
+    expect(parsed.attachments[0]).toMatchObject({ size: 100_000, sha256: await sha(big) });
+  });
+
+  it('imagem cid: sem nome aparece como imagem-2.png com contentId, na mesma posição em parseMessageBody e attachmentParts', () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const inline: GmailPart = { mimeType: 'image/png', filename: '', headers: [{ name: 'Content-Type', value: 'image/png' }, { name: 'Content-ID', value: ' <Logo@X> ' }], body: { size: 4, data: base64UrlEncode(png) } };
+    const noId: GmailPart = { mimeType: 'image/png', filename: '', headers: [{ name: 'Content-Type', value: 'image/png' }], body: { size: 4, data: base64UrlEncode(png) } };
+    const p = multi('mixed', [
+      multi('related', [part('text/html', '<img src="cid:Logo@X">'), inline, noId]),
+      part('application/pdf', '', { filename: 'a.pdf', size: 3 }),
+    ]);
+    p.parts!.unshift(part('application/pdf', '', { filename: 'primeiro.pdf', size: 1 }));
+    const body = parseMessageBody(p);
+    expect(body.attachments).toEqual([
+      { filename: 'primeiro.pdf', size: 1, mimeType: 'application/pdf', contentId: null },
+      { filename: 'imagem-2.png', size: 4, mimeType: 'image/png', contentId: 'Logo@X' },
+      { filename: 'a.pdf', size: 3, mimeType: 'application/pdf', contentId: null },
+    ]);
+    expect(body.html).toBe('<img src="cid:Logo@X">');
+    expect(attachmentParts(p).map((x) => x.filename || 'inline')).toEqual(['primeiro.pdf', 'inline', 'a.pdf']);
+    expect(attachmentParts(p)[1]).toBe(inline);
   });
 });

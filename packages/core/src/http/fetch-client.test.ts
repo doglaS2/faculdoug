@@ -305,4 +305,19 @@ describe('createFetchHttpClient', () => {
     await expect(client.importCookies('not-json')).rejects.toBeInstanceOf(SessionExpired);
     await expect(client.importCookies('{}')).rejects.toBeInstanceOf(SessionExpired);
   });
+
+  it('PUT com corpo Uint8Array chega com o método, os bytes e content-length (add-chat-mail-attachments §3)', async () => {
+    let length = '';
+    srv = await startTestServer((req, res) => {
+      length = req.headers['content-length'] ?? '';
+      res.writeHead(200);
+      res.end();
+    });
+    const client = createFetchHttpClient({ userAgent: ua });
+    const res = await client.send({ method: 'PUT', url: `${srv.base}/up`, body: new Uint8Array([0x61, 0x62, 0x63]) });
+    expect(res.status).toBe(200);
+    expect(srv.hits[0]?.method).toBe('PUT');
+    expect(srv.hits[0]?.body).toBe('abc');
+    expect(length).toBe('3');
+  });
 });

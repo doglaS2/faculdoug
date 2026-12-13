@@ -72,3 +72,14 @@ export class PergamumStatusError extends Error {
     this.name = 'PergamumStatusError';
   }
 }
+
+/**
+ * O corpo de um upload do Chat teve mais ou menos bytes que o `content-length` declarado (change
+ * add-chat-mail-attachments §5.4). Mensagem fixa, sem números nem nomes.
+ */
+export class AttachmentLengthMismatch extends Error {
+  constructor() {
+    super('attachment_length_mismatch');
+    this.name = 'AttachmentLengthMismatch';
+  }
+}

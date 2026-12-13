@@ -1,11 +1,13 @@
 // G4.4: aba Chat da Caixa de entrada (design §12.1 e §12.5 da change add-google-workspace-integration).
 import { describe, expect, it } from 'vitest';
-import { ab, attr, axe, click, count, evalJs, fill, MOCK_URL, open, press, snap, text, theme, viewport, wait } from './support/ab';
+import { join } from 'node:path';
+import { ab, attr, axe, click, count, evalJs, fill, MOCK_URL, open, press, REPO_ROOT, snap, text, theme, upload, viewport, wait } from './support/ab';
 import { connectGoogle, googleSyncNow, mockScenario } from './support/fixture';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const spaceIds = () => evalJs<string[]>("[...document.querySelectorAll('[data-chat-space]')].map(e => e.getAttribute('data-chat-space'))");
-const mockState = async () => (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { chatCreateCalls: number }; googleRequests: string[] };
+const mockState = async () => (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { chatCreateCalls: number; chatUploadChunks: number }; googleRequests: string[] };
+const NOTA = join(REPO_ROOT, 'apps/web/e2e/fixtures/nota.txt');
 
 async function until(what: string, check: () => Promise<boolean>, timeoutMs = 8000): Promise<number> {
   const start = Date.now();
@@ -102,7 +104,15 @@ describe('Caixa de entrada: aba Chat', () => {
     expect(await evalJs<{ href: string; target: string; rel: string } | null>(
       "(() => { const a = document.querySelector('[data-chat-thread] a[href^=\"https://exemplo.org\"]'); return a && { href: a.getAttribute('href'), target: a.target, rel: a.rel }; })()",
     )).toEqual({ href: 'https://exemplo.org/diagrama', target: '_blank', rel: 'noopener noreferrer' });
-    expect(await threadText()).toContain('[anexo]');
+    // anexos de g4 (add-chat-mail-attachments §11.4): o PDF com "Baixar", a imagem carregada e o Drive como link
+    await wait('[data-attachment-kind="image"] img');
+    expect(await text('[data-chat-thread]')).toContain('rascunho.pdf');
+    expect(await attr('[data-attachment-kind="pdf"] [data-attachment-download]', 'aria-label')).toBe('Baixar rascunho.pdf');
+    expect(await attr('[data-attachment-kind="image"] img', 'src')).toMatch(/^blob:/);
+    expect(await evalJs<boolean>("document.querySelector('[data-attachment-kind=\"image\"] img').naturalWidth === 1")).toBe(true);
+    expect(await evalJs<{ href: string; text: string } | null>(
+      "(() => { const a = [...document.querySelectorAll('[data-chat-thread] a')].find((x) => x.textContent.includes('Abrir no Drive')); return a && { href: a.getAttribute('href'), text: a.textContent.trim() }; })()",
+    )).toEqual({ href: 'https://drive.google.com/file/d/mock-drive-1/view', text: 'Abrir no Drive' });
     await axe();
     await snap('google-caixa-chat');
     await axe();
@@ -180,5 +190,43 @@ describe('Caixa de entrada: aba Chat', () => {
     await click('[data-chat-back]');
     await sleep(300);
     expect(await count('[data-chat-thread]')).toBe(0);
+  });
+
+  it('anexo sem texto: nota.txt pelo clipe vira chip, sobe em 1 bloco e a mensagem mostra o anexo só com "Baixar"', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openChat('?space=dm-colega');
+    await wait('[data-chat-input]');
+    await upload('[data-chat-file]', NOTA);
+    await wait('[data-chat-attachment-chip]');
+    expect(await text('[data-chat-attachment-chip]')).toContain('nota.txt');
+    expect(await attr('[data-chat-send]', 'disabled')).toBeNull();
+    await click('[data-chat-send]');
+    await until('mensagem com o anexo', async () => (await count('[data-chat-pending]')) === 0 && (await count('[data-chat-mine] [data-attachment]')) > 0, 15000);
+    expect(await count('[data-chat-attachment-chip]')).toBe(0);
+    const card = '[data-chat-mine] [data-attachment]';
+    expect(await text(card)).toContain('nota.txt');
+    expect(await attr(card, 'data-attachment-kind')).toBe('none');
+    // txt não tem "Ver" nem "Ouvir": só "Baixar"
+    expect(await count(`${card} [data-attachment-view]`)).toBe(0);
+    expect(await attr(`${card} [data-attachment-download]`, 'aria-label')).toBe('Baixar nota.txt');
+    expect((await mockState()).counters.chatUploadChunks).toBe(1);
+    await axe();
+  });
+
+  it('google-chat-upload-reject: o balão mostra "O Google recusou este arquivo." e "Descartar" o remove', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openChat('?space=dm-colega');
+    await wait('[data-chat-input]');
+    await mockScenario('google-chat-upload-reject');
+    await upload('[data-chat-file]', NOTA);
+    await wait('[data-chat-attachment-chip]');
+    await click('[data-chat-send]');
+    await wait('[data-chat-discard]');
+    expect(await text('[data-chat-pending="failed"]')).toContain('O Google recusou este arquivo.');
+    await click('[data-chat-discard]');
+    await until('balão removido', async () => (await count('[data-chat-pending]')) === 0);
+    expect((await mockState()).counters.chatCreateCalls).toBe(0);
   });
 });

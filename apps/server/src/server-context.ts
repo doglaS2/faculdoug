@@ -36,6 +36,10 @@ export interface ServerContext {
   serverWatch: ServerWatch;
   unipampaSlots: Semaphore;
   googleSlots: Semaphore;
+  /** Transferências de anexo do Chat ao mesmo tempo, de todos os alunos (add-chat-mail-attachments §14.2). */
+  chatTransferSlots: Semaphore;
+  /** Envio com anexos e download de anexo do Gmail, um por vez no servidor (add-chat-mail-attachments §14.2). */
+  gmailAttachmentSlots: Semaphore;
   /** Fábricas dos clientes, uma por servidor, usadas pelo login e pelos contextos de aluno. */
   createMoodleClient(): MoodleClient;
   createGuriClient(): GuriClient;
@@ -96,6 +100,8 @@ export async function createServerContext(opts: ServerContextOptions): Promise<S
     googleClient,
     unipampaSlots: createSemaphore(2),
     googleSlots: createSemaphore(2),
+    chatTransferSlots: createSemaphore(4),
+    gmailAttachmentSlots: createSemaphore(1),
     createMoodleClient: opts.createMoodleClient ?? defaultMoodleFactory(config),
     createGuriClient: opts.createGuriClient ?? (() => new GuriClient({ baseUrl: config.guriBaseUrl, userAgent: userAgent() })),
   } as unknown as ServerContext;

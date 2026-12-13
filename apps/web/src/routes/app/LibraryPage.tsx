@@ -21,6 +21,7 @@ import {
   countTitleKinds,
   deriveSearchSuggestions,
   formatAlegrete,
+  libraryCopiesErrorText,
   libraryErrorText,
   summarizeBibliography,
   type AlegreteTone,
@@ -141,7 +142,7 @@ function CopyAvailabilityMeter({ copies }: { copies: LibraryCopies['alegrete'] }
 }
 
 function TitleCopies({ id }: { id: string }) {
-  const { data, isPending, isError, refetch } = useLibraryCopies(id);
+  const { data, isPending, isError, error, refetch } = useLibraryCopies(id);
 
   if (isPending) {
     return (
@@ -168,7 +169,7 @@ function TitleCopies({ id }: { id: string }) {
           className="h-2 w-2 shrink-0 rounded-full"
           style={{ backgroundColor: 'var(--text-muted)' }}
         />
-        <span>Não consegui consultar os exemplares.</span>
+        <span>{libraryCopiesErrorText(errorCodeOf(error))}</span>
         <button
           type="button"
           onClick={() => void refetch()}

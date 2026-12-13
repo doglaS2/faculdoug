@@ -824,7 +824,11 @@ export function createMockApp(state: MockState = createState()) {
       query: Object.fromEntries(url.searchParams.entries()),
       headers,
     });
-    if (state.pergamumDown) return c.json({ message: 'Service Unavailable' }, 503);
+    if (state.pergamumFailure === 'down') return c.json({ message: 'Service Unavailable' }, 503);
+    if (state.pergamumFailure === 'maintenance') {
+      return c.html('<!DOCTYPE html><html><body><h1>Sistema em manutenção</h1></body></html>', 200);
+    }
+    if (state.pergamumFailure === 'broken') return c.json({ inesperado: true }, 200);
     await next();
   });
 

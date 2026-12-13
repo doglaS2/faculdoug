@@ -46,6 +46,9 @@ export const SCENARIOS = [
   // add-library (design §7): Pergamum fora do ar (503) e bibliografia lenta (500 ms).
   'pergamum-down',
   'pergamum-slow',
+  // fix-pergamum-unavailable-message: página de manutenção (200 HTML) e resposta JSON quebrada.
+  'pergamum-maintenance',
+  'pergamum-broken',
   // add-session-only-auth (design §8): fontes fora do ar e falhas pontuais de AJAX.
   'guri-down',
   'moodle-down',
@@ -155,7 +158,11 @@ export interface MockState {
   /** Google: OAuth emitido pelo mock, ligações dos cenários google-* e ganchos dos testes. */
   google: MockGoogleState;
   /** Pergamum (add-library §7): cenários e registro de cada requisição recebida em /pergamum/*. */
-  pergamumDown: boolean;
+  /**
+   * Falha simulada do Pergamum. Um cenário por vez: `applyScenario` zera antes de aplicar o novo,
+   * então `default` volta a deixar o Pergamum respondendo.
+   */
+  pergamumFailure: 'down' | 'maintenance' | 'broken' | null;
   pergamumSlow: boolean;
   pergamumRequests: MockPergamumRequest[];
   /** Contadores para os testes conferirem logins e cada requisição de escrita da Fase 4. */
@@ -315,7 +322,7 @@ export function createState(): MockState {
     guri: { extraFaltas: new Map(), currentTermOverride: null, reportPosts: [] },
     submission: { files: new Map(), status: new Map(), drafts: new Map() },
     google: createGoogleState(),
-    pergamumDown: false,
+    pergamumFailure: null,
     pergamumSlow: false,
     pergamumRequests: [],
     counters: {
@@ -356,6 +363,7 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
   state.moodleRejectNextAjaxKeepSession = false;
   state.moodle502NextAjax = false;
   state.guriExpireNextPage = false;
+  state.pergamumFailure = null;
   switch (name) {
     case 'expired-session':
     case 'invalid-credentials':
@@ -436,7 +444,13 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       state.google.noPeopleScopeNext = true;
       break;
     case 'pergamum-down':
-      state.pergamumDown = true;
+      state.pergamumFailure = 'down';
+      break;
+    case 'pergamum-maintenance':
+      state.pergamumFailure = 'maintenance';
+      break;
+    case 'pergamum-broken':
+      state.pergamumFailure = 'broken';
       break;
     case 'pergamum-slow':
       state.pergamumSlow = true;

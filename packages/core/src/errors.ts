@@ -65,7 +65,10 @@ export class SubmissionError extends Error {
   }
 }
 
-/** Status inesperado do Pergamum (design §1 da change add-library): 403, 5xx, 409 inesperado ou 200 não JSON. */
+/**
+ * Status inesperado do Pergamum (design §1 da change add-library): 403, 5xx, 409 inesperado ou 200 não JSON.
+ * A rota trata 5xx e 200 não JSON como Pergamum fora do ar e os 4xx como erro do app.
+ */
 export class PergamumStatusError extends Error {
   constructor(readonly status: number) {
     super(`pergamum_status_${status}`);

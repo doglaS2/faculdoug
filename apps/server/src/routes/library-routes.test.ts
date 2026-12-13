@@ -7,9 +7,11 @@ import { Writable } from 'node:stream';
 import {
   createFetchHttpClient,
   GuriClient,
+  HttpTransportError,
   MoodleClient,
   ParseError,
   PergamumClient,
+  PergamumStatusError,
   upsertGuriClass,
   type LibraryBibliographyResponse,
   type LibraryCopiesResponse,
@@ -317,6 +319,94 @@ describe('Rotas da Biblioteca (/api/library/*)', () => {
       .map((l) => JSON.parse(l) as Record<string, unknown>)
       .find((e) => e.event === 'library_failed');
     expect(failed).toMatchObject({ event: 'library_failed', route: 'search', reason: 'ParseError' });
+  });
+
+  it('7c. pergamum-maintenance (200 HTML): as três rotas dão 502 pergamum_unreachable com reason PergamumStatusError:200', async () => {
+    await loginAndSync();
+    await setScenario('pergamum-maintenance');
+    logs = [];
+
+    for (const url of ['/api/library/search?q=manutencao', '/api/library/titles/900001/copies', '/api/library/bibliography']) {
+      const res = await req(url, { headers: API });
+      expect(res.status, url).toBe(502);
+      expect(await res.json(), url).toEqual({ error: 'pergamum_unreachable' });
+    }
+    const failedLogs = logs
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((entry) => entry.event === 'library_failed');
+    expect(failedLogs.map((e) => e.reason)).toEqual([
+      'PergamumStatusError:200',
+      'PergamumStatusError:200',
+      'PergamumStatusError:200',
+    ]);
+  });
+
+  it('7d. 4xx do Pergamum (403 e 429) é erro do app: 502 pergamum_unexpected com reason PergamumStatusError:<status>', async () => {
+    await ctx.scheduler.stop();
+    await t.server.ruMenu.stop();
+    await t.close();
+    rmSync(dataDir, { recursive: true, force: true });
+
+    await setupContext(
+      () =>
+        ({
+          http: { clearCookies: () => Promise.resolve() },
+          search: () => Promise.reject(new PergamumStatusError(403)),
+          copies: () => Promise.reject(new PergamumStatusError(429)),
+          courseBibliography: () => Promise.reject(new PergamumStatusError(403)),
+        }) as unknown as PergamumClient,
+    );
+
+    const s = await req('/api/library/search?q=dados', { headers: API });
+    expect(s.status).toBe(502);
+    expect(await s.json()).toEqual({ error: 'pergamum_unexpected' });
+    const c = await req('/api/library/titles/900001/copies', { headers: API });
+    expect(c.status).toBe(502);
+    expect(await c.json()).toEqual({ error: 'pergamum_unexpected' });
+
+    const failedLogs = logs
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .filter((e) => e.event === 'library_failed');
+    expect(failedLogs).toEqual([
+      expect.objectContaining({ route: 'search', reason: 'PergamumStatusError:403' }),
+      expect.objectContaining({ route: 'copies', reason: 'PergamumStatusError:429' }),
+    ]);
+  });
+
+  it('7e. timeout, rede e redirect viram 502 pergamum_unreachable com o tipo da falha no reason', async () => {
+    await ctx.scheduler.stop();
+    await t.server.ruMenu.stop();
+    await t.close();
+    rmSync(dataDir, { recursive: true, force: true });
+
+    const searchErrors = [
+      new HttpTransportError('timeout', 'tempo esgotado'),
+      new HttpTransportError('unexpected_redirect', '302 recusado'),
+    ];
+    await setupContext(
+      () =>
+        ({
+          http: { clearCookies: () => Promise.resolve() },
+          search: () => Promise.reject(searchErrors.shift()!),
+          copies: () => Promise.reject(new HttpTransportError('network', 'erro de rede')),
+          courseBibliography: () => Promise.reject(new HttpTransportError('network', 'erro de rede')),
+        }) as unknown as PergamumClient,
+    );
+
+    for (const url of ['/api/library/search?q=dados', '/api/library/search?q=redes', '/api/library/titles/900001/copies']) {
+      const res = await req(url, { headers: API });
+      expect(res.status, url).toBe(502);
+      expect(await res.json(), url).toEqual({ error: 'pergamum_unreachable' });
+    }
+
+    const failedLogs = logs
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .filter((e) => e.event === 'library_failed');
+    expect(failedLogs).toEqual([
+      expect.objectContaining({ route: 'search', reason: 'HttpTransportError:timeout' }),
+      expect.objectContaining({ route: 'search', reason: 'HttpTransportError:unexpected_redirect' }),
+      expect.objectContaining({ route: 'copies', reason: 'HttpTransportError:network' }),
+    ]);
   });
 
   it('8. a exclusão de um aluno não limpa o cache compartilhado da biblioteca (design §11.2 da change add-multi-user-sessions)', async () => {

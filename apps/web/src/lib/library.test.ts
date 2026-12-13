@@ -4,6 +4,7 @@ import {
   countTitleKinds,
   deriveSearchSuggestions,
   formatAlegrete,
+  libraryCopiesErrorText,
   libraryErrorText,
   summarizeBibliography,
 } from './library';
@@ -152,15 +153,24 @@ describe('formatAlegrete (design §6.5, §8)', () => {
 });
 
 describe('libraryErrorText (design §6.5, §8)', () => {
-  it('mapeia pergamum_unreachable, pergamum_unexpected e fallback', () => {
+  it('pergamum_unreachable diz que o Pergamum está fora do ar; pergamum_unexpected e o resto ficam genéricos', () => {
     expect(libraryErrorText('pergamum_unreachable')).toBe(
-      'Não consegui falar com o Pergamum agora. Tente de novo em instantes.',
+      'O Pergamum da UNIPAMPA está fora do ar e não respondeu. Não é um problema do app. Tente de novo em alguns minutos; se continuar, avise a biblioteca do campus.',
     );
-    expect(libraryErrorText('pergamum_unexpected')).toBe(
-      'O Pergamum respondeu num formato que o app não reconhece.',
-    );
+    expect(libraryErrorText('pergamum_unexpected')).toBe('Não consegui carregar. Tente de novo em instantes.');
+    expect(libraryErrorText('internal')).toBe('Não consegui carregar. Tente de novo em instantes.');
     expect(libraryErrorText('other')).toBe('Não consegui carregar. Tente de novo em instantes.');
     expect(libraryErrorText(null)).toBe('Não consegui carregar. Tente de novo em instantes.');
+  });
+});
+
+describe('libraryCopiesErrorText', () => {
+  it('pergamum_unreachable avisa que o Pergamum está fora do ar; o resto mantém o texto genérico', () => {
+    expect(libraryCopiesErrorText('pergamum_unreachable')).toBe(
+      'O Pergamum está fora do ar agora. Não consegui consultar os exemplares.',
+    );
+    expect(libraryCopiesErrorText('pergamum_unexpected')).toBe('Não consegui consultar os exemplares.');
+    expect(libraryCopiesErrorText(null)).toBe('Não consegui consultar os exemplares.');
   });
 });
 

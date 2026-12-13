@@ -118,8 +118,28 @@ describe('Biblioteca (/app/biblioteca)', () => {
     await fill('[data-library-search-input]', 'termoexclusivofalha');
     await wait('[data-library-search] [role="alert"]');
     expect(await text('[data-library-search] [role="alert"]')).toContain(
-      'Não consegui falar com o Pergamum agora. Tente de novo em instantes.',
+      'O Pergamum da UNIPAMPA está fora do ar e não respondeu. Não é um problema do app. Tente de novo em alguns minutos; se continuar, avise a biblioteca do campus.',
     );
+  });
+
+  // `applyScenario` do mock não volta ao normal sozinho entre testes deste arquivo: o cenário
+  // aplicado aqui troca o pergamum-down do teste 6 e o `default` no fim devolve o Pergamum
+  // respondendo para os testes seguintes.
+  it('6b. pergamum-broken: busca por termo exclusivo mostra a mensagem genérica, sem culpar o Pergamum', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    await open('/app/biblioteca');
+    await wait('[data-library-search-input]');
+    await mockScenario('pergamum-broken');
+    try {
+      await fill('[data-library-search-input]', 'termoexclusivoquebrado');
+      await wait('[data-library-search] [role="alert"]');
+      const alert = await text('[data-library-search] [role="alert"]');
+      expect(alert).toContain('Não consegui carregar. Tente de novo em instantes.');
+      expect(alert).not.toContain('fora do ar');
+    } finally {
+      await mockScenario('default');
+    }
   });
 
   it('7 & 8. axe com contraste em [data-library] e snaps library-desktop e library-mobile nos dois temas', async () => {

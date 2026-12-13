@@ -643,9 +643,19 @@ export default function NotesPage() {
   const [dialog, setDialog] = useState<{ kind: 'date' | 'delete'; note: Note } | null>(null);
   const [stackColor, setStackColor] = useState<NoteColor>('amarelo');
   const [onlyPinned, setOnlyPinned] = useState(false);
+  // Posição do último arraste até o cache refletir: o useQuery só recebe o setQueryData num setTimeout(0) do
+  // notifyManager, depois do commit em que o dnd-kit zera o transform; sem isto, o post-it volta um frame ao lugar antigo.
+  const [drop, setDrop] = useState<{ id: number; x: number; y: number; fromX: number; fromY: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const list = notes ?? [];
+  const board = drop ? list.map((n) => (n.id === drop.id ? { ...n, x: drop.x, y: drop.y } : n)) : list;
+  // Sai quando o cache chega à posição solta, ou quando ela muda para outra (seta, outra aba).
+  const cached = drop ? list.find((n) => n.id === drop.id) : undefined;
+  const dropSettled = drop !== null && (!cached || (cached.x === drop.x && cached.y === drop.y) || cached.x !== drop.fromX || cached.y !== drop.fromY);
+  useEffect(() => {
+    if (dropSettled) setDrop(null);
+  }, [dropSettled]);
   const pinnedCount = list.filter((n) => n.pinned).length;
   const mobileNotes = narrowOrder(onlyPinned && pinnedCount > 0 ? list.filter((n) => n.pinned) : list);
   const editingNote = !wide && editingId !== null ? (list.find((n) => n.id === editingId) ?? null) : null;
@@ -658,12 +668,17 @@ export default function NotesPage() {
   const move = (note: Note, dx: number, dy: number, onDrop = false) => {
     const pos = clampPosition(note.x + dx, note.y + dy);
     if (!onDrop && pos.x === note.x && pos.y === note.y) return;
-    void update(note.id, pos, { z: raiseZ(list) });
+    if (onDrop) setDrop({ id: note.id, ...pos, fromX: note.x, fromY: note.y });
+    void update(note.id, pos, { z: raiseZ(list) }).then((saved) => {
+      // PATCH falhou: o cache volta à posição antiga, e o post-it não pode ficar preso onde foi solto.
+      if (!saved && onDrop) setDrop((d) => (d && d.id === note.id && d.x === pos.x && d.y === pos.y ? null : d));
+    });
   };
 
   // Ao soltar, sempre z = max(z) + 1 (design.md §11), mesmo quando o limite do mural segura a posição.
+  // Chamado pelo dnd-kit no mesmo lote que zera o transform: o setDrop entra no mesmo commit.
   const onDragEnd = (e: DragEndEvent) => {
-    const note = list.find((n) => n.id === e.active.id);
+    const note = board.find((n) => n.id === e.active.id);
     if (note) move(note, e.delta.x, e.delta.y, true);
   };
 
@@ -760,7 +775,7 @@ export default function NotesPage() {
                   backgroundSize: '26px 26px',
                 }}
               >
-                {list.map((note) => (
+                {board.map((note) => (
                   <BoardNote key={note.id} {...propsOf(note)} />
                 ))}
                 {list.length === 0 ? <EmptyHint /> : null}

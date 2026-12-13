@@ -37,8 +37,9 @@ export function useNoteActions() {
   }, [qc]);
 
   const update = useCallback(
-    async (id: number, input: NoteInput, optimistic: Partial<Note> = {}) => {
-      // Estado otimista síncrono: no fim do arraste o dnd-kit zera o transform no mesmo frame.
+    async (id: number, input: NoteInput, optimistic: Partial<Note> = {}): Promise<boolean> => {
+      // Estado otimista gravado já no cache. O useQuery só é avisado num setTimeout(0) do notifyManager, depois do
+      // commit em curso: quem precisa da posição nova no mesmo frame (o fim do arraste) guarda um estado próprio.
       setNotes((list) => list.map((n) => (n.id === id ? { ...n, ...input, ...optimistic } : n)));
       // Cancela um refetch em curso sem reverter: o revert padrão apagaria o estado otimista.
       void qc.cancelQueries({ queryKey: queryKeys.notes }, { revert: false });
@@ -49,13 +50,15 @@ export function useNoteActions() {
           const saved = await patchNote(id, input);
           if (latest.current.get(id) === seq) setNotes((list) => list.map((n) => (n.id === id ? saved : n)));
           refreshOthers();
+          return true;
         } catch {
           toast('Não foi possível salvar a anotação.');
           void qc.invalidateQueries({ queryKey: queryKeys.notes });
+          return false;
         }
       });
       chains.current.set(id, run);
-      await run;
+      return run;
     },
     [qc, refreshOthers, setNotes],
   );

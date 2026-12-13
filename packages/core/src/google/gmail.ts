@@ -6,6 +6,7 @@ import { applyMailSnapshot, type MailMessageInput } from '../db/repositories/mai
 import { getMeta, setMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
 import { mailNewNotification } from '../domain/notification-rules';
+import { GMAIL_MAX_DOWNLOAD_BYTES } from './attachments';
 import { loadClassifier } from './classify';
 import type { GoogleClient } from './client';
 import { GoogleApiError, GoogleParseError } from './errors';
@@ -192,15 +193,29 @@ export async function sendMail(client: GoogleClient, raw: string, threadId: stri
   return { id: res.id, threadId: res.threadId };
 }
 
-/** Maior anexo que o app baixa: o limite de anexo do Gmail. */
-export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+/**
+ * `messages.send` pelo upload `multipart` (add-chat-mail-attachments §6.2): o `raw` vai como `message/rfc822`,
+ * sem base64url, e cabe até o limite do upload. Usado só quando há anexo.
+ */
+export async function sendMailWithAttachments(client: GoogleClient, raw: string, threadId: string | null, signal?: AbortSignal): Promise<{ id: string; threadId: string }> {
+  const res = await client.postMultipartRelated<{ id?: unknown; threadId?: unknown }>(
+    'gmail',
+    `${client.endpoints.gmailUpload}/users/me/messages/send?uploadType=multipart`,
+    threadId ? { threadId } : {},
+    'message/rfc822',
+    new TextEncoder().encode(raw),
+    signal,
+  );
+  if (!nonEmpty(res.id) || !nonEmpty(res.threadId)) throw new GoogleParseError('email');
+  return { id: res.id, threadId: res.threadId };
+}
 
 /**
  * Bytes de um anexo (download, emenda da auditoria G2–G4): `body.data` quando o Gmail já o mandou na parte, senão
- * `messages.attachments.get`. Passou de `MAX_ATTACHMENT_BYTES`: `GoogleParseError('email')`. Nunca grava nada.
+ * `messages.attachments.get`. Passou de `GMAIL_MAX_DOWNLOAD_BYTES`: `GoogleParseError('email')`. Nunca grava nada.
  */
 export async function fetchAttachmentBytes(client: GoogleClient, messageId: string, part: GmailPart, signal?: AbortSignal): Promise<Uint8Array> {
-  if (typeof part.body?.size === 'number' && part.body.size > MAX_ATTACHMENT_BYTES) throw new GoogleParseError('email');
+  if (typeof part.body?.size === 'number' && part.body.size > GMAIL_MAX_DOWNLOAD_BYTES) throw new GoogleParseError('email');
   let data = part.body?.data;
   if (!data) {
     const id = part.body?.attachmentId;
@@ -219,6 +234,6 @@ export async function fetchAttachmentBytes(client: GoogleClient, messageId: stri
   } catch {
     throw new GoogleParseError('email');
   }
-  if (bytes.length > MAX_ATTACHMENT_BYTES) throw new GoogleParseError('email');
+  if (bytes.length > GMAIL_MAX_DOWNLOAD_BYTES) throw new GoogleParseError('email');
   return bytes;
 }

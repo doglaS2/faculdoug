@@ -23,11 +23,19 @@ export interface StartOptions {
   openBrowser?: (url: string) => void;
 }
 
+/**
+ * `requestTimeout` do servidor HTTP, para todos os alunos (add-chat-mail-attachments §7.1): o padrão do Node (300 s)
+ * cortaria um upload de 200 MB numa conexão lenta. O corpo parado é cortado pela guarda de `release-stream.ts`.
+ */
+export const SERVER_REQUEST_TIMEOUT_MS = 3_600_000;
+
 export interface RunningServer {
   url: string;
   /** Endereço real do socket em escuta. */
   address: { address: string; port: number };
   server: ServerContext;
+  /** `requestTimeout` do servidor HTTP em escuta. */
+  requestTimeoutMs: number;
   close(): Promise<void>;
 }
 
@@ -56,7 +64,7 @@ export async function isFaculdougRunning(port: number): Promise<boolean> {
 
 function listen(app: ReturnType<typeof createApp>, port: number): Promise<Server> {
   return new Promise((resolve, reject) => {
-    const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port }) as Server;
+    const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port, serverOptions: { requestTimeout: SERVER_REQUEST_TIMEOUT_MS } }) as Server;
     server.once('listening', () => resolve(server));
     server.once('error', reject);
   });
@@ -116,6 +124,7 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
     url,
     address: { address: bound.address, port: bound.port },
     server: serverCtx,
+    requestTimeoutMs: server.requestTimeout,
     close: async () => {
       daily.stop();
       server.closeAllConnections();

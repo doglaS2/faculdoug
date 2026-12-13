@@ -3,6 +3,7 @@
 import type {
   AcademicRecordResponse,
   CalendarResponse,
+  ChatAttachmentRef,
   ChatMessage,
   ChatSpace,
   CourseCard,
@@ -29,6 +30,7 @@ import type {
   SubmitForGradingFormResponse,
   SyncStatus,
 } from '@faculdoug/core';
+import { serialLane } from './attachments';
 import { queryKeys } from './queries';
 import { queryClient } from './query-client';
 
@@ -150,17 +152,15 @@ export function getMailMessages(f: MailListFilters = {}) {
 export const getMailMessage = (id: string) => request<MailDetail>('GET', `/api/mail/messages/${encodeURIComponent(id)}`);
 
 /**
- * Baixa um anexo (emenda da auditoria G2–G4): a rota exige `X-Faculdoug`, então o arquivo vem por `fetch` e é
- * salvo por um link temporário de `blob:`; nunca é aberto nem pré-visualizado no app.
+ * Filas de transferência, uma de cada vez em cada aba (add-chat-mail-attachments §8.1): uma aba nunca tem mais de uma
+ * transferência do Chat nem mais de um download do Gmail ao mesmo tempo.
  */
-export async function downloadMailAttachment(id: string, n: number, filename: string): Promise<void> {
-  const res = await fetch(`/api/mail/messages/${encodeURIComponent(id)}/attachments/${n}`, { headers: { 'X-Faculdoug': '1' } });
-  if (!res.ok) {
-    const payload = (await res.json().catch(() => null)) as { error?: string } | null;
-    onAuthFailure(res.status, payload?.error ?? null);
-    throw new ApiError(res.status, payload?.error ?? null, null);
-  }
-  const url = URL.createObjectURL(await res.blob());
+const chatLane = serialLane();
+const mailLane = serialLane();
+
+/** Salva um Blob como arquivo, por um link temporário de `blob:`. */
+export function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
   try {
     const a = document.createElement('a');
     a.href = url;
@@ -173,12 +173,64 @@ export async function downloadMailAttachment(id: string, n: number, filename: st
   }
 }
 
+/**
+ * Bytes de um anexo do Gmail como Blob com o tipo `mimeType` (para mostrar no app ou salvar). A rota responde sempre
+ * `application/octet-stream`; o tipo vem dos metadados.
+ */
+export function fetchMailAttachment(id: string, n: number, mimeType: string): Promise<Blob> {
+  return mailLane(async () => {
+    const res = await fetch(`/api/mail/messages/${encodeURIComponent(id)}/attachments/${n}`, { headers: { 'X-Faculdoug': '1' } });
+    if (!res.ok) {
+      const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+      onAuthFailure(res.status, payload?.error ?? null);
+      throw new ApiError(res.status, payload?.error ?? null, null);
+    }
+    return new Blob([await res.blob()], { type: mimeType });
+  });
+}
+
+/** Baixa um anexo do Gmail como arquivo (emenda da auditoria G2–G4). */
+export async function downloadMailAttachment(id: string, n: number, filename: string): Promise<void> {
+  saveBlob(await fetchMailAttachment(id, n, 'application/octet-stream'), filename);
+}
+
 export const markMailRead = (id: string) => request<void>('POST', `/api/mail/messages/${encodeURIComponent(id)}/read`);
 
 export const getMailRules = () => request<MailRule[]>('GET', '/api/mail/rules');
 
 /** Envio por clique (G3): o servidor recusa `clientId` repetido e nunca reenvia sozinho. */
 export const sendMail = (input: MailSendInput) => request<{ id: string }>('POST', '/api/mail/send', input);
+
+/** Envio de e-mail com anexos (add-chat-mail-attachments §8.1): multipart por XHR com progresso de 0 a 1. */
+export function sendMailWithAttachments(input: MailSendInput, files: readonly { blob: Blob; filename: string }[], onProgress?: (fraction: number) => void): Promise<{ id: string }> {
+  const fd = new FormData();
+  fd.append('meta', JSON.stringify(input));
+  for (const f of files) fd.append('attachment', f.blob, f.filename);
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/mail/send');
+    xhr.setRequestHeader('X-Faculdoug', '1');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      let payload: unknown = null;
+      try {
+        payload = JSON.parse(xhr.responseText);
+      } catch {
+        payload = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(payload as { id: string });
+      else {
+        const p = (payload ?? {}) as { error?: string };
+        onAuthFailure(xhr.status, p.error ?? null);
+        reject(new ApiError(xhr.status, p.error ?? null, null));
+      }
+    };
+    xhr.onerror = () => reject(new ApiError(0, 'network'));
+    xhr.send(fd);
+  });
+}
 
 export const putMailRules = (rules: Pick<MailRule, 'field' | 'pattern' | 'category' | 'courseId'>[]) =>
   request<MailRule[]>('PUT', '/api/mail/rules', { rules });
@@ -192,8 +244,55 @@ export const getChatMessages = (id: string, refresh: boolean) =>
   request<ChatMessage[]>('GET', `/api/chat/spaces/${encodeURIComponent(id)}/messages?refresh=${refresh ? 1 : 0}`);
 
 /** Envio com `clientId` (vira o `requestId` no Google): o reenvio manual usa o mesmo e não duplica. */
-export const sendChatMessage = (id: string, input: { text: string; clientId: string }) =>
+export const sendChatMessage = (id: string, input: { text: string; clientId: string; attachment: ChatAttachmentRef | null }) =>
   request<ChatMessage>('POST', `/api/chat/spaces/${encodeURIComponent(id)}/messages`, input);
+
+/** XHR com corpo cru (para ter progresso): cabeçalhos X-Faculdoug, content-type do arquivo e x-file-name (§8.1). */
+export function uploadChatAttachment(spaceId: string, file: Blob, filename: string, onProgress?: (fraction: number) => void): Promise<{ ref: ChatAttachmentRef }> {
+  return chatLane(
+    () =>
+      new Promise<{ ref: ChatAttachmentRef }>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `/api/chat/spaces/${encodeURIComponent(spaceId)}/attachments`);
+        xhr.setRequestHeader('X-Faculdoug', '1');
+        xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+        xhr.setRequestHeader('X-File-Name', encodeURIComponent(filename));
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) onProgress?.(e.loaded / e.total);
+        };
+        xhr.onload = () => {
+          let payload: unknown = null;
+          try {
+            payload = JSON.parse(xhr.responseText);
+          } catch {
+            payload = null;
+          }
+          if (xhr.status >= 200 && xhr.status < 300) resolve(payload as { ref: ChatAttachmentRef });
+          else {
+            const p = (payload ?? {}) as { error?: string };
+            onAuthFailure(xhr.status, p.error ?? null);
+            reject(new ApiError(xhr.status, p.error ?? null, null));
+          }
+        };
+        xhr.onerror = () => reject(new ApiError(0, 'network'));
+        xhr.send(file);
+      }),
+  );
+}
+
+/** Bytes de um anexo do Chat como Blob com o tipo `mimeType` (para mostrar no app ou salvar). */
+export function fetchChatAttachment(spaceId: string, messageName: string, index: number, mimeType: string): Promise<Blob> {
+  return chatLane(async () => {
+    const msg = messageName.split('/').at(-1) ?? '';
+    const res = await fetch(`/api/chat/spaces/${encodeURIComponent(spaceId)}/messages/${encodeURIComponent(msg)}/attachments/${index}`, { headers: { 'X-Faculdoug': '1' } });
+    if (!res.ok) {
+      const payload = (await res.json().catch(() => null)) as { error?: string } | null;
+      onAuthFailure(res.status, payload?.error ?? null);
+      throw new ApiError(res.status, payload?.error ?? null, null);
+    }
+    return new Blob([await res.blob()], { type: mimeType });
+  });
+}
 
 export const markChatSeen = (id: string) => request<void>('POST', `/api/chat/spaces/${encodeURIComponent(id)}/seen`);
 

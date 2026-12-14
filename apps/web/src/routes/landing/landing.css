@@ -10,9 +10,12 @@
    - movimento: uma curva (--ease), três durações (180, 400, 700 ms); o resto é posição de rolagem */
 @import '@fontsource-variable/syne';
 @import '@fontsource-variable/jetbrains-mono';
-@import 'tailwindcss';
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './';
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.sc-dark *));
 
 @theme {
   /* tema claro (tokens.css) */
@@ -69,7 +72,7 @@
   }
 }
 
-:root {
+html.sc-landing {
   /* vidro (design-glass.css) */
   --glass-bg: rgba(255, 255, 255, 0.84);
   --glass-btn: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(238, 243, 255, 0.92) 100%);
@@ -107,12 +110,12 @@
   --hdr-h: 72px;
 }
 
-html { background: #040B24; }
-body { margin: 0; }
-::selection { background: #B9FC01; color: #06123B; }
-:focus-visible { outline: 2px solid #0131CD; outline-offset: 3px; border-radius: 8px; }
+html.sc-landing { background: #040B24; }
+:where(html.sc-landing) body { margin: 0; }
+:where(html.sc-landing) ::selection { background: #B9FC01; color: #06123B; }
+:where(html.sc-landing) :focus-visible { outline: 2px solid #0131CD; outline-offset: 3px; border-radius: 8px; }
 .num { font-variant-numeric: tabular-nums; }
-main { position: relative; z-index: 1; }
+:where(html.sc-landing) main { position: relative; z-index: 1; }
 
 /* ================================================================ fundo: um plano fixo por lado
    Nenhuma seção pinta fundo. Cada lado tem um plano fixo que atravessa a página inteira: a cor de base e
@@ -386,9 +389,9 @@ main { position: relative; z-index: 1; }
      escura e meia clara com o conteúdo entrando e saindo, e sobravam metades vazias. Aqui cada ato é
      um bloco escuro (sem o faculdoug) seguido de um bloco claro (com), as frases ficam todas visíveis
      e as cenas tocam quando entram na tela (useScrollStory calcula o progresso pela posição delas). */
-  :root { --row-h: 40px; --hdr-h: 52px; }
+  html.sc-landing { --row-h: 40px; --hdr-h: 52px; }
   /* nada passa da largura da tela: sem arrastar a página para o lado */
-  html { overflow-x: clip; }
+  html.sc-landing { overflow-x: clip; }
   .bg, .divider, .fios, .dock, .fly-layer, .hero-note { display: none; }
   [data-sc-act] { height: auto !important; }
   [data-sc-stage] { height: auto !important; overflow: visible; }

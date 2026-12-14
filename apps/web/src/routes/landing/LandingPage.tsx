@@ -1,12 +1,13 @@
 import './engine/scrollcraft.css'
 import './landing.css'
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, BookOpen, Bell, Calendar, Check, Clock, FileText, GitBranch, House, Inbox, Library, NotebookPen, Search } from 'lucide-react'
 import './engine/scrollcraft.js'
 import { useScrollStory } from './useScrollStory'
 import { SceneCalendario, SceneGrade, SceneInicio, SceneLogins } from './SemScenes'
 import Backdrop from './Backdrop'
+import { useRouteStylesheet } from '../../lib/route-stylesheet'
 
 import { BentoCard, BentoGrid } from './components/magicui/bento-grid'
 import { MagicCard } from './components/magicui/magic-card'
@@ -104,6 +105,11 @@ const pl = (n: number) => ({ ['--pl' as string]: n }) as React.CSSProperties
 
 export default function LandingPage() {
   const rootRef = useRef<HTMLDivElement>(null)
+  useRouteStylesheet('html.sc-landing')
+  useLayoutEffect(() => {
+    document.documentElement.classList.add('sc-landing')
+    return () => document.documentElement.classList.remove('sc-landing')
+  }, [])
   useEffect(() => {
     const sc = window.ScrollCraft.mount(rootRef.current!)
     return () => sc.destroy()

@@ -560,6 +560,7 @@ export function useScrollStory() {
       cancelAnimationFrame(rz)
       clearTimeout(late)
       removeEventListener('resize', onResize)
+      document.documentElement.style.removeProperty('--sz')
     }
   }, [])
 }

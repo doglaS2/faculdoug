@@ -37,7 +37,20 @@ export function createApp(server: ServerContext, opts: { bodyDeadlineMs?: number
   const appPage = appPageHandler(server.config);
   app.get('/', appPage);
   app.get('/index.html', appPage);
+  // Nada de arquivos e pastas com ponto, como `.vite/manifest.json` (design §6.1 da change harden-pentest-findings).
+  const dotSegment = (path: string) => path.split('/').some((s) => s.startsWith('.'));
+  app.get('*', async (c, next) => {
+    let decoded = c.req.path;
+    try {
+      decoded = decodeURIComponent(c.req.path);
+    } catch {
+      return c.text('Not Found', 404);
+    }
+    return dotSegment(c.req.path) || dotSegment(decoded) ? c.text('Not Found', 404) : next();
+  });
   app.use('*', serveStatic({ root: server.config.webDist }));
+  // Arquivo ausente em /assets/ não cai no fallback da SPA (design §6.2).
+  app.get('/assets/*', (c) => c.text('Not Found', 404));
   app.get('*', appPage);
 
   app.onError((err, c) => {

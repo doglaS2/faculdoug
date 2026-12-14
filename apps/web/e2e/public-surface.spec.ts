@@ -36,6 +36,12 @@ describe('superfície pública', () => {
     // 4. API.
     const health = await fetch(`${APP_URL}/api/health`, { headers: { 'X-Faculdoug': '1' } });
     expect(health.headers.get('content-security-policy')).toBe(DEFAULT_CSP);
+    expect(health.headers.get('cache-control')).toBe('no-store');
+    expect(await health.json()).not.toHaveProperty('version');
+
+    // 5. Manifest do Vite e arquivo ausente em /assets/ (change harden-pentest-findings, design §6).
+    expect((await fetch(`${APP_URL}/.vite/manifest.json`)).status).toBe(404);
+    expect((await fetch(`${APP_URL}/assets/nao-existe.js`)).status).toBe(404);
   });
 
   it('o app roda sob a CSP: script do tema, desktop, celular e diálogo', async () => {

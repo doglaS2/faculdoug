@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -253,7 +253,30 @@ describe('sync/status sem sincronização', () => {
 describe('health e estático', () => {
   it('GET /api/health', async () => {
     const res = await req('/api/health', { headers: API });
-    expect(await res.json()).toEqual({ ok: true, app: 'faculdoug', version: '0.1.0' });
+    expect(await res.json()).toEqual({ ok: true, app: 'faculdoug' });
+  });
+
+  it('404 com DEFAULT_CSP para caminhos com ponto e para /assets/ ausente (design §6 da change harden-pentest-findings)', async () => {
+    for (const path of ['/.vite/manifest.json', '/%2evite/manifest.json', '/.env', '/assets/nao-existe.js']) {
+      const res = await req(path, { headers: API });
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get('content-security-policy'), path).toBe(DEFAULT_CSP);
+    }
+  });
+
+  it('um arquivo que existe em /assets/ continua 200', async () => {
+    const webDist = mkdtempSync(join(tmpdir(), 'faculdoug-webdist-'));
+    try {
+      writeFileSync(join(webDist, 'index.html'), '<!doctype html><title>t</title>');
+      mkdirSync(join(webDist, 'assets'));
+      writeFileSync(join(webDist, 'assets', 'x.js'), 'console.log(1);');
+      await restart({ webDist });
+      const res = await req('/assets/x.js', { headers: API });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe('console.log(1);');
+    } finally {
+      rmSync(webDist, { recursive: true, force: true });
+    }
   });
 
   it('serve a fixture blank em / e /app/qualquer; /api/inexistente dá 404', async () => {

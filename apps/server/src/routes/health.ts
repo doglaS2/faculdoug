@@ -1,6 +1,4 @@
 import { Hono } from 'hono';
-import { APP_VERSION } from '../config';
 
-export const healthRoutes = new Hono().get('/api/health', (c) =>
-  c.json({ ok: true, app: 'faculdoug', version: APP_VERSION }),
-);
+// Sem a versão (design §6.3 da change harden-pentest-findings): os leitores usam só `ok` e `app`.
+export const healthRoutes = new Hono().get('/api/health', (c) => c.json({ ok: true, app: 'faculdoug' }));

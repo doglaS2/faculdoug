@@ -6,9 +6,9 @@ import { triggerWaveThemeChange } from '@/lib/theme-wave';
 import { CloudShader } from './CloudShader';
 import { DashboardPreview } from './DashboardPreview';
 import { CLONE_COMMAND, REPO_URL } from './demo-data';
-import { LoginBackdrop, LoginPanel } from './LoginPanel';
-import { useLandingStylesheet } from './useLandingStylesheet';
-import './landing.css';
+import { useRouteStylesheet } from '@/lib/route-stylesheet';
+import { LoginBackdrop, LoginPanel } from '@/routes/login/LoginPanel';
+import '@/routes/login/login.css';
 
 // Landing portada de docs/designs/landing/landingpage.html (design.md §13.4 item 7): botão de tema flutuante,
 // hero com o shader de nuvens e o wordmark FACULDADE→FACULDOUG, prévia do dashboard, "unificação", open source e
@@ -84,7 +84,7 @@ export default function LandingPage() {
   const [copied, setCopied] = useState(false);
   const morphTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useReveal(rootRef);
-  useLandingStylesheet();
+  useRouteStylesheet('.landing-root');
 
   useEffect(() => {
     document.documentElement.classList.add('scroll-smooth');

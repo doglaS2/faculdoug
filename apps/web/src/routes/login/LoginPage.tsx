@@ -1,8 +1,8 @@
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useSession } from '@/lib/queries';
-import { LoginBackdrop, LoginPanel } from '@/routes/landing/LoginPanel';
-import { useLandingStylesheet } from '@/routes/landing/useLandingStylesheet';
-import '@/routes/landing/landing.css';
+import { useRouteStylesheet } from '@/lib/route-stylesheet';
+import { LoginBackdrop, LoginPanel } from './LoginPanel';
+import './login.css';
 
 /**
  * `/login`: o mesmo formulário e o mesmo painel do modal da landing, em página cheia (design.md §13.4 item 8).
@@ -13,7 +13,7 @@ export default function LoginPage() {
   const [params] = useSearchParams();
   const reauth = params.get('reauth') === '1';
   const { data: session, isPending } = useSession();
-  useLandingStylesheet();
+  useRouteStylesheet('.landing-root');
   if (isPending) return <div className="min-h-svh bg-bg" aria-busy="true" />;
   if (session?.authenticated && !reauth) return <Navigate to="/app" replace />;
   return (

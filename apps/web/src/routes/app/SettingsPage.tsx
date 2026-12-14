@@ -19,7 +19,7 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { DeleteAccountDialog } from '@/components/app/DeleteAccountDialog';
 import { GoogleSection } from '@/components/app/settings/GoogleSection';
-import { ApiError, logout, logoutKeep, putLink, startSync } from '@/lib/api';
+import { ApiError, logout, logoutAll, logoutKeep, putLink, startSync } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
 import { queryKeys, useCourses, useLinks, useSession, useSyncStatus } from '@/lib/queries';
 
@@ -34,7 +34,7 @@ function AccountSection() {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState<null | 'keep' | 'wipe'>(null);
+  const [failed, setFailed] = useState<null | 'keep' | 'all' | 'wipe'>(null);
   const username = session?.username ?? '—';
 
   const signOutKeep = async () => {
@@ -46,6 +46,19 @@ function AccountSection() {
       await navigate('/login', { replace: true });
     } catch {
       setFailed('keep');
+      setBusy(false);
+    }
+  };
+
+  const signOutAll = async () => {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await logoutAll();
+      queryClient.clear();
+      await navigate('/login', { replace: true });
+    } catch {
+      setFailed('all');
       setBusy(false);
     }
   };
@@ -122,6 +135,17 @@ function AccountSection() {
         </button>
         <button
           type="button"
+          data-sign-out-all
+          disabled={busy}
+          onClick={() => void signOutAll()}
+          className="focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 sm:h-10 sm:min-h-0"
+          style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+        >
+          <LogOut className="h-4 w-4" />
+          <span>Sair de todos os aparelhos</span>
+        </button>
+        <button
+          type="button"
           data-sign-out
           onClick={() => setOpen(true)}
           className="focus-ring inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[10px] px-4 text-[14px] font-medium transition-opacity hover:opacity-85 sm:h-10 sm:min-h-0"
@@ -132,7 +156,11 @@ function AccountSection() {
         </button>
         {failed !== null ? (
           <p role="alert" className="text-[13px]" style={{ color: 'var(--danger)' }}>
-            {failed === 'keep' ? 'Não consegui sair. Tente de novo.' : 'Não consegui apagar os dados. Tente de novo.'}
+            {failed === 'keep'
+              ? 'Não consegui sair. Tente de novo.'
+              : failed === 'all'
+                ? 'Não consegui sair de todos os aparelhos. Tente de novo.'
+                : 'Não consegui apagar os dados. Tente de novo.'}
           </p>
         ) : null}
       </div>

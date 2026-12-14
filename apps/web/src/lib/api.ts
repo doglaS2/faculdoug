@@ -83,6 +83,8 @@ export const logout = () => request<void>('DELETE', '/api/session');
 
 export const logoutKeep = () => request<void>('POST', '/api/session/logout');
 
+export const logoutAll = () => request<void>('POST', '/api/session/logout-all');
+
 export const getSyncStatus = () => request<SyncStatus>('GET', '/api/sync/status');
 
 export const startSync = () => request<{ started: true }>('POST', '/api/sync');

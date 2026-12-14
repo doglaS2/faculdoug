@@ -7,6 +7,8 @@ export interface FetchHttpClientOptions {
   timeoutMs?: number;
   /** Implementação de `fetch` usada em toda requisição, inclusive redirects; padrão: o `fetch` global. */
   fetch?: typeof globalThis.fetch;
+  /** `'same-origin'`: redirect para outra origem, em qualquer status, vira `HttpTransportError('unexpected_redirect')`. Padrão: `'any'`. */
+  redirects?: 'any' | 'same-origin';
 }
 
 const MAX_REDIRECTS = 10;
@@ -35,7 +37,7 @@ function makeResponse(status: number, url: string, headers: Headers, bytes: Uint
   };
 }
 
-export function createFetchHttpClient({ userAgent, timeoutMs = 20000, fetch = globalThis.fetch }: FetchHttpClientOptions): HttpClient {
+export function createFetchHttpClient({ userAgent, timeoutMs = 20000, fetch = globalThis.fetch, redirects: redirectMode = 'any' }: FetchHttpClientOptions): HttpClient {
   let jar = new CookieJar();
 
   async function once(req: HttpRequest): Promise<HttpResponse> {
@@ -76,6 +78,9 @@ export function createFetchHttpClient({ userAgent, timeoutMs = 20000, fetch = gl
         );
       }
       const next = new URL(location, url);
+      if (redirectMode === 'same-origin' && next.origin !== new URL(url).origin) {
+        throw new HttpTransportError('unexpected_redirect', `${res.status} para outra origem`);
+      }
       if ((res.status === 307 || res.status === 308) && next.origin !== new URL(url).origin) {
         // 307/308 manteriam método e corpo: nunca reenviar para outra origem.
         throw new HttpTransportError('unexpected_redirect', `${res.status} para outra origem`);

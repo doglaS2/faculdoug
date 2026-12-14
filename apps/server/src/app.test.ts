@@ -211,6 +211,38 @@ describe('segurança da API', () => {
   });
 });
 
+describe('Cache-Control: no-store na API (design §5.3 da change harden-pentest-findings)', () => {
+  it('em /api/health', async () => {
+    const res = await req('/api/health', { headers: API });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('num 401 do despacho', async () => {
+    const res = await req('/api/notes', { headers: { ...API, cookie: 'faculdoug_session=invalido' } });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('no 302 do callback do Google', async () => {
+    const res = await req('/api/google/callback?code=x&state=y', { headers: { Host: `127.0.0.1:${PORT}`, cookie: 'faculdoug_session=invalido' } });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('no 403 de POST /api/session sem X-Faculdoug', async () => {
+    const res = await req('/api/session', { method: 'POST', headers: { Host: `127.0.0.1:${PORT}`, Origin: ORIGIN, 'content-type': 'application/json' }, body: '{}' });
+    expect(res.status).toBe(403);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('no 413 de Content-Length: 262145', async () => {
+    const res = await req('/api/notes', { method: 'POST', headers: { ...MUT, 'content-length': '262145' } });
+    expect(res.status).toBe(413);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+});
+
 describe('sync/status sem sincronização', () => {
   it('antes de qualquer execução: lastRun vazio e agendador parado', async () => {
     const res = await req('/api/sync/status', { headers: API });

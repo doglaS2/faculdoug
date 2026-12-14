@@ -2,8 +2,10 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig, REPO_ROOT } from './config';
+import * as guard from './request-guard';
 import { NotAuthenticated } from './students';
 import { createTestApp, type TestApp } from './test-support/context';
 
@@ -67,6 +69,92 @@ describe('despacho das rotas de aluno', () => {
     expect(cookie).toContain('Max-Age=2592000');
     // Logo depois da renovação, nada é reenviado.
     expect((await req('/api/courses', { headers: API })).headers.getSetCookie()).toEqual([]);
+  });
+
+  it('sessão com created_at de 90 dias atrás dá 401 e a linha some de app_sessions', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now());
+    const now = Math.floor(Date.now() / 1000);
+    await t.server.registry.run('UPDATE app_sessions SET created_at = ?', [now - 7_776_000]);
+    const res = await req('/api/courses', { headers: API });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'not_authenticated' });
+    expect(await t.server.registry.get('SELECT 1 AS one FROM app_sessions WHERE user_id = ?', [t.ctx.userId])).toBeUndefined();
+  });
+
+  it('sessão com 89 dias e 23 h, sem uso há 2 h, renova com o mesmo token e Max-Age=3600', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now());
+    const now = Math.floor(Date.now() / 1000);
+    await t.server.registry.run('UPDATE app_sessions SET created_at = ?, last_used_at = ?', [now - (7_776_000 - 3600), now - 7200]);
+    const res = await req('/api/courses', { headers: API });
+    expect(res.status).toBe(200);
+    const cookie = res.headers.getSetCookie().find((c) => c.startsWith('faculdoug_session='));
+    expect(cookie).toContain(`faculdoug_session=${t.cookie()}`);
+    expect(cookie).toContain('Max-Age=3600');
+  });
+
+  describe('releaseBodyDeadline (design §5.1 da change harden-pentest-findings)', () => {
+    const UPLOAD = '/api/chat/spaces/x/attachments';
+    const upload = (headers: Record<string, string> = {}) =>
+      req(UPLOAD, { method: 'POST', headers: { ...MUT, 'content-type': 'application/octet-stream', ...headers }, body: 'x' });
+
+    beforeEach(() => {
+      // App do aluno em memória: a rota de upload não sai para o Google.
+      vi.spyOn(t.server.students, 'app').mockResolvedValue(new Hono().all('*', (c) => c.text('ok')));
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('é chamado numa rota de upload com aluno autenticado', async () => {
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      expect((await upload()).status).toBe(200);
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('não é chamado sem cookie', async () => {
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      t.setCookie(null);
+      expect((await upload()).status).toBe(401);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('não é chamado com termos desatualizados', async () => {
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      await t.server.registry.run("UPDATE users SET terms_version = '0'");
+      expect((await upload()).status).toBe(403);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('não é chamado com o balde do aluno vazio', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.now());
+      for (let i = 0; i < 300; i++) await req('/api/notes', { headers: API });
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      expect((await upload()).status).toBe(429);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('não é chamado numa rota que não é de upload', async () => {
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      expect((await req('/api/notes', { method: 'POST', headers: MUT, body: '{}' })).status).toBe(200);
+      expect(spy).not.toHaveBeenCalled();
+    });
+  });
+
+  it('301 requisições seguidas dão 429 rate_limited com Retry-After: 1; com o relógio 1 s à frente, passam mais 5', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const start = Date.now();
+    vi.setSystemTime(start);
+    for (let i = 0; i < 300; i++) expect((await req('/api/courses', { headers: API })).status, `requisição ${i + 1}`).toBe(200);
+    const limited = await req('/api/courses', { headers: API });
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toEqual({ error: 'rate_limited' });
+    expect(limited.headers.get('retry-after')).toBe('1');
+    vi.setSystemTime(start + 1000);
+    for (let i = 0; i < 5; i++) expect((await req('/api/courses', { headers: API })).status).toBe(200);
+    expect((await req('/api/courses', { headers: API })).status).toBe(429);
   });
 
   it('conta apagada responde 401 sem recriar users/<id>/', async () => {

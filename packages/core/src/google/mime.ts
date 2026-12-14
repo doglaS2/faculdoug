@@ -293,7 +293,7 @@ export function buildRawMessage(m: OutgoingMail): string {
   const boundary = files.length > 0 ? `faculdoug-${crypto.randomUUID()}` : null;
   const lines = [`From: ${oneLine(m.from)}`, `To: ${m.to.map(oneLine).join(', ')}`];
   if (m.cc.length > 0) lines.push(`Cc: ${m.cc.map(oneLine).join(', ')}`);
-  lines.push(`Subject: ${encodeSubject(m.subject)}`, 'MIME-Version: 1.0');
+  lines.push(`Subject: ${encodeSubject(oneLine(m.subject))}`, 'MIME-Version: 1.0');
   if (boundary === null) lines.push('Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64');
   else lines.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
   const inReplyTo = m.inReplyTo ? oneLine(m.inReplyTo) : '';

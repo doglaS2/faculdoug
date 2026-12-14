@@ -29,7 +29,7 @@ export class GuriClient {
 
   constructor({ baseUrl = GURI_DEFAULT_BASE_URL, userAgent = 'faculdoug', http }: GuriClientOptions = {}) {
     this.baseUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-    this.http = http ?? withThrottle(createFetchHttpClient({ userAgent, timeoutMs: GURI_TIMEOUT_MS }), { minIntervalMs: 400 });
+    this.http = http ?? withThrottle(createFetchHttpClient({ userAgent, timeoutMs: GURI_TIMEOUT_MS, redirects: 'same-origin' }), { minIntervalMs: 400 });
   }
 
   url(path: string): string {

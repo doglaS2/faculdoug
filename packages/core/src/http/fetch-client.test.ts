@@ -149,6 +149,60 @@ describe('createFetchHttpClient', () => {
     }
   });
 
+  it("redirects: 'same-origin': 301, 302 e 303 para outra origem lançam unexpected_redirect sem repetir; 302 na mesma origem é seguido", async () => {
+    const other = await startTestServer((req, res) => res.end('outra origem'));
+    try {
+      srv = await startTestServer((req, res) => {
+        if (req.url === '/local') {
+          res.writeHead(302, { location: '/fim' });
+          res.end();
+          return;
+        }
+        if (req.url === '/fim') {
+          res.end('fim');
+          return;
+        }
+        res.writeHead(Number(req.url!.slice(1)), { location: `${other.base}/destino` });
+        res.end();
+      });
+      let calls = 0;
+      const counting: typeof globalThis.fetch = (input, init) => {
+        calls++;
+        return globalThis.fetch(input, init);
+      };
+      const client = createFetchHttpClient({ userAgent: ua, redirects: 'same-origin', fetch: counting });
+      for (const status of [301, 302, 303]) {
+        calls = 0;
+        const err = await client.send({ method: 'GET', url: `${srv.base}/${status}` }).catch((e: unknown) => e);
+        expect(err, String(status)).toBeInstanceOf(HttpTransportError);
+        expect((err as HttpTransportError).kind).toBe('unexpected_redirect');
+        expect(calls, String(status)).toBe(1);
+      }
+      expect(other.hits).toHaveLength(0);
+      const local = await client.send({ method: 'GET', url: `${srv.base}/local` });
+      expect(local.status).toBe(200);
+      expect(local.text()).toBe('fim');
+    } finally {
+      await other.close();
+    }
+  });
+
+  it("redirects: 'any' (padrão) segue 302 para outra origem como antes", async () => {
+    const other = await startTestServer((req, res) => res.end('outra origem'));
+    try {
+      srv = await startTestServer((req, res) => {
+        res.writeHead(302, { location: `${other.base}/destino` });
+        res.end();
+      });
+      for (const client of [createFetchHttpClient({ userAgent: ua }), createFetchHttpClient({ userAgent: ua, redirects: 'any' })]) {
+        const res = await client.send({ method: 'GET', url: `${srv.base}/x` });
+        expect(res.text()).toBe('outra origem');
+      }
+    } finally {
+      await other.close();
+    }
+  });
+
   it("redirect: 'error' lança unexpected_redirect num 302 sem seguir; sem a opção, segue como antes", async () => {
     srv = await startTestServer((req, res) => {
       if (req.url === '/foto') {

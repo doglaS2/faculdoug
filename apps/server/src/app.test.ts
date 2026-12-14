@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { connect, createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -211,6 +211,38 @@ describe('segurança da API', () => {
   });
 });
 
+describe('Cache-Control: no-store na API (design §5.3 da change harden-pentest-findings)', () => {
+  it('em /api/health', async () => {
+    const res = await req('/api/health', { headers: API });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('num 401 do despacho', async () => {
+    const res = await req('/api/notes', { headers: { ...API, cookie: 'faculdoug_session=invalido' } });
+    expect(res.status).toBe(401);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('no 302 do callback do Google', async () => {
+    const res = await req('/api/google/callback?code=x&state=y', { headers: { Host: `127.0.0.1:${PORT}`, cookie: 'faculdoug_session=invalido' } });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('no 403 de POST /api/session sem X-Faculdoug', async () => {
+    const res = await req('/api/session', { method: 'POST', headers: { Host: `127.0.0.1:${PORT}`, Origin: ORIGIN, 'content-type': 'application/json' }, body: '{}' });
+    expect(res.status).toBe(403);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+
+  it('no 413 de Content-Length: 262145', async () => {
+    const res = await req('/api/notes', { method: 'POST', headers: { ...MUT, 'content-length': '262145' } });
+    expect(res.status).toBe(413);
+    expect(res.headers.get('cache-control')).toBe('no-store');
+  });
+});
+
 describe('sync/status sem sincronização', () => {
   it('antes de qualquer execução: lastRun vazio e agendador parado', async () => {
     const res = await req('/api/sync/status', { headers: API });
@@ -221,7 +253,30 @@ describe('sync/status sem sincronização', () => {
 describe('health e estático', () => {
   it('GET /api/health', async () => {
     const res = await req('/api/health', { headers: API });
-    expect(await res.json()).toEqual({ ok: true, app: 'faculdoug', version: '0.1.0' });
+    expect(await res.json()).toEqual({ ok: true, app: 'faculdoug' });
+  });
+
+  it('404 com DEFAULT_CSP para caminhos com ponto e para /assets/ ausente (design §6 da change harden-pentest-findings)', async () => {
+    for (const path of ['/.vite/manifest.json', '/%2evite/manifest.json', '/.env', '/assets/nao-existe.js']) {
+      const res = await req(path, { headers: API });
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get('content-security-policy'), path).toBe(DEFAULT_CSP);
+    }
+  });
+
+  it('um arquivo que existe em /assets/ continua 200', async () => {
+    const webDist = mkdtempSync(join(tmpdir(), 'faculdoug-webdist-'));
+    try {
+      writeFileSync(join(webDist, 'index.html'), '<!doctype html><title>t</title>');
+      mkdirSync(join(webDist, 'assets'));
+      writeFileSync(join(webDist, 'assets', 'x.js'), 'console.log(1);');
+      await restart({ webDist });
+      const res = await req('/assets/x.js', { headers: API });
+      expect(res.status).toBe(200);
+      expect(await res.text()).toBe('console.log(1);');
+    } finally {
+      rmSync(webDist, { recursive: true, force: true });
+    }
   });
 
   it('serve a fixture blank em / e /app/qualquer; /api/inexistente dá 404', async () => {
@@ -411,6 +466,56 @@ describe('inicialização', () => {
     } finally {
       await running.close();
     }
+  });
+
+  describe('prazo do corpo pelo socket real (design §5.1 da change harden-pentest-findings)', () => {
+    /** Abre um socket, manda só o cabeçalho e devolve o que chegou e em quanto tempo o socket fechou. */
+    function stalled(port: number, path: string, headers: Record<string, string>): Promise<{ data: string; ms: number }> {
+      return new Promise((resolve) => {
+        const started = Date.now();
+        let data = '';
+        const socket = connect(port, '127.0.0.1');
+        socket.on('data', (d) => (data += d.toString('utf8')));
+        socket.on('error', () => undefined);
+        socket.once('close', () => resolve({ data, ms: Date.now() - started }));
+        const lines = Object.entries({ Host: `127.0.0.1:${port}`, 'Content-Length': '1000', ...headers }).map(([k, v]) => `${k}: ${v}`);
+        socket.write(`POST ${path} HTTP/1.1\r\n${lines.join('\r\n')}\r\n\r\n`);
+      });
+    }
+
+    async function withServer(run: (port: number) => Promise<void>) {
+      const port = await freePort();
+      const running = await startServer({ config: testConfig({ port }), logger: captureLogger(), masterKey: randomBytes(32), print: () => undefined, bodyDeadlineMs: 300 });
+      if (typeof running === 'number') throw new Error('não subiu');
+      try {
+        await run(port);
+      } finally {
+        await running.close();
+      }
+    }
+
+    it('rota de upload sem cookie: 401 e o socket fecha em menos de 2 s', async () => {
+      await withServer(async (port) => {
+        const r = await stalled(port, '/api/chat/spaces/x/attachments', { 'X-Faculdoug': '1', Origin: `http://127.0.0.1:${port}` });
+        expect(r.data).toMatch(/^HTTP\/1\.1 401/);
+        expect(r.ms).toBeLessThan(2000);
+      });
+    });
+
+    it('POST /api/session com corpo parado: o socket fecha em menos de 2 s', async () => {
+      await withServer(async (port) => {
+        const r = await stalled(port, '/api/session', { 'X-Faculdoug': '1', Origin: `http://127.0.0.1:${port}`, 'Content-Type': 'application/json' });
+        expect(r.ms).toBeLessThan(2000);
+      });
+    });
+
+    it('POST /api/session sem X-Faculdoug e com corpo parado: 403 e o socket fecha em menos de 2 s', async () => {
+      await withServer(async (port) => {
+        const r = await stalled(port, '/api/session', { Origin: `http://127.0.0.1:${port}`, 'Content-Type': 'application/json' });
+        expect(r.data).toMatch(/^HTTP\/1\.1 403/);
+        expect(r.ms).toBeLessThan(2000);
+      });
+    });
   });
 
   it('startServer sem FACULDOUG_MASTER_KEY_FILE lança FACULDOUG_MASTER_KEY_FILE ausente', async () => {

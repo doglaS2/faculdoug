@@ -8,6 +8,12 @@ import { toAssignment } from './courses';
 
 type Exec = Pick<DbTx, 'all' | 'get' | 'run'>;
 
+/** O `cmid` está nas atividades ou nos prazos sincronizados deste aluno (design §8.2 da change harden-pentest-findings). */
+export async function isKnownCmid(db: Exec, cmid: number): Promise<boolean> {
+  const row = await db.get<{ one: number }>('SELECT 1 AS one FROM activities WHERE cmid = ? UNION ALL SELECT 1 FROM deadlines WHERE cmid = ? LIMIT 1', [cmid, cmid]);
+  return row !== undefined;
+}
+
 export async function saveAssignmentView(db: Exec, cmid: number, view: AssignView, now: number): Promise<AssignmentStatus> {
   const previous = await getAssignmentStatus(db, cmid);
   const ref = await db.get<{ course_id: number }>(

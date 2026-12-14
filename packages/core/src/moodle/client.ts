@@ -31,7 +31,7 @@ export class MoodleClient {
 
   constructor({ baseUrl = MOODLE_DEFAULT_BASE_URL, userAgent = 'faculdoug', http }: MoodleClientOptions = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
-    this.http = http ?? withThrottle(createFetchHttpClient({ userAgent }), { minIntervalMs: 400 });
+    this.http = http ?? withThrottle(createFetchHttpClient({ userAgent, redirects: 'same-origin' }), { minIntervalMs: 400 });
   }
 
   get currentSession(): MoodleSession | null {

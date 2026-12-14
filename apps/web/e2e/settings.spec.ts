@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
-import { loginViaApi, apiFetch } from './support/fixture';
+import { APP_URL, axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { loginViaApi, apiFetch, TEST_USER } from './support/fixture';
 
 describe('Configurações', () => {
   it('mostra tema, matrícula e a última sincronização', async () => {
@@ -18,6 +18,33 @@ describe('Configurações', () => {
     await wait('[data-sign-out-keep]');
     await click('[data-sign-out-keep]');
     await wait('#login-matricula');
+    const res = await apiFetch('/api/session', { headers: { 'X-Faculdoug': '1' } });
+    expect(((await res.json()) as { authenticated: boolean }).authenticated).toBe(false);
+    expect((await loginViaApi()).status).toBe(200);
+    await open('/app/cadeiras');
+    await wait('[data-course-card="m101"]');
+  });
+
+  it('"Sair de todos os aparelhos" encerra as outras sessões', async () => {
+    await viewport(1440, 900);
+    // Segundo aparelho: login direto, sem mexer no cookie da fixture e do navegador.
+    const other = await fetch(`${APP_URL}/api/session`, {
+      method: 'POST',
+      headers: { 'X-Faculdoug': '1', Origin: APP_URL, 'content-type': 'application/json' },
+      body: JSON.stringify({ ...TEST_USER, acceptTerms: '1' }),
+    });
+    expect(other.status).toBe(200);
+    const otherToken = other.headers
+      .getSetCookie()
+      .find((c) => c.startsWith('faculdoug_session='))!
+      .split(';')[0]!
+      .slice('faculdoug_session='.length);
+    await open('/app/configuracoes');
+    await wait('[data-sign-out-all]');
+    await click('[data-sign-out-all]');
+    await wait('#login-matricula');
+    const courses = await fetch(`${APP_URL}/api/courses`, { headers: { 'X-Faculdoug': '1', cookie: `faculdoug_session=${otherToken}` } });
+    expect(courses.status).toBe(401);
     const res = await apiFetch('/api/session', { headers: { 'X-Faculdoug': '1' } });
     expect(((await res.json()) as { authenticated: boolean }).authenticated).toBe(false);
     expect((await loginViaApi()).status).toBe(200);

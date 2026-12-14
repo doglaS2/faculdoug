@@ -7,11 +7,11 @@ export const STUDENT_COOKIE = 'faculdoug_session';
 export const ADMIN_COOKIE = 'faculdoug_admin';
 
 /**
- * `<name>=<token>; Path=/; HttpOnly; SameSite=Lax; Max-Age=<n>`, com `; Secure` quando a requisição chega pelo host de
- * `publicOrigin`. Para expirar: valor vazio e `Max-Age=0`.
+ * `<name>=<token>; Path=/; HttpOnly; SameSite=Lax; Max-Age=<n>`, com `; Secure` sempre que há `publicOrigin`, seja qual
+ * for o `Host` (design §3.4 da change harden-pentest-findings). Para expirar: valor vazio e `Max-Age=0`.
  */
 export function cookieHeader(c: Context, name: string, token: string, maxAgeSeconds: number, config: Pick<Config, 'publicOrigin'>): string {
-  const secure = config.publicOrigin !== null && c.req.header('host') === new URL(config.publicOrigin).host;
+  const secure = config.publicOrigin !== null;
   return `${name}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeSeconds}${secure ? '; Secure' : ''}`;
 }
 

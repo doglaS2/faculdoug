@@ -23,20 +23,31 @@ export async function findAppSession(
   db: Db,
   token: string,
   now: number,
-): Promise<{ tokenHash: string; userId: string | null; adminId: string | null; lastUsedAt: number } | null> {
-  const r = await db.get<{ token_hash: string; user_id: string | null; admin_id: string | null; last_used_at: number }>(
-    'SELECT token_hash, user_id, admin_id, last_used_at FROM app_sessions WHERE token_hash = ? AND expires_at > ?',
+): Promise<{ tokenHash: string; userId: string | null; adminId: string | null; createdAt: number; lastUsedAt: number } | null> {
+  const r = await db.get<{ token_hash: string; user_id: string | null; admin_id: string | null; created_at: number; last_used_at: number }>(
+    'SELECT token_hash, user_id, admin_id, created_at, last_used_at FROM app_sessions WHERE token_hash = ? AND expires_at > ?',
     [hashToken(token), now],
   );
-  return r ? { tokenHash: r.token_hash, userId: r.user_id, adminId: r.admin_id, lastUsedAt: r.last_used_at } : null;
+  return r ? { tokenHash: r.token_hash, userId: r.user_id, adminId: r.admin_id, createdAt: r.created_at, lastUsedAt: r.last_used_at } : null;
 }
 
-export async function renewAppSession(db: Db, tokenHash: string, now: number, ttlSeconds: number): Promise<void> {
-  await db.run('UPDATE app_sessions SET last_used_at = ?, expires_at = ? WHERE token_hash = ?', [now, now + ttlSeconds, tokenHash]);
+/** Renova a sessão com o mesmo token até `expiresAt`, já limitado pela vida máxima (design §3.3 da change harden-pentest-findings). */
+export async function renewAppSession(db: Db, tokenHash: string, now: number, expiresAt: number): Promise<void> {
+  await db.run('UPDATE app_sessions SET last_used_at = ?, expires_at = ? WHERE token_hash = ?', [now, expiresAt, tokenHash]);
+}
+
+/** Apaga a sessão pelo hash do token (sessão que passou da vida máxima, design §3.2). */
+export async function deleteAppSessionByHash(db: Db, tokenHash: string): Promise<void> {
+  await db.run('DELETE FROM app_sessions WHERE token_hash = ?', [tokenHash]);
 }
 
 export async function deleteAppSession(db: Db, token: string): Promise<void> {
   await db.run('DELETE FROM app_sessions WHERE token_hash = ?', [hashToken(token)]);
+}
+
+/** Apaga todas as sessões do app de um aluno, de todos os aparelhos (design §3.1 da change harden-pentest-findings). */
+export async function deleteUserAppSessions(db: Db, userId: string): Promise<void> {
+  await db.run('DELETE FROM app_sessions WHERE user_id = ?', [userId]);
 }
 
 export async function deleteExpiredAppSessions(db: Db, now: number): Promise<void> {

@@ -21,11 +21,14 @@ export interface StartOptions {
   masterKey?: Buffer;
   print?: (line: string) => void;
   openBrowser?: (url: string) => void;
+  /** Só para testes: prazo do corpo do `requestGuard`, em ms (design §5.1 da change harden-pentest-findings). */
+  bodyDeadlineMs?: number;
 }
 
 /**
  * `requestTimeout` do servidor HTTP, para todos os alunos (add-chat-mail-attachments §7.1): o padrão do Node (300 s)
  * cortaria um upload de 200 MB numa conexão lenta. O corpo parado é cortado pela guarda de `release-stream.ts`.
+ * Fora das rotas de upload de aluno autenticado, o corpo tem 30 s para chegar (request-guard.ts).
  */
 export const SERVER_REQUEST_TIMEOUT_MS = 3_600_000;
 
@@ -100,7 +103,7 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
   }
   await migrateLegacy(config, masterKey, logger);
   const serverCtx = await createServerContext({ config, logger, masterKey, startSchedulers: true });
-  const app = createApp(serverCtx);
+  const app = createApp(serverCtx, { bodyDeadlineMs: opts.bodyDeadlineMs });
   let server: Server;
   try {
     server = await listen(app, config.port);

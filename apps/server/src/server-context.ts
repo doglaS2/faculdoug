@@ -69,7 +69,7 @@ function defaultMoodleFactory(config: Config): () => MoodleClient {
   return () =>
     new MoodleClient({
       baseUrl: config.moodleBaseUrl,
-      http: withThrottle(createFetchHttpClient({ userAgent: userAgent(), fetch: moodleFetch }), { minIntervalMs: 400 }),
+      http: withThrottle(createFetchHttpClient({ userAgent: userAgent(), fetch: moodleFetch, redirects: 'same-origin' }), { minIntervalMs: 400 }),
     });
 }
 

@@ -7,6 +7,12 @@ export type AttemptKind = 'matricula' | 'ip' | 'admin';
 /** Janela do limite de tentativas, em segundos (design §8.4). */
 export const ATTEMPT_WINDOW_SECONDS = 900;
 
+/** Limite das respostas 409 `terms_required` por IP na janela de 900 s (design §4.2 da change harden-pentest-findings). */
+export const TERMS_IP_ATTEMPT_LIMIT = 100;
+
+/** Chave do balde dos termos: o prefixo `terms:` nunca aparece num IP, então este balde não se mistura com o de senha. */
+export const termsIpKey = (ip: string): string => `terms:${ip}`;
+
 /**
  * Reserva uma tentativa por chave numa transação (design §5.3). Se alguma chave passar do seu limite na janela, apaga
  * as linhas recém-inseridas e devolve `null`; senão devolve os ids reservados, na ordem das chaves.

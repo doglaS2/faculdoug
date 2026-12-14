@@ -18,7 +18,7 @@ import { clientIp } from '../client-ip';
 import { saveAuthProblem, signOutStudent } from '../context';
 import { cookieHeader, readCookie, STUDENT_COOKIE } from '../cookies';
 import { authenticateStudent, STUDENT_SESSION_TTL } from '../dispatch';
-import { createAppSession, deleteAppSession } from '../registry/app-sessions';
+import { createAppSession, deleteAppSession, deleteUserAppSessions } from '../registry/app-sessions';
 import { clearAttempts, releaseAttempts, reserveAttempts } from '../registry/login-attempts';
 import { acceptTerms, findUserByMatricula, insertUser, touchUser } from '../registry/users';
 import type { ServerContext } from '../server-context';
@@ -228,6 +228,17 @@ export function sessionRoutes(server: ServerContext) {
       const token = readCookie(c, STUDENT_COOKIE);
       if (token) await deleteAppSession(registry, token);
       logger.info({ event: 'session_ended' }, 'sessões encerradas');
+      c.header('set-cookie', expiredCookie(c));
+      return c.body(null, 204);
+    })
+    .post('/api/session/logout-all', async (c) => {
+      const auth = await authenticateStudent(server, c);
+      if (auth === null) return c.json({ error: 'not_authenticated' }, 401);
+      await students.withLock(auth.user.id, async (ctx) => {
+        if (ctx) await signOutStudent(ctx);
+      });
+      await deleteUserAppSessions(registry, auth.user.id);
+      logger.info({ event: 'sessions_ended_all' }, 'todas as sessões do app encerradas');
       c.header('set-cookie', expiredCookie(c));
       return c.body(null, 204);
     })

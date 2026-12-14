@@ -250,6 +250,26 @@ describe('Sair e apagar', () => {
     expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(401);
   });
 
+  it('POST /api/session/logout-all: 204, cookie expirado, as duas sessões do aluno dão 401 e a de outro aluno continua', async () => {
+    const first = t.cookie()!;
+    const second = await loginRaw(TEST_STUDENT);
+    expect(second.status).toBe(200);
+    const secondToken = tokenOf(sessionCookie(second)!);
+    const other = await t.addStudent('0000000001');
+    const res = await req('/api/session/logout-all', { method: 'POST', headers: MUT });
+    expect(res.status).toBe(204);
+    expect(sessionCookie(res)).toMatch(/^faculdoug_session=; .*Max-Age=0/);
+    for (const token of [first, secondToken]) {
+      expect((await req('/api/courses', { headers: { ...API, cookie: `faculdoug_session=${token}` } })).status).toBe(401);
+    }
+    expect((await req('/api/courses', { headers: { ...API, cookie: `faculdoug_session=${other.cookie}` } })).status).toBe(200);
+  });
+
+  it('POST /api/session/logout-all sem cookie responde 401', async () => {
+    t.setCookie(null);
+    expect((await req('/api/session/logout-all', { method: 'POST', headers: MUT })).status).toBe(401);
+  });
+
   it('re-login com cookie válido apaga a sessão antiga do app', async () => {
     const old = t.cookie()!;
     expect((await req('/api/session', { method: 'POST', headers: MUT, body: JSON.stringify(TEST_STUDENT) })).status).toBe(200);

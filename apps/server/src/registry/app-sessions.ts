@@ -45,6 +45,11 @@ export async function deleteAppSession(db: Db, token: string): Promise<void> {
   await db.run('DELETE FROM app_sessions WHERE token_hash = ?', [hashToken(token)]);
 }
 
+/** Apaga todas as sessões do app de um aluno, de todos os aparelhos (design §3.1 da change harden-pentest-findings). */
+export async function deleteUserAppSessions(db: Db, userId: string): Promise<void> {
+  await db.run('DELETE FROM app_sessions WHERE user_id = ?', [userId]);
+}
+
 export async function deleteExpiredAppSessions(db: Db, now: number): Promise<void> {
   await db.run('DELETE FROM app_sessions WHERE expires_at <= ?', [now]);
 }

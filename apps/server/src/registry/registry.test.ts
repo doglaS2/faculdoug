@@ -86,8 +86,8 @@ describe('registro', () => {
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(await count('SELECT COUNT(*) AS n FROM app_sessions WHERE token_hash = ?', [token])).toBe(0);
     const found = await findAppSession(db, token, 50);
-    expect(found).toEqual({ tokenHash: hashToken(token), userId: 'u1', adminId: null, lastUsedAt: 10 });
-    await renewAppSession(db, found!.tokenHash, 60, 100);
+    expect(found).toEqual({ tokenHash: hashToken(token), userId: 'u1', adminId: null, createdAt: 10, lastUsedAt: 10 });
+    await renewAppSession(db, found!.tokenHash, 60, 160);
     expect((await findAppSession(db, token, 150))?.lastUsedAt).toBe(60);
     await deleteAppSession(db, token);
     expect(await findAppSession(db, token, 61)).toBeNull();

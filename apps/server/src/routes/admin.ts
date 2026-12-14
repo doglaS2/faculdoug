@@ -53,7 +53,7 @@ export function adminRoutes(server: ServerContext) {
         registry,
         [
           { kind: 'admin', key: username, limit: ADMIN_ATTEMPT_LIMIT },
-          { kind: 'ip', key: clientIp(c), limit: IP_ATTEMPT_LIMIT },
+          { kind: 'ip', key: clientIp(c, server.config.trustedProxyHops), limit: IP_ATTEMPT_LIMIT },
         ],
         now,
       );

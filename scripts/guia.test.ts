@@ -49,6 +49,10 @@ describe('Guia: Rodar numa VPS (opcional)', () => {
     expect(flat(stored)).toContain('Nunca vai para arquivo, banco, log ou variável de ambiente.');
   });
 
+  it('a seção grava FACULDOUG_TRUSTED_PROXY_HOPS=1 junto da origem', () => {
+    expect(vps).toContain("'FACULDOUG_TRUSTED_PROXY_HOPS=1'");
+  });
+
   it('os exemplos usam só o host fictício e 127.0.0.1', () => {
     expect(vps.match(/[\w-]+\.[\w-]+\.ts\.net/g)?.every((h) => h === 'faculdoug.exemplo.ts.net')).toBe(true);
     expect(vps).not.toMatch(/\b(?!127\.0\.0\.1\b)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);

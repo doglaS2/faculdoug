@@ -36,6 +36,11 @@ export interface Config {
   systemdUnit: string | null;
   /** `FACULDOUG_SERVER_WATCH=off` desliga o vigia dos avisos do servidor (só o E2E usa). */
   serverWatch: boolean;
+  /**
+   * `FACULDOUG_TRUSTED_PROXY_HOPS`: quantos proxies na frente do app escrevem `X-Forwarded-For` (0 a 3; padrão 0, que
+   * ignora o cabeçalho). Design §4.1 da change harden-pentest-findings.
+   */
+  trustedProxyHops: number;
 }
 
 /**
@@ -64,6 +69,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     deployStateFile: env.FACULDOUG_DEPLOY_STATE || null,
     systemdUnit: parseSystemdUnit(env.FACULDOUG_SYSTEMD_UNIT),
     serverWatch: env.FACULDOUG_SERVER_WATCH !== 'off',
+    trustedProxyHops: parseTrustedProxyHops(env.FACULDOUG_TRUSTED_PROXY_HOPS),
   };
 }
 
@@ -93,6 +99,13 @@ function parseMoodleProxyUrl(raw: string | undefined): string | null {
   // A porta precisa vir escrita: `new URL` apaga a porta 80 explícita, então a checagem é no texto.
   if (bareUrl(raw, 'http:') === null || !/^http:\/\/[^/\\\s?#@]+:\d+\/?$/i.test(raw)) throw new Error('MOODLE_PROXY_URL inválida');
   return raw.replace(/\/$/, '');
+}
+
+/** Vazio ou ausente dá 0; só `0` a `3` são aceitos. */
+function parseTrustedProxyHops(raw: string | undefined): number {
+  if (!raw) return 0;
+  if (!/^[0-3]$/.test(raw)) throw new Error('FACULDOUG_TRUSTED_PROXY_HOPS inválida');
+  return Number(raw);
 }
 
 /** Nome de unidade que nunca começa com `-`, para não virar opção do `systemctl`. */

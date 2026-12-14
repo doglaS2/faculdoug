@@ -178,6 +178,13 @@ describe('montagem do envio (G3, design §11)', () => {
     expect(raw.split(CRLF).filter((l) => l.startsWith('Bcc:'))).toEqual([]);
   });
 
+  it('assunto com CR/LF vira uma linha só antes da codificação (design §9 da change harden-pentest-findings)', () => {
+    const raw = buildRawMessage({ from: 'a@x.br', to: ['b@x.br'], cc: [], subject: 'a\r\nBcc: x@exemplo.org', body: 'b' });
+    const header = raw.split(CRLF).find((l) => l.startsWith('Subject: '))!;
+    expect(decodeMimeHeader(header.slice('Subject: '.length))).toBe('a Bcc: x@exemplo.org');
+    expect(raw.split(CRLF).filter((l) => l.startsWith('Bcc:'))).toEqual([]);
+  });
+
   it('assunto UTF-8 em encoded-words de até 75 caracteres, separadas por CRLF + espaço, sem partir caractere', () => {
     const subject = 'Ação '.repeat(30).trim();
     const encoded = encodeSubject(subject);

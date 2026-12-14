@@ -1,6 +1,6 @@
 // Contexto de um aluno (design §6.2 da change add-multi-user-sessions): base em `users/<id>/faculdoug.db`, cofre em
 // `users/<id>/vault/`, clientes da Unipampa, agendadores e conta Google daquele aluno. As rotas de aluno recebem só ele.
-import { mkdirSync } from 'node:fs';
+import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   capLabel,
@@ -66,8 +66,15 @@ export interface AppContext {
   createGuriClient(): GuriClient;
 }
 
+/** Pastas de dados só do dono (design §10 da change harden-pentest-findings); no Windows o `chmod` não faz sentido. */
+function privateDir(dir: string): void {
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (process.platform !== 'win32') chmodSync(dir, 0o700);
+}
+
 export async function openDatabase(dataDir: string): Promise<NodeDb> {
-  mkdirSync(dataDir, { recursive: true });
+  // Só a pasta recebida: o pai dela pode não ser do app.
+  privateDir(dataDir);
   const db = openNodeDb(join(dataDir, 'faculdoug.db'));
   try {
     await runMigrations(db);
@@ -190,6 +197,7 @@ async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[];
 /** Abre o contexto do aluno: base em `users/<id>/faculdoug.db`, cofre em `users/<id>/vault/`, sessões restauradas. Não inicia agendadores. */
 export async function openStudentContext(server: ServerContext, user: { id: string; matricula: string }, opts: StudentContextOptions): Promise<AppContext> {
   const dataDir = join(server.config.dataDir, 'users', user.id);
+  privateDir(join(server.config.dataDir, 'users'));
   const db = await openDatabase(dataDir);
   try {
     return await buildStudentContext(server, user, opts, dataDir, db);

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { AuthError, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
+import { startTestServer } from '../http/test-server';
 import { HttpTransportError } from '../http/types';
 import { GURI_DEFAULT_BASE_URL, GuriClient, isGuriSessionExpired } from './client';
 
@@ -147,5 +148,25 @@ describe('isGuriSessionExpired', () => {
     const g = new GuriClient();
     expect(g.baseUrl).toBe(GURI_DEFAULT_BASE_URL);
     expect(g.url('/pta/diario/')).toBe('https://guri.unipampa.edu.br/pta/diario/');
+  });
+});
+
+describe('redirect para outra origem (design §8.1 da change harden-pentest-findings)', () => {
+  it('o cliente padrão recusa um 302 de um servidor de teste local para outra porta', async () => {
+    const other = await startTestServer((req, res) => res.end('outra origem'));
+    const srv = await startTestServer((req, res) => {
+      res.writeHead(302, { location: `${other.base}/destino` });
+      res.end();
+    });
+    try {
+      const client = new GuriClient({ baseUrl: srv.base });
+      const err = await client.http.send({ method: 'GET', url: `${srv.base}/x` }).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(HttpTransportError);
+      expect((err as HttpTransportError).kind).toBe('unexpected_redirect');
+      expect(other.hits).toHaveLength(0);
+    } finally {
+      await srv.close();
+      await other.close();
+    }
   });
 });

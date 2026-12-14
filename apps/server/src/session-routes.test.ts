@@ -103,6 +103,14 @@ describe('termos no login', () => {
     expect(sessionCookie(res)).toMatch(/; HttpOnly; SameSite=Lax; Max-Age=2592000; Secure$/);
   });
 
+  it('Secure aparece com publicOrigin mesmo com Host local', async () => {
+    await t.close();
+    await build({ publicOrigin: PUBLIC });
+    const res = await loginRaw({ ...TEST_STUDENT_2, acceptTerms: '1' }, { Host: `127.0.0.1:${PORT}`, Origin: PUBLIC });
+    expect(res.status).toBe(200);
+    expect(sessionCookie(res)).toMatch(/; HttpOnly; SameSite=Lax; Max-Age=2592000; Secure$/);
+  });
+
   it("conta com termos desatualizados e acceptTerms '1' grava terms_version = '1', e o GET /api/courses seguinte não responde 403", async () => {
     await t.server.registry.run("UPDATE users SET terms_version = '0'");
     expect((await req('/api/courses', { headers: API })).status).toBe(403);
@@ -156,7 +164,9 @@ describe('limite de tentativas', () => {
     expect(statuses.every((s) => s === 401 || s === 429)).toBe(true);
   });
 
-  it('a chave de IP é o último valor de X-Forwarded-For quando a conexão é local', async () => {
+  it('com trustedProxyHops 1, a chave de IP é o último valor de X-Forwarded-For', async () => {
+    await t.close();
+    await build({ trustedProxyHops: 1 });
     const xff = { 'x-forwarded-for': '203.0.113.9, 100.64.0.7' };
     for (let i = 0; i < 20; i++) {
       const res = await loginRaw({ username: String(1_000_000_000 + i), password: 'errada', acceptTerms: '1' }, xff);
@@ -165,6 +175,14 @@ describe('limite de tentativas', () => {
     expect((await loginRaw({ username: '1000000099', password: 'errada', acceptTerms: '1' }, xff)).status).toBe(429);
     // Outro IP de tailnet passa, mesmo com o mesmo primeiro valor da lista.
     expect((await loginRaw({ username: '1000000099', password: 'errada', acceptTerms: '1' }, { 'x-forwarded-for': '203.0.113.9, 100.64.0.8' })).status).toBe(401);
+  });
+
+  it('com trustedProxyHops 0, X-Forwarded-For diferente em cada tentativa não escapa do limite por IP', async () => {
+    for (let i = 0; i < 20; i++) {
+      const res = await loginRaw({ username: String(1_000_000_000 + i), password: 'errada', acceptTerms: '1' }, { 'x-forwarded-for': `203.0.113.${i}` });
+      expect(res.status, `tentativa ${i + 1}`).toBe(401);
+    }
+    expect((await loginRaw({ username: '1000000099', password: 'errada', acceptTerms: '1' }, { 'x-forwarded-for': '203.0.113.99' })).status).toBe(429);
   });
 
   it('login aceito limpa as reservas da matrícula e solta a do IP', async () => {
@@ -190,6 +208,50 @@ describe('limite de tentativas', () => {
     expect(await attempts('matricula')).toBe(0);
     expect(await attempts('ip')).toBe(0);
   }, 60000);
+});
+
+describe('balde próprio dos termos por IP (design §4.2 da change harden-pentest-findings)', () => {
+  it('100 respostas 409 do mesmo IP; a 101ª dá 429 sem contatar o mock; a senha errada com aceite ainda dá 401', async () => {
+    for (let i = 0; i < 100; i++) {
+      const res = await loginRaw({ username: String(2_000_000_000 + i), password: 'qualquer' });
+      expect(res.status, `resposta ${i + 1}`).toBe(409);
+    }
+    const before = counters();
+    const blocked = await loginRaw({ username: '2000000999', password: 'qualquer' });
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toEqual({ error: 'too_many_attempts' });
+    expect(counters()).toEqual(before);
+    expect((await loginRaw({ username: '2000000998', password: 'errada', acceptTerms: '1' })).status).toBe(401);
+  });
+
+  it('20 senhas erradas com matrículas diferentes do mesmo IP dão 429 na 21ª', async () => {
+    for (let i = 0; i < 20; i++) {
+      const res = await loginRaw({ username: String(1_000_000_000 + i), password: 'errada', acceptTerms: '1' });
+      expect(res.status, `tentativa ${i + 1}`).toBe(401);
+    }
+    expect((await loginRaw({ username: '1000000099', password: 'errada', acceptTerms: '1' })).status).toBe(429);
+  });
+
+  it('depois de 5 respostas 409 para a mesma matrícula, o login com aceite dela responde 200', async () => {
+    for (let i = 0; i < 5; i++) expect((await loginRaw({ username: TEST_STUDENT_2.username, password: TEST_STUDENT_2.password })).status).toBe(409);
+    expect((await loginRaw({ ...TEST_STUDENT_2, acceptTerms: '1' })).status).toBe(200);
+  });
+
+  it('turma: 30 primeiros acessos do mesmo IP não gastam o limite de senha', async () => {
+    expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(204);
+    for (let i = 0; i < 30; i++) {
+      expect((await loginRaw({ username: TEST_STUDENT.username, password: TEST_STUDENT.password })).status, `ciclo ${i + 1}`).toBe(409);
+      const login = await loginRaw({ ...TEST_STUDENT, acceptTerms: '1' });
+      expect(login.status, `ciclo ${i + 1}`).toBe(200);
+      const token = tokenOf(sessionCookie(login)!);
+      expect((await req('/api/session', { method: 'DELETE', headers: { ...MUT, cookie: `faculdoug_session=${token}` } })).status).toBe(204);
+    }
+    for (let i = 0; i < 20; i++) {
+      const res = await loginRaw({ username: String(1_000_000_000 + i), password: 'errada', acceptTerms: '1' });
+      expect(res.status, `tentativa ${i + 1}`).toBe(401);
+    }
+    expect((await loginRaw({ username: '1000000099', password: 'errada', acceptTerms: '1' })).status).toBe(429);
+  }, 120000);
 });
 
 describe('Sair e apagar', () => {
@@ -248,6 +310,26 @@ describe('Sair e apagar', () => {
     t.setCookie(null);
     expect((await req('/api/session/logout', { method: 'POST', headers: MUT })).status).toBe(401);
     expect((await req('/api/session', { method: 'DELETE', headers: MUT })).status).toBe(401);
+  });
+
+  it('POST /api/session/logout-all: 204, cookie expirado, as duas sessões do aluno dão 401 e a de outro aluno continua', async () => {
+    const first = t.cookie()!;
+    const second = await loginRaw(TEST_STUDENT);
+    expect(second.status).toBe(200);
+    const secondToken = tokenOf(sessionCookie(second)!);
+    const other = await t.addStudent('0000000001');
+    const res = await req('/api/session/logout-all', { method: 'POST', headers: MUT });
+    expect(res.status).toBe(204);
+    expect(sessionCookie(res)).toMatch(/^faculdoug_session=; .*Max-Age=0/);
+    for (const token of [first, secondToken]) {
+      expect((await req('/api/courses', { headers: { ...API, cookie: `faculdoug_session=${token}` } })).status).toBe(401);
+    }
+    expect((await req('/api/courses', { headers: { ...API, cookie: `faculdoug_session=${other.cookie}` } })).status).toBe(200);
+  });
+
+  it('POST /api/session/logout-all sem cookie responde 401', async () => {
+    t.setCookie(null);
+    expect((await req('/api/session/logout-all', { method: 'POST', headers: MUT })).status).toBe(401);
   });
 
   it('re-login com cookie válido apaga a sessão antiga do app', async () => {

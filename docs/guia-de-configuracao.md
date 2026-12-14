@@ -191,8 +191,10 @@ Tailscale é o `tailscale serve`, com certificado válido. Nenhuma porta do app 
    Grave em `/etc/faculdoug/env` o endereço do passo 5:
 
    ```bash
-   echo 'FACULDOUG_PUBLIC_ORIGIN=https://faculdoug.exemplo.ts.net' | sudo tee /etc/faculdoug/env > /dev/null
+   printf '%s\n' 'FACULDOUG_PUBLIC_ORIGIN=https://faculdoug.exemplo.ts.net' 'FACULDOUG_TRUSTED_PROXY_HOPS=1' | sudo tee /etc/faculdoug/env > /dev/null
    ```
+
+   O `tailscale serve` é o único proxy na frente do app e escreve o IP real do aluno em `X-Forwarded-For`; por isso o valor é 1. Atrás de outro proxy, use o número de proxies que acrescentam ao cabeçalho; com 0, o app ignora o cabeçalho.
 
    A chave fica fora do diretório de dados, com dono `root` e modo `0600`. O serviço só a lê pelo
    diretório de credenciais do systemd (`LoadCredential`). Veja "Chave mestra".

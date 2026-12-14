@@ -152,6 +152,7 @@ Variáveis de ambiente relevantes:
 | `FACULDOUG_DATA_DIR` | pasta do registro, das bases e dos cofres dos alunos |
 | `FACULDOUG_MASTER_KEY_FILE` | chave mestra (32 bytes em hexadecimal); o servidor não sobe sem ela |
 | `FACULDOUG_PUBLIC_ORIGIN` | origem `https://` publicada pelo `tailscale serve` |
+| `FACULDOUG_TRUSTED_PROXY_HOPS` | número de proxies na frente que escrevem `X-Forwarded-For` (0 a 3; padrão 0, que ignora o cabeçalho); a VPS com `tailscale serve` usa 1 |
 | `MOODLE_PROXY_URL` | proxy HTTP usado só pelo Moodle |
 | `MOODLE_BASE_URL`, `GURI_BASE_URL`, `PERGAMUM_BASE_URL`, `GOOGLE_BASE_URL` | trocam os destinos (mock e testes) |
 | `FACULDOUG_GOOGLE_SYNC_INTERVAL_MS`, `FACULDOUG_RU_MENU_SYNC_INTERVAL_MS` | intervalos dos agendadores |
@@ -202,6 +203,10 @@ O servidor escuta só em `127.0.0.1`. Mesmo assim, valida cada requisição:
 - Toda resposta sai com os cabeçalhos de `public-headers.ts`: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, COOP e CORP `same-origin` e `Permissions-Policy: camera=(), microphone=(self), geolocation=()` (o microfone é do gravador de áudio).
 - A página do app (`/`, `/index.html` e o fallback da SPA) tem CSP própria. Os scripts inline do tema entram por hash SHA-256, calculado sobre o `index.html` servido; `blob:` (prévias de anexo e PDF) e `cid:` (imagens embutidas do e-mail) estão liberados só onde a página precisa. As outras respostas usam `default-src 'none'; frame-ancestors 'none'`.
 - `Strict-Transport-Security: max-age=31536000` só sai quando o `Host` é o de `FACULDOUG_PUBLIC_ORIGIN`; sem a variável, nunca sai.
+- Com `FACULDOUG_PUBLIC_ORIGIN`, os cookies `faculdoug_session` e `faculdoug_admin` saem sempre com `Secure`.
+- Toda resposta de `/api/*` sai com `Cache-Control: no-store`. Caminhos com segmento iniciado por ponto e arquivos ausentes em `/assets/` respondem 404. `GET /api/health` não informa a versão.
+- Fora das rotas de upload, corpo acima de 256 KiB recebe 413, corpo sem `Content-Length` recebe 411, e corpo que não chega em 30 s tem a conexão encerrada. Nas rotas de upload, o prazo longo vale só para aluno autenticado.
+- Cada aluno tem 300 requisições nas rotas despachadas, repostas a 5 por segundo. Acima disso, a resposta é 429 `rate_limited` com `Retry-After`.
 - Com `FACULDOUG_PUBLIC_ORIGIN`, o servidor injeta `og:url`, `og:image` e `twitter:image` absolutos e as tags `og:image:*` no `index.html`.
 - O log é `pino` com redação de `password`, `senha`, cookies (inclusive `set-cookie` da resposta), `authorization` e campos de token e segredo do Google. O log de acesso grava só método, caminho (com ids trocados por `:id`) e status. Nenhum log contém matrícula, `userId`, e-mail ou nome.
 - Nenhum corpo, HTML, URL de relatório ou URL de foto é logado.
@@ -215,6 +220,8 @@ O servidor escuta só em `127.0.0.1`. Mesmo assim, valida cada requisição:
 `DELETE /api/session` (e a exclusão pelo admin ou pelo job diário) chama `deleteStudent`: sob o lock, para os agendadores, encerra as sessões no Moodle e no GURI, revoga o token Google (melhor esforço), fecha o banco, apaga a linha do registro e as sessões do app e remove a pasta do aluno. O RU e a biblioteca são compartilhados e não são apagados.
 
 O job diário (`registry/daily.ts`) apaga contas sem acesso há 180 dias, sessões e tentativas de login vencidas e avisos antigos.
+
+- A sessão do app do aluno dura 30 dias desde o último uso e no máximo 90 dias desde o login. "Sair de todos os aparelhos" (`POST /api/session/logout-all`) encerra as sessões da Unipampa e apaga todas as sessões do app do aluno.
 
 ### 5.5 Agendador e sincronização (`scheduler.ts`)
 

@@ -70,7 +70,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 4. E2E
 
-- [ ] 4.1 Reescrever `apps/web/e2e/landing.spec.ts` (design §12.1).
+- [x] 4.1 Reescrever `apps/web/e2e/landing.spec.ts` (design §12.1).
   - Covers: `landing-page :: Landing Routes` (todos); `landing-page :: Desktop Split Story` (todos); `landing-page :: Phone Curtain Flow :: Phone layout`; `landing-page :: Animated Background` (todos); `landing-page :: Reduced Motion` (todos); `landing-page :: Brand And Footer` (todos); `landing-page :: Login Entry From The Landing :: Closing call to action opens the login page`; `landing-page :: Landing Styles Stay On The Landing` (todos); `landing-page :: Fictitious Illustration Data :: Landing makes no API request`; `landing-page :: Same-Origin Landing Under The Current Policy :: Every resource from the same origin`; `landing-page :: Landing Accessibility` (todos)
   - Touch: `apps/web/e2e/landing.spec.ts`
   - Verify: `pnpm build` e `FACULDOUG_PHASE=lp1 pnpm e2e landing`, com as portas livres; os screenshots `landing-1863`, `landing-1440` e `landing-390` existem em `.e2e-screenshots/lp1/`.

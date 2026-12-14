@@ -19,7 +19,7 @@ import { saveAuthProblem, signOutStudent } from '../context';
 import { cookieHeader, readCookie, STUDENT_COOKIE } from '../cookies';
 import { authenticateStudent, STUDENT_SESSION_TTL } from '../dispatch';
 import { createAppSession, deleteAppSession, deleteUserAppSessions } from '../registry/app-sessions';
-import { clearAttempts, releaseAttempts, reserveAttempts } from '../registry/login-attempts';
+import { clearAttempts, releaseAttempts, reserveAttempts, TERMS_IP_ATTEMPT_LIMIT, termsIpKey } from '../registry/login-attempts';
 import { acceptTerms, findUserByMatricula, insertUser, touchUser } from '../registry/users';
 import type { ServerContext } from '../server-context';
 import { deleteStudent } from '../students';
@@ -94,9 +94,17 @@ export function sessionRoutes(server: ServerContext) {
       const { username, password } = parsed.data;
       const wantsTerms = parsed.data.acceptTerms === TERMS_VERSION;
 
-      // Termos antes de tudo: sem aceite, ninguém é contatado e nada é gravado (design §8.5 passo 2).
+      const ip = clientIp(c, server.config.trustedProxyHops);
+
+      // Termos antes de tudo: sem aceite, ninguém é contatado e nada é gravado além da vaga do balde dos termos por IP
+      // (design §8.5 passo 2 da change add-multi-user-sessions e §4.2 da change harden-pentest-findings).
       const existing = await findUserByMatricula(registry, username);
       if ((existing === null || existing.termsVersion !== TERMS_VERSION) && !wantsTerms) {
+        const termsIds = await reserveAttempts(registry, [{ kind: 'ip', key: termsIpKey(ip), limit: TERMS_IP_ATTEMPT_LIMIT }], nowSeconds());
+        if (termsIds === null) {
+          logger.info({ event: 'login_rate_limited' }, 'login bloqueado pelo limite de tentativas');
+          return c.json({ error: 'too_many_attempts' }, 429);
+        }
         return c.json({ error: 'terms_required', termsVersion: TERMS_VERSION }, 409);
       }
 
@@ -104,7 +112,7 @@ export function sessionRoutes(server: ServerContext) {
         registry,
         [
           { kind: 'matricula', key: username, limit: MATRICULA_ATTEMPT_LIMIT },
-          { kind: 'ip', key: clientIp(c), limit: IP_ATTEMPT_LIMIT },
+          { kind: 'ip', key: ip, limit: IP_ATTEMPT_LIMIT },
         ],
         nowSeconds(),
       );

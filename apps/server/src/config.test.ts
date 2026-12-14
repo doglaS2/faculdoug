@@ -93,6 +93,20 @@ describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)',
   });
 });
 
+describe('loadConfig: FACULDOUG_TRUSTED_PROXY_HOPS (design §4.1 da change harden-pentest-findings)', () => {
+  it('ausente dá 0', () => {
+    expect(loadConfig({}).trustedProxyHops).toBe(0);
+  });
+
+  it("'1' dá 1", () => {
+    expect(loadConfig({ FACULDOUG_TRUSTED_PROXY_HOPS: '1' }).trustedProxyHops).toBe(1);
+  });
+
+  it.each(['4', '-1', 'x', '1.5'])('%s lança FACULDOUG_TRUSTED_PROXY_HOPS inválida', (value) => {
+    expect(errorOf({ FACULDOUG_TRUSTED_PROXY_HOPS: value })).toBe('FACULDOUG_TRUSTED_PROXY_HOPS inválida');
+  });
+});
+
 describe('loadConfig: estado do servidor (design §1 da change add-server-status)', () => {
   it('sem as variáveis novas: deployStateFile e systemdUnit são null, e serverWatch é true', () => {
     const config = loadConfig({});

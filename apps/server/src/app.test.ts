@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer, type AddressInfo } from 'node:net';
+import { connect, createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
@@ -411,6 +411,56 @@ describe('inicialização', () => {
     } finally {
       await running.close();
     }
+  });
+
+  describe('prazo do corpo pelo socket real (design §5.1 da change harden-pentest-findings)', () => {
+    /** Abre um socket, manda só o cabeçalho e devolve o que chegou e em quanto tempo o socket fechou. */
+    function stalled(port: number, path: string, headers: Record<string, string>): Promise<{ data: string; ms: number }> {
+      return new Promise((resolve) => {
+        const started = Date.now();
+        let data = '';
+        const socket = connect(port, '127.0.0.1');
+        socket.on('data', (d) => (data += d.toString('utf8')));
+        socket.on('error', () => undefined);
+        socket.once('close', () => resolve({ data, ms: Date.now() - started }));
+        const lines = Object.entries({ Host: `127.0.0.1:${port}`, 'Content-Length': '1000', ...headers }).map(([k, v]) => `${k}: ${v}`);
+        socket.write(`POST ${path} HTTP/1.1\r\n${lines.join('\r\n')}\r\n\r\n`);
+      });
+    }
+
+    async function withServer(run: (port: number) => Promise<void>) {
+      const port = await freePort();
+      const running = await startServer({ config: testConfig({ port }), logger: captureLogger(), masterKey: randomBytes(32), print: () => undefined, bodyDeadlineMs: 300 });
+      if (typeof running === 'number') throw new Error('não subiu');
+      try {
+        await run(port);
+      } finally {
+        await running.close();
+      }
+    }
+
+    it('rota de upload sem cookie: 401 e o socket fecha em menos de 2 s', async () => {
+      await withServer(async (port) => {
+        const r = await stalled(port, '/api/chat/spaces/x/attachments', { 'X-Faculdoug': '1', Origin: `http://127.0.0.1:${port}` });
+        expect(r.data).toMatch(/^HTTP\/1\.1 401/);
+        expect(r.ms).toBeLessThan(2000);
+      });
+    });
+
+    it('POST /api/session com corpo parado: o socket fecha em menos de 2 s', async () => {
+      await withServer(async (port) => {
+        const r = await stalled(port, '/api/session', { 'X-Faculdoug': '1', Origin: `http://127.0.0.1:${port}`, 'Content-Type': 'application/json' });
+        expect(r.ms).toBeLessThan(2000);
+      });
+    });
+
+    it('POST /api/session sem X-Faculdoug e com corpo parado: 403 e o socket fecha em menos de 2 s', async () => {
+      await withServer(async (port) => {
+        const r = await stalled(port, '/api/session', { Origin: `http://127.0.0.1:${port}`, 'Content-Type': 'application/json' });
+        expect(r.data).toMatch(/^HTTP\/1\.1 403/);
+        expect(r.ms).toBeLessThan(2000);
+      });
+    });
   });
 
   it('startServer sem FACULDOUG_MASTER_KEY_FILE lança FACULDOUG_MASTER_KEY_FILE ausente', async () => {

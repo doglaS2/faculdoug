@@ -5,6 +5,7 @@ import type { Context, MiddlewareHandler } from 'hono';
 import { cookieHeader, readCookie, STUDENT_COOKIE } from './cookies';
 import { deleteAppSessionByHash, findAppSession, renewAppSession } from './registry/app-sessions';
 import { findUserById, touchUser, type UserRow } from './registry/users';
+import { isUploadRoute, releaseBodyDeadline } from './request-guard';
 import type { ServerContext } from './server-context';
 import { NotAuthenticated } from './students';
 
@@ -53,6 +54,8 @@ export function studentDispatch(server: ServerContext): MiddlewareHandler {
       if (err instanceof NotAuthenticated) return c.json({ error: 'not_authenticated' }, 401);
       throw err;
     }
+    // Prazo longo do corpo só para aluno autenticado numa rota de upload (design §5.1 da change harden-pentest-findings).
+    if (isUploadRoute(c)) releaseBodyDeadline(c);
     const res = await app.fetch(c.req.raw, c.env);
     if (auth.setCookie !== null) res.headers.append('set-cookie', auth.setCookie);
     return res;

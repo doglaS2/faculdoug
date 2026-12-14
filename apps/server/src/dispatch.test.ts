@@ -2,8 +2,10 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig, REPO_ROOT } from './config';
+import * as guard from './request-guard';
 import { NotAuthenticated } from './students';
 import { createTestApp, type TestApp } from './test-support/context';
 
@@ -90,6 +92,46 @@ describe('despacho das rotas de aluno', () => {
     const cookie = res.headers.getSetCookie().find((c) => c.startsWith('faculdoug_session='));
     expect(cookie).toContain(`faculdoug_session=${t.cookie()}`);
     expect(cookie).toContain('Max-Age=3600');
+  });
+
+  describe('releaseBodyDeadline (design §5.1 da change harden-pentest-findings)', () => {
+    const UPLOAD = '/api/chat/spaces/x/attachments';
+    const upload = (headers: Record<string, string> = {}) =>
+      req(UPLOAD, { method: 'POST', headers: { ...MUT, 'content-type': 'application/octet-stream', ...headers }, body: 'x' });
+
+    beforeEach(() => {
+      // App do aluno em memória: a rota de upload não sai para o Google.
+      vi.spyOn(t.server.students, 'app').mockResolvedValue(new Hono().all('*', (c) => c.text('ok')));
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('é chamado numa rota de upload com aluno autenticado', async () => {
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      expect((await upload()).status).toBe(200);
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it('não é chamado sem cookie', async () => {
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      t.setCookie(null);
+      expect((await upload()).status).toBe(401);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('não é chamado com termos desatualizados', async () => {
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      await t.server.registry.run("UPDATE users SET terms_version = '0'");
+      expect((await upload()).status).toBe(403);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it('não é chamado numa rota que não é de upload', async () => {
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      expect((await req('/api/notes', { method: 'POST', headers: MUT, body: '{}' })).status).toBe(200);
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 
   it('conta apagada responde 401 sem recriar users/<id>/', async () => {

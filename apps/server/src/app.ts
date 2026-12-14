@@ -6,15 +6,17 @@ import { adminRoutes } from './routes/admin';
 import { googleCallbackRoute } from './routes/google-callback';
 import { healthRoutes } from './routes/health';
 import { sessionRoutes } from './routes/session';
+import { BODY_DEADLINE_MS, JSON_BODY_LIMIT, requestGuard } from './request-guard';
 import { termsRoutes } from './routes/terms';
 import { accessLog, errorForLog, securityMiddleware } from './security';
 import type { ServerContext } from './server-context';
 
 /** App raiz (design §7.1 da change add-multi-user-sessions): rotas globais, despacho das rotas de aluno e front estático. */
-export function createApp(server: ServerContext): Hono {
+export function createApp(server: ServerContext, opts: { bodyDeadlineMs?: number } = {}): Hono {
   const app = new Hono();
   app.use('*', ...publicHeaders(server.config));
   app.use('*', accessLog(server.logger));
+  app.use('*', requestGuard({ jsonBodyLimit: JSON_BODY_LIMIT, bodyDeadlineMs: opts.bodyDeadlineMs ?? BODY_DEADLINE_MS }));
   app.use('*', securityMiddleware(server.config));
 
   app.route('/', healthRoutes);

@@ -36,7 +36,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design e specs antes de qualquer código.
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design e specs antes de qualquer código.
   - Verify: a mensagem de aprovação do operador cita o fingerprint `sha256:` desta change e responde às duas perguntas de design §15 (aceite do padrão ou alternativa).
 - [ ] 0.2 Clonar o repositório numa pasta nova, `git fetch origin`, confirmar que a spec está na `dev` e criar a branch `feat-scrollcraft-landing` a partir de `origin/dev`; depois `pnpm install --frozen-lockfile`.
   - Verify: `git ls-tree -d origin/dev openspec/changes/port-scrollcraft-landing` imprime uma linha; `git rev-parse --abbrev-ref HEAD` imprime `feat-scrollcraft-landing`; o comando de fingerprint acima imprime exatamente o fingerprint aprovado. Qualquer diferença: parar e reportar.

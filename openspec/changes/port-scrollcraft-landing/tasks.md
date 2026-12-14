@@ -94,7 +94,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 - [ ] 6.1 Gates: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @faculdoug/web check:chunks` e `pnpm check:secrets`.
   - Verify: todos com código de saída 0.
-- [ ] 6.2 `npx openspec validate port-scrollcraft-landing --strict --no-interactive`.
+- [x] 6.2 `npx openspec validate port-scrollcraft-landing --strict --no-interactive`.
   - Verify: imprime que a change é válida.
 - [ ] 6.3 Abrir o PR para `dev` com o fingerprint aprovado, a lista das adaptações aplicadas por arquivo (task 2.1) e o resultado das tasks 5.1 e 5.2. O operador confere os pares de screenshots antes do merge.
   - Verify: `gh pr view --json baseRefName,body` mostra `baseRefName` `dev` e o fingerprint no corpo; o corpo não tem atribuição a ferramenta de geração de código.

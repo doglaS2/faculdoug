@@ -87,7 +87,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 - [ ] 5.2 Conferência de imagem (design §12.4, item 2) nas três telas, no topo e com cada ato pinado, fonte e porte com `?bg=off`, com o método de rolagem e espera do design.
   - Covers: `landing-page :: Approved Source Fidelity :: Layout matches at the reference viewports`
   - Verify: `.e2e-screenshots/lp1/fonte/` e `.e2e-screenshots/lp1/porte/` têm o mesmo número de arquivos (3 telas × 7 posições = 21 cada); o PR lista, par a par, "igual" ou a diferença com o arquivo; nenhuma diferença listada. Diferença encontrada: `PARKED_SPEC_DRIFT` com os dois arquivos, sem corrigir por conta própria fora de A1–A13.
-- [ ] 5.3 Atualizar `docs/design-system.md` (tabela de designs: `/` e `/sobre` vêm do experimento ScrollCraft v14 portado em `apps/web/src/routes/landing/`, e `docs/designs/landing/landingpage.html` fica só para `/login`; tabela de fontes; §6.1 último item; §8 item 5 com `scrollcraft`; §10 último item) e `docs/arquitetura.md` (`:339`, `:356`, `:358`).
+- [x] 5.3 Atualizar `docs/design-system.md` (tabela de designs: `/` e `/sobre` vêm do experimento ScrollCraft v14 portado em `apps/web/src/routes/landing/`, e `docs/designs/landing/landingpage.html` fica só para `/login`; tabela de fontes; §6.1 último item; §8 item 5 com `scrollcraft`; §10 último item) e `docs/arquitetura.md` (`:339`, `:356`, `:358`).
   - Verify: `git grep -n "CloudShader\|DashboardPreview\|modal de login" -- docs/design-system.md docs/arquitetura.md` não imprime nada; `git grep -n "scrollcraft" -- docs/design-system.md docs/arquitetura.md` imprime ao menos uma linha em cada arquivo.
 
 ## 6. Validação

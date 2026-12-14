@@ -3,13 +3,15 @@
 import { TERMS_VERSION } from '@faculdoug/core';
 import type { Context, MiddlewareHandler } from 'hono';
 import { cookieHeader, readCookie, STUDENT_COOKIE } from './cookies';
-import { findAppSession, renewAppSession } from './registry/app-sessions';
+import { deleteAppSessionByHash, findAppSession, renewAppSession } from './registry/app-sessions';
 import { findUserById, touchUser, type UserRow } from './registry/users';
 import type { ServerContext } from './server-context';
 import { NotAuthenticated } from './students';
 
 /** Validade da sessão do aluno: 30 dias, renovada no uso. */
 export const STUDENT_SESSION_TTL = 2_592_000;
+/** Vida máxima da sessão do aluno desde o login (design §3.2 da change harden-pentest-findings): 90 dias. */
+export const STUDENT_SESSION_MAX_AGE = 7_776_000;
 /** Intervalo mínimo entre renovações da sessão, em segundos. */
 const RENEW_AFTER_SECONDS = 3600;
 
@@ -22,12 +24,18 @@ export async function authenticateStudent(server: ServerContext, c: Context): Pr
   const now = nowSeconds();
   const session = await findAppSession(server.registry, token, now);
   if (session === null || session.userId === null) return null;
+  if (now - session.createdAt >= STUDENT_SESSION_MAX_AGE) {
+    await deleteAppSessionByHash(server.registry, session.tokenHash);
+    return null;
+  }
   const user = await findUserById(server.registry, session.userId);
   if (user === null) return null;
   if (now - session.lastUsedAt > RENEW_AFTER_SECONDS) {
-    await renewAppSession(server.registry, session.tokenHash, now, STUDENT_SESSION_TTL);
+    // Mesmo token na renovação (design §3.3), limitado à vida máxima.
+    const expiresAt = Math.min(now + STUDENT_SESSION_TTL, session.createdAt + STUDENT_SESSION_MAX_AGE);
+    await renewAppSession(server.registry, session.tokenHash, now, expiresAt);
     await touchUser(server.registry, user.id, now);
-    return { user, tokenHash: session.tokenHash, setCookie: cookieHeader(c, STUDENT_COOKIE, token, STUDENT_SESSION_TTL, server.config) };
+    return { user, tokenHash: session.tokenHash, setCookie: cookieHeader(c, STUDENT_COOKIE, token, expiresAt - now, server.config) };
   }
   return { user, tokenHash: session.tokenHash, setCookie: null };
 }

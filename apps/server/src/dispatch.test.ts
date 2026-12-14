@@ -69,6 +69,29 @@ describe('despacho das rotas de aluno', () => {
     expect((await req('/api/courses', { headers: API })).headers.getSetCookie()).toEqual([]);
   });
 
+  it('sessão com created_at de 90 dias atrás dá 401 e a linha some de app_sessions', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now());
+    const now = Math.floor(Date.now() / 1000);
+    await t.server.registry.run('UPDATE app_sessions SET created_at = ?', [now - 7_776_000]);
+    const res = await req('/api/courses', { headers: API });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: 'not_authenticated' });
+    expect(await t.server.registry.get('SELECT 1 AS one FROM app_sessions WHERE user_id = ?', [t.ctx.userId])).toBeUndefined();
+  });
+
+  it('sessão com 89 dias e 23 h, sem uso há 2 h, renova com o mesmo token e Max-Age=3600', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now());
+    const now = Math.floor(Date.now() / 1000);
+    await t.server.registry.run('UPDATE app_sessions SET created_at = ?, last_used_at = ?', [now - (7_776_000 - 3600), now - 7200]);
+    const res = await req('/api/courses', { headers: API });
+    expect(res.status).toBe(200);
+    const cookie = res.headers.getSetCookie().find((c) => c.startsWith('faculdoug_session='));
+    expect(cookie).toContain(`faculdoug_session=${t.cookie()}`);
+    expect(cookie).toContain('Max-Age=3600');
+  });
+
   it('conta apagada responde 401 sem recriar users/<id>/', async () => {
     const { ctx } = t;
     const cookie = t.cookie()!;

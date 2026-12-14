@@ -47,7 +47,9 @@ const htmlPart = (html: string): Omit<MockPart, 'partId'> => {
 export const HOSTILE_HTML =
   '<html><head><meta http-equiv="refresh" content="0;url=https://exemplo.org/"><script>window.__pwned = true;</script></head>' +
   '<body><p>Olá, turma!</p><p>A <b>Lista 3</b> está no Moodle.</p><img src="https://exemplo.org/pixel.png" alt="">' +
-  '<p><a href="https://exemplo.org/lista3">Ver a lista</a></p></body></html>';
+  '<p><a href="https://exemplo.org/lista3">Ver a lista</a></p>' +
+  Array.from({ length: 60 }, (_, i) => `<p>Observação ${i + 1}: confira os exercícios e o prazo de entrega no Moodle.</p>`).join('') +
+  '</body></html>';
 
 /**
  * Mensagem 5: header `iso-8859-1` com o corpo já em UTF-8, como a API do Gmail real entrega (ela converte o

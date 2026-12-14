@@ -129,6 +129,35 @@ describe('Caixa de entrada: aba E-mail', () => {
     await axe();
   });
 
+  it('o leitor cabe na janela (1440x900, 1366x768 e celular 390x844); a barra de ações fica inteira à vista e só o corpo rola por dentro', async () => {
+    await connectGoogle();
+    for (const [w, h] of [[1440, 900], [1366, 768], [390, 844]] as const) {
+      await viewport(w, h);
+      await openInbox(`?id=${M(1)}`);
+      await wait('[data-mail-body]');
+      await sleep(300);
+      const m = await evalJs<{ pageScroll: number; actionsTop: number; actionsBottom: number; readerBottom: number; vh: number; iframeBottom: number; iframeHeight: number; listBottom: number }>(
+        `(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); const a = r('[data-mail-actions]'); const f = document.querySelector('[data-mail-body]'); 
+          return { pageScroll: document.documentElement.scrollHeight - window.innerHeight, actionsTop: a.top, actionsBottom: a.bottom, readerBottom: r('[data-mail-reader]').bottom, vh: window.innerHeight, iframeBottom: f.getBoundingClientRect().bottom, iframeHeight: f.clientHeight, listBottom: r('[data-mail-list]').bottom }; })()`,
+      );
+      expect(m.actionsTop).toBeGreaterThanOrEqual(0);
+      expect(m.actionsBottom).toBeLessThanOrEqual(m.vh);
+      expect(m.readerBottom).toBeLessThanOrEqual(m.vh);
+      if (w >= 1024) expect(m.pageScroll).toBeLessThanOrEqual(0);
+      // o iframe é sandbox sem mesma origem (não dá para medir o conteúdo): o corpo do mock tem ~1500 px, então o quadro menor que isso rola por dentro
+      expect(m.iframeBottom).toBeLessThanOrEqual(m.actionsTop);
+      expect(m.iframeHeight).toBeLessThan(1000);
+      for (const sel of ['[data-mail-reply]', '[data-mail-reply-all]', '[data-mail-classify]', '[data-mail-open-gmail]']) {
+        expect(await evalJs<boolean>(`(() => { const b = document.querySelector('${sel}').getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight; })()`)).toBe(true);
+      }
+    }
+    // e-mail curto: o painel também cabe e as ações seguem à vista
+    await viewport(1440, 900);
+    await click(`[data-mail-item="${M(4)}"]`);
+    await wait('[data-mail-body-text]');
+    expect(await evalJs<boolean>("(() => { const b = document.querySelector('[data-mail-actions]').getBoundingClientRect(); return b.bottom <= window.innerHeight && document.documentElement.scrollHeight <= window.innerHeight; })()")).toBe(true);
+  });
+
   it('abrir a não lida tira o ponto, conta 1 modify no mock e a leitura é segura (sandbox, CSP, sem meta refresh); "Mostrar imagens"', async () => {
     await viewport(1440, 900);
     await connectGoogle();

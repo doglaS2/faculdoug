@@ -22,6 +22,8 @@ import { RulesSheet } from './RulesSheet';
 
 // Aba E-mail (design §12.4 da change add-google-workspace-integration): filtros, lista e leitura. Em ≥ 1024 px,
 // duas colunas (lista de 420 px e leitura); abaixo disso a leitura abre por cima, com "Voltar".
+// Emenda de layout (design §12.4): em ≥ lg as duas colunas têm a mesma altura, a da janela menos o topo da página
+// (290 px), e a leitura rola só o corpo por dentro (MailReader).
 
 const CHIP = 'focus-ring inline-flex h-8 max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[999px] px-3 text-[13px] font-semibold transition-colors';
 const chipStyle = (active: boolean) =>
@@ -339,7 +341,7 @@ export default function MailTab() {
               Nenhum e-mail aqui.
             </p>
           ) : (
-            <ul className="lg:max-h-[calc(100vh-260px)] lg:min-h-[240px] lg:overflow-y-auto">
+            <ul className="lg:max-h-[calc(100dvh-290px)] lg:min-h-[240px] lg:overflow-y-auto">
               {messages.map((m) => (
                 <li key={m.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
                   <MailItem m={m} selected={m.id === selectedId} onOpen={() => open(m.id)} />
@@ -353,7 +355,7 @@ export default function MailTab() {
           aria-label="Leitura"
           className={
             selectedId
-              ? 'fixed inset-0 z-40 h-[100dvh] overflow-y-auto overscroll-contain bg-bg p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:h-auto lg:overflow-visible lg:bg-transparent lg:p-0'
+              ? 'fixed inset-0 z-40 flex h-[100dvh] flex-col overflow-y-auto overscroll-contain bg-bg p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:h-[calc(100dvh-290px)] lg:min-h-[420px] lg:overflow-visible lg:bg-transparent lg:p-0'
               : 'hidden lg:block'
           }
         >

@@ -19,6 +19,9 @@ import { IFRAME_OVER_CANVAS_OPACITY } from '@/lib/iframe-layer';
 // Leitura do e-mail (design §12.4 e §15): o HTML de terceiros vai num iframe sandbox sem script nem mesma origem,
 // com `stripActiveTags` e CSP própria; imagens remotas só depois de "Mostrar imagens". No tema escuro o corpo é
 // adaptado ao tema, com "Ver original" para a versão branca (emenda da auditoria G2–G4).
+// Emenda de layout (pedido do usuário; só altura/flex/overflow, o visual segue o design §12.4 da caixa): o
+// leitor ocupa a altura da coluna/tela (definida em MailTab) e só o corpo rola por dentro; cabeçalho, anexos e a barra de
+// ações ficam sempre visíveis. No celular (uma coluna) vale o mesmo dentro da tela cheia (dvh, com a safe-area).
 
 /** Fundo do quadro do corpo em cada aparência, igual ao `body` do `srcdoc` (sem piscar branco ao carregar). */
 const LOOK_BG: Record<MailLook, string> = { light: '#F5F6FB', dark: '#16162A', original: '#fff' };
@@ -94,8 +97,8 @@ export function MailReader({
   const visibleAttachments = d ? visibleMailAttachments(d.attachments, d.html) : [];
 
   return (
-    <article data-mail-reader className="glass-surface space-y-4 rounded-[14px] p-5">
-      <button type="button" data-mail-back onClick={onBack} className={`${INBOX_BTN} lg:hidden`} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+    <article data-mail-reader className="glass-surface space-y-4 rounded-[14px] p-5 flex min-h-0 flex-1 flex-col">
+      <button type="button" data-mail-back onClick={onBack} className={`${INBOX_BTN} shrink-0 lg:hidden`} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
         <ArrowLeft className="h-4 w-4" aria-hidden />
         Voltar
       </button>
@@ -113,7 +116,7 @@ export function MailReader({
         </div>
       ) : (
         <>
-          <header className="space-y-2">
+          <header className="space-y-2 shrink-0">
             <h2 data-mail-reader-subject className="break-words text-[20px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--text)' }}>
               {d.subject || '(sem assunto)'}
             </h2>
@@ -138,7 +141,7 @@ export function MailReader({
           </header>
 
           {visibleAttachments.length > 0 ? (
-            <div data-mail-attachments className="space-y-1.5">
+            <div data-mail-attachments className="space-y-1.5 max-h-[22dvh] shrink-0 overflow-y-auto">
               <ul className="space-y-1">
                 {visibleAttachments.map(({ item: a, index: i }) => (
                   <li key={`${a.filename}-${i}`} data-mail-attachment>
@@ -161,8 +164,8 @@ export function MailReader({
           ) : null}
 
           {d.html !== null && srcdoc !== null ? (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="space-y-2 flex min-h-0 flex-1 flex-col">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {hasImages(d.html) && !showImages ? (
                   <button type="button" data-mail-show-images onClick={() => setShowImages(true)} className={INBOX_BTN} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
                     <ImageIcon className="h-4 w-4" aria-hidden />
@@ -182,21 +185,21 @@ export function MailReader({
                 sandbox={MAIL_IFRAME_SANDBOX}
                 srcDoc={srcdoc}
                 data-mail-look={look}
-                className="h-[70vh] w-full rounded-[12px]"
+                className="min-h-[8rem] w-full flex-1 rounded-[12px]"
                 style={{ backgroundColor: LOOK_BG[look], border: '1px solid var(--border)', opacity: IFRAME_OVER_CANVAS_OPACITY }}
               />
             </div>
           ) : (
             <pre
               data-mail-body-text
-              className="max-h-[70vh] overflow-auto rounded-[12px] p-4 text-[14px] leading-relaxed"
+              className="min-h-[8rem] flex-1 overflow-auto rounded-[12px] p-4 text-[14px] leading-relaxed"
               style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontFamily: 'system-ui, sans-serif', backgroundColor: LOOK_BG[resolved], color: 'var(--text)', border: '1px solid var(--border)' }}
             >
               {d.text ?? ''}
             </pre>
           )}
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div data-mail-actions className="flex flex-wrap items-center gap-2.5 shrink-0">
             <button type="button" data-mail-reply onClick={() => onReply('reply', d)} className={INBOX_BTN_PRIMARY} style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}>
               <Reply className="h-4 w-4" aria-hidden />
               Responder

@@ -2,6 +2,7 @@ import {
   AuthError,
   getMeta,
   HttpTransportError,
+  isKnownCmid,
   saveAssignmentView,
   SessionExpired,
   SubmissionError,
@@ -65,6 +66,7 @@ export function assignmentsRoutes(ctx: AppContext) {
     .get('/api/assignments/:cmid/submission-form', async (c) => {
       const cmid = parseCmid(c.req.param('cmid'));
       if (cmid === null) return c.json({ error: 'not_found' }, 404);
+      if (!(await isKnownCmid(ctx.db, cmid))) return c.json({ error: 'not_found' }, 404);
       try {
         await ensureMoodle(ctx);
         return c.json<SubmissionFormResponse>(await ctx.moodle.getSubmissionForm(cmid));
@@ -78,6 +80,8 @@ export function assignmentsRoutes(ctx: AppContext) {
       async (c) => {
         const cmid = parseCmid(c.req.param('cmid'));
         if (cmid === null) return c.json({ error: 'not_found' }, 404);
+        // Só `cmid` sincronizado (design §8.2 da change harden-pentest-findings), antes de ler o corpo.
+        if (!(await isKnownCmid(ctx.db, cmid))) return c.json({ error: 'not_found' }, 404);
         const body = await c.req.parseBody().catch(() => null);
         // Nada vai ao Moodle sem confirm=true (§12).
         if (!body || body.confirm !== 'true') return c.json({ error: 'confirm_required' }, 400);
@@ -105,6 +109,7 @@ export function assignmentsRoutes(ctx: AppContext) {
     .get('/api/assignments/:cmid/submit-for-grading-form', async (c) => {
       const cmid = parseCmid(c.req.param('cmid'));
       if (cmid === null) return c.json({ error: 'not_found' }, 404);
+      if (!(await isKnownCmid(ctx.db, cmid))) return c.json({ error: 'not_found' }, 404);
       try {
         await ensureMoodle(ctx);
         return c.json<SubmitForGradingFormResponse>(await ctx.moodle.getSubmitForGradingForm(cmid));
@@ -115,6 +120,7 @@ export function assignmentsRoutes(ctx: AppContext) {
     .post('/api/assignments/:cmid/submit-for-grading', async (c) => {
       const cmid = parseCmid(c.req.param('cmid'));
       if (cmid === null) return c.json({ error: 'not_found' }, 404);
+      if (!(await isKnownCmid(ctx.db, cmid))) return c.json({ error: 'not_found' }, 404);
       const raw: unknown = await c.req.json().catch(() => null);
       // Nada vai ao Moodle sem confirm: true (§12); corpo malformado é invalid_body (§7.2).
       if (raw && typeof raw === 'object' && 'confirm' in raw && raw.confirm !== true) return c.json({ error: 'confirm_required' }, 400);

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFetchHttpClient, GuriClient, MoodleClient, setMeta } from '@faculdoug/core';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT } from '../config';
 import { type AppContext } from '../context';
@@ -83,6 +83,50 @@ afterEach(async () => {
   await ctx.scheduler.stop();
   await t.close();
   rmSync(dataDir, { recursive: true, force: true });
+});
+
+describe('cmid fora das atividades e dos prazos sincronizados (design §8.2 da change harden-pentest-findings)', () => {
+  const UNKNOWN = 987654;
+
+  it('as quatro rotas dão 404 not_found sem falar com o Moodle', async () => {
+    const send = vi.spyOn(ctx.moodle.http, 'send');
+    const restore = vi.spyOn(ctx.moodle, 'restore');
+    const calls = [
+      await req(`/api/assignments/${UNKNOWN}/submission-form`, { headers: API }),
+      await submit(UNKNOWN, { confirm: 'true' }, { name: 'a.pdf', size: 10 }),
+      await req(`/api/assignments/${UNKNOWN}/submit-for-grading-form`, { headers: API }),
+      await grade(UNKNOWN, { confirm: true, acceptStatement: true }),
+    ];
+    for (const res of calls) {
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: 'not_found' });
+    }
+    expect(send).not.toHaveBeenCalled();
+    expect(restore).not.toHaveBeenCalled();
+    expect(writes()).toBe(0);
+  });
+
+  it('na rota de upload, o corpo nem é lido', async () => {
+    let pulled = false;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          pulled = true;
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const res = await req(`/api/assignments/${UNKNOWN}/submission`, {
+      method: 'POST',
+      // Com Content-Length, como o navegador manda: o bodyLimit da rota só confere o cabeçalho.
+      headers: { ...MUT, 'content-type': 'multipart/form-data; boundary=x', 'content-length': '100' },
+      body,
+      duplex: 'half',
+    } as RequestInit);
+    expect(res.status).toBe(404);
+    expect(pulled).toBe(false);
+  });
 });
 
 describe('uploadLimit', () => {

@@ -123,7 +123,7 @@ describe('cmid fora das atividades e dos prazos sincronizados (design §8.2 da c
       headers: { ...MUT, 'content-type': 'multipart/form-data; boundary=x', 'content-length': '100' },
       body,
       duplex: 'half',
-    } as RequestInit);
+    });
     expect(res.status).toBe(404);
     expect(pulled).toBe(false);
   });

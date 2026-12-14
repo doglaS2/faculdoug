@@ -336,7 +336,7 @@ Rotas:
 
 | Caminho | Página |
 |---|---|
-| `/`, `/sobre` | landing |
+| `/`, `/sobre` | landing (ScrollCraft v14; os dois "Entrar" levam a `/login`) |
 | `/login` | login |
 | `/app` | início |
 | `/app/cadeiras`, `/app/cadeiras/:id` | cadeiras e detalhe |
@@ -353,9 +353,9 @@ Rotas:
 
 A grade vem da Integralização do aluno; pré-requisitos, vagas de CCCG e atalhos vêm de `packages/core/src/curricula/`, um arquivo por curso de Alegrete. Atualizar quando o PPC mudar = editar o arquivo do curso citando a página do PPC.
 
-`RequireSession` protege `/app` e `RootGate` decide entre landing e app. Os arquivos de página ficam em `src/routes/app`, `src/routes/landing` e `src/routes/login`. A seção da conta Google fica em `src/components/app/settings`; a área do admin, em `src/routes/admin`.
+`RequireSession` protege `/app` e `RootGate` decide entre landing e app. Os arquivos de página ficam em `src/routes/app`, `src/routes/landing` (a landing e o motor `scrollcraft`) e `src/routes/login` (o painel de login e a folha `login.css`). A seção da conta Google fica em `src/components/app/settings`; a área do admin, em `src/routes/admin`.
 
-O build (`vite build`) gera `apps/web/dist`, servido pelo próprio servidor Hono. Em desenvolvimento, o Vite roda em `:5173` e faz proxy de `/api` para `127.0.0.1:4317`. `apps/web/scripts/check-chunks.mjs` garante que nenhum chunk de `/app/*` alcança a landing nem `gsap`, `lenis` ou `@paper-design`.
+O build (`vite build`) gera `apps/web/dist`, servido pelo próprio servidor Hono. Em desenvolvimento, o Vite roda em `:5173` e faz proxy de `/api` para `127.0.0.1:4317`. `apps/web/scripts/check-chunks.mjs` garante que nenhum chunk de `/app/*` alcança a landing nem `gsap`, `lenis`, `@paper-design` ou `scrollcraft`, e que o CSS da landing sai num arquivo só.
 
 ## 9. Testes
 

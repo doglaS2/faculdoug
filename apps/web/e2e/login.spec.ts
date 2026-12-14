@@ -1,25 +1,24 @@
-// F5.5: login no modal da landing e em /login (design.md §13.4 item 8; mensagens de §8.5).
+// F5.5: login em /login, aberto pelos "Entrar" da landing (design.md §13.4 item 8; mensagens de §8.5;
+// change port-scrollcraft-landing, design §6 e §12.1).
 import { describe, expect, it } from 'vitest';
-import { axe, click, count, evalJs, fill, open, press, reducedMotion, reload, shot, text, theme, viewport, wait } from './support/ab';
+import { axe, click, count, evalJs, fill, open, reducedMotion, reload, shot, text, theme, viewport, wait } from './support/ab';
 import { apiFetch, signOutViaApi, mockScenario, TEST_USER } from './support/fixture';
 
 const pathname = () => evalJs<string>('location.pathname');
 
-async function openModalLoggedOut() {
+async function openLoginLoggedOut() {
   // 401: a sessão já tinha saído (segunda chamada no mesmo teste).
   expect([204, 401]).toContain((await signOutViaApi()).status);
-  await open('/');
-  await wait('[data-open-login]');
-  await click('[data-open-login]');
+  await open('/login');
   await wait('#login-matricula');
 }
 
-describe('login no modal da landing', () => {
-  it('"Entrar no sistema" abre o modal, e o login válido leva a /app', async () => {
+describe('login em /login', () => {
+  it('/login mostra o painel, e o login válido leva a /app', async () => {
     await viewport(1440, 900);
     await theme('light');
-    await openModalLoggedOut();
-    expect(await count('[role="dialog"] [data-login-panel]')).toBe(1);
+    await openLoginLoggedOut();
+    expect(await count('[data-login-page] [data-login-panel]')).toBe(1);
     expect(await evalJs<string>("document.querySelector('#login-matricula').getAttribute('inputmode')")).toBe('numeric');
     expect(await evalJs<string>("document.querySelector('#login-matricula').getAttribute('autocomplete')")).toBe('username');
     expect(await text('label[for="login-matricula"]')).toBe('Matrícula');
@@ -32,46 +31,41 @@ describe('login no modal da landing', () => {
 
   it('401 mostra "Matrícula ou senha incorretas." e mantém a matrícula', async () => {
     await viewport(1440, 900);
-    await openModalLoggedOut();
+    await openLoginLoggedOut();
     await fill('#login-matricula', TEST_USER.username);
     await fill('#login-password', 'senha-errada');
     await click('#login-form button[type="submit"]');
     await wait('[data-login-error]');
     expect(await text('[data-login-error]')).toBe('Matrícula ou senha incorretas.');
     expect(await evalJs<string>("document.querySelector('#login-matricula').value")).toBe(TEST_USER.username);
-    expect(await pathname()).toBe('/');
+    expect(await pathname()).toBe('/login');
   });
 
   it('a nota da senha fica abaixo do botão e o botão de senha alterna o tipo do campo', async () => {
     await viewport(1440, 900);
-    await openModalLoggedOut();
-    expect(await text('[data-login-panel]')).toContain('Sua senha não é guardada: ela só é usada agora, para entrar no Moodle e no GURI.');
+    await openLoginLoggedOut();
+    expect(await text('[data-login-page] [data-login-panel]')).toContain('Sua senha não é guardada: ela só é usada agora, para entrar no Moodle e no GURI.');
     await fill('#login-password', 'x');
     await click('#toggle-password-btn');
     expect(await evalJs<string>("document.querySelector('#login-password').type")).toBe('text');
   });
 
-  it('Escape e o botão de fechar fecham o modal', async () => {
+  it('o botão de fechar em /login volta para a landing', async () => {
     await viewport(1440, 900);
-    await openModalLoggedOut();
-    await press('Escape');
-    await wait(300);
-    expect(await count('[data-login-panel]')).toBe(0);
-    await click('[data-open-login]');
-    await wait('#login-matricula');
+    await openLoginLoggedOut();
     await click('#close-login-modal');
-    await wait(300);
-    expect(await count('[data-login-panel]')).toBe(0);
+    await wait('[data-landing]');
+    expect(await pathname()).toBe('/');
   });
 
-  it('o CSS da landing não muda /app depois do login pelo modal (navegação sem reload)', async () => {
+  it('o CSS do login não muda /app depois do login por /login (navegação sem reload)', async () => {
     await viewport(1440, 900);
-    await openModalLoggedOut();
+    await openLoginLoggedOut();
     await fill('#login-matricula', TEST_USER.username);
     await fill('#login-password', TEST_USER.password);
     await click('#login-form button[type="submit"]');
     await wait('[data-sync-pill]');
-    // A navegação até o detalhe é pelo cliente: a folha da landing continua no documento.
+    // A navegação até o detalhe é pelo cliente: a folha do login continua no documento.
     await evalJs("document.querySelector('a[href=\"/app/cadeiras\"]').click()");
     await wait('[data-course-card="m101"]');
     await click('[data-course-card="m101"]');
@@ -79,26 +73,6 @@ describe('login no modal da landing', () => {
     await wait('[data-section="tarefas"] h2');
     expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-section=\"tarefas\"] h2')).fontSize")).toBe('16px');
     expect(await evalJs<boolean>("[...document.styleSheets].some(s => { try { return [...s.cssRules].some(r => r.selectorText === '.landing-root') && !s.disabled; } catch { return false; } })")).toBe(false);
-  });
-
-  it('screenshots do modal nos dois temas, em 1440 e 390 px, e axe', async () => {
-    for (const [w, h, suffix] of [
-      [1440, 900, ''],
-      [390, 844, '-390'],
-    ] as const) {
-      await viewport(w, h);
-      await theme('light');
-      await openModalLoggedOut();
-      await wait(1200);
-      for (const t of ['light', 'dark'] as const) {
-        // Sem reload: o snap() recarregaria e fecharia o modal.
-        await theme(t);
-        await wait(600);
-        await shot(`login-modal${suffix}-${t}.png`);
-        await axe({ skipContrast: true });
-      }
-    }
-    await theme('light');
   });
 });
 
@@ -115,7 +89,7 @@ describe('limite de tentativas (design §17.2 da change add-multi-user-sessions)
       });
       expect(res.status).toBe(401);
     }
-    await openModalLoggedOut();
+    await openLoginLoggedOut();
     await fill('#login-matricula', WRONG.username);
     await fill('#login-password', WRONG.password);
     await click('#login-form button[type="submit"]');

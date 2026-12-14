@@ -60,6 +60,7 @@ describe('superfície pública', () => {
 
   it('a landing roda sob a CSP, com fontes, WebGL e animações', async () => {
     // 6. /sobre, porque com a sessão da fixture o RootGate manda / para /app; a página e a CSP são as mesmas.
+    await viewport(1440, 900);
     await open('/sobre');
     await wait('[data-landing]');
     await evalJs('document.fonts.ready.then(() => true)');

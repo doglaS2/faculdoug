@@ -1,12 +1,14 @@
 // `pnpm --filter web check:chunks`: lê dist/.vite/manifest.json e falha (código ≠ 0) se algum chunk alcançável a
-// partir da entrada (index.html, que carrega as rotas /app/*) importar o chunk da landing, gsap, lenis ou
-// @paper-design (design.md §13.4, "Fora do port"). Só os imports estáticos contam: a landing entra por React.lazy.
+// partir da entrada (index.html, que carrega as rotas /app/*) importar o chunk da landing, gsap, lenis, @paper-design
+// ou o motor scrollcraft (design.md §13.4, "Fora do port"). Só os imports estáticos contam: a landing entra por
+// React.lazy. O CSS da landing precisa sair num arquivo só: a folha é desligada fora da rota pelo marcador
+// html.sc-landing, que acha uma folha só.
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const LANDING_SRC = 'src/routes/landing/LandingPage.tsx';
-const FORBIDDEN = /gsap|lenis|@paper-design/i;
+const FORBIDDEN = /gsap|lenis|@paper-design|scrollcraft/i;
 
 /** Chaves do manifest alcançáveis por imports estáticos a partir das entradas. */
 export function reachableFromEntries(manifest) {
@@ -29,6 +31,9 @@ export function checkManifest(manifest) {
   const landing = manifest[LANDING_SRC];
   if (!landing) problems.push(`chunk da landing (${LANDING_SRC}) não está no manifest`);
   else if (!landing.isDynamicEntry) problems.push('a landing não é carregada por import dinâmico (React.lazy)');
+  if (landing && (landing.css ?? []).length !== 1) {
+    problems.push(`o CSS da landing deveria sair em exatamente um arquivo, saiu em ${(landing.css ?? []).length}`);
+  }
   for (const key of reachableFromEntries(manifest)) {
     const chunk = manifest[key];
     if (key === LANDING_SRC || (landing && chunk.file === landing.file)) {
@@ -53,5 +58,5 @@ if (isMain) {
     for (const p of problems) console.error(`check:chunks: ${p}`);
     process.exit(1);
   }
-  console.log('check:chunks: ok (nenhum chunk de /app/* alcança a landing, gsap, lenis ou @paper-design)');
+  console.log('check:chunks: ok (nenhum chunk de /app/* alcança a landing, gsap, lenis, @paper-design ou scrollcraft; CSS da landing num arquivo só)');
 }

@@ -63,7 +63,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 3. Chunks
 
-- [ ] 3.1 `check-chunks.mjs`: `scrollcraft` em `FORBIDDEN` e um único CSS no chunk da landing; casos novos em `check-chunks.test.ts` (design §10).
+- [x] 3.1 `check-chunks.mjs`: `scrollcraft` em `FORBIDDEN` e um único CSS no chunk da landing; casos novos em `check-chunks.test.ts` (design §10).
   - Covers: `landing-page :: Landing In Its Own Chunk :: Engine reachable from the app entry`; `landing-page :: Landing In Its Own Chunk :: Landing styles split in two files`
   - Touch: `apps/web/scripts/check-chunks.mjs`, `apps/web/scripts/check-chunks.test.ts`
   - Verify: `pnpm exec vitest run apps/web/scripts/check-chunks.test.ts`; `pnpm build` e `pnpm --filter @faculdoug/web check:chunks` com código de saída 0.

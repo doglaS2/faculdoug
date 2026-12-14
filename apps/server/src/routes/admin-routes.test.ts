@@ -89,6 +89,19 @@ describe('login do admin', () => {
     expect(cookie).not.toContain('Secure');
   });
 
+  it('com publicOrigin, o cookie faculdoug_admin sai com Secure mesmo com Host local', async () => {
+    await t.close();
+    await build({ publicOrigin: PUBLIC });
+    await createAdmin(t.server.registry, t.masterKey, { ...ADMIN, username: 'outro-admin', totpSecret: secret }, 1);
+    const res = await t.app.request(`${ORIGIN}/api/admin/session`, {
+      method: 'POST',
+      headers: { ...MUT, cookie: '' },
+      body: JSON.stringify({ username: 'outro-admin', password: ADMIN.password, code: totpCode(secret, Date.now()) }),
+    });
+    expect(res.status).toBe(204);
+    expect(adminCookieOf(res)).toMatch(/; Secure$/);
+  });
+
   it('o mesmo código usado de novo responde 401', async () => {
     const code = totpCode(secret, Date.now());
     expect((await loginRaw(code)).status).toBe(204);

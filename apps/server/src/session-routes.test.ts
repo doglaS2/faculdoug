@@ -103,6 +103,14 @@ describe('termos no login', () => {
     expect(sessionCookie(res)).toMatch(/; HttpOnly; SameSite=Lax; Max-Age=2592000; Secure$/);
   });
 
+  it('Secure aparece com publicOrigin mesmo com Host local', async () => {
+    await t.close();
+    await build({ publicOrigin: PUBLIC });
+    const res = await loginRaw({ ...TEST_STUDENT_2, acceptTerms: '1' }, { Host: `127.0.0.1:${PORT}`, Origin: PUBLIC });
+    expect(res.status).toBe(200);
+    expect(sessionCookie(res)).toMatch(/; HttpOnly; SameSite=Lax; Max-Age=2592000; Secure$/);
+  });
+
   it("conta com termos desatualizados e acceptTerms '1' grava terms_version = '1', e o GET /api/courses seguinte não responde 403", async () => {
     await t.server.registry.run("UPDATE users SET terms_version = '0'");
     expect((await req('/api/courses', { headers: API })).status).toBe(403);

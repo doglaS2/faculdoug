@@ -1,3 +1,4 @@
+import { chmodSync, closeSync, existsSync, openSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { createSerializedAdapter, type DbAdapter } from '@faculdoug/core';
 
@@ -13,11 +14,23 @@ export function openReadonlyDb(path: string): { all<T>(sql: string, params?: unk
   return { all: <T>(sql: string, params: unknown[] = []) => db.prepare(sql).all(...params) as T[], close: () => db.close() };
 }
 
+/** Modos dos arquivos de dados só fora do Windows (design §10 da change harden-pentest-findings). */
+const PRIVATE_MODES = process.platform !== 'win32';
+
 /** Abre o SQLite com better-sqlite3 (`:memory:` para testes) e devolve um `DbAdapter` serializado. */
 export function openNodeDb(path: string): NodeDb {
+  const file = path !== ':memory:';
+  if (file && PRIVATE_MODES) {
+    // O SQLite aceita arquivo vazio como banco novo, e cria o `-wal` e o `-shm` com o modo do banco.
+    if (!existsSync(path)) closeSync(openSync(path, 'wx', 0o600));
+    else chmodSync(path, 0o600);
+  }
   const db = new Database(path);
   try {
-    if (path !== ':memory:') db.pragma('journal_mode = WAL');
+    if (file) db.pragma('journal_mode = WAL');
+    if (file && PRIVATE_MODES) {
+      for (const extra of [`${path}-wal`, `${path}-shm`]) if (existsSync(extra)) chmodSync(extra, 0o600);
+    }
     db.pragma('foreign_keys = ON');
   } catch (err) {
     // Arquivo que não é SQLite: a conexão fecha em vez de ficar presa ao arquivo.

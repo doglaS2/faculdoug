@@ -53,7 +53,7 @@ function legacyUsername(dbPath: string): string | null {
 /** Subpassos 2.3 a 2.7: move a base, cria a conta, limpa o que era do servidor e do Google e pausa as fontes. */
 async function migrateInto(dataDir: string, registry: NodeDb, marker: Marker, markerPath: string, logger: Logger): Promise<void> {
   const target = join(dataDir, 'users', marker.id);
-  mkdirSync(target, { recursive: true });
+  mkdirSync(target, { recursive: true, mode: 0o700 });
   for (const f of DB_FILES) if (existsSync(join(dataDir, f))) renameSync(join(dataDir, f), join(target, f));
   const now = Math.floor(Date.now() / 1000);
   await registry.run('INSERT OR IGNORE INTO users (id, matricula, created_at, last_seen_at) VALUES (?, ?, ?, ?)', [marker.id, marker.matricula, now, now]);

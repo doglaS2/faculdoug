@@ -54,8 +54,9 @@ describe('jornada ponta a ponta (FINAL.2)', () => {
       for (let y = 0; y < maxScroll; y += 600) await scrollTo(y);
       await scrollTo(maxScroll);
       await scrollTo(0);
-      await click('[data-open-login]');
+      await click('[data-open-login="hero"]');
       await wait('#login-matricula');
+      expect(await pathname()).toBe('/login');
 
       // 2. Faz login.
       await fill('#login-matricula', TEST_USER.username);

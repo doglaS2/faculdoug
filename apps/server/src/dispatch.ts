@@ -6,6 +6,7 @@ import { cookieHeader, readCookie, STUDENT_COOKIE } from './cookies';
 import { deleteAppSessionByHash, findAppSession, renewAppSession } from './registry/app-sessions';
 import { findUserById, touchUser, type UserRow } from './registry/users';
 import { isUploadRoute, releaseBodyDeadline } from './request-guard';
+import { createRequestLimiter, STUDENT_REQUEST_CAPACITY, STUDENT_REQUEST_REFILL_PER_SECOND } from './request-limit';
 import type { ServerContext } from './server-context';
 import { NotAuthenticated } from './students';
 
@@ -43,10 +44,17 @@ export async function authenticateStudent(server: ServerContext, c: Context): Pr
 
 /** Para toda requisição `/api/*` que não casou com rota global. */
 export function studentDispatch(server: ServerContext): MiddlewareHandler {
+  const limiter = createRequestLimiter({ capacity: STUDENT_REQUEST_CAPACITY, refillPerSecond: STUDENT_REQUEST_REFILL_PER_SECOND });
   return async (c) => {
     const auth = await authenticateStudent(server, c);
     if (auth === null) return c.json({ error: 'not_authenticated' }, 401);
     if (auth.user.termsVersion !== TERMS_VERSION) return c.json({ error: 'terms_required' }, 403);
+    // Balde por conta, não por token (design §5.2 da change harden-pentest-findings).
+    const wait = limiter.take(auth.user.id, Date.now());
+    if (wait !== null) {
+      c.header('retry-after', String(wait));
+      return c.json({ error: 'rate_limited' }, 429);
+    }
     let app;
     try {
       app = await server.students.app(auth.user.id);

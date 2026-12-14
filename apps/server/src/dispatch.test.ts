@@ -127,11 +127,34 @@ describe('despacho das rotas de aluno', () => {
       expect(spy).not.toHaveBeenCalled();
     });
 
+    it('não é chamado com o balde do aluno vazio', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.now());
+      for (let i = 0; i < 300; i++) await req('/api/notes', { headers: API });
+      const spy = vi.spyOn(guard, 'releaseBodyDeadline');
+      expect((await upload()).status).toBe(429);
+      expect(spy).not.toHaveBeenCalled();
+    });
+
     it('não é chamado numa rota que não é de upload', async () => {
       const spy = vi.spyOn(guard, 'releaseBodyDeadline');
       expect((await req('/api/notes', { method: 'POST', headers: MUT, body: '{}' })).status).toBe(200);
       expect(spy).not.toHaveBeenCalled();
     });
+  });
+
+  it('301 requisições seguidas dão 429 rate_limited com Retry-After: 1; com o relógio 1 s à frente, passam mais 5', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const start = Date.now();
+    vi.setSystemTime(start);
+    for (let i = 0; i < 300; i++) expect((await req('/api/courses', { headers: API })).status, `requisição ${i + 1}`).toBe(200);
+    const limited = await req('/api/courses', { headers: API });
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toEqual({ error: 'rate_limited' });
+    expect(limited.headers.get('retry-after')).toBe('1');
+    vi.setSystemTime(start + 1000);
+    for (let i = 0; i < 5; i++) expect((await req('/api/courses', { headers: API })).status).toBe(200);
+    expect((await req('/api/courses', { headers: API })).status).toBe(429);
   });
 
   it('conta apagada responde 401 sem recriar users/<id>/', async () => {

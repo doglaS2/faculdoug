@@ -12,6 +12,7 @@ export default tseslint.config(
       'docs/designs/**',
       'apps/web/src/components/ui/**',
       'apps/web/src/components/magicui/**',
+      'apps/web/src/routes/landing/components/**',
     ],
   },
   ...tseslint.configs.recommendedTypeChecked,

@@ -27,7 +27,8 @@ Os HTML aprovados ficam em `docs/designs/`. Eles permanecem no repositório e n�
 | `docs/designs/anotacoes/` | `anotacoes.html` | `/app/anotacoes` |
 | `docs/designs/notificacoes/` | `notificacoes.html` | `/app/notificacoes` |
 | `docs/designs/configuracoes/` | `configuracoes.html` | `/app/configuracoes` |
-| `docs/designs/landing/` | `landingpage.html` | `/` e `/sobre`, modal de login e `/login` |
+| experimento ScrollCraft v14, portado em `apps/web/src/routes/landing/` | `LandingPage.tsx` e componentes da pasta | `/` e `/sobre` |
+| `docs/designs/landing/` | `landingpage.html` | `/login` |
 
 Pontos de atenção:
 
@@ -128,7 +129,8 @@ Fontes servidas localmente por Fontsource, sem requisição externa (importadas 
 |---|---|
 | Geist Variable | Interface inteira (`--font-sans`, `--font-heading`). |
 | Instrument Serif (400 e itálico) | Declarada como `--font-serif`. Reservada para títulos de destaque. |
-| Inter, Syne, Plus Jakarta Sans, JetBrains Mono | Só a landing, importadas em `apps/web/src/routes/landing/landing.css`. |
+| Syne, JetBrains Mono | Só a landing (`/` e `/sobre`), importadas em `apps/web/src/routes/landing/landing.css`. |
+| Inter, Syne, Plus Jakarta Sans, JetBrains Mono | Só `/login`, importadas em `apps/web/src/routes/login/login.css`. |
 
 Escala de tamanhos (`globals.css`, `@theme inline`): 12, 14, 16, 18, 24, 32, 44, 64 e 88 px, de `text-xs` a `text-5xl`. As telas portadas usam tamanhos arbitrários do HTML (por exemplo `text-[13px]`). Em campos de busca, o texto tem 16 px para o iOS não ampliar a página.
 
@@ -215,7 +217,7 @@ Notificações novas também aparecem em toast (`NotificationToaster.tsx`, sobre
 - As cores são as da paleta atual: no claro, branco-lima com nuvens azul Klein e fios lima (`colLight`); no escuro, base azul-marinho com azul Klein e brilho lima (`colDark`). O teste em `tokens.test.ts` falha se o shader voltar a ter as cores roxas antigas.
 - Resolução em 0.4 da escala. Pausa com a aba oculta, durante a onda de troca de tema e com pop-up aberto.
 - Com movimento reduzido, desenha um quadro só e o `<canvas>` expõe `data-shader-speed="0"`. Em movimento normal expõe `"1"`.
-- Não importa nada de `routes/landing/`. A landing tem o próprio `CloudShader.tsx`.
+- Não importa nada de `routes/landing/`. A landing tem o próprio fundo WebGL (Aurora e Fios, em `routes/landing/components/`), com o motor `scrollcraft` só no chunk dela.
 
 ### 6.2 Vidro
 
@@ -289,7 +291,7 @@ Regras:
 2. Animação serve a micro-interação: hover, press, entrada de item, troca de aba, abertura de painel. Nada decorativo que roube atenção.
 3. É proibida animação ligada ao scroll dentro de `/app`. A única exceção é a revelação de entrada por `IntersectionObserver` copiada dos HTML (`useRevealOnScroll.ts`, limiar 0, classe `.is-visible`). Com movimento reduzido, o conteúdo aparece direto.
 4. Toda animação respeita `prefers-reduced-motion`. No React, `MotionConfig reducedMotion="user"` e `useReducedMotion`. No CSS, `@media (prefers-reduced-motion: reduce)`.
-5. GSAP, ScrollTrigger, SplitText, Lenis e Paper Shaders não fazem parte do projeto. O script `pnpm --filter web check:chunks` (`apps/web/scripts/check-chunks.mjs`) falha se um chunk alcançável por `/app/*` importar a landing, `gsap`, `lenis` ou `@paper-design`.
+5. GSAP, ScrollTrigger, SplitText, Lenis e Paper Shaders não fazem parte do projeto. O script `pnpm --filter web check:chunks` (`apps/web/scripts/check-chunks.mjs`) falha se um chunk alcançável por `/app/*` importar a landing, `gsap`, `lenis`, `@paper-design` ou o motor `scrollcraft` da landing, e se o CSS da landing não sair num arquivo só.
 
 Valores recorrentes:
 
@@ -322,7 +324,7 @@ Valores recorrentes:
 - Durante a troca de tema (`html.theme-switching`), todas as transições são desligadas, animações são pausadas e o `backdrop-filter` é removido das superfícies.
 - Rotas sem design próprio (hoje, a Caixa de entrada e a Biblioteca) recebem `data-screen-fallback`. `screen-fallback.css` repete essas regras: sidebar sólida e superfícies com `var(--glass-bg)`, sem desfoque sobre o fundo animado.
 - O `CloudBackdrop` renderiza em escala reduzida e pausa quando a aba está oculta ou há pop-up aberto.
-- A landing inteira fica num chunk separado, carregado por `React.lazy`.
+- A landing inteira, com o motor `scrollcraft`, fica num chunk separado, carregado por `React.lazy`. A folha dela só fica ligada enquanto a landing está montada (`useRouteStylesheet('html.sc-landing')`).
 
 ## 11. Como adicionar uma tela nova
 

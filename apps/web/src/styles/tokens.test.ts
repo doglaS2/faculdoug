@@ -176,10 +176,11 @@ describe('guardas estruturais de apps/web/src', () => {
     expect(hits).toEqual([]);
   });
 
-  it('CloudBackdrop e CloudShader usam as novas paletas (sem roxo legado) e liberam contexto WebGL', () => {
+  it('CloudBackdrop, Fios e Aurora usam as novas paletas (sem roxo legado) e liberam contexto WebGL', () => {
     const appShader = readFileSync(join(repoRoot, 'apps/web/src/components/app/CloudBackdrop.tsx'), 'utf8');
-    const landingShader = readFileSync(join(repoRoot, 'apps/web/src/routes/landing/CloudShader.tsx'), 'utf8');
-    for (const src of [appShader, landingShader]) {
+    const landingFios = readFileSync(join(repoRoot, 'apps/web/src/routes/landing/components/Fios.tsx'), 'utf8');
+    const landingAurora = readFileSync(join(repoRoot, 'apps/web/src/routes/landing/components/reactbits/Aurora.jsx'), 'utf8');
+    for (const src of [appShader, landingFios, landingAurora]) {
       expect(src).not.toContain('vec3(0.25,0.16,0.48)');
       expect(src).not.toContain('vec3(0.26, 0.17, 0.48)');
       expect(src).not.toContain('vec3(0.49, 0.31, 0.88)');

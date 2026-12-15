@@ -4,6 +4,7 @@ import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { runMigrations } from '../db/migrations';
 import { listAcademicAttempts, listAcademicComponents, listAcademicTotals } from '../db/repositories/academic';
+import { listScheduleSlots } from '../db/repositories/schedule';
 import { listAttendance, listCourseLinks, upsertCourseLink, type GuriClassRow } from '../db/repositories/guri';
 import { getMeta, setMeta } from '../db/repositories/meta';
 import type { NotificationRow } from '../db/repositories/notifications';
@@ -277,6 +278,66 @@ describe('syncGuri: falha só em meusHorarios', () => {
     expect(await getMeta(db, 'current_term')).toBe('2026-2');
     expect(await guriClass(100101)).toMatchObject({ faltas: 8 });
     expect(await getMeta(db, 'last_guri_sync_at')).toBe(String(NOW));
+  });
+});
+
+describe('syncGuri: grade de horários e docentes (add-class-schedule §10)', () => {
+  it('a primeira sincronização grava 7 slots e guri_schedule_synced_at', async () => {
+    const r = await sync({ sources: ['guri'] });
+    expect(r.guri).toMatchObject({ ran: true, errorCode: null });
+    const slots = await listScheduleSlots(db);
+    expect(slots).toHaveLength(7);
+    expect(slots[0]).toEqual({
+      position: 0,
+      weekday: 1,
+      start_time: '19:30',
+      end_time: '22:15',
+      code: 'AL9001',
+      name: 'ESTRUTURAS DE DADOS II',
+      room: 'A1 - Prédio Fictício 304 - Sala de Aula Fictícia',
+      kind: 'teorica',
+      starts_on: '2026-09-27',
+      ends_on: '2027-01-25',
+    });
+    expect(await getMeta(db, 'guri_schedule_synced_at')).toBe(String(NOW));
+  });
+
+  it('guri-schedule-broken depois de uma sincronização boa mantém os 7 slots e o termo e devolve parse_meus_horarios_grade', async () => {
+    await sync({ sources: ['guri'] });
+    await scenario('guri-schedule-broken');
+    const later = NOW + 3600;
+    const r = await sync({ sources: ['guri'], now: later });
+    expect(r.guri.errorCode).toBe('parse_meus_horarios_grade');
+    expect(await listScheduleSlots(db)).toHaveLength(7);
+    expect(await getMeta(db, 'guri_schedule_synced_at')).toBe(String(NOW));
+    expect(await getMeta(db, 'current_term')).toBe('2026-2');
+  });
+
+  it('grava teachers_json de AL9001 2026/2', async () => {
+    await sync({ sources: ['guri'] });
+    const al9001 = (await listAcademicAttempts(db)).find((a) => a.code === 'AL9001' && a.term_year === 2026 && a.term_period === 2);
+    expect(JSON.parse(al9001!.teachers_json)).toEqual(['DOCENTE FICTÍCIA DOIS', 'DOCENTE FICTÍCIO TRÊS']);
+  });
+
+  it('falha de rede em meusHorarios mantém os slots, guri_schedule_synced_at e current_term', async () => {
+    await sync({ sources: ['guri'] });
+    const term = await getMeta(db, 'current_term');
+    const http = countingHttp();
+    guri = new GuriClient({
+      baseUrl: `${mock.url}/guri`,
+      http: {
+        send: (req) =>
+          new URL(req.url).pathname === '/guri/pta/painel/meusHorarios/' ? Promise.reject(new HttpTransportError('network', 'teste')) : http.send(req),
+        clearCookies: () => http.clearCookies(),
+        exportCookies: () => http.exportCookies(),
+        importCookies: (s) => http.importCookies(s),
+      },
+    });
+    const r = await sync({ sources: ['guri'], now: NOW + 3600 });
+    expect(r.guri.errorCode).toBe('network');
+    expect(await listScheduleSlots(db)).toHaveLength(7);
+    expect(await getMeta(db, 'guri_schedule_synced_at')).toBe(String(NOW));
+    expect(await getMeta(db, 'current_term')).toBe(term);
   });
 });
 

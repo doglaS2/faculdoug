@@ -12,6 +12,7 @@ import {
   type GuriClassRow,
 } from '../db/repositories/guri';
 import { setMeta } from '../db/repositories/meta';
+import { replaceScheduleSlots } from '../db/repositories/schedule';
 import { findCurriculum, gradeCodes } from '../curricula/index';
 import { insertNotification } from '../db/repositories/notifications';
 import { attendanceStatus, computeFrequencia } from '../domain/attendance';
@@ -29,6 +30,7 @@ import { parseDiaryList } from '../guri/parsers/diary-list';
 import { parseHistorico } from '../guri/parsers/historico';
 import { parseHours } from '../guri/parsers/hours';
 import { capLabels, parseIntegralizacao } from '../guri/parsers/integralizacao';
+import { parseSchedule } from '../guri/parsers/schedule';
 import { fetchGuriReport, type GuriReportId } from '../guri/reports';
 import type { GuriCourseHeader, GuriDiary } from '../guri/types';
 import { loadCurrentTerm } from '../queries/common';
@@ -99,14 +101,17 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
   if (!guri.hasSession) throw new SessionExpired();
   check();
 
-  // 2. Termo atual. Se a leitura falhar (rede ou estrutura), mantém o valor anterior e segue.
+  // 2. Termo atual e grade semanal (design §5 de add-class-schedule), lidos da mesma página e de forma
+  // independente. Se a leitura falhar (rede ou estrutura), cada um mantém o valor anterior e segue.
   let term: ReturnType<typeof parseCurrentTerm> = null;
+  let horarios: string | null = null;
   try {
-    term = parseCurrentTerm(await page('/pta/painel/meusHorarios/'));
+    horarios = await page('/pta/painel/meusHorarios/');
   } catch (err) {
     if (!(err instanceof HttpTransportError)) throw err;
     partialErrorCode ??= 'network';
   }
+  if (horarios !== null) term = parseCurrentTerm(horarios);
   if (term) {
     await db.transaction(async (tx) => {
       await setMeta(tx, 'current_term', termKey(term));
@@ -114,6 +119,14 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
     });
   } else {
     partialErrorCode ??= 'parse_meus_horarios';
+  }
+  if (horarios !== null) {
+    try {
+      const slots = parseSchedule(horarios);
+      await db.transaction((tx) => replaceScheduleSlots(tx, slots, now));
+    } catch (err) {
+      partial(err);
+    }
   }
 
   // 3. Turmas de todos os semestres (upsert que preserva a frequência).

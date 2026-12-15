@@ -75,7 +75,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `class-schedule :: Teachers From The Academic Record`
   - Touch: `packages/core/src/guri/types.ts`, `guri/parsers/historico.ts`, `historico.test.ts`, `db/repositories/academic.ts`
   - Verify: `pnpm exec vitest run packages/core/src/guri/parsers/historico.test.ts packages/core/src/domain/academic-status.test.ts apps/server/src/routes/academic-routes.test.ts` verde.
-- [ ] 2.4 Repositório da grade e passo 2 do sync do GURI (design §5).
+- [x] 2.4 Repositório da grade e passo 2 do sync do GURI (design §5).
   - Covers: `class-schedule :: Weekly Schedule From GURI :: Broken schedule keeps the previous one`, `Network failure keeps the previous schedule`
   - Touch: `packages/core/src/db/repositories/schedule.ts`, `sync/guri-sync.ts`, `sync/guri-sync.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/sync/guri-sync.test.ts` verde com os casos de design §10, inclusive a falha de rede.

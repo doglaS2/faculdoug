@@ -1,6 +1,6 @@
 // Moldura de desfoque dos pop-ups com painel rolável (emenda técnica ao design do Calendário e de Horas).
 //
-// O design (docs/designs/calendario/calendario.html:194-197 e docs/designs/horas/horas.html:181) põe
+// O design do Calendário e de Horas põe
 // `backdrop-filter: blur(8px)` no `.popup-backdrop` de tela cheia, e o painel rola dentro dele. O Chromium
 // refaz esse desfoque a cada quadro em que a área que rola cruza a caixa do elemento com o filtro: o painel do
 // dia rolava a 20 fps. Com o mesmo desfoque em quatro faixas fixas em volta do painel, nenhuma sobre ele, a

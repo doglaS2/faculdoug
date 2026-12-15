@@ -4,6 +4,7 @@ import { connectMockGoogle } from '../../../mock-unipampa/src/google-data';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { runMigrations } from '../db/migrations';
 import { getMeta } from '../db/repositories/meta';
+import { listDirectoryEmails, upsertDirectoryEmail } from '../db/repositories/directory';
 import { lastFinishedSyncRun, lastSyncRun } from '../db/repositories/sync-runs';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { HttpTransportError, type HttpClient } from '../http/types';
@@ -309,5 +310,30 @@ describe('googleErrorCode', () => {
     expect(googleErrorCode(new GoogleApiError('unexpected_status', 404), 'agenda')).toBe('parse_google_agenda');
     expect(googleErrorCode(new GoogleParseError('agenda'), 'agenda')).toBe('parse_google_agenda');
     expect(googleErrorCode(new SyncAborted(), 'agenda')).toBe('internal');
+  });
+});
+
+describe('runGoogleSync e o e-mail dos docentes (add-class-schedule §6.3)', () => {
+  const seed = () =>
+    upsertDirectoryEmail(db, { nameKey: 'DOCENTE FICTICIA DOIS', status: 'found', email: 'docente.ficticia.dois@unipampa.edu.br', fetchedAt: NOW });
+
+  it('pessoas sem chat: a tabela fica vazia', async () => {
+    await seed();
+    await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['agenda', 'pessoas'] });
+    expect(await listDirectoryEmails(db)).toEqual([]);
+  });
+
+  it('só chat: a tabela fica vazia', async () => {
+    await seed();
+    await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['chat'] });
+    expect(await listDirectoryEmails(db)).toEqual([]);
+  });
+
+  it('chat e pessoas: a linha semeada continua (fetched_at recente, não é candidata)', async () => {
+    await seed();
+    await runGoogleSync({ db, photos, google: await client(), now: NOW, features: ['chat', 'pessoas'] });
+    expect(await listDirectoryEmails(db)).toEqual([
+      { name_key: 'DOCENTE FICTICIA DOIS', status: 'found', email: 'docente.ficticia.dois@unipampa.edu.br', fetched_at: NOW },
+    ]);
   });
 });

@@ -21,7 +21,7 @@ import { BOARD, clampPosition, keyboardStep, narrowOrder, noteAriaLabel, noteDat
 import { useCourses, useNotes } from '@/lib/queries';
 import type { NoteColor } from '@/styles/tokens';
 
-// Anotações copiado de docs/designs/anotacoes/anotacoes.html (design.md §13.4, emenda F5.6), com o arrastar do
+// Anotações (design.md §13.4, emenda F5.6), com o arrastar do
 // @dnd-kit e as regras de §11 (§13.4 item 5): área de 2400 × 1600 px rolando dentro do mural, rotação
 // ((id*37)%7)-3, setas de 16/64 px, "Nova anotação" pela pilha (clique, sem arrastar dela), persistência, coluna
 // abaixo de 1024 px. A moldura fica no AppShell.
@@ -491,7 +491,7 @@ function MobileNoteEditor({
   );
 }
 
-// Diálogos que o .html não tem (§11 e §13.4 item 5), no estilo do AlertDialog de configuracoes.html.
+// Diálogos que o .html não tem (§11 e §13.4 item 5), no estilo do AlertDialog de Configurações.
 const MODAL_BACKDROP = 'fixed inset-0 z-50 flex items-center justify-center p-4';
 const MODAL_BACKDROP_STYLE: CSSProperties = { background: 'rgba(8, 8, 16, 0.62)', backdropFilter: 'blur(8px)' };
 const MODAL_PANEL = 'glass-surface relative w-full max-w-[420px] space-y-5 rounded-[14px] p-6';

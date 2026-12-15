@@ -1,0 +1,10 @@
+[
+  {"dia": "Segunda-feira", "horario": "19:30 - 22:15", "turma": "10", "code": "AL9001", "name": "ESTRUTURAS DE DADOS II", "sala": "A1 - Prédio Fictício 304 - Sala de Aula Fictícia Sala Nº:304", "label": "teorica", "labelText": "Presencial - Teórica"},
+  {"dia": "Terça-feira", "horario": "18:30 - 19:25", "turma": "10", "code": "AL9002", "name": "CÁLCULO NUMÉRICO", "sala": "A1 - Prédio Fictício 304 - Sala de Aula Fictícia Sala Nº:304", "label": "teorica", "labelText": "Presencial - Teórica"},
+  {"dia": "Terça-feira", "horario": "19:30 - 22:15", "turma": "10", "code": "AL9003", "name": "ENGENHARIA DE SOFTWARE I", "sala": "A1 - Prédio Fictício 210 - Laboratório Fictício 2 Sala Nº:210", "label": "pratica", "labelText": "Presencial - Prática"},
+  {"dia": "Quarta-feira", "horario": "19:30 - 22:15", "turma": "10", "code": "AL9001", "name": "ESTRUTURAS DE DADOS II", "sala": "A1 - Prédio Fictício 210 - Laboratório Fictício 2 Sala Nº:210", "label": "pratica", "labelText": "Presencial - Prática"},
+  {"dia": "Quinta-feira", "horario": "19:30 - 22:15", "turma": "10/70", "code": "AL9999", "name": "RESOLUÇÃO DE PROBLEMAS VI", "sala": "A1 - Prédio Fictício 304 - Sala de Aula Fictícia Sala Nº:304", "label": "extensao", "labelText": "Extensao com Horario"},
+  {"dia": "Sexta-feira", "horario": "18:30 - 19:25", "turma": "10", "code": "AL9003", "name": "ENGENHARIA DE SOFTWARE I", "sala": "A1 - Prédio Fictício 304 - Sala de Aula Fictícia Sala Nº:304", "label": "teorica", "labelText": "Presencial - Teórica"},
+  {"dia": "Sexta-feira", "horario": "19:30 - 21:10", "turma": "10", "code": "AL9002", "name": "CÁLCULO NUMÉRICO", "sala": "A1 - Prédio Fictício 304 - Sala de Aula Fictícia Sala Nº:304", "label": "teorica", "labelText": "Presencial - Teórica"},
+  {"dia": "Sábado", "horario": "", "turma": "10", "code": "AL9999", "name": "RESOLUÇÃO DE PROBLEMAS VI", "sala": "", "label": "extensao", "labelText": "Extensao sem Horario"}
+]

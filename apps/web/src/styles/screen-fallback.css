@@ -1,9 +1,9 @@
 /*
  * Rotas sem design próprio (hoje, a Caixa de entrada em /app/caixa): o AppShell marca o contêiner e o <body> com
- * `data-screen-fallback`. Estas regras repetem as de desempenho que inicio.html tem em design-screens.css:
+ * `data-screen-fallback`. Estas regras repetem as de desempenho que o Início tem em design-screens.css:
  * superfícies e sidebar sólidas, sem `backdrop-filter` sobre o fundo animado, e sem transições nem
  * `backdrop-filter` durante a onda de troca de tema. Sem isso, cada quadro do fundo refaz o desfoque de todas as
- * superfícies e o scroll, o hover e a troca de tema travam. Escrito à mão (design-screens.css é gerado).
+ * superfícies e o scroll, o hover e a troca de tema travam. Escrito à mão.
  */
 
 html.theme-switching [data-screen-fallback] *,
@@ -43,7 +43,7 @@ html.theme-switching [data-screen-fallback] .meta-glass-pill {
   transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
 }
 
-/* Seletor (GlassSelect): as mesmas regras do glass-select de configuracoes.html, para as rotas sem design. */
+/* Seletor (GlassSelect): as mesmas regras do glass-select de Configurações, para as rotas sem design. */
 [data-screen-fallback] .glass-select-trigger {
   background-color: var(--surface);
   color: var(--text);

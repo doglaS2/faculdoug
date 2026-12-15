@@ -41,9 +41,9 @@ function BlurFrameStrips({
 }
 
 /**
- * Pop-up dos `.html` de docs/designs (`role="dialog"` com o fundo `fixed inset-0 … flex items-center
+ * Pop-up do app (`role="dialog"` com o fundo `fixed inset-0 … flex items-center
  * justify-center` e o painel dentro dele), com o foco, o Escape e o clique fora do Radix. Só a marcação e as
- * classes de cada `.html` vêm de quem usa.
+ * classes do painel vêm de quem usa.
  */
 export function HtmlDialog({
   open,

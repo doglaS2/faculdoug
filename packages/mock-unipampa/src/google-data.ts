@@ -318,6 +318,31 @@ export function personResource(
   return { status: 404, body: { error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } } };
 }
 
+// ---------- Diretório de docentes (change add-class-schedule, design §9.3) ----------
+
+export interface DirectoryPerson {
+  names: { displayName: string }[];
+  emailAddresses: { value: string }[];
+}
+
+/** Sem acento, maiúsculas e espaços colapsados, para comparar consulta e nome. */
+const directoryKey = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
+
+const person = (displayName: string, value: string): DirectoryPerson => ({ names: [{ displayName }], emailAddresses: [{ value }] });
+
+const DIRECTORY: Record<string, DirectoryPerson[]> = {
+  [directoryKey('DOCENTE FICTÍCIA DOIS')]: [person('Docente Fictícia Dois', 'docente.ficticia.dois@unipampa.edu.br')],
+  [directoryKey('DOCENTE FICTÍCIO TRÊS')]: [
+    person('Docente Fictício Três', 'docente.ficticio.tres@unipampa.edu.br'),
+    person('Docente Fictício Três Filho', 'docente.ficticio.tres.filho@unipampa.edu.br'),
+  ],
+};
+
+/** Pessoas do diretório fictício para `query`; qualquer nome fora da tabela não tem ninguém. */
+export function directoryResource(query: string): DirectoryPerson[] {
+  return DIRECTORY[directoryKey(query)] ?? [];
+}
+
 /** Resposta de `GET /google/photos/:file`, pela parte de `:file` antes do primeiro `=`. */
 export function photoResponse(
   file: string,

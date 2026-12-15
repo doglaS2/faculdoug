@@ -62,6 +62,10 @@ UPDATE chat_spaces SET api_display_name = display_name WHERE space_type <> 'DIRE
 );`,
   // M12 (change add-chat-mail-attachments, design §5.1)
   `ALTER TABLE chat_messages ADD COLUMN attachments_json TEXT NOT NULL DEFAULT '[]';`,
+  // M13 (change add-class-schedule, design §2)
+  `CREATE TABLE guri_schedule_slots (position INTEGER PRIMARY KEY, weekday INTEGER NOT NULL CHECK (weekday BETWEEN 1 AND 6), start_time TEXT NOT NULL, end_time TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, room TEXT, kind TEXT NOT NULL CHECK (kind IN ('teorica','pratica','extensao')), starts_on TEXT NOT NULL, ends_on TEXT NOT NULL);
+ALTER TABLE academic_attempts ADD COLUMN teachers_json TEXT NOT NULL DEFAULT '[]';
+CREATE TABLE google_directory_emails (name_key TEXT PRIMARY KEY, status TEXT NOT NULL CHECK (status IN ('found','not_found','ambiguous')), email TEXT, fetched_at INTEGER NOT NULL);`,
 ];
 
 function splitStatements(sql: string): string[] {

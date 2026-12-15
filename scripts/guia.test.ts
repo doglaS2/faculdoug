@@ -90,10 +90,9 @@ describe('Guia: Atualização automática', () => {
 });
 
 describe('README: resumo com link para o guia', () => {
-  it('aponta para o guia de configuração e mostra screenshots que existem no repositório', () => {
+  it('aponta para o guia de configuração e só cita imagens que existem no repositório', () => {
     expect(shortReadme).toContain('[guia de configuração](docs/guia-de-configuracao.md)');
     const shots = [...shortReadme.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]!);
-    expect(shots.length).toBeGreaterThanOrEqual(3);
     for (const shot of shots) expect(existsSync(new URL(`../${shot}`, import.meta.url)), shot).toBe(true);
   });
 

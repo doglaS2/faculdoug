@@ -40,8 +40,10 @@ describe('Google Agenda no Calendário', () => {
 
     await click(`[data-calendar-day="${tomorrow}"]`);
     await wait(PET);
-    // a seção Agenda é a primeira do painel, antes de prazos e anotações
-    expect(await evalJs<boolean>("document.querySelector('[data-day-events]').parentElement.firstElementChild.hasAttribute('data-day-events')")).toBe(true);
+    // ordem fixa das seções do pop-up (design §8.4 de add-class-schedule): Prazos, Agenda, Anotações
+    const sections = await evalJs<string[]>("[...document.querySelectorAll('[data-day-panel] [data-day-section]')].map((e) => e.getAttribute('data-day-section'))");
+    expect(sections).toEqual(['deadlines', 'events', 'notes'].filter((s) => sections.includes(s)));
+    expect(sections).toContain('events');
     expect(await text(`${PET} [data-event-time]`)).toBe('14:00–15:00');
     expect(await text(PET)).toContain('Reunião do PET');
     expect(await text(PET)).toContain('Aluno Teste');

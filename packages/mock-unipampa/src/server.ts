@@ -34,6 +34,7 @@ import {
   normalizeScope,
   OTHER_ACCOUNT,
   PEOPLE_SCOPES,
+  directoryResource,
   personResource,
   photoResponse,
   unsignedIdToken,
@@ -362,7 +363,7 @@ export function createMockApp(state: MockState = createState()) {
   });
 
   app.get('/guri/pta/painel', (c) => latin1(c, fill(fixture('guri/painel.html'), { base: guriBase(c) })));
-  app.get('/guri/pta/painel/meusHorarios/', (c) => latin1(c, state.guri.currentTermOverride ?? currentTermHtml()));
+  app.get('/guri/pta/painel/meusHorarios/', (c) => latin1(c, state.guri.currentTermOverride ?? currentTermHtml(state.clockNow ?? Date.now())));
   app.get('/guri/pta/diario/', (c) => latin1(c, diaryListHtml(guriBase(c))));
   app.get('/guri/pta/diario/visualizar/:id', (c) => {
     const html = diaryHtml(state, guriBase(c), Number(c.req.param('id')));
@@ -578,6 +579,19 @@ export function createMockApp(state: MockState = createState()) {
     const size = Math.min(Math.max(Number(c.req.query('pageSize') ?? '100') || 100, 1), 1000);
     const page = all.slice(offset, offset + size);
     return c.json(offset + size < all.length ? { memberships: page, nextPageToken: String(offset + size) } : { memberships: page });
+  });
+
+  // Diretório (add-class-schedule §9.3): `people:searchDirectoryPeople`, antes de `people/:id`.
+  app.get('/google/people/v1/*', async (c, next) => {
+    if (c.req.path !== '/google/people/v1/people:searchDirectoryPeople') return next();
+    const mask = (c.req.query('readMask') ?? '').split(',');
+    if (!mask.includes('emailAddresses') || !mask.includes('names') || c.req.query('sources') !== 'DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE') {
+      return c.json({ error: { code: 400, message: 'Invalid readMask or sources.', status: 'INVALID_ARGUMENT' } }, 400);
+    }
+    const all = directoryResource(c.req.query('query') ?? '');
+    const size = Number(c.req.query('pageSize') ?? '') || all.length;
+    if (all.length === 0) return c.json({});
+    return c.json(all.length > size ? { people: all.slice(0, size), nextPageToken: '1' } : { people: all });
   });
 
   // People API (G5): `people.get` com `personFields=photos`.

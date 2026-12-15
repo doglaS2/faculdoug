@@ -10,7 +10,7 @@ import { markNotificationsRead } from '@/lib/api';
 import { dateKey } from '@/lib/format';
 import { useNotifications } from '@/lib/queries';
 
-// Notificações copiado de docs/designs/notificacoes/notificacoes.html (design.md §13.4 item 10, emenda F5.7), com
+// Notificações (design.md §13.4 item 10, emenda F5.7), com
 // os dados de GET /api/notifications. A moldura fica no AppShell. "Marcar como não lida" do .html sai, porque a
 // API só marca como lida (§13.4 item 10).
 

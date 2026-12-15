@@ -6,7 +6,7 @@ import { attendanceTintVar, attendanceToneVar, DesignRing } from '@/components/a
 import { absencesLine, percentLabel } from '@/lib/format';
 import { useCourses } from '@/lib/queries';
 
-// Cadeiras copiado de docs/designs/cadeiras/cadeiras.html (design.md §13.4, emenda F5.6), com os dados da API.
+// Cadeiras (design.md §13.4, emenda F5.6), com os dados da API.
 // A moldura fica no AppShell. O clique no card abre o detalhe da cadeira (§8.5), no lugar do pop-up do .html.
 
 export const pendingLabel = (n: number): string =>

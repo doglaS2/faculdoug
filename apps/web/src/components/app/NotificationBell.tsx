@@ -13,8 +13,8 @@ import { NotificationBody } from './NotificationItem';
 import { useOpenNotification } from './useOpenNotification';
 
 /**
- * Sino da topbar: as 8 notificações mais recentes, badge de não lidas e "Ver todas" (design.md §8.4). O botão é o
- * dos `.html`; o dropdown (que os `.html` não têm) usa a superfície do menu do post-it de anotacoes.html.
+ * Sino da topbar: as 8 notificações mais recentes, badge de não lidas e "Ver todas" (design.md §8.4). O botão segue os
+ * da topbar; o dropdown usa a superfície do menu do post-it de Anotações.
  */
 export function NotificationBell() {
   const { data: all } = useNotifications(false);

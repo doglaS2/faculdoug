@@ -57,7 +57,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `class-schedule :: Teachers From The Academic Record`
   - Touch: `packages/mock-unipampa/fixtures/guri/historico.html`
   - Verify: `pnpm exec vitest run packages/core/src/guri/parsers/historico.test.ts apps/server/src/routes/academic-routes.test.ts` verde, sem mudar asserção (o parser atual ignora as linhas novas).
-- [ ] 1.3 Diretório Google fictício (design §9.3).
+- [x] 1.3 Diretório Google fictício (design §9.3).
   - Covers: `class-schedule :: Teacher Email From The Google Directory`
   - Touch: `packages/mock-unipampa/src/server.ts`, `src/google-data.ts`, `src/google-mock.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa/src/google-mock.test.ts` verde, com casos novos para DOIS (1 pessoa), TRÊS (2 pessoas), nome desconhecido (`{}`), `pageSize=1` com TRÊS (`nextPageToken`), `readMask` sem `emailAddresses` (400) e `peopleDisabled` (403).

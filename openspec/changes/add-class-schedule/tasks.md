@@ -96,7 +96,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 4. Web
 
-- [ ] 4.1 Porte de `calendario-aulas.html` no `CalendarPage.tsx`, conforme design §8.1 a §8.6:
+- [x] 4.1 Porte de `calendario-aulas.html` no `CalendarPage.tsx`, conforme design §8.1 a §8.6:
   - estado e `useDesktop`;
   - clique e marcação do dia;
   - painel lateral;

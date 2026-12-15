@@ -510,6 +510,68 @@ describe('mock Google: participantes, People API e fotos (G5)', () => {
     expect(mock.state.google.noPeopleScopeNext).toBe(false);
   });
 });
+describe('mock Google: diretório de docentes (add-class-schedule §9.3)', () => {
+  type Directory = { people?: { names: { displayName: string }[]; emailAddresses: { value: string }[] }[]; nextPageToken?: string };
+  const search = (token: string, query: string, extra: Record<string, string> = {}) => {
+    const q = new URLSearchParams({ query, readMask: 'names,emailAddresses', sources: 'DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE', pageSize: '2', ...extra });
+    return fetch(`${G}/people/v1/people:searchDirectoryPeople?${q.toString()}`, { headers: { authorization: `Bearer ${token}` } });
+  };
+
+  it('DOIS devolve 1 pessoa com e-mail do domínio', async () => {
+    const t = await connect();
+    const res = await search(t.access_token, 'DOCENTE FICTÍCIA DOIS');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      people: [{ names: [{ displayName: 'Docente Fictícia Dois' }], emailAddresses: [{ value: 'docente.ficticia.dois@unipampa.edu.br' }] }],
+    });
+  });
+
+  it('TRÊS devolve 2 pessoas e a consulta ignora acento e caixa', async () => {
+    const t = await connect();
+    const body = (await (await search(t.access_token, 'docente  ficticio tres')).json()) as Directory;
+    expect(body.people?.map((p) => p.emailAddresses[0]!.value)).toEqual([
+      'docente.ficticio.tres@unipampa.edu.br',
+      'docente.ficticio.tres.filho@unipampa.edu.br',
+    ]);
+    expect(body.nextPageToken).toBeUndefined();
+  });
+
+  it('nome desconhecido devolve {}', async () => {
+    const t = await connect();
+    expect(await (await search(t.access_token, 'DOCENTE FICTÍCIO UM')).json()).toEqual({});
+  });
+
+  it('pageSize=1 com TRÊS corta a lista e devolve nextPageToken', async () => {
+    const t = await connect();
+    const body = (await (await search(t.access_token, 'DOCENTE FICTÍCIO TRÊS', { pageSize: '1' })).json()) as Directory;
+    expect(body.people).toHaveLength(1);
+    expect(body.nextPageToken).toBe('1');
+  });
+
+  it('readMask sem emailAddresses ou sources errado responde 400 INVALID_ARGUMENT', async () => {
+    const t = await connect();
+    const noMail = await search(t.access_token, 'DOCENTE FICTÍCIA DOIS', { readMask: 'names' });
+    expect(noMail.status).toBe(400);
+    expect(((await noMail.json()) as { error: { status: string } }).error.status).toBe('INVALID_ARGUMENT');
+    expect((await search(t.access_token, 'DOCENTE FICTÍCIA DOIS', { readMask: 'emailAddresses' })).status).toBe(400);
+    expect((await search(t.access_token, 'DOCENTE FICTÍCIA DOIS', { sources: 'DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT' })).status).toBe(400);
+  });
+
+  it('google-people-disabled responde 403 SERVICE_DISABLED e a chamada é registrada', async () => {
+    const t = await connect();
+    await scenario('google-people-disabled');
+    const res = await search(t.access_token, 'DOCENTE FICTÍCIA DOIS');
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: { details: { reason: string }[] } }).error.details[0]!.reason).toBe('SERVICE_DISABLED');
+    expect(mock.state.google.requests.some((r) => r.startsWith('/google/people/v1/people:searchDirectoryPeople?'))).toBe(true);
+  });
+
+  it('a rota de people.get continua respondendo', async () => {
+    const t = await connect();
+    expect((await api('/people/v1/people/200000000000000000001?personFields=photos', t.access_token)).status).toBe(200);
+  });
+});
+
 describe('mock Google: anexos do Chat e do Gmail (add-chat-mail-attachments §9)', () => {
   const UP = `/chat/upload/v1/spaces/grupo-es/attachments:upload?uploadType=resumable`;
   const start = (token: string, total: number, filename = 'nota.txt') =>

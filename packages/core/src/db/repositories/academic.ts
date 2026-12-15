@@ -33,6 +33,7 @@ export interface AcademicAttemptRow {
   ch: number;
   grade: number | null;
   position: number;
+  teachers_json: string;
 }
 
 export interface AcademicTotalRow {
@@ -96,9 +97,9 @@ export async function replaceAcademicAttempts(
   await db.run('DELETE FROM academic_attempts');
   for (const [i, a] of attempts.entries()) {
     await db.run(
-      `INSERT INTO academic_attempts (code, name, situation, term_year, term_period, credits, ch, grade, position)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [a.code, a.name, a.situation, a.termYear, a.termPeriod, a.credits, a.ch, a.grade, i],
+      `INSERT INTO academic_attempts (code, name, situation, term_year, term_period, credits, ch, grade, position, teachers_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [a.code, a.name, a.situation, a.termYear, a.termPeriod, a.credits, a.ch, a.grade, i, JSON.stringify(a.teachers)],
     );
   }
   await setMeta(db, ACADEMIC_ATTEMPTS_SYNCED_AT, String(now));

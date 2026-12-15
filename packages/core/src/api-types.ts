@@ -229,8 +229,22 @@ export interface RuMeal {
   juice: string | null;
 }
 
+/** Aula da grade semanal do GURI num dia do calendário (design §7 de add-class-schedule). */
+export type ClassKind = 'teorica' | 'pratica' | 'extensao';
+export interface ClassTeacher { name: string; email: string | null }
+export interface ClassSession {
+  code: string;
+  name: string;
+  start: string; // HH:MM
+  end: string; // HH:MM
+  room: string | null;
+  kind: ClassKind;
+  teachers: ClassTeacher[];
+}
+
 export interface CalendarResponse {
-  days: { date: string; deadlines: Deadline[]; notes: Note[]; events: GoogleEvent[]; meals: RuMeal[] }[];
+  scheduleSynced: boolean;
+  days: { date: string; deadlines: Deadline[]; notes: Note[]; events: GoogleEvent[]; meals: RuMeal[]; classes: ClassSession[] }[];
 }
 
 /** `GET /api/google/status` (design §10 da change add-google-workspace-integration). */

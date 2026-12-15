@@ -1,5 +1,5 @@
 import type { MockCalendarEvent } from './google-data';
-import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO } from './guri-data';
+import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO, currentTermHtml } from './guri-data';
 
 /** Tarefa da Fase 4 (igual a `SUBMISSION_CMID` de submission-data.ts). */
 const SUBMISSION_CMID = 5011;
@@ -56,6 +56,8 @@ export const SCENARIOS = [
   'moodle-ajax-502-once',
   // add-multi-course-curricula (design §7.1): rótulos que o parser não reconhece.
   'guri-unknown-labels',
+  // add-class-schedule (design §9.1): cabeçalho de dia que o parser da grade não reconhece.
+  'guri-schedule-broken',
   // add-chat-mail-attachments (design §9): recusas de uma vez só e imagem embutida (cid:) na mensagem 2.
   'google-chat-upload-reject',
   'google-gmail-send-reject',
@@ -469,6 +471,12 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'google-mail-inline-image':
       state.google.mailInlineImage = true;
+      break;
+    case 'guri-schedule-broken':
+      state.guri.currentTermOverride = currentTermHtml().replace(
+        '<header class="mh_cabecalho_dia">Segunda-feira</header>',
+        '<header class="mh_cabecalho_dia">Segunda</header>',
+      );
       break;
     default:
       break;

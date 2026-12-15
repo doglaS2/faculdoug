@@ -40,63 +40,63 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design, spec e `docs/designs/calendario/calendario-aulas.html`.
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design, spec e `docs/designs/calendario/calendario-aulas.html`.
   - Verify: a mensagem de aprovação cita o fingerprint `sha256:` desta change.
-- [ ] 0.2 Clonar a `dev` atualizada num diretório novo, criar a branch `feat-class-schedule` e conferir as duas âncoras.
+- [x] 0.2 Clonar a `dev` atualizada num diretório novo, criar a branch `feat-class-schedule` e conferir as duas âncoras.
   - Verify: o comando de fingerprint acima imprime o fingerprint aprovado.
   - Verify: `tr -d '\r' < docs/designs/calendario/calendario-aulas.html | sha256sum` imprime `2edbf87dbc918ac68e190c03362c6a5493ae579059bee571a6e8e9bfc4413831`.
   - Divergência em qualquer uma das duas: `PARKED_SPEC_DRIFT`.
 
 ## 1. Mock
 
-- [ ] 1.1 Grade sintética em Meus Horários (design §9.1): `{{grade}}` na fixture, `fixtures/guri/schedule.json`, `renderSchedule`, `renderCurrentTerm(…, grade)`, `currentTermHtml(nowMs)`, a rota com `state.clockNow` e o cenário `guri-schedule-broken`.
+- [x] 1.1 Grade sintética em Meus Horários (design §9.1): `{{grade}}` na fixture, `fixtures/guri/schedule.json`, `renderSchedule`, `renderCurrentTerm(…, grade)`, `currentTermHtml(nowMs)`, a rota com `state.clockNow` e o cenário `guri-schedule-broken`.
   - Covers: `class-schedule :: Weekly Schedule From GURI`
   - Touch: `packages/mock-unipampa/fixtures/guri/meus-horarios.html`, `fixtures/guri/schedule.json`, `src/guri-data.ts`, `src/server.ts`, `src/scenarios.ts`, teste de mock novo `src/guri-schedule.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa packages/core/src/guri/parsers/parsers.test.ts` verde. O teste novo confere 6 `mh_coluna_dia`, 8 `mh_cada_materia_horario` e as datas De/Até com `now ± 60 dias`.
-- [ ] 1.2 Docentes no layout real do Histórico (design §9.2).
+- [x] 1.2 Docentes no layout real do Histórico (design §9.2).
   - Covers: `class-schedule :: Teachers From The Academic Record`
   - Touch: `packages/mock-unipampa/fixtures/guri/historico.html`
   - Verify: `pnpm exec vitest run packages/core/src/guri/parsers/historico.test.ts apps/server/src/routes/academic-routes.test.ts` verde, sem mudar asserção (o parser atual ignora as linhas novas).
-- [ ] 1.3 Diretório Google fictício (design §9.3).
+- [x] 1.3 Diretório Google fictício (design §9.3).
   - Covers: `class-schedule :: Teacher Email From The Google Directory`
   - Touch: `packages/mock-unipampa/src/server.ts`, `src/google-data.ts`, `src/google-mock.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa/src/google-mock.test.ts` verde, com casos novos para DOIS (1 pessoa), TRÊS (2 pessoas), nome desconhecido (`{}`), `pageSize=1` com TRÊS (`nextPageToken`), `readMask` sem `emailAddresses` (400) e `peopleDisabled` (403).
 
 ## 2. Core: GURI
 
-- [ ] 2.1 M13 (design §2) e asserções de versão.
+- [x] 2.1 M13 (design §2) e asserções de versão.
   - Touch: `packages/core/src/db/migrations.ts`, `migrations.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db/migrations.test.ts` verde.
-- [ ] 2.2 `parseSchedule` e tipos (design §3).
+- [x] 2.2 `parseSchedule` e tipos (design §3).
   - Covers: `class-schedule :: Weekly Schedule From GURI :: Timed entries become slots`, `Shared class group`
   - Touch: `packages/core/src/guri/types.ts`, `guri/parsers/schedule.ts`, `guri/parsers/schedule.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/guri/parsers/schedule.test.ts` verde com todos os casos de design §10.
-- [ ] 2.3 Docentes em `parseHistorico` e `teachers_json` (design §4).
+- [x] 2.3 Docentes em `parseHistorico` e `teachers_json` (design §4).
   - Covers: `class-schedule :: Teachers From The Academic Record`
   - Touch: `packages/core/src/guri/types.ts`, `guri/parsers/historico.ts`, `historico.test.ts`, `db/repositories/academic.ts`
   - Verify: `pnpm exec vitest run packages/core/src/guri/parsers/historico.test.ts packages/core/src/domain/academic-status.test.ts apps/server/src/routes/academic-routes.test.ts` verde.
-- [ ] 2.4 Repositório da grade e passo 2 do sync do GURI (design §5).
+- [x] 2.4 Repositório da grade e passo 2 do sync do GURI (design §5).
   - Covers: `class-schedule :: Weekly Schedule From GURI :: Broken schedule keeps the previous one`, `Network failure keeps the previous schedule`
   - Touch: `packages/core/src/db/repositories/schedule.ts`, `sync/guri-sync.ts`, `sync/guri-sync.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/sync/guri-sync.test.ts` verde com os casos de design §10, inclusive a falha de rede.
 
 ## 3. Core: e-mail e API
 
-- [ ] 3.1 Repositório do diretório (design §6.1).
+- [x] 3.1 Repositório do diretório (design §6.1).
   - Touch: `packages/core/src/db/repositories/directory.ts`, `directory.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db/repositories/directory.test.ts` verde.
-- [ ] 3.2 `fetchDirectoryEmails`, passo 3 de `syncPeople`, limpeza em `runGoogleSync` e em `deleteGoogleData` (design §6.2 e §6.3).
+- [x] 3.2 `fetchDirectoryEmails`, passo 3 de `syncPeople`, limpeza em `runGoogleSync` e em `deleteGoogleData` (design §6.2 e §6.3).
   - Covers: `class-schedule :: Teacher Email From The Google Directory`
   - Touch: `packages/core/src/google/people.ts`, `google/sync.ts`, `db/repositories/google-events.ts`, `google/people.test.ts`, `google/google-sync.test.ts`, `db/repositories/chat-people.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/google packages/core/src/db/repositories/chat-people.test.ts` verde.
-- [ ] 3.3 `classes` e `scheduleSynced` em `CalendarResponse` e `calendarQuery` (design §7).
+- [x] 3.3 `classes` e `scheduleSynced` em `CalendarResponse` e `calendarQuery` (design §7).
   - Covers: `class-schedule :: Classes In The Calendar API`
   - Touch: `packages/core/src/api-types.ts`, `queries/calendar.ts`, `queries/calendar.test.ts`, `apps/server/src/routes/queries.test.ts`, `apps/web/src/lib/home.test.ts`, `apps/web/src/lib/note-done.test.ts` (design §10, tipos em testes existentes)
   - Verify: `pnpm exec vitest run packages/core/src/queries/calendar.test.ts apps/server apps/web/src/lib/home.test.ts apps/web/src/lib/note-done.test.ts` verde.
 
 ## 4. Web
 
-- [ ] 4.1 Porte de `calendario-aulas.html` no `CalendarPage.tsx`, conforme design §8.1 a §8.6:
+- [x] 4.1 Porte de `calendario-aulas.html` no `CalendarPage.tsx`, conforme design §8.1 a §8.6:
   - estado e `useDesktop`;
   - clique e marcação do dia;
   - painel lateral;
@@ -107,7 +107,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `class-schedule :: Day Side Panel`, `Teacher Email Permission Notice`
   - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `apps/web/src/lib/classes.ts`, `apps/web/src/lib/classes.test.ts` (design §8.4.1). A altura do painel segue o design §8.4.2.
   - Verify: `pnpm exec vitest run apps/web/src/lib/classes.test.ts` verde, e `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes.
-- [ ] 4.2 E2E (design §10, lista E2E):
+- [x] 4.2 E2E (design §10, lista E2E):
   - `calendar.spec.ts`: seletores `data-day-opens`, testes novos em 1440 e 390 px, e-mail com `connectGoogle()`, axe e altura do painel em 1440×900 e 1366×768;
   - `google-calendar.spec.ts:44`;
   - `ru-menu.spec.ts:85-93` e `:145`.
@@ -117,19 +117,19 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 5. Documentação e validação
 
-- [ ] 5.1 `docs/arquitetura.md` (design §11). `docs/design-system.md` não muda.
+- [x] 5.1 `docs/arquitetura.md` (design §11). `docs/design-system.md` não muda.
   - Verify: `rg -n "guri_schedule_slots|google_directory_emails" docs/arquitetura.md` com pelo menos 1 linha.
-- [ ] 5.2 Gates:
+- [x] 5.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes;
   - E2E só dos afetados: `FACULDOUG_PHASE=cs1 pnpm e2e apps/web/e2e/calendar.spec.ts apps/web/e2e/google-calendar.spec.ts apps/web/e2e/ru-menu.spec.ts apps/web/e2e/design-port.spec.ts apps/web/e2e/notes.spec.ts apps/web/e2e/date-picker.spec.ts apps/web/e2e/journey.spec.ts`, verde;
   - `npx openspec validate add-class-schedule --strict --no-interactive` verde.
   - Verify: as saídas dos sete comandos no relatório.
-- [ ] 5.3 Conferência visual do porte, em 1440 px e 390 px, nos dois temas, contra `calendario-aulas.html`:
+- [x] 5.3 Conferência visual do porte, em 1440 px e 390 px, nos dois temas, contra `calendario-aulas.html`:
   - com o agent-browser em `set media <tema> reduced-motion`, gravar em `.e2e-screenshots/cs1/` o `/app/calendario` portado (rodando com o mock do E2E) e o `calendario-aulas.html` aberto por `file://`, os dois em 1440×900 e 390×844, nos temas claro e escuro;
   - comparar cada par visualmente;
   - qualquer diferença de marcação fora de A1–A6 e das mudanças de estrutura do design §8.1 é `PARKED_SPEC_DRIFT`.
   - Verify: lista das diferenças encontradas (vazia) no relatório.
-- [ ] 5.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.
+- [x] 5.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.
   - Verify: `gh pr view --json baseRefName` devolve `dev`.
 
 ## Cobertura

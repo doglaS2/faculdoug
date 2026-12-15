@@ -62,7 +62,8 @@ describe('Cardápio do RU no Calendário (RU1.5)', () => {
 
     expect(Number(await attr(`[data-calendar-day="${wed}"]`, 'data-meal-count'))).toBe(2);
 
-    // Dia só com cardápio (sem prazo, anotação nem evento): habilitado, sr-only atualizado e sem day-tile-marked.
+    // Dia só com cardápio (sem prazo, anotação nem evento): habilitado, sr-only do painel lateral e sem day-tile-marked
+    // (em 1440 px o RU fica no painel do dia, design §8.3 de add-class-schedule).
     const mealOnlyDay = await evalJs<{ date: string; marked: boolean; disabled: boolean; sr: string } | null>(
       `(() => {
         const el = [...document.querySelectorAll('[data-calendar-day]')].find(
@@ -83,14 +84,14 @@ describe('Cardápio do RU no Calendário (RU1.5)', () => {
     expect(mealOnlyDay).not.toBeNull();
     expect(mealOnlyDay!.marked).toBe(false);
     expect(mealOnlyDay!.disabled).toBe(false);
-    expect(mealOnlyDay!.sr).toContain(', abrir detalhes do dia');
+    expect(mealOnlyDay!.sr).toContain(', mostrar o dia no painel');
     expect(await count(`[data-calendar-day="${mealOnlyDay!.date}"] [data-calendar-event-dot], [data-calendar-day="${mealOnlyDay!.date}"] [data-calendar-note-icon]`)).toBe(0);
 
-    // Clicar no dia só com cardápio abre o painel mostrando o RU.
+    // Clicar no dia só com cardápio leva o painel lateral até ele, mostrando o RU, sem abrir o pop-up.
     await click(`[data-calendar-day="${mealOnlyDay!.date}"]`);
-    await wait(`[data-day-panel="${mealOnlyDay!.date}"] [data-day-meals]`);
-    await click('[aria-label="Fechar detalhes do dia"]');
+    await wait(`[data-side-panel="${mealOnlyDay!.date}"] [data-day-meals]`);
     await wait(300);
+    expect(await count('[data-day-panel]')).toBe(0);
 
     // Abre a quarta-feira do mock e confere Almoço, Janta, rótulos, item nulo omitido e ausência de Bagé.
     await click(`[data-calendar-day="${wed}"]`);
@@ -142,7 +143,7 @@ describe('Cardápio do RU no Calendário (RU1.5)', () => {
       await wait('[data-day-meals]');
       await wait(800);
       await axe({ skipContrast: true });
-      await axe({ include: '[data-day-meals]' });
+      await axe({ include: '[data-side-panel] [data-day-meals]' });
       await shot(`calendario-ru-dia-${t}.png`);
     }
     await theme('light');

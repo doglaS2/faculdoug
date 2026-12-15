@@ -89,6 +89,8 @@ O GURI devolve HTML renderizado no servidor em ISO-8859-1.
 
 - `client.ts`: `GuriClient`. Login por POST em `/ptl/sistema/login`, leitura do corpo com `iso-8859-1`, detecção de sessão expirada pela URL `mensagemNaoLogado` ou pelo campo `senha` na página. Timeout de 45 s.
 - `parsers/`: termo atual, lista de diários, diário (frequência), horas ACG/ACEE, histórico escolar e integralização.
+- Meus Horários (`/pta/painel/meusHorarios/`) dá o termo atual e a grade semanal (`parseSchedule`, entradas `mh_*` com dia, horário, disciplina, sala, tipo e período De/Até; "Extensao sem Horario" é descartada). O termo e a grade são lidos de forma independente: grade com estrutura desconhecida mantém o retrato anterior e registra o parcial `parse_meus_horarios_grade`.
+- O histórico escolar dá também os docentes de cada tentativa (linha "Docente (Titulação)", sem a titulação).
 - `reports.ts`: gera os relatórios 4 (histórico) e 5 (integralização). O servidor demora de 85 s a 95 s para gerar, por isso o GET usa timeout de 180 s. O redirect só é seguido dentro do caminho de visualização de relatórios e nunca entra em log.
 
 ### 4.4 Pergamum e RU
@@ -102,6 +104,7 @@ O GURI devolve HTML renderizado no servidor em ISO-8859-1.
 - `oauth.ts`: PKCE S256, URL de autorização, troca de código, refresh, revogação e leitura do `id_token`. Define as funcionalidades e seus escopos: `agenda`, `email`, `chat` e `pessoas`.
 - `client.ts`: `GoogleClient` com um `HttpClient` por serviço, cada um com seu throttle (Gmail 250 ms; Agenda, Chat, People e fotos 100 ms) e timeout de 30 s.
 - `calendar.ts`, `gmail.ts`, `chat.ts`, `people.ts`: leitura de cada API e gravação no banco. Gmail e Chat também enviam mensagens.
+- `pessoas` também procura o e-mail dos docentes no diretório do domínio (`people:searchDirectoryPeople`), até 30 nomes por execução. O e-mail só vale com resultado único, nome normalizado igual e domínio `unipampa.edu.br`. Todo resultado fica guardado por 30 dias. Sem `pessoas` rodando, os e-mails guardados são apagados.
 - `classify.ts`: classifica e-mails por uma lista ordenada de regras. A primeira que casa vence.
 - `mime.ts`: decodificação e montagem de mensagens MIME.
 - `sync.ts`: `runGoogleSync` roda as funcionalidades concedidas na ordem agenda, e-mail, chat, pessoas e grava uma linha em `sync_runs` com `source = 'google'`.
@@ -314,6 +317,10 @@ Tabelas principais:
 | `chat_spaces`, `chat_messages` | espaços e mensagens do Chat |
 | `chat_space_members`, `google_people` | participantes dos espaços e status das fotos |
 | `ru_meals` | refeições da semana publicada |
+| `guri_schedule_slots` | grade semanal de Meus Horários (retrato substituído a cada leitura boa; carimbo `guri_schedule_synced_at` em `meta`) |
+| `google_directory_emails` | e-mail dos docentes pelo diretório Google, por nome normalizado, com status `found`, `not_found` ou `ambiguous` |
+
+`academic_attempts.teachers_json` guarda os docentes de cada tentativa do histórico.
 
 Regras de acesso:
 
@@ -341,7 +348,7 @@ Rotas:
 | `/app` | início |
 | `/app/cadeiras`, `/app/cadeiras/:id` | cadeiras e detalhe |
 | `/app/grade` | grade curricular e histórico |
-| `/app/calendario` | calendário (Moodle e Google) |
+| `/app/calendario` | calendário (Moodle, Google, aulas e RU) |
 | `/app/caixa/email`, `/app/caixa/chat` | caixa de entrada |
 | `/app/horas` | horas ACG/ACEE |
 | `/app/anotacoes` | anotações |
@@ -350,6 +357,8 @@ Rotas:
 | `/app/configuracoes` | configurações e Conta Google |
 | `/termos` | termos de uso (e o aceite de termos novos) |
 | `/admin` | área do administrador: alunos, servidor e avisos, cliente Google |
+
+No calendário, a partir de 1024 px, um painel lateral fixo mostra o dia selecionado (começa em hoje) com as aulas da grade semanal e o RU; o pop-up do dia abre só com prazo, evento da Agenda ou anotação. Abaixo de 1024 px, aulas e RU entram no pop-up. As seções do dia seguem sempre a ordem Aulas, Restaurante Universitário, Prazos, Agenda, Anotações.
 
 A grade vem da Integralização do aluno; pré-requisitos, vagas de CCCG e atalhos vêm de `packages/core/src/curricula/`, um arquivo por curso de Alegrete. Atualizar quando o PPC mudar = editar o arquivo do curso citando a página do PPC.
 

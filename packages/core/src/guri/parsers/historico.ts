@@ -10,17 +10,22 @@ export function parseTermCode(s: string): { year: number; period: number } | nul
   return year ? { year: Number(year[0]), period: 0 } : null;
 }
 
+/** "DOCENTE FICTÍCIA DOIS (Mestre)" vira "DOCENTE FICTÍCIA DOIS". */
+const stripTitle = (s: string): string => s.replace(/\s*\([^()]*\)\s*$/, '').trim();
+
 /**
  * Relatório Histórico Escolar (`visualizaRelatorio/4/...`), design.md §4.3 de add-academic-record.
  * As tabelas do GURI não são fechadas direito, então o parser não depende de aninhamento: percorre
- * os `tr` na ordem do documento. Docentes e tipo de CH nunca são lidos.
+ * os `tr` na ordem do documento. Docentes são lidos (design §4 de add-class-schedule); o tipo de CH nunca é lido.
  */
 export function parseHistorico(html: string): GuriAcademicAttempt[] {
   const $ = load(html);
   const attempts: GuriAcademicAttempt[] = [];
   // Estado da varredura: esperando a linha de dados do componente, o cabeçalho "Período" ou os dados dele.
-  let step: 'idle' | 'component' | 'periodHeader' | 'periodData' = 'idle';
+  // Depois dos dados do período vêm, opcionalmente, a linha "Docente (Titulação)" e uma linha por docente.
+  let step: 'idle' | 'component' | 'periodHeader' | 'periodData' | 'afterPeriod' | 'teachers' = 'idle';
   let head: { code: string; name: string; situation: string } | null = null;
+  let last: GuriAcademicAttempt | null = null;
 
   for (const tr of $('tr').toArray()) {
     const cells = $(tr)
@@ -31,9 +36,19 @@ export function parseHistorico(html: string): GuriAcademicAttempt[] {
       // Abre uma tentativa; uma anterior sem a linha de período é descartada.
       step = 'component';
       head = null;
+      last = null;
       continue;
     }
-    if (step === 'component' && cells.length >= 3) {
+    if (step === 'teachers') {
+      if (cells.length === 4 && cells[0] !== '' && last) {
+        const name = stripTitle(cells[0]!);
+        if (!last.teachers.includes(name)) last.teachers.push(name);
+      } else {
+        step = 'idle';
+      }
+    } else if (step === 'afterPeriod' && cells[0]?.startsWith('Docente')) {
+      step = 'teachers';
+    } else if (step === 'component' && cells.length >= 3) {
       head = { code: cells[0]!, name: cells[1]!, situation: cells[2]! };
       step = 'periodHeader';
     } else if (step === 'periodHeader' && cells[0] === 'Período') {
@@ -41,17 +56,20 @@ export function parseHistorico(html: string): GuriAcademicAttempt[] {
     } else if (step === 'periodData' && cells.length === 4 && head) {
       const term = parseTermCode(cells[0]!);
       const ch = decimalIn(cells[2]!);
+      step = 'idle';
       if (term && ch !== null) {
-        attempts.push({
+        last = {
           ...head,
           termYear: term.year,
           termPeriod: term.period,
           credits: /^\d+$/.test(cells[1]!) ? Number(cells[1]) : null,
           ch: Math.round(ch),
           grade: decimalIn(cells[3]!),
-        });
+          teachers: [],
+        };
+        attempts.push(last);
+        step = 'afterPeriod';
       }
-      step = 'idle';
       head = null;
     }
   }

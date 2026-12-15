@@ -4,6 +4,7 @@
 import type { DbAdapter } from '../db/adapter';
 import { setMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
+import { deleteDirectoryEmails } from '../db/repositories/directory';
 import { finishSyncRun, startSyncRun } from '../db/repositories/sync-runs';
 import { googleSyncErrorNotification } from '../domain/notification-rules';
 import { HttpTransportError, type HttpClient } from '../http/types';
@@ -114,6 +115,8 @@ export async function runGoogleSync(opts: RunGoogleSyncOptions): Promise<RunGoog
     }
   }
   if (signal?.aborted) return { ...result, aborted: true };
+  // Sem o bloco `pessoas` rodando, nenhum e-mail de docente fica guardado (design §6.3 de add-class-schedule).
+  if (!runsWith('pessoas', opts.features)) await deleteDirectoryEmails(db);
   await finishSyncRun(db, runId, Math.floor(Date.now() / 1000), result.errorCode);
   if (result.ok) await setMeta(db, LAST_GOOGLE_SYNC_KEY, String(now));
   return result;

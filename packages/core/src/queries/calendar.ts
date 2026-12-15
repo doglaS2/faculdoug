@@ -1,9 +1,12 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays, addMonths } from 'date-fns';
-import type { CalendarResponse, Deadline, GoogleEvent, Note, RuMeal } from '../api-types';
+import type { CalendarResponse, ClassSession, Deadline, GoogleEvent, Note, RuMeal } from '../api-types';
+import { listDirectoryEmails } from '../db/repositories/directory';
 import { listGoogleEventsBetween, type GoogleEventRow } from '../db/repositories/google-events';
 import { listNotesByDueDate } from '../db/repositories/notes';
 import { listRuMealsBetween } from '../db/repositories/ru-meals';
+import { listScheduleSlots, scheduleSyncedAt } from '../db/repositories/schedule';
+import { displayCourseName, normalizeName } from '../domain/text';
 import { formatTz, TZ, unixToIso } from '../domain/time';
 import { DEADLINE_SELECT, toDeadline, type DeadlineJoinRow, type Reader } from './common';
 import { toNote } from './notes';
@@ -56,6 +59,48 @@ export function eventsByDay(rows: GoogleEventRow[], days: { date: string; from: 
   return out;
 }
 
+/**
+ * Aulas de cada dia pela grade semanal (design §7.2 de add-class-schedule): o slot vale no dia da semana dele,
+ * entre De e Até (texto `yyyy-MM-dd`). Feriados e recessos não são considerados.
+ */
+async function classesByDay(db: Reader, dates: string[]): Promise<Map<string, ClassSession[]>> {
+  const slots = await listScheduleSlots(db);
+  const out = new Map<string, ClassSession[]>();
+  if (slots.length === 0) return out;
+  const teachers = new Map<string, string[]>();
+  const attempts = await db.all<{ code: string; teachers_json: string }>(
+    "SELECT code, teachers_json FROM academic_attempts WHERE situation = 'Matrícula' ORDER BY position",
+  );
+  for (const a of attempts) {
+    const list = teachers.get(a.code) ?? [];
+    for (const name of JSON.parse(a.teachers_json) as string[]) if (!list.includes(name)) list.push(name);
+    teachers.set(a.code, list);
+  }
+  const emails = new Map(
+    (await listDirectoryEmails(db)).filter((r) => r.status === 'found' && r.email !== null).map((r) => [r.name_key, r.email!]),
+  );
+  for (const date of dates) {
+    const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+    const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    const list = slots
+      .filter((s) => s.weekday === weekday && s.starts_on <= date && date <= s.ends_on)
+      .map(
+        (s): ClassSession => ({
+          code: s.code,
+          name: displayCourseName(s.name),
+          start: s.start_time,
+          end: s.end_time,
+          room: s.room,
+          kind: s.kind,
+          teachers: (teachers.get(s.code) ?? []).map((name) => ({ name: displayCourseName(name), email: emails.get(normalizeName(name)) ?? null })),
+        }),
+      )
+      .sort((a, b) => (a.start !== b.start ? (a.start < b.start ? -1 : 1) : a.end !== b.end ? (a.end < b.end ? -1 : 1) : a.name.localeCompare(b.name, 'pt-BR')));
+    if (list.length > 0) out.set(date, list);
+  }
+  return out;
+}
+
 /** `GET /api/calendar?month=YYYY-MM`: um item por dia do mês, no fuso de São Paulo. */
 export async function calendarQuery(db: Reader, month: string): Promise<CalendarResponse | null> {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
@@ -97,13 +142,16 @@ export async function calendarQuery(db: Reader, month: string): Promise<Calendar
     };
     mealsByDate.set(r.date, [...(mealsByDate.get(r.date) ?? []), item]);
   }
+  const classes = await classesByDay(db, days.map((d) => d.date));
   return {
+    scheduleSynced: (await scheduleSyncedAt(db)) !== null,
     days: days.map(({ date }) => ({
       date,
       deadlines: byDate.get(date) ?? [],
       notes: notesByDate.get(date) ?? [],
       events: google.get(date) ?? [],
       meals: mealsByDate.get(date) ?? [],
+      classes: classes.get(date) ?? [],
     })),
   };
 }

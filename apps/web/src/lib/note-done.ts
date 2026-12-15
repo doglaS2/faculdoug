@@ -5,7 +5,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 function setDone(qc: QueryClient, keys: QueryKey[], noteId: number, done: boolean) {
   for (const k of keys) {
     qc.setQueryData<CalendarResponse>(k, (cal) =>
-      cal ? { days: cal.days.map((d) => ({ ...d, notes: d.notes.map((n) => (n.id === noteId ? { ...n, done } : n)) })) } : cal,
+      cal ? { ...cal, days: cal.days.map((d) => ({ ...d, notes: d.notes.map((n) => (n.id === noteId ? { ...n, done } : n)) })) } : cal,
     );
   }
 }

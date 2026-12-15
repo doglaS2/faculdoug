@@ -283,7 +283,14 @@ export default function CalendarPage() {
             {WEEKDAY_NAMES[weekdayOf(panelDate)]}
           </p>
         </div>
-        <div data-side-panel-body className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-5">
+        {/* A7 (autorizada pelo operador): o corpo rolável recebe foco e nome, sem efeito visual (axe scrollable-region-focusable). */}
+        <div
+          data-side-panel-body
+          tabIndex={0}
+          role="region"
+          aria-label="Aulas e cardápio do dia"
+          className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-5"
+        >
           {classesSection(
             panelDay?.classes ?? [],
             panelState === 'list' ? undefined : panelState === 'loading' ? (

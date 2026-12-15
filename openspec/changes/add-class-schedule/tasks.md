@@ -40,16 +40,16 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design, spec e `docs/designs/calendario/calendario-aulas.html`.
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design, spec e `docs/designs/calendario/calendario-aulas.html`.
   - Verify: a mensagem de aprovação cita o fingerprint `sha256:` desta change.
-- [ ] 0.2 Clonar a `dev` atualizada num diretório novo, criar a branch `feat-class-schedule` e conferir as duas âncoras.
+- [x] 0.2 Clonar a `dev` atualizada num diretório novo, criar a branch `feat-class-schedule` e conferir as duas âncoras.
   - Verify: o comando de fingerprint acima imprime o fingerprint aprovado.
   - Verify: `tr -d '\r' < docs/designs/calendario/calendario-aulas.html | sha256sum` imprime `2edbf87dbc918ac68e190c03362c6a5493ae579059bee571a6e8e9bfc4413831`.
   - Divergência em qualquer uma das duas: `PARKED_SPEC_DRIFT`.
 
 ## 1. Mock
 
-- [ ] 1.1 Grade sintética em Meus Horários (design §9.1): `{{grade}}` na fixture, `fixtures/guri/schedule.json`, `renderSchedule`, `renderCurrentTerm(…, grade)`, `currentTermHtml(nowMs)`, a rota com `state.clockNow` e o cenário `guri-schedule-broken`.
+- [x] 1.1 Grade sintética em Meus Horários (design §9.1): `{{grade}}` na fixture, `fixtures/guri/schedule.json`, `renderSchedule`, `renderCurrentTerm(…, grade)`, `currentTermHtml(nowMs)`, a rota com `state.clockNow` e o cenário `guri-schedule-broken`.
   - Covers: `class-schedule :: Weekly Schedule From GURI`
   - Touch: `packages/mock-unipampa/fixtures/guri/meus-horarios.html`, `fixtures/guri/schedule.json`, `src/guri-data.ts`, `src/server.ts`, `src/scenarios.ts`, teste de mock novo `src/guri-schedule.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa packages/core/src/guri/parsers/parsers.test.ts` verde. O teste novo confere 6 `mh_coluna_dia`, 8 `mh_cada_materia_horario` e as datas De/Até com `now ± 60 dias`.

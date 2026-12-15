@@ -109,7 +109,59 @@ export function renderDiaryList(base: string, classes: Pick<GuriClassFixture, 'p
   return fill(read('diario.html'), { rows });
 }
 
-export function renderCurrentTerm(year: number, semestre: string): string {
+/** Uma entrada de `fixtures/guri/schedule.json` (design §9.1 de add-class-schedule). */
+export interface GuriScheduleFixture {
+  dia: string;
+  horario: string;
+  turma: string;
+  code: string;
+  name: string;
+  sala: string;
+  label: 'teorica' | 'pratica' | 'extensao';
+  labelText: string;
+}
+
+export const guriSchedule = (): GuriScheduleFixture[] => json<GuriScheduleFixture[]>('schedule.json');
+
+const SCHEDULE_DAYS = ['Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'] as const;
+const SCHEDULE_DAY_MS = 86_400_000;
+const brDate = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
+
+/**
+ * Grade de Meus Horários no layout `mh_*` do GURI real (design §3.2 e §9.1 de add-class-schedule):
+ * as 6 colunas sempre presentes e o período De/Até em `nowMs` − 60 e + 60 dias.
+ */
+export function renderSchedule(nowMs: number): string {
+  const de = brDate.format(nowMs - 60 * SCHEDULE_DAY_MS);
+  const ate = brDate.format(nowMs + 60 * SCHEDULE_DAY_MS);
+  const entries = guriSchedule();
+  const columns = SCHEDULE_DAYS.map((dia) => {
+    const items = entries
+      .filter((e) => e.dia === dia)
+      .map(
+        (e) => `      <div class="mh_cada_materia_horario">
+        <div class="mh_header_horario">
+          <div class="mh_horario"><span>${e.horario}</span></div>
+          <div class="mh_calendario"><div class="mh_periodos"><p>De: ${de}</p><p>Até: ${ate}</p></div></div>
+        </div>
+        <div class="mh_conteudo_materia">
+          <h4 class="mh_titulo_materia">${e.name}</h4>
+          <p class="mh_codigo_materia">${e.turma} - ${e.code} | CURSO DE ENGENHARIA DE SOFTWARE | CH: 60.00 h | Hora/Aula: 4 | Créditos: 4</p>
+          <p class="mh_codigo_materia">${e.sala}</p>
+        </div>
+        <p class="mh_label mh_label_${e.label}">${e.labelText}</p>
+      </div>`,
+      )
+      .join('\n');
+    return `    <div class="mh_coluna_dia">
+      <header class="mh_cabecalho_dia">${dia}</header>
+${items}
+    </div>`;
+  }).join('\n');
+  return `<div class="mh_tabela_horarios">\n${columns}\n</div>`;
+}
+
+export function renderCurrentTerm(year: number, semestre: string, grade = ''): string {
   const anos = [year, year - 1]
     .map((y) => `<option value="${y}" ${y === year ? "selected='selected'" : ''}>${y}</option>`)
     .join('');
@@ -120,7 +172,7 @@ export function renderCurrentTerm(year: number, semestre: string): string {
   ]
     .map(([v, label]) => `<option value="${v}" ${v === semestre ? "selected='selected'" : ''}>${label}</option>`)
     .join('');
-  return fill(read('meus-horarios.html'), { anos, semestres });
+  return fill(read('meus-horarios.html'), { anos, semestres, grade });
 }
 
 /**
@@ -169,8 +221,8 @@ export function diaryHtml(state: MockState, base: string, planoId: number): stri
   });
 }
 
-export function currentTermHtml(): string {
-  return renderCurrentTerm(CURRENT_TERM.year, CURRENT_TERM.semestre);
+export function currentTermHtml(nowMs = Date.now()): string {
+  return renderCurrentTerm(CURRENT_TERM.year, CURRENT_TERM.semestre, renderSchedule(nowMs));
 }
 
 /** `unknownLabels`: cenário `guri-unknown-labels` (design §7.1 de add-multi-course-curricula), com um grupo a mais no fim. */

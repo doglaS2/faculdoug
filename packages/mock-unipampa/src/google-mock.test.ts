@@ -522,7 +522,13 @@ describe('mock Google: diretório de docentes (add-class-schedule §9.3)', () =>
     const res = await search(t.access_token, 'DOCENTE FICTÍCIA DOIS');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      people: [{ names: [{ displayName: 'Docente Fictícia Dois' }], emailAddresses: [{ value: 'docente.ficticia.dois@unipampa.edu.br' }] }],
+      people: [
+        {
+          resourceName: 'people/200000000000000000011',
+          names: [{ displayName: 'Docente Fictícia Dois' }],
+          emailAddresses: [{ value: 'docente.ficticia.dois@unipampa.edu.br' }],
+        },
+      ],
     });
   });
 
@@ -569,6 +575,36 @@ describe('mock Google: diretório de docentes (add-class-schedule §9.3)', () =>
   it('a rota de people.get continua respondendo', async () => {
     const t = await connect();
     expect((await api('/people/v1/people/200000000000000000001?personFields=photos', t.access_token)).status).toBe(200);
+  });
+
+  // add-chat-search §7.1: busca por prefixo, como o Google.
+  const ids = async (token: string, query: string) =>
+    (((await (await search(token, query, { pageSize: '10' })).json()) as { people?: { resourceName: string }[] }).people ?? []).map((p) => p.resourceName);
+
+  it('"col" casa pelo começo do nome, na ordem do diretório', async () => {
+    const t = await connect();
+    expect(await ids(t.access_token, 'col')).toEqual([
+      'people/200000000000000000001',
+      'people/200000000000000000002',
+      'people/200000000000000000006',
+      'people/200000000000000000007',
+      'people/200000000000000000008',
+    ]);
+  });
+
+  it('"colega novo" exige o começo de cada palavra', async () => {
+    const t = await connect();
+    expect(await ids(t.access_token, 'colega novo')).toEqual(['people/200000000000000000006']);
+  });
+
+  it('"COLEGA.NOVO" casa pela parte local do e-mail', async () => {
+    const t = await connect();
+    expect(await ids(t.access_token, 'COLEGA.NOVO')).toEqual(['people/200000000000000000006']);
+  });
+
+  it('consulta sem palavras não devolve ninguém', async () => {
+    const t = await connect();
+    expect(await (await search(t.access_token, ' .. ')).json()).toEqual({});
   });
 });
 

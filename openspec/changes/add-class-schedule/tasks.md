@@ -82,7 +82,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 3. Core: e-mail e API
 
-- [ ] 3.1 Repositório do diretório (design §6.1).
+- [x] 3.1 Repositório do diretório (design §6.1).
   - Touch: `packages/core/src/db/repositories/directory.ts`, `directory.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db/repositories/directory.test.ts` verde.
 - [ ] 3.2 `fetchDirectoryEmails`, passo 3 de `syncPeople`, limpeza em `runGoogleSync` e em `deleteGoogleData` (design §6.2 e §6.3).

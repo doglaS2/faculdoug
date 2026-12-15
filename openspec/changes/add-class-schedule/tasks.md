@@ -117,7 +117,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 5. Documentação e validação
 
-- [ ] 5.1 `docs/arquitetura.md` (design §11). `docs/design-system.md` não muda.
+- [x] 5.1 `docs/arquitetura.md` (design §11). `docs/design-system.md` não muda.
   - Verify: `rg -n "guri_schedule_slots|google_directory_emails" docs/arquitetura.md` com pelo menos 1 linha.
 - [ ] 5.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes;

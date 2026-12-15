@@ -40,7 +40,7 @@ export function SyncPill({ variant }: { variant?: 'inicio' }) {
   const Icon = ICONS[state];
   const pill =
     variant === 'inicio' ? (
-      // inicio-v2/inicio.html: o botão "Sync ativo" (`.glass-surface`, ponto e texto na cor do estado), aqui com o
+      // Início: o botão "Sync ativo" (`.glass-surface`, ponto e texto na cor do estado), aqui com o
       // texto e os três estados de §8.4; o ponto gira no lugar do ícone enquanto sincroniza.
       <span
         data-sync-pill={state}

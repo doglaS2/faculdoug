@@ -7,8 +7,6 @@ próprios dados. A senha não é guardada.
 
 > **Aviso:** projeto independente de um aluno. **Não é um sistema oficial da Unipampa.**
 
-![Página inicial do faculdoug](docs/screenshots/landing.png)
-
 ## O que ele faz
 
 - **Início:** o prazo mais próximo, a frequência de cada cadeira, as horas complementares e a semana.
@@ -18,12 +16,6 @@ próprios dados. A senha não é guardada.
 - **Notificações:** avisos de prazos e novidades do Moodle.
 - **Conta Google (opcional):** e-mail, agenda e chat da Unipampa dentro do app.
 - **Área do admin:** contas, estado do servidor e o cliente Google, sem acesso aos dados dos alunos.
-
-![Início](docs/screenshots/inicio.png)
-
-![Grade curricular](docs/screenshots/grade.png)
-
-As telas acima usam dados fictícios.
 
 ## Como rodar
 

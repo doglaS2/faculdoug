@@ -13,7 +13,7 @@ Não é sistema oficial da Unipampa. Roda na máquina do aluno ou num servidor p
 - TypeScript (strict) em tudo; Node.js 24 LTS; pnpm 10 workspaces.
 - `packages/core`: clientes Moodle/GURI, parsers, regras de semestre e diff — TS puro, sem dependência exclusiva de Node.
 - `apps/server`: Hono + @hono/node-server, SQLite (better-sqlite3 via `DbAdapter`, SQL cru, sem ORM), agendador de sincronização; roda com `tsx` (sem build de servidor).
-- `apps/web`: Vite + React 19 + Tailwind CSS v4 + shadcn/ui + Magic UI + Motion; telas portadas dos designs em `docs/designs/`.
+- `apps/web`: Vite + React 19 + Tailwind CSS v4 + shadcn/ui + Magic UI + Motion; visual descrito em `docs/design-system.md`.
 - Testes: Vitest; E2E com agent-browser (CLI no WSL, rede espelhada) + axe-core. Playwright é proibido.
 
 ## Project Conventions

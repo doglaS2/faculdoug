@@ -23,7 +23,7 @@ import { ApiError, logout, logoutAll, logoutKeep, putLink, startSync } from '@/l
 import { shortDateTime } from '@/lib/format';
 import { queryKeys, useCourses, useLinks, useSession, useSyncStatus } from '@/lib/queries';
 
-// Configurações copiado de docs/designs/configuracoes/configuracoes.html (design.md §13.4 item 10, emenda F5.7),
+// Configurações (design.md §13.4 item 10, emenda F5.7),
 // com os dados da API. O tema fica no alternador da topbar, como no .html. A moldura fica no AppShell.
 
 const when = (iso: string | null | undefined) => (iso ? shortDateTime(new Date(iso)) : '—');

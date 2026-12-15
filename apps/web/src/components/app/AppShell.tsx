@@ -54,8 +54,8 @@ import {
 import { ShellBanners } from './ShellBanners';
 import { SYNC_PILL_COLOR, SyncPill, useSyncLabel } from './SyncPill';
 
-// Moldura de /app copiada dos `.html` de docs/designs (design.md §13.4 itens 3, 4 e 9), com os comportamentos
-// de §8.4. As diferenças entre os `.html` (onda, alternador de tema, coluna, botão Sincronizar) vêm de `screen.ts`.
+// Moldura de /app (design.md §13.4 itens 3, 4 e 9), com os comportamentos
+// de §8.4. As diferenças entre as telas (onda, alternador de tema, coluna, botão Sincronizar) vêm de `screen.ts`.
 
 interface SidebarItem {
   to: string;
@@ -67,7 +67,7 @@ interface SidebarItem {
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { to: '/app', label: 'Início', Icon: Home, end: true },
   { to: '/app/cadeiras', label: 'Cadeiras', Icon: GraduationCap },
-  // Grade (emenda F5.8): entre Cadeiras e Calendário, como em cadeira_detalhe.html e grade_curricular.html
+  // Grade (emenda F5.8): entre Cadeiras e Calendário, como no Detalhe da cadeira e na Grade
   { to: '/app/grade', label: 'Grade', Icon: GitBranch },
   { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
   // Caixa de entrada (change add-google-workspace-integration, design §12.1): logo depois de Calendário.
@@ -575,7 +575,7 @@ function Topbar({
   courseLabel: string | null;
 }) {
   if (screen === 'inicio') {
-    // inicio-v2/inicio.html no desktop; no mobile (<640px), cabeçalho limpo em 1 linha com status tocável + sino.
+    // Início: saudação no desktop; no mobile (<640px), cabeçalho limpo em 1 linha com status tocável + sino.
     return (
       <header className="mx-auto flex w-full max-w-[1180px] items-center justify-between gap-3 px-4 pt-5 pb-1 sm:flex-wrap sm:gap-4 sm:pt-6 sm:pb-2 lg:px-8">
         <div className="min-w-0">
@@ -602,7 +602,7 @@ function Topbar({
       className={`flex h-16 items-center justify-between ${greeting || screen === 'cadeira-detalhe' || screen === 'grade' ? 'sm:justify-between' : 'sm:justify-end'} gap-3 px-4 pt-2 lg:px-8`}
     >
       {screen === 'cadeira-detalhe' ? (
-        // cadeira_detalhe.html: botão de volta no lugar do título (o h1 fica no card da cadeira)
+        // Detalhe da cadeira: botão de volta no lugar do título (o h1 fica no card da cadeira)
         <Link
           to="/app/cadeiras"
           data-back-courses
@@ -947,7 +947,7 @@ export function AppShell() {
   useEffect(() => {
     if (screen) document.body.dataset.screen = screen;
     else delete document.body.dataset.screen;
-    // Rota sem design: as regras de desempenho de inicio.html (screen-fallback.css) valem também nos pop-ups.
+    // Rota sem design: as regras de desempenho do Início (screen-fallback.css) valem também nos pop-ups.
     if (screen) delete document.body.dataset.screenFallback;
     else document.body.dataset.screenFallback = '';
     return () => {

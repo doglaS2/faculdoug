@@ -59,7 +59,7 @@ Gerenciado por pnpm workspaces (`pnpm-workspace.yaml`), Node 24 ou mais novo, Ty
 - `apps/web`: front em Vite, React 19, Tailwind CSS v4, shadcn/ui, React Query e React Router.
 - `deploy/vps`: unidades systemd e script de atualização automática.
 - `scripts/`: smoke do Google, runner do E2E e testes dos scripts de deploy.
-- `docs/`: guia de configuração, designs aprovados (HTML de referência) e capturas de tela.
+- `docs/`: guia de configuração, arquitetura, sistema de design e, em `docs/designs/`, licenças de código derivado e o template da imagem de prévia de link.
 - `.github/workflows/checks.yml`: CI com lint, typecheck, testes, build e verificação de segredos.
 
 Comandos principais (`package.json`): `pnpm dev`, `pnpm start`, `pnpm build`, `pnpm test`, `pnpm e2e`, `pnpm mock`, `pnpm smoke:live`, `pnpm smoke:google` e, no servidor, `pnpm --filter @faculdoug/server admin`.
@@ -330,7 +330,7 @@ Regras de acesso:
 - `src/lib/queries.ts`: hooks do React Query (chaves, intervalos de atualização). A sincronização atualiza a cada 1 s enquanto roda e a cada 60 s fora disso. Notificações, o status Google e o estado do servidor atualizam a cada 60 s. O Chat tem intervalo próprio e só atualiza com a aba visível.
 - `src/lib/*.ts`: lógica de apresentação testável sem DOM (formatação, e-mail, chat, horas, biblioteca, tema, URL, entrega).
 - `src/components/ui` e `src/components/magicui`: componentes base. `src/components/app`: shell, banners, sino de notificações, pílula de sincronização, diálogo de entrega.
-- `src/styles`: tokens de design e CSS portado dos designs aprovados. Os HTML de referência estão em `docs/designs`.
+- `src/styles`: tokens de design (`tokens.ts`, `tokens.css`, `globals.css`), vidro (`design-glass.css`) e overrides por tela (`design-screens.css`, `screen-fallback.css`). O sistema está em `docs/design-system.md`.
 
 Rotas:
 

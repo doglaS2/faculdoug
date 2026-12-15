@@ -1,7 +1,7 @@
 /* Derivado de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz, MIT + Commons Clause; ver LICENSE-react-bits.md (em components/app) */
-/* Gerado de docs/designs/<tela>/<tela>.html por um script (design.md §13.4 itens 2 e 4, emenda F5.6): variáveis e regras de cada outro .html, escopadas em [data-screen]. Não editar à mão. */
+/* Variáveis e regras de cada tela, escopadas em [data-screen] (design.md §13.4 itens 2 e 4, emenda F5.6). */
 
-/* inicio-v2/inicio.html */
+/* Início */
 [data-screen="inicio"] {
   --surface-inset-ring: inset 0 0 0 1px rgba(15, 16, 28, 0.055);
   --success-soft: #ECFDF5;
@@ -154,7 +154,7 @@ html.svg-glass-ok [data-screen="inicio"] .meta-glass-control {
   
   }
 
-/* cadeiras.html */
+/* Cadeiras */
 [data-screen="cadeiras"] {
   --card-warn-tint: linear-gradient(155deg, rgba(254, 243, 199, 0.62) 0%, rgba(255, 255, 255, 0.86) 56%);
   --card-danger-tint: linear-gradient(155deg, rgba(255, 228, 230, 0.64) 0%, rgba(255, 255, 255, 0.86) 56%);
@@ -333,7 +333,7 @@ html.svg-glass-ok [data-screen="cadeiras"] .meta-glass-control {
   
   }
 
-/* calendario.html */
+/* Calendário */
 [data-screen="calendario"] {
   --day-marked-bg: linear-gradient(150deg, rgba(238, 243, 255, 0.94) 0%, rgba(255, 255, 255, 0.96) 100%);
   --modal-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 245, 252, 0.96) 100%);
@@ -525,7 +525,7 @@ html.svg-glass-ok [data-screen="calendario"] .meta-glass-control {
   box-shadow: 0 32px 84px -16px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
-/* horas.html */
+/* Horas */
 [data-screen="horas"] {
   --hero-tint: linear-gradient(135deg, rgba(238, 243, 255, 0.90) 0%, rgba(255, 255, 255, 0.94) 68%, rgba(185, 252, 1, 0.12) 100%);
   --modal-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.98) 0%, rgba(242, 245, 252, 0.96) 100%);
@@ -678,7 +678,7 @@ html.svg-glass-ok [data-screen="horas"] .meta-glass-control {
   animation: popupSpring 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* anotacoes.html */
+/* Anotações */
 [data-screen="anotacoes"] {
   --board-bg: var(--bg);
   --board-dot: rgba(1, 49, 205, 0.14);
@@ -902,7 +902,7 @@ html.svg-glass-ok [data-screen="anotacoes"] .meta-glass-control {
   transform: translate(-3px, -5px) rotate(-4deg);
 }
 
-/* notificacoes.html */
+/* Notificações */
 [data-screen="notificacoes"] {
 }
 
@@ -1028,7 +1028,7 @@ html.svg-glass-ok [data-screen="notificacoes"] .meta-glass-control {
   animation: fadeUp8 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* configuracoes.html */
+/* Configurações */
 [data-screen="configuracoes"] {
 }
 
@@ -1284,7 +1284,7 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
   
   }
 
-/* cadeira-detalhe.html */
+/* Detalhe da cadeira */
 [data-screen="cadeira-detalhe"] {
   --surface-inset-ring: inset 0 0 0 1px rgba(15, 16, 28, 0.055);
   --hero-ring-card-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(1, 49, 205, 0.05) 100%);
@@ -1456,7 +1456,7 @@ html.svg-glass-ok [data-screen="cadeira-detalhe"] .meta-glass-control {
   
   }
 
-/* grade.html */
+/* Grade */
 [data-screen="grade"] {
   --prereq-line: #0284C7;
   --prereq-card-bg: #E8F5FE;

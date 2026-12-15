@@ -23,7 +23,7 @@ const BY_PATH: Record<string, ScreenId> = {
   '/app/configuracoes': 'configuracoes',
 };
 
-/** Tela da rota; `null` numa rota sem design (fica com os valores globais de inicio.html). */
+/** Tela da rota; `null` numa rota sem design (fica com os valores globais do Início). */
 export function screenOf(pathname: string): ScreenId | null {
   const path = pathname.replace(/\/+$/, '') || '/app';
   if (/^\/app\/cadeiras\/[^/]+$/.test(path)) return 'cadeira-detalhe';
@@ -32,7 +32,7 @@ export function screenOf(pathname: string): ScreenId | null {
 
 /** Duração da onda de troca de tema em cada `.html`. */
 export function waveDuration(screen: ScreenId | null): number {
-  // inicio-v2/inicio.html (emenda F5.9): 480 ms
+  // Início (emenda F5.9): 480 ms
   if (screen === 'inicio') return 480;
   if (screen === 'notificacoes' || screen === 'configuracoes') return 460;
   return 420;

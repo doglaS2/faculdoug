@@ -15,7 +15,7 @@ import {
 import { useAcademic, useHours } from '@/lib/queries';
 import { matchCurriculum } from './grade/grid';
 
-// Horas copiado de docs/designs/horas/horas.html (design.md §13.4, emenda F5.6), com as adaptações de §13.4
+// Horas (design.md §13.4, emenda F5.6), com as adaptações de §13.4
 // item 1 ("Horas"): ícone sempre Award, cards sem seleção, sem os chips de filtro e sem categoria e semestre por
 // solicitação. A moldura fica no AppShell.
 

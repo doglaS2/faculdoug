@@ -18,7 +18,7 @@ import { queryKeys, useAcademic, useCourses, useDashboard, useHours, useNotifica
 import { toggleNoteDone } from '@/lib/note-done';
 import { safeHttpUrl } from '@/lib/url';
 
-// Início copiado de docs/designs/inicio-v2/inicio.html (design.md §13.4 item 12, emenda F5.9), com os dados da API.
+// Início (design.md §13.4 item 12, emenda F5.9), com os dados da API.
 // A moldura (trilho, cabeçalho com a saudação, barra inferior e o canvas de nuvens) fica no AppShell.
 
 /** Relógio que muda a cada minuto, para a contagem regressiva. */

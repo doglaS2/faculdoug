@@ -1,4 +1,4 @@
-/* Landing e modal de login portados de docs/designs/landing/landingpage.html (design.md §13.4 itens 7 e 8).
+/* Landing e modal de login (design.md §13.4 itens 7 e 8).
  * O <style> do design entra aqui com o escopo .landing-root no lugar de :root e body: esta folha continua
  * carregada depois de visitar a landing, e as variáveis dela (--accent, --text-muted) têm o mesmo nome das do app.
  * A config inline do Tailwind v3 (cores ink, paper e lavender; fontes) vira @theme; as fontes do Google viram

@@ -38,7 +38,7 @@ import { absencesLine, percentLabel } from '@/lib/format';
 import { useCourse, useDashboard } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
-// Detalhe da cadeira copiado de docs/designs/cadeira-detalhe/cadeira_detalhe.html (design.md §13.4 item 11,
+// Detalhe da cadeira (design.md §13.4 item 11,
 // emenda F5.8), com os dados de GET /api/courses/:id. A moldura (com o botão "Cadeiras") fica no AppShell.
 // O detalhe não tem seção de anotações: elas ficam no mural.
 

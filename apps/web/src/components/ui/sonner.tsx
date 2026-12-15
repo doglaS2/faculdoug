@@ -1,5 +1,5 @@
-// Editado (design.md §4): lê o tema do módulo próprio em vez de next-themes. Desde a F5.6, o toast é o dos
-// `.html` de docs/designs (`showToast`): superfície, raio de 10 px, sem ícone, embaixo à direita.
+// Editado (design.md §4): lê o tema do módulo próprio em vez de next-themes. Desde a F5.6, o toast é o do
+// design do app (`showToast`): superfície, raio de 10 px, sem ícone, embaixo à direita.
 import { useTheme } from "@/lib/theme"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 

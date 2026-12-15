@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useAcademic } from '@/lib/queries';
 import { buildGrid, getChain, matchCurriculum, reconcileSelection, type Edge, type GridBox } from './grid';
 
-// Grade curricular copiada de docs/designs/grade-curricular/grade_curricular.html (design.md §13.4 item 11,
+// Grade curricular (design.md §13.4 item 11,
 // emenda F5.8). As caixas vêm da Integralização do aluno e o resto do currículo casado (design §6.3 e §6.4
 // de add-multi-course-curricula, em grid.ts). Filtros por área, linhas de dependência, seleção em cascata,
 // inspetor e arrastar para rolar funcionam no cliente, como no .html. A moldura (com o título, o selo do curso

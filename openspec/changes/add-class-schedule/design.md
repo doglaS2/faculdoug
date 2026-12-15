@@ -8,8 +8,8 @@ O pedido: no calendário, mostrar as aulas do dia selecionado (início e fim, di
 - **D2 E-mail:** `people:searchDirectoryPeople` só com o bloco Google `pessoas` rodando. O e-mail só vale com resultado único, nome normalizado igual e domínio `unipampa.edu.br`. Fica guardado por 30 dias e vira link `mailto:`. Sem isso, o e-mail some. Com a conta conectada e o bloco faltando, aparece um aviso no padrão do aviso de permissão da Agenda.
 - **D3 Feriados:** a grade semanal aparece em todo dia entre De e Até de cada turma, com a legenda fixa "Horário semanal do GURI; feriados e recessos não são considerados.". Fora do período, nada.
 - **D4 Design:** novo `docs/designs/calendario/calendario-aulas.html`, aprovado junto com esta change e portado literalmente (§8).
-- **D5 O `.html` é a tela atual:** o operador reprovou o primeiro rascunho, que tinha o visual antigo. O `.html` desta change é gerado do app real da `dev` (9128337) rodando com o `mock-unipampa`. Ele leva o DOM do calendário e do shell, o CSS compilado do app com as fontes embutidas e o fundo de nuvens como imagem fixa: o quadro que o `CloudBackdrop` desenha com `prefers-reduced-motion`, nos temas claro e escuro, em 1440 e 390 px. Sobre essa base entra só o que é novo. O dia segue uma ordem fixa de seções: **Aulas, Restaurante Universitário, Prazos, Agenda, Anotações**. Aulas e RU ficam no painel lateral no desktop e no pop-up no celular.
-- **D7 Designs antigos:** outro PR apaga os designs antigos de `docs/designs/` e reescreve `docs/design-system.md`. Esta change não depende de nenhum arquivo antigo de design. `calendario-aulas.html` é o único design de `/app/calendario`.
+- **D5 O `.html` é a tela atual:** o operador reprovou o primeiro rascunho, que tinha o visual antigo. O `.html` desta change é gerado do app real da `dev` (499a90f) rodando com o `mock-unipampa`. Ele leva o DOM do calendário e do shell, o CSS compilado do app com as fontes embutidas e o fundo de nuvens animado. O fundo é o mesmo `<canvas>` do `CloudBackdrop`, com o shader lido de `apps/web/src/components/app/CloudBackdrop.tsx` (mesmo VS e FS, cores, velocidade, escala de 0,4 do canvas e pausa com o pop-up aberto). Com `prefers-reduced-motion`, ele desenha um quadro só, como o app. A captura foi refeita na `dev` 499a90f, depois do PR #96, que só mudou comentários em `apps/web/src`. Sobre essa base entra só o que é novo. O dia segue uma ordem fixa de seções: **Aulas, Restaurante Universitário, Prazos, Agenda, Anotações**. Aulas e RU ficam no painel lateral no desktop e no pop-up no celular.
+- **D7 Designs antigos:** o PR #96 (499a90f na `dev`) apagou os designs antigos de `docs/designs/` e reescreveu `docs/design-system.md`. Esta change não depende de nenhum arquivo antigo de design. `calendario-aulas.html` é o único design de `/app/calendario`. Hoje `docs/design-system.md:24` diz que `docs/designs/` guarda só licenças e o template da imagem de prévia. Esta change não edita esse arquivo: incluir `calendario-aulas.html` nessa linha fica fora do escopo.
 
 Decisão desta spec, pedida pelo operador:
 
@@ -245,9 +245,9 @@ export interface CalendarResponse {
 
 `docs/designs/calendario/calendario-aulas.html` é a fonte aprovada da tela, para marcação e medidas. O SHA-256 aprovado está em `tasks.md` 0.2. Ele é calculado sobre o conteúdo com CR removido (`tr -d '\r'`), para não depender de `core.autocrlf`. Nesse arquivo:
 
-- **Novo:** os elementos com `data-aulas`, `data-aulas-wrapper` ou `data-aulas-column` (o aviso do e-mail, o wrapper de duas colunas, a coluna da grade e o painel), a troca de `max-w-[1120px]` por `max-w-[1480px]` no `<main>` (o valor antigo fica em `data-main-original`), os modelos das seções e cartões novos (`window.__DESIGN__.T`) e o bloco CSS comentado `[AULAS]` com os dois utilitários do Tailwind que a tela atual ainda não usa.
+- **Novo:** os elementos com `data-aulas`, `data-aulas-wrapper` ou `data-aulas-column` (o aviso do e-mail, o wrapper de duas colunas, a coluna da grade e o painel), a troca de `max-w-[1120px]` por `max-w-[1480px]` no `<main>` (o valor antigo fica em `data-main-original`), os modelos das seções e cartões novos (`window.__DESIGN__.T`) e o bloco CSS comentado `[AULAS]` com os utilitários do Tailwind que a tela atual ainda não usa (`max-w-[1480px]`, `lg:grid-cols-[minmax(0,1fr)_340px]`, `[contain:size]`, `max-h-[min(100%,var(--side-panel-max,calc(100dvh-2rem)))]` e `pb-5`). O build do app gera esses utilitários a partir do JSX.
 - **Tela atual:** todo o resto é o DOM e o CSS do app na `dev`, capturados do navegador. Isso inclui o shell, o cabeçalho, a grade, a legenda do celular e a moldura e as seções do pop-up (Prazos, Agenda, Anotações, RU).
-- **Fora do porte:** o `<script>` do `.html` só simula o comportamento para a aprovação (tema, seleção do dia, painel e pop-up) e não é portado. A URL com `#base` mostra só a tela atual, sem nada novo. Ela serve de prova de fidelidade: em 1440 px, claro e escuro, e em 390 px, ela difere do app em 0,05 % dos pixels (o texto "Atualizado há N minutos" e um ícone deslocado em subpixel).
+- **Fora do porte:** o `<script>` do `.html` só simula o comportamento para a aprovação (tema, seleção do dia, painel e pop-up) e não é portado. A URL com `#base` mostra só a tela atual, sem nada novo, para comparar com o app.
 
 O executor:
 
@@ -257,10 +257,11 @@ O executor:
 Mudanças de estrutura que vêm do `.html` e o executor porta (também `[AULAS]`):
 
 - O `<main>` passa de `max-w-[1120px]` para `max-w-[1480px]` (`calendario-aulas.html`, linha do `<main>`). As outras classes do `<main>` ficam as do app.
-- Logo abaixo dos avisos vem o wrapper `<div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">`. Ele tem dois filhos:
-  - **Coluna da grade:** `<div className="space-y-4 sm:space-y-5">` com, nesta ordem, a linha dos dias da semana, o bloco que hoje é `!data ? skeleton h-[420px] : grade` (sem mudança) e a legenda do celular;
-  - **Painel:** o `<aside>` de §8.4.
-- O `<aside>` só é montado com `isDesktop`, como `{isDesktop ? <aside …/> : null}`. Ele mantém as classes literais do `.html`, inclusive `hidden lg:block`. No celular o DOM não tem painel, e os seletores dos E2E a 390 px não pegam seção escondida.
+- Logo abaixo dos avisos vem o wrapper `<div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">`. Ele não tem `items-start`: a célula do painel estica até a altura da coluna da grade. O wrapper tem dois filhos:
+  - **Coluna da grade:** `<div data-calendar-column className="space-y-4 sm:space-y-5">` com, nesta ordem, a linha dos dias da semana e o bloco que hoje é `!data ? skeleton h-[420px] : grade` (sem mudança). A grade é o último filho, então a coluna termina onde a grade termina;
+  - **Célula do painel:** `<div className="hidden lg:block [contain:size]">` com o `<aside>` de §8.4.2 dentro. O `contain: size` faz a célula não somar altura à linha da grade: a linha fica com a altura da coluna da grade, e o painel nunca aumenta a página.
+- A legenda do celular (`sm:hidden`) sai da coluna e vem logo depois do wrapper, como filho do `<main>`. No celular a ordem visual continua a mesma (dias da semana, grade, legenda).
+- A célula do painel só é montada com `isDesktop`, como `{isDesktop ? <div …><aside …/></div> : null}`. Ela mantém as classes literais do `.html`, inclusive `hidden lg:block`. No celular o DOM não tem painel, e os seletores dos E2E a 390 px não pegam seção escondida.
 - O `HtmlDialog` continua fora do wrapper, como hoje.
 
 Adaptações permitidas, e só estas:
@@ -324,7 +325,7 @@ Cada seção só aparece com itens, como hoje. Hoje a ordem é Agenda, Prazos, A
 **Cartão de aula:**
 
 - horário;
-- tipo, com o rótulo `Teórica`, `Prática` ou `Extensão` e a cor `var(--primary)`, `var(--success)` ou `var(--warning)`;
+- tipo, com o rótulo `Teórica`, `Prática` ou `Extensão` e a cor `var(--accent-2)`, `var(--success)` ou `var(--warning)` (na barra lateral do cartão e no texto do selo);
 - nome;
 - sala (a linha some com `room === null`);
 - lista de docentes (some sem docentes). Cada docente mostra o nome e, com `email`, um link `mailto:` com o e-mail como texto.
@@ -350,6 +351,26 @@ No pop-up, a seção Aulas tem os cartões e a legenda.
   - `pessoasScope: 'Reconecte sua conta Google em Configurações para ver o e-mail dos professores.'`.
 
 O painel e o aviso do §8.5 usam essas funções e esses textos, sem repetir as strings no JSX.
+
+### 8.4.2 Painel fixo, altura e rolagem
+
+O painel cabe inteiro na tela e só rola por dentro. A grade fica sempre à vista enquanto o painel rola. "Topo da grade" aqui é o topo da coluna da grade (`data-calendar-column`), que começa na linha dos dias da semana. O topo do painel se alinha a ele.
+
+- **Marcação** (a do `.html`):
+  - `<aside data-side-panel={panelDate} aria-labelledby="side-panel-title" className="glass-surface sticky top-4 flex max-h-[min(100%,var(--side-panel-max,calc(100dvh-2rem)))] flex-col overflow-hidden rounded-[22px]" style={{ color: 'var(--text)' }}>`;
+  - um cabeçalho fixo `<div className="shrink-0 space-y-0.5 px-5 pt-5 pb-3">` com o título `<h2 id="side-panel-title" className="text-[18px] font-semibold tracking-tight leading-snug">` e o subtítulo `<p className="text-[13px]" style={{ color: 'var(--text-muted)' }}>`;
+  - o corpo rolável `<div data-side-panel-body className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pb-5">` com as seções Aulas e RU.
+  - A barra de rolagem é a temática do app: `scrollbar-color` herdado e `scrollbar-width: thin` em todo elemento (`apps/web/src/styles/globals.css:171-180`). Não há classe a mais.
+- **Altura, regra exata:** `altura máxima = min(altura da coluna da grade, innerHeight − max(topo da célula na viewport, 16) − 16)`, em px.
+  - O primeiro termo vem do `100%` da célula esticada.
+  - O segundo vem da variável CSS `--side-panel-max` no `<aside>`, que `CalendarPage` grava assim: `aside.style.setProperty('--side-panel-max', \`${Math.max(0, innerHeight - Math.max(cell.getBoundingClientRect().top, 16) - 16)}px\`)`.
+  - O cálculo roda num `useLayoutEffect` (dependências: `isDesktop` e `month`) na montagem, em `scroll` da janela (listener `passive`), em `resize` e num `ResizeObserver` no `<main>`, que cobre avisos aparecendo e sumindo. O efeito limpa os listeners e o observer.
+  - Sem JS, vale o fallback `calc(100dvh-2rem)`.
+- **Efeito medido no `.html`:**
+  - Em 1440×900, com o aviso do e-mail visível, a página não rola (`scrollHeight` 900). O topo do painel coincide com o topo da coluna da grade (224 px) e o fundo coincide com o fundo da grade (840 px). O corpo rola por dentro (1122 px de conteúdo em 550 px).
+  - Em 1366×768, sem rolar a página, o fundo do painel fica em 752 px (16 px acima do rodapé da viewport).
+  - Rolando a página até o fim, o painel fica `sticky` e o fundo dele acompanha o fundo da grade (736 px).
+  - A página rola nessa altura por causa da grade, não do painel: no app atual, sem painel e sem aviso, ela já tem 792 px.
 
 ### 8.5 Avisos
 
@@ -384,7 +405,7 @@ O painel e o aviso do §8.5 usam essas funções e esses textos, sem repetir as 
 
 O `data-day-panel` do pop-up continua.
 
-Os atributos `data-side-panel-weekday`, `data-side-panel-body`, `data-aulas`, `data-aulas-wrapper`, `data-aulas-column` e `data-main-original` são ganchos do script do `.html` e não são portados.
+Também são portados como atributos de teste (A1) `data-side-panel-body` no corpo rolável do painel (§8.4.2) e `data-calendar-column` na coluna da grade. Os atributos `data-side-cell`, `data-side-panel-weekday`, `data-aulas`, `data-aulas-wrapper`, `data-aulas-column` e `data-main-original` são ganchos do script do `.html` e não são portados.
 
 ## 9. Mock (`packages/mock-unipampa`)
 
@@ -519,14 +540,19 @@ Todos com Vitest, com as descrições em português e só dados fictícios.
       - confere que `[data-calendar-pessoas-scope]` não aparece;
     - teste novo do aviso: `mockScenario('google-no-people-scope')` e depois `connectGoogle()`. Com isso, `[data-calendar-pessoas-scope]` aparece com o texto de §8.5 e um link para `/app/configuracoes`. Sem `connectGoogle()`, num teste à parte, o aviso não aparece;
     - axe com `skipContrast: true` no painel, nos dois temas.
+    - teste novo da altura do painel (§8.4.2), em 1440×900 e 1366×768:
+      - com o painel no dia de hoje, a borda de baixo do `[data-side-panel]` fica `<= innerHeight - 16` e `<= ` a borda de baixo de `#calendar-grid` + 1;
+      - a borda de cima do `[data-side-panel]` é igual à do `[data-calendar-column]` (±1 px);
+      - `[data-side-panel-body]` tem `overflow-y: auto`;
+      - rolando `[data-side-panel-body]` até o fim, `scrollY` da página continua 0 e `#calendar-grid` continua com a mesma posição.
   - **`google-calendar.spec.ts:44`:** a asserção passa a conferir que a lista `data-day-section` do pop-up é `['deadlines', 'events', 'notes']` filtrada pelas seções presentes, nessa ordem, e contém `events`.
   - **`ru-menu.spec.ts:85-93`:** em 1440 px, o dia só com cardápio continua habilitado, e o `sr-only` contém `, mostrar o dia no painel`. O clique mostra `[data-side-panel="<dia>"] [data-day-meals]` e não abre `[data-day-panel]`. O clique em "Fechar detalhes do dia" sai. Em `ru-menu.spec.ts:145`, `axe({ include: '[data-day-meals]' })` passa a `axe({ include: '[data-side-panel] [data-day-meals]' })`, com a checagem de contraste mantida. Se o contraste reprovar, é `PARKED_SPEC_DRIFT`: a decisão de cor é do operador.
-  - **`design-port.spec.ts`:** se, na `dev` clonada na task 0.2, `PAIRS` ainda tiver o par `calendario`, `HTML_FILE` ganha `calendario: 'calendario/calendario-aulas.html'`. Se o par não existir mais (o PR que apaga os designs antigos pode tê-lo tirado), o arquivo não muda.
+  - **`design-port.spec.ts`:** não muda. Ele só abre `/app/calendario` na lista `SCREENS` e confere a ausência de dados de exemplo.
   - Rodar só `calendar`, `google-calendar`, `ru-menu`, `design-port`, `notes`, `date-picker` e `journey`, que tocam `[data-calendar-day]`.
 
 ## 11. Documentação
 
-- **`docs/design-system.md`:** esta change não o edita. Outro PR reescreve o arquivo (D7).
+- **`docs/design-system.md`:** esta change não o edita (D7).
 - **`docs/arquitetura.md`:**
   - §4.3 GURI: Meus Horários dá o termo e a grade (`parseSchedule`), e o Histórico dá os docentes.
   - §4.5 Google: `pessoas` também procura o e-mail dos docentes no diretório, com 30 dias de cache e até 30 por execução.

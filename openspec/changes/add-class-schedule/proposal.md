@@ -33,7 +33,7 @@ O calendário (`/app/calendario`) junta prazos do Moodle, anotações, Agenda do
 | Sondagem ao vivo: nome completo dá 1 resultado com e-mail `@unipampa.edu.br`; primeiro e último nome dão 2 resultados | VERIFIED (sondagem) | A regra é resultado único com nome igual (design §6). |
 | `packages/core/src/queries/calendar.ts:60-108` e `api-types.ts:232-234` | VERIFIED | `classes` e `scheduleSynced` entram no `CalendarResponse`. |
 | `apps/web/src/routes/app/CalendarPage.tsx:53,164,177`: `selected` começa `null`; dia sem dado fica `disabled` | VERIFIED | Muda a seleção e o clique (design §8). |
-| `docs/design-system.md:331`: tela nova exige `.html` aprovado antes do porte (verificado em 2026-12-14; outro PR reescreve o arquivo) | VERIFIED | `calendario-aulas.html` faz parte desta change. |
+| `docs/design-system.md:7` e `:24` (depois do PR #96): o visual está no código, e `docs/designs/` não tem design de tela | VERIFIED | `calendario-aulas.html` é a única fonte visual desta change, por decisão do operador (design D4 e D7). |
 | `packages/mock-unipampa/fixtures/guri/meus-horarios.html` não tem nenhuma classe `mh_*` | VERIFIED | O mock ganha a grade sintética (design §9). |
 
 ## Impact
@@ -42,8 +42,8 @@ O calendário (`/app/calendario`) junta prazos do Moodle, anotações, Agenda do
 - Código afetado:
   - core: parsers do GURI, `guri-sync`, migrations M13, repositórios, `google/people.ts`, `google/sync.ts`, `queries/calendar.ts`, `api-types.ts`;
   - mock: fixtures e rotas do GURI e do Google;
-  - web: `CalendarPage.tsx`, E2E `calendar.spec.ts` e `design-port.spec.ts`;
-  - docs: `docs/arquitetura.md`. `docs/design-system.md` não muda, porque outro PR o reescreve.
+  - web: `CalendarPage.tsx` e os E2E `calendar.spec.ts`, `google-calendar.spec.ts` e `ru-menu.spec.ts`;
+  - docs: `docs/arquitetura.md`. `docs/design-system.md` não muda (design D7).
 - Banco: migração M13 com 2 tabelas novas e 1 coluna nova. Não há dado a migrar: o primeiro sync depois do deploy preenche tudo.
 - Google: uma chamada nova da People API, com o mesmo escopo e o mesmo throttle de 100 ms, até 30 por execução.
 - Operação: nada muda no deploy. Os usuários que conectaram o Google antes do bloco `pessoas` veem o aviso de reconexão no calendário.

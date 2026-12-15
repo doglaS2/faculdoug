@@ -44,7 +44,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Verify: a mensagem de aprovação cita o fingerprint `sha256:` desta change.
 - [ ] 0.2 Clonar a `dev` atualizada num diretório novo, criar a branch `feat-class-schedule` e conferir as duas âncoras.
   - Verify: o comando de fingerprint acima imprime o fingerprint aprovado.
-  - Verify: `tr -d '\r' < docs/designs/calendario/calendario-aulas.html | sha256sum` imprime `00a2691ebb7b27ae0eaa115eddc1728c530b1fd7d6a9cc807f4d6026b5ca5139`.
+  - Verify: `tr -d '\r' < docs/designs/calendario/calendario-aulas.html | sha256sum` imprime `2edbf87dbc918ac68e190c03362c6a5493ae579059bee571a6e8e9bfc4413831`.
   - Divergência em qualquer uma das duas: `PARKED_SPEC_DRIFT`.
 
 ## 1. Mock
@@ -105,15 +105,14 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - aviso `pessoas`;
   - atributos `data-*`.
   - Covers: `class-schedule :: Day Side Panel`, `Teacher Email Permission Notice`
-  - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `apps/web/src/lib/classes.ts`, `apps/web/src/lib/classes.test.ts` (design §8.4.1)
+  - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `apps/web/src/lib/classes.ts`, `apps/web/src/lib/classes.test.ts` (design §8.4.1). A altura do painel segue o design §8.4.2.
   - Verify: `pnpm exec vitest run apps/web/src/lib/classes.test.ts` verde, e `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes.
 - [ ] 4.2 E2E (design §10, lista E2E):
-  - `calendar.spec.ts`: seletores `data-day-opens`, testes novos em 1440 e 390 px, e-mail com `connectGoogle()`, axe;
+  - `calendar.spec.ts`: seletores `data-day-opens`, testes novos em 1440 e 390 px, e-mail com `connectGoogle()`, axe e altura do painel em 1440×900 e 1366×768;
   - `google-calendar.spec.ts:44`;
-  - `ru-menu.spec.ts:85-93` e `:145`;
-  - `design-port.spec.ts` (`HTML_FILE`).
+  - `ru-menu.spec.ts:85-93` e `:145`.
   - Covers: cenários de interface de `class-schedule :: Day Side Panel` e `Teacher Email Permission Notice :: Missing feature`, `No Google account`. A UI do e-mail também cobre `Teacher Email From The Google Directory :: Unique match`. `Schedule not yet synced` e `Calendar failed to load` são cobertos pelo `classes.test.ts` da task 4.1, no estado e no texto (`CLASSES_PANEL_TEXT`).
-  - Touch: `apps/web/e2e/calendar.spec.ts`, `google-calendar.spec.ts`, `ru-menu.spec.ts`, `design-port.spec.ts`
+  - Touch: `apps/web/e2e/calendar.spec.ts`, `google-calendar.spec.ts`, `ru-menu.spec.ts`
   - Verify: na task 5.2.
 
 ## 5. Documentação e validação
@@ -126,7 +125,8 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - `npx openspec validate add-class-schedule --strict --no-interactive` verde.
   - Verify: as saídas dos sete comandos no relatório.
 - [ ] 5.3 Conferência visual do porte, em 1440 px e 390 px, nos dois temas, contra `calendario-aulas.html`:
-  - comparar `.e2e-screenshots/cs1/` com o `.html` aberto no agent-browser, nos pares gravados por `design-port.spec.ts`;
+  - com o agent-browser em `set media <tema> reduced-motion`, gravar em `.e2e-screenshots/cs1/` o `/app/calendario` portado (rodando com o mock do E2E) e o `calendario-aulas.html` aberto por `file://`, os dois em 1440×900 e 390×844, nos temas claro e escuro;
+  - comparar cada par visualmente;
   - qualquer diferença de marcação fora de A1–A6 e das mudanças de estrutura do design §8.1 é `PARKED_SPEC_DRIFT`.
   - Verify: lista das diferenças encontradas (vazia) no relatório.
 - [ ] 5.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.

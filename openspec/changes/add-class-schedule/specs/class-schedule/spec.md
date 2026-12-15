@@ -91,13 +91,19 @@ When the Google `pessoas` feature runs in a Google sync, the system SHALL search
 
 ### Requirement: Day Side Panel
 
-From 1024 px wide, the calendar page SHALL show, next to the month grid, a panel for one selected day with the sections Aulas (always present) and Restaurante Universitário (only with meals), starting on today, following the approved design `docs/designs/calendario/calendario-aulas.html`. Every day SHALL be selectable there, selecting a day SHALL move the panel to it, and the day pop-up SHALL open only for days with deadlines, Agenda events or notes. Below 1024 px, the classes and the RU menu SHALL appear as sections of the day pop-up, and a day SHALL open the pop-up when it has any classes, meals, deadlines, events or notes. The sections of a day SHALL always follow the order Aulas, Restaurante Universitário, Prazos, Agenda, Anotações. The Aulas section SHALL end with the fixed text "Horário semanal do GURI; feriados e recessos não são considerados.".
+From 1024 px wide, the calendar page SHALL show, next to the month grid, a panel for one selected day with the sections Aulas (always present) and Restaurante Universitário (only with meals), starting on today, following the approved design `docs/designs/calendario/calendario-aulas.html`. Every day SHALL be selectable there, selecting a day SHALL move the panel to it, and the day pop-up SHALL open only for days with deadlines, Agenda events or notes. Below 1024 px, the classes and the RU menu SHALL appear as sections of the day pop-up, and a day SHALL open the pop-up when it has any classes, meals, deadlines, events or notes. The sections of a day SHALL always follow the order Aulas, Restaurante Universitário, Prazos, Agenda, Anotações. The Aulas section SHALL end with the fixed text "Horário semanal do GURI; feriados e recessos não são considerados.". The panel SHALL be sticky, start at the top of the grid column, never be taller than the grid column nor reach closer than 16 px to the bottom of the viewport, never make the page taller, and scroll only inside its body.
 
 #### Scenario: Panel opens on today
 
 - **GIVEN** a 1440 px wide window
 - **WHEN** the calendar page opens
 - **THEN** the panel shows today's date, today's classes and the fixed legend
+
+#### Scenario: Panel fits the screen
+
+- **GIVEN** a 1440x900 window whose panel content is taller than the grid
+- **WHEN** the student scrolls the panel body to the end
+- **THEN** the page does not scroll, the grid keeps its position and the panel bottom is no lower than the grid bottom
 
 #### Scenario: Selecting an empty day
 

@@ -64,7 +64,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 2. Core: GURI
 
-- [ ] 2.1 M13 (design §2) e asserções de versão.
+- [x] 2.1 M13 (design §2) e asserções de versão.
   - Touch: `packages/core/src/db/migrations.ts`, `migrations.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db/migrations.test.ts` verde.
 - [ ] 2.2 `parseSchedule` e tipos (design §3).

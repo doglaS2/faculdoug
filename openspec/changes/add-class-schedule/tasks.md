@@ -53,7 +53,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `class-schedule :: Weekly Schedule From GURI`
   - Touch: `packages/mock-unipampa/fixtures/guri/meus-horarios.html`, `fixtures/guri/schedule.json`, `src/guri-data.ts`, `src/server.ts`, `src/scenarios.ts`, teste de mock novo `src/guri-schedule.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa packages/core/src/guri/parsers/parsers.test.ts` verde. O teste novo confere 6 `mh_coluna_dia`, 8 `mh_cada_materia_horario` e as datas De/Até com `now ± 60 dias`.
-- [ ] 1.2 Docentes no layout real do Histórico (design §9.2).
+- [x] 1.2 Docentes no layout real do Histórico (design §9.2).
   - Covers: `class-schedule :: Teachers From The Academic Record`
   - Touch: `packages/mock-unipampa/fixtures/guri/historico.html`
   - Verify: `pnpm exec vitest run packages/core/src/guri/parsers/historico.test.ts apps/server/src/routes/academic-routes.test.ts` verde, sem mudar asserção (o parser atual ignora as linhas novas).

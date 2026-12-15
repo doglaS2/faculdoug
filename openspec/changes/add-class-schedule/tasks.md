@@ -107,7 +107,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `class-schedule :: Day Side Panel`, `Teacher Email Permission Notice`
   - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `apps/web/src/lib/classes.ts`, `apps/web/src/lib/classes.test.ts` (design §8.4.1). A altura do painel segue o design §8.4.2.
   - Verify: `pnpm exec vitest run apps/web/src/lib/classes.test.ts` verde, e `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes.
-- [ ] 4.2 E2E (design §10, lista E2E):
+- [x] 4.2 E2E (design §10, lista E2E):
   - `calendar.spec.ts`: seletores `data-day-opens`, testes novos em 1440 e 390 px, e-mail com `connectGoogle()`, axe e altura do painel em 1440×900 e 1366×768;
   - `google-calendar.spec.ts:44`;
   - `ru-menu.spec.ts:85-93` e `:145`.
@@ -119,12 +119,12 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 - [x] 5.1 `docs/arquitetura.md` (design §11). `docs/design-system.md` não muda.
   - Verify: `rg -n "guri_schedule_slots|google_directory_emails" docs/arquitetura.md` com pelo menos 1 linha.
-- [ ] 5.2 Gates:
+- [x] 5.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes;
   - E2E só dos afetados: `FACULDOUG_PHASE=cs1 pnpm e2e apps/web/e2e/calendar.spec.ts apps/web/e2e/google-calendar.spec.ts apps/web/e2e/ru-menu.spec.ts apps/web/e2e/design-port.spec.ts apps/web/e2e/notes.spec.ts apps/web/e2e/date-picker.spec.ts apps/web/e2e/journey.spec.ts`, verde;
   - `npx openspec validate add-class-schedule --strict --no-interactive` verde.
   - Verify: as saídas dos sete comandos no relatório.
-- [ ] 5.3 Conferência visual do porte, em 1440 px e 390 px, nos dois temas, contra `calendario-aulas.html`:
+- [x] 5.3 Conferência visual do porte, em 1440 px e 390 px, nos dois temas, contra `calendario-aulas.html`:
   - com o agent-browser em `set media <tema> reduced-motion`, gravar em `.e2e-screenshots/cs1/` o `/app/calendario` portado (rodando com o mock do E2E) e o `calendario-aulas.html` aberto por `file://`, os dois em 1440×900 e 390×844, nos temas claro e escuro;
   - comparar cada par visualmente;
   - qualquer diferença de marcação fora de A1–A6 e das mudanças de estrutura do design §8.1 é `PARKED_SPEC_DRIFT`.

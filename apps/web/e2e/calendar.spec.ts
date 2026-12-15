@@ -58,7 +58,8 @@ describe('Calendário: painel lateral do dia (add-class-schedule)', () => {
     await click(`[data-calendar-day="${day.date}"]`);
     await wait(`[data-side-panel="${day.date}"] [data-class-card]`);
     expect(await count(`[data-side-panel="${day.date}"] [data-class-card]`)).toBe(day.classes.length);
-    expect((await text(`[data-side-panel="${day.date}"] [data-class-card] [data-class-time]`)).trim()).toBe(`${day.classes[0]!.start} – ${day.classes[0]!.end}`);
+    const firstTime = await evalJs<string>(`document.querySelector('[data-side-panel="${day.date}"] [data-class-card] [data-class-time]').textContent.trim()`);
+    expect(firstTime).toBe(`${day.classes[0]!.start} – ${day.classes[0]!.end}`);
     expect((await text(`[data-side-panel="${day.date}"] [data-classes-legend]`)).trim()).toBe(LEGEND);
     if (day.deadlines.length + day.notes.length + day.events.length === 0) expect(await count('[data-day-panel]')).toBe(0);
     else await press('Escape');

@@ -1,4 +1,4 @@
-// Início (design.md §8.5 e, a partir da F5.9, §13.4 item 12: inicio-v2/inicio.html).
+// Início (design.md §8.5 e, a partir da F5.9, §13.4 item 12).
 import { describe, expect, it } from 'vitest';
 import { attr, axe, click, count, evalJs, fill, open, reload, snap, text, theme, viewport, wait } from './support/ab';
 import { loginViaApi, logoutViaApi, mockScenario, syncNow, waitSyncIdle, apiFetch } from './support/fixture';

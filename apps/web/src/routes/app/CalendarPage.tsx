@@ -12,7 +12,7 @@ import { noteDateLabel } from '@/lib/notes';
 import { useCalendar, useGoogleStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
-// Calendário copiado de docs/designs/calendario/calendario.html (design.md §13.4, emenda F5.6), com os dados de
+// Calendário (design.md §13.4, emenda F5.6), com os dados de
 // GET /api/calendar. A moldura fica no AppShell. O mês é "YYYY-MM" no fuso de São Paulo.
 
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];

@@ -8,8 +8,7 @@ import { TermsText } from '@/components/app/TermsText';
 import { ApiError, login } from '@/lib/api';
 import { loginErrorMessage, partialLoginMessage } from '@/lib/login-error';
 
-// Painel de login do modal da landing (docs/designs/landing/landingpage.html, "APPLE LIQUID GLASS + ANIMATED
-// SPLIT LOGIN MODAL"), com o envio real de design.md §13.4 item 8. Serve ao modal e à página /login.
+// Painel de login do modal da landing, com o envio real de design.md §13.4 item 8. Serve ao modal e à página /login.
 
 export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?: string; onClose: () => void }) {
   const navigate = useNavigate();

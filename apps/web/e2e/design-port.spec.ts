@@ -1,7 +1,6 @@
-// F5.3/F5.4/F5.6/F5.7: telas portadas dos `.html` de docs/designs (design.md §13.4).
-import { join } from 'node:path';
+// F5.3/F5.4/F5.6/F5.7: telas de /app (design.md §13.4).
 import { describe, expect, it } from 'vitest';
-import { ab, attr, click, count, evalJs, open, reducedMotion, REPO_ROOT, shot, theme, toBrowserPath, viewport, wait } from './support/ab';
+import { attr, count, evalJs, open, reducedMotion, theme, viewport, wait } from './support/ab';
 
 const SCREENS: [path: string, ready: string][] = [
   ['/app', '[data-home-course]'],
@@ -15,7 +14,7 @@ const SCREENS: [path: string, ready: string][] = [
   ['/app/grade', '[data-grade-page]'],
 ];
 
-// Textos de exemplo dos arquivos de docs/designs (aluna "Ana", cadeiras, horas e matrícula de exemplo).
+// Textos de exemplo dos designs originais (aluna "Ana", cadeiras, horas e matrícula de exemplo).
 const EXAMPLES = [
   /\bAna\b/,
   /Computação Gráfica/i,
@@ -23,11 +22,11 @@ const EXAMPLES = [
   /Projeto Integrador/i,
   /Extensão comunitária/i,
   /1234567890/,
-  // cadeira_detalhe.html
+  // Detalhe da cadeira
   /curvas de Bézier/i,
   /OpenGL/,
   /nome da dupla/i,
-  // inicio-v2/inicio.html (F5.9)
+  // Início (F5.9)
   /Estudar para a prova/i,
   /Roteiro da entrevista/i,
   /código-fonte/i,
@@ -106,52 +105,4 @@ describe('CloudBackdrop (§13.4 item 9)', () => {
     expect(await count('filter#meta-glass-btn')).toBe(1);
     expect(await evalJs<boolean>("document.documentElement.classList.contains('svg-glass-ok')")).toBe(true);
   });
-});
-
-/** Pares de screenshot .html x app (F5.6 e F5.7), 1440 px, nos dois temas. */
-const PAIRS: [screen: string, path: string, ready: string][] = [
-  ['inicio', '/app', '[data-home-course]'],
-  ['cadeiras', '/app/cadeiras', '[data-tab-panel="atual"] [data-course-card]'],
-  ['calendario', '/app/calendario', '[data-calendar-day]'],
-  ['horas', '/app/horas', '[data-hour-group]'],
-  ['anotacoes', '/app/anotacoes', '[data-notes-page]'],
-  ['notificacoes', '/app/notificacoes', '[data-notification-list]'],
-  ['configuracoes', '/app/configuracoes', '[data-link-row]'],
-  ['cadeira-detalhe', '/app/cadeiras/m101', '[data-course-detail]'],
-  ['grade', '/app/grade', '[data-grade-page]'],
-];
-// O Início vem de inicio-v2 desde a emenda F5.9 (§13.4 item 12).
-const HTML_FILE: Record<string, string> = {
-  inicio: 'inicio-v2/inicio.html',
-  'cadeira-detalhe': 'cadeira-detalhe/cadeira_detalhe.html',
-  grade: 'grade-curricular/grade_curricular.html',
-};
-
-describe('pares de screenshot .html x app', () => {
-  it(
-    'grava par-<tela>-html-<tema>.png e par-<tela>-app-<tema>.png para as nove telas',
-    async () => {
-      await viewport(1440, 900);
-      for (const [screen, path, ready] of PAIRS) {
-        // O .html precisa de rede (Tailwind, lucide e fontes por CDN).
-        const file = await toBrowserPath(join(REPO_ROOT, 'docs', 'designs', ...(HTML_FILE[screen] ?? `${screen}/${screen}.html`).split('/')));
-        await ab(['open', `file://${file}`]);
-        await wait(2500);
-        for (const t of ['light', 'dark'] as const) {
-          await click(`#theme-${t}-btn`);
-          await wait(1200);
-          await shot(`par-${screen}-html-${t}.png`);
-        }
-        for (const t of ['light', 'dark'] as const) {
-          await theme(t);
-          await open(path);
-          await wait(ready);
-          await wait(1200);
-          await shot(`par-${screen}-app-${t}.png`);
-        }
-      }
-      await theme('light');
-    },
-    420000,
-  );
 });

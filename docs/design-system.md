@@ -4,50 +4,24 @@ Este documento descreve o sistema visual do app como ele está implementado hoje
 
 ## 1. Princípios
 
-- Os designs aprovados em HTML são a fonte da verdade do visual e da marcação. O app porta esse HTML como está.
-- Não se redesenha, não se reinterpreta e não se "melhora" uma tela aprovada. Qualquer mudança visual começa por um novo HTML aprovado.
-- Cor vem dos tokens (`tokens.ts`, seção 3.2) e das variáveis por tela de `design-screens.css`. Raio, sombra e espaçamento vêm do HTML. Nenhuma cor nova entra por conta própria.
+- O visual do app está no código: tokens em `apps/web/src/styles`, shell e componentes em `apps/web/src/components/app`. Mudança visual se faz ali, a partir do que já existe.
+- Cor vem dos tokens (`tokens.ts`, seção 3.2) e das variáveis por tela de `design-screens.css`. Nenhuma cor nova entra por conta própria.
 - O visual é vidro sobre um fundo de nuvens animadas, com dois temas: claro e escuro.
 - Movimento existe para dar retorno a uma ação. Respeita `prefers-reduced-motion` sempre.
-- Nenhum dado de exemplo dos designs aparece no app. Elemento do HTML sem dado na API fica de fora, sem placeholder.
+- Elemento sem dado na API fica de fora, sem placeholder nem dado de exemplo.
 - O texto da interface é pt-BR, curto e direto.
 
-## 2. Fonte da verdade dos designs
+## 2. Telas e onde ficam
 
-Os HTML aprovados ficam em `docs/designs/`. Eles permanecem no repositório e não mudam por causa do app.
+| Rota | Página |
+|---|---|
+| `/` e `/sobre` | landing ScrollCraft, em `apps/web/src/routes/landing/` (`LandingPage.tsx` e componentes da pasta) |
+| `/login` | `apps/web/src/routes/login/` (`LoginPage.tsx`, `LoginPanel.tsx`, `login.css`) |
+| `/app/*` | páginas em `apps/web/src/routes/app/`, dentro do `AppShell` (seção 5.1) |
 
-| Pasta | Arquivo de marcação | Rota no app |
-|---|---|---|
-| `docs/designs/inicio-v2/` | `inicio.html` | `/app` |
-| `docs/designs/cadeiras/` | `cadeiras.html` | `/app/cadeiras` |
-| `docs/designs/cadeira-detalhe/` | `cadeira_detalhe.html` | `/app/cadeiras/:id` |
-| `docs/designs/grade-curricular/` | `grade_curricular.html` | `/app/grade` |
-| `docs/designs/calendario/` | `calendario.html` | `/app/calendario` |
-| `docs/designs/horas/` | `horas.html` | `/app/horas` |
-| `docs/designs/anotacoes/` | `anotacoes.html` | `/app/anotacoes` |
-| `docs/designs/notificacoes/` | `notificacoes.html` | `/app/notificacoes` |
-| `docs/designs/configuracoes/` | `configuracoes.html` | `/app/configuracoes` |
-| experimento ScrollCraft v14, portado em `apps/web/src/routes/landing/` | `LandingPage.tsx` e componentes da pasta | `/` e `/sobre` |
-| `docs/designs/landing/` | `landingpage.html` | `/login` |
-
-Pontos de atenção:
-
-- `docs/designs/inicio/inicio.html` e `docs/designs/inicio/tokens.css` foram a origem dos valores globais (tokens e variáveis de vidro). A marcação do Início vem de `inicio-v2/`.
-- Os HTML e os `tokens.css` de `docs/designs/` ainda têm a paleta roxa original. Desde o PR #62 a paleta do app é a da seção 3.2 (azul `#0131CD`, branco e lima `#B9FC01`). Os HTML continuam a referência de marcação, layout e medidas, mas não de cor: onde o HTML usa uma cor da paleta antiga, o app usa o token equivalente da paleta atual.
-- Cada pasta de tela também tem um `*Screen.tsx`. Ele serve só de referência para nomes de props e tipos. Se divergir do `.html`, o `.html` vence.
-- `docs/designs/*/tokens.css` existe em `inicio`, `cadeiras`, `calendario`, `horas` e `anotacoes`, com os mesmos valores.
-- `docs/designs/LICENSE-react-bits.md` guarda a licença do código derivado do React Bits (seção 12).
-- Telas posteriores aos designs originais (Biblioteca, Caixa de entrada, Grade com histórico acadêmico) não têm `.html` próprio. Elas usam os tokens, o vidro e os componentes das telas portadas, sem cor nova.
-
-### Regra de port literal
-
-1. Copie a marcação do `.html`, incluindo os trechos que o script do HTML monta por template.
-2. Converta para JSX com as mesmas tags, classes, estilos inline, textos, ícones e animações.
-3. Troque só os dados fixos pelos dados da API.
-4. Não herde padding, borda nem anel de componente shadcn que o HTML não tenha.
-5. Classes do Tailwind v3 (CDN do HTML) viram as equivalentes do Tailwind v4. A configuração inline vira `@theme` no CSS.
-6. Pode-se acrescentar atributos `data-*` para teste. Isso não conta como mudança de marcação.
-7. Elemento que o HTML não tem, mas que o produto exige (fluxo de entrega, sino com dropdown, banners), entra com o visual do design: mesmos cards, tipografia e cores.
+- Cada tela de `/app` com visual próprio tem um id em `screen.ts` e suas variáveis e overrides em `design-screens.css`, sob `[data-screen="<tela>"]`.
+- Telas sem id próprio (Biblioteca, Caixa de entrada) caem em `data-screen-fallback` e usam só os tokens, o vidro e os componentes atuais, sem cor nova.
+- `docs/designs/` guarda só as licenças de código derivado (`LICENSE-react-bits.md`, seção 12, e `LICENSE-scrollcraft.md`, da landing) e o template da imagem de prévia de link (`og-image/og-image.html`, que gera `apps/web/public/og-image.png`).
 
 ## 3. Tokens
 
@@ -58,8 +32,8 @@ Pontos de atenção:
 | `apps/web/src/styles/tokens.ts` | Fonte da verdade dos valores: cores dos dois temas, variáveis de vidro, cores de post-it, pares de contraste. |
 | `apps/web/src/styles/tokens.css` | Espelho idêntico, como variáveis CSS em `:root` e `.dark`. |
 | `apps/web/src/styles/globals.css` | Mapeia os tokens no `@theme inline` do Tailwind v4 e define tipografia, raios e sombra. |
-| `apps/web/src/styles/design-glass.css` | Classes de vidro globais, com a estrutura de `inicio.html` e as variáveis da paleta atual. Gerado a partir dos HTML por um script que não está versionado. |
-| `apps/web/src/styles/design-screens.css` | Overrides por tela, sob `[data-screen="<tela>"]`. Gerado a partir dos HTML por um script que não está versionado. |
+| `apps/web/src/styles/design-glass.css` | Classes de vidro globais, com as variáveis da paleta atual. |
+| `apps/web/src/styles/design-screens.css` | Overrides por tela, sob `[data-screen="<tela>"]`. |
 | `apps/web/src/styles/screen-fallback.css` | Regras de desempenho para rotas sem design próprio. Escrito à mão. |
 | `apps/web/src/styles/tokens.test.ts` | Confere contraste, igualdade entre `tokens.ts` e `tokens.css`, ausência da paleta roxa antiga nas folhas de estilo e nos shaders, licença e guardas estruturais (nenhum input de data nativo, nenhuma transição `all`). |
 
@@ -91,7 +65,7 @@ Notas:
 
 - `--accent` é o tom suave da marca. No Tailwind ele se chama `brand-accent`, porque no shadcn "accent" é o fundo de hover (`--color-accent` aponta para `--surface-2`).
 - Os nomes semânticos do shadcn (`background`, `card`, `muted`, `popover`, `destructive`, `sidebar-*`) apontam todos para estes tokens, em `globals.css`.
-- Variáveis que só um HTML define (`--info`, `--warning-ring`, `--success-soft`, `--urgent-glow` e outras) ficam em `design-screens.css`, sob o `[data-screen]` da tela.
+- Variáveis próprias de uma tela (`--info`, `--warning-ring`, `--success-soft`, `--urgent-glow` e outras) ficam em `design-screens.css`, sob o `[data-screen]` da tela.
 - A Biblioteca tem variáveis próprias `--lib-*` (lombadas, anel, segmentos) em `globals.css`, nos dois temas.
 
 ### 3.3 Vidro e tintas
@@ -104,7 +78,7 @@ Definidos em `tokens.ts` (`GLASS_TOKEN_NAMES`) e espelhados em `tokens.css`, nos
 - `--hero-tint`, `--card-warn-tint`, `--card-danger-tint`, `--card-ok-tint`
 - `--scrim`: fundo escurecido atrás dos diálogos, igual nos dois temas (`rgba(8, 8, 16, 0.62)`)
 
-Os valores globais são os de `tokens.ts` (por exemplo, `--glass-bg` é `rgba(255, 255, 255, 0.84)` no claro e `rgba(10, 22, 66, 0.74)` no escuro). As telas não sobrescrevem as variáveis de vidro. Em `design-screens.css`, sob o `[data-screen]` de cada tela, elas só redefinem tintas e cores próprias do HTML (`--hero-tint`, `--card-*-tint`, `--success-soft`, `--info` e outras).
+Os valores globais são os de `tokens.ts` (por exemplo, `--glass-bg` é `rgba(255, 255, 255, 0.84)` no claro e `rgba(10, 22, 66, 0.74)` no escuro). As telas não sobrescrevem as variáveis de vidro. Em `design-screens.css`, sob o `[data-screen]` de cada tela, elas só redefinem tintas e cores próprias da tela (`--hero-tint`, `--card-*-tint`, `--success-soft`, `--info` e outras).
 
 ### 3.4 Raios, sombras e espaçamento
 
@@ -117,9 +91,9 @@ Os valores globais são os de `tokens.ts` (por exemplo, `--glass-bg` é `rgba(25
 | Sombra de card (escuro) | `0 0 0 1px var(--border)`, sem sombra projetada | `globals.css` |
 | Sombra de vidro | `--glass-card-shadow` (com brilho interno) | `tokens.css` |
 
-Nas telas portadas, raios, sombras e espaçamentos vêm das classes do HTML (por exemplo `rounded-[14px]`, `rounded-[18px]` no agrupamento mobile do Início). Use o valor do HTML, não um token genérico.
+Nas telas de `/app`, vários raios e espaçamentos são classes arbitrárias do Tailwind (por exemplo `rounded-[14px]`, `rounded-[18px]` no agrupamento mobile do Início).
 
-Espaçamento não tem escala própria. É a escala do Tailwind, aplicada como o HTML aplica.
+Espaçamento não tem escala própria. É a escala do Tailwind.
 
 ### 3.5 Tipografia
 
@@ -132,7 +106,7 @@ Fontes servidas localmente por Fontsource, sem requisição externa (importadas 
 | Syne, JetBrains Mono | Só a landing (`/` e `/sobre`), importadas em `apps/web/src/routes/landing/landing.css`. |
 | Inter, Syne, Plus Jakarta Sans, JetBrains Mono | Só `/login`, importadas em `apps/web/src/routes/login/login.css`. |
 
-Escala de tamanhos (`globals.css`, `@theme inline`): 12, 14, 16, 18, 24, 32, 44, 64 e 88 px, de `text-xs` a `text-5xl`. As telas portadas usam tamanhos arbitrários do HTML (por exemplo `text-[13px]`). Em campos de busca, o texto tem 16 px para o iOS não ampliar a página.
+Escala de tamanhos (`globals.css`, `@theme inline`): 12, 14, 16, 18, 24, 32, 44, 64 e 88 px, de `text-xs` a `text-5xl`. As telas de `/app` também usam tamanhos arbitrários (por exemplo `text-[13px]`). Em campos de busca, o texto tem 16 px para o iOS não ampliar a página.
 
 Seleção de texto usa `--accent` e `--accent-2`.
 
@@ -146,7 +120,7 @@ Seleção de texto usa `--accent` e `--accent-2`.
 - Escolha do usuário: Claro, Escuro ou Sistema, guardada em `localStorage['faculdoug-theme']`. O padrão é Sistema.
 - `apps/web/index.html` aplica a classe `dark` com um script inline antes da primeira pintura. Não há flash.
 - `apps/web/src/lib/theme.ts` expõe a leitura e a troca. O alternador fica na topbar do shell e em Configurações.
-- A troca usa View Transitions, com uma onda circular a partir do botão (`apps/web/src/lib/theme-wave.ts`). A duração segue o HTML da tela (420, 460 ou 480 ms, em `screen.ts`).
+- A troca usa View Transitions, com uma onda circular a partir do botão (`apps/web/src/lib/theme-wave.ts`). A duração depende da tela (420, 460 ou 480 ms, em `screen.ts`).
 - Sem suporte a View Transitions, ou com movimento reduzido, a troca é imediata.
 - Durante a troca o `<html>` ganha `theme-switching`, que desliga transições e `backdrop-filter` (seção 10).
 
@@ -236,18 +210,18 @@ Notificações novas também aparecem em toast (`NotificationToaster.tsx`, sobre
 - Ícones: `lucide-react`.
 - Classes condicionais: `cn` em `apps/web/src/lib/utils.ts` (`clsx` e `tailwind-merge`).
 
-Os primitivos do shadcn servem onde o design não define a marcação. Em tela portada, a marcação do HTML manda, e o primitivo é só a base de comportamento (foco, Escape, portal).
+Nas telas de `/app`, os primitivos do shadcn muitas vezes são só a base de comportamento (foco, Escape, portal), com a marcação e as classes da própria tela.
 
 ### 7.2 Componentes do app
 
 | Componente | Quando usar |
 |---|---|
-| `Glass.tsx` | Qualquer card de vidro. Passe o raio do design. |
-| `HtmlDialog.tsx` | Pop-up no formato dos HTML (`role="dialog"` com fundo e painel). Dá foco, `Esc` e clique fora via Radix. Quem usa passa as classes do HTML. |
+| `Glass.tsx` | Qualquer card de vidro. Passe o raio do uso. |
+| `HtmlDialog.tsx` | Pop-up com fundo e painel (`role="dialog"`). Dá foco, `Esc` e clique fora via Radix. Quem usa passa as classes do painel. |
 | `SubmissionDialog.tsx` | Fluxo de entrega de trabalho do Moodle. |
 | `DatePicker.tsx` | Todo campo de data. Input `type="date"` nativo é proibido (há teste). |
 | `GlassSelect.tsx` | Seletor no estilo de vidro de Configurações. |
-| `DesignRing.tsx` | Anel de progresso animado do design. |
+| `DesignRing.tsx` | Anel de frequência animado (Início e Cadeiras). |
 | `NotificationBell.tsx`, `NotificationItem.tsx`, `NotificationToaster.tsx` | Sino, item e toast de notificação. |
 | `SyncPill.tsx` | Estado de sincronização. |
 | `ShellBanners.tsx` | Avisos persistentes. |
@@ -269,15 +243,15 @@ Hooks de apoio: `useRevealOnScroll.ts` (revelação de entrada), `useNoteActions
 ### 7.4 Diálogos e confirmações
 
 - Ação destrutiva pede confirmação com `AlertDialog`: título em forma de pergunta ("Excluir esta anotação?"), botões "Cancelar" e o verbo da ação.
-- Edição e formulários usam `HtmlDialog` ou `Dialog` com o visual do HTML.
+- Edição e formulários usam `HtmlDialog` ou `Dialog`.
 
 ### 7.5 Anotações
 
-O mural usa `@dnd-kit` (`@dnd-kit/core` e `@dnd-kit/utilities`) para arrastar. O visual (post-its inclinados, fita, pilha) vem do HTML. O ângulo de cada nota é `((id * 37) % 7) - 3` graus, e as setas movem 16 px (64 px com Shift).
+O mural usa `@dnd-kit` (`@dnd-kit/core` e `@dnd-kit/utilities`) para arrastar. O visual (post-its inclinados, fita, pilha) fica em `NotesPage.tsx` e em `design-screens.css`. O ângulo de cada nota é `((id * 37) % 7) - 3` graus, e as setas movem 16 px (64 px com Shift).
 
-### 7.6 Estados que o design não desenha
+### 7.6 Carregando, vazio e erro
 
-Estados de carregamento, vazio e erro entram com o visual do design, com os mesmos cards, tipografia e cores:
+Estados de carregamento, vazio e erro usam os mesmos cards, tipografia e cores da tela:
 
 - carregando: bloco `glass-surface animate-pulse` com `aria-busy="true"`, ou skeleton;
 - vazio: texto curto no estilo do vazio da agenda ("Nenhuma cadeira no semestre atual.");
@@ -287,9 +261,9 @@ Estados de carregamento, vazio e erro entram com o visual do design, com os mesm
 
 Regras:
 
-1. Dentro de `/app`, animação vem de `motion/react`, dos keyframes CSS portados dos HTML e do `CloudBackdrop`.
+1. Dentro de `/app`, animação vem de `motion/react`, dos keyframes CSS de `design-glass.css`, `design-screens.css` e `globals.css` e do `CloudBackdrop`.
 2. Animação serve a micro-interação: hover, press, entrada de item, troca de aba, abertura de painel. Nada decorativo que roube atenção.
-3. É proibida animação ligada ao scroll dentro de `/app`. A única exceção é a revelação de entrada por `IntersectionObserver` copiada dos HTML (`useRevealOnScroll.ts`, limiar 0, classe `.is-visible`). Com movimento reduzido, o conteúdo aparece direto.
+3. É proibida animação ligada ao scroll dentro de `/app`. A única exceção é a revelação de entrada por `IntersectionObserver` (`useRevealOnScroll.ts`, limiar 0, classe `.is-visible`). Com movimento reduzido, o conteúdo aparece direto.
 4. Toda animação respeita `prefers-reduced-motion`. No React, `MotionConfig reducedMotion="user"` e `useReducedMotion`. No CSS, `@media (prefers-reduced-motion: reduce)`.
 5. GSAP, ScrollTrigger, SplitText, Lenis e Paper Shaders não fazem parte do projeto. O script `pnpm --filter web check:chunks` (`apps/web/scripts/check-chunks.mjs`) falha se um chunk alcançável por `/app/*` importar a landing, `gsap`, `lenis`, `@paper-design` ou o motor `scrollcraft` da landing, e se o CSS da landing não sair num arquivo só.
 
@@ -305,10 +279,10 @@ Valores recorrentes:
 ## 9. Acessibilidade
 
 - O alvo é nenhuma violação `serious` ou `critical` do axe em toda rota, nos dois temas. O E2E roda o axe (`axe-core` servido pelo mock) via o helper `axe` de `apps/web/e2e/support/ab.ts`.
-- Exceção por decisão de projeto: nas rotas portadas dos designs, a regra `color-contrast` fica desligada (`axe({ skipContrast: true })`). O motivo é que algumas combinações do design, principalmente texto sobre vidro e sobre o fundo de nuvens, não alcançam 4.5:1. As demais regras continuam valendo.
+- Exceção por decisão de projeto: nas telas de `/app`, a regra `color-contrast` fica desligada (`axe({ skipContrast: true })`). O motivo é que algumas combinações, principalmente texto sobre vidro e sobre o fundo de nuvens, não alcançam 4.5:1. As demais regras continuam valendo.
 - Os tokens, esses sim, têm contraste verificado por teste (`CONTRAST_PAIRS` em `tokens.ts`): `text` sobre `bg`, `surface` e `surface-2`; `text-muted` sobre os mesmos fundos; `primary-fg` sobre `primary`; `accent-2` sobre `surface` e `accent`; `success`, `warning` e `danger` sobre `surface`; e `primary` sobre `surface` no claro. Mínimo de 4.5:1 nos dois temas.
 - Todo controle é operável por teclado. O foco visível é global: `:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px }` em `globals.css`.
-- Ícones sem texto têm `aria-label` (e `title` no trilho). Alvos de toque seguem o tamanho do HTML.
+- Ícones sem texto têm `aria-label` (e `title` no trilho). Alvos de toque seguem o tamanho de cada tela.
 - Diálogos usam Radix: foco preso, `Esc` fecha, foco volta ao gatilho.
 - Avisos usam `role="alert"`. Estados de carregamento usam `aria-busy`.
 - `touch-action: manipulation` no `<html>` evita atraso e zoom por toque duplo.
@@ -318,8 +292,8 @@ Valores recorrentes:
 
 `backdrop-filter` sobre um fundo animado refaz o desfoque a cada quadro. Por isso:
 
-- Em todas as telas portadas, `.glass-sidebar` fica sem `backdrop-filter`. O fundo dela é `var(--surface)`, exceto em Cadeiras e Calendário, que usam `var(--glass-sidebar)`.
-- Em todas as telas portadas menos Anotações, `.glass-surface` usa `var(--glass-bg)` sem `backdrop-filter`. Anotações mantém o vidro global, com desfoque.
+- Em todas as telas com `data-screen`, `.glass-sidebar` fica sem `backdrop-filter`. O fundo dela é `var(--surface)`, exceto em Cadeiras e Calendário, que usam `var(--glass-sidebar)`.
+- Em todas as telas com `data-screen` menos Anotações, `.glass-surface` usa `var(--glass-bg)` sem `backdrop-filter`. Anotações mantém o vidro global, com desfoque.
 - As regras ficam em `design-screens.css`, sob o `[data-screen]` de cada tela.
 - Durante a troca de tema (`html.theme-switching`), todas as transições são desligadas, animações são pausadas e o `backdrop-filter` é removido das superfícies.
 - Rotas sem design próprio (hoje, a Caixa de entrada e a Biblioteca) recebem `data-screen-fallback`. `screen-fallback.css` repete essas regras: sidebar sólida e superfícies com `var(--glass-bg)`, sem desfoque sobre o fundo animado.
@@ -328,24 +302,23 @@ Valores recorrentes:
 
 ## 11. Como adicionar uma tela nova
 
-1. Desenhe e aprove o HTML primeiro. Crie `docs/designs/<tela>/<tela>.html` (Tailwind por CDN, sem dado real) e, se útil, `tokens.css`. Sem HTML aprovado, a tela não segue o sistema.
-2. Defina quais dados da API alimentam a tela. Elemento sem dado correspondente sai, sem placeholder.
-3. Registre a tela:
-   - acrescente o id em `ScreenId` e o caminho em `BY_PATH` (`apps/web/src/components/app/screen.ts`), além da duração da onda de tema, da classe da coluna principal e dos textos de sincronização, conforme o HTML;
+1. Defina quais dados da API alimentam a tela. Elemento sem dado correspondente sai, sem placeholder.
+2. Registre a tela:
+   - se ela tiver visual próprio, acrescente o id em `ScreenId` e o caminho em `BY_PATH` (`apps/web/src/components/app/screen.ts`), além da duração da onda de tema, da classe da coluna principal e dos textos de sincronização;
    - acrescente o título em `PAGE_TITLES` (`nav.ts`) e o item na sidebar e na sheet "Mais" (`AppShell.tsx` e `nav.ts`);
    - declare a rota em `apps/web/src/router.tsx` e crie a página em `apps/web/src/routes/app/`.
-4. Porte a marcação literalmente (seção 2). Use `Glass` para vidro, `HtmlDialog` para pop-ups e `DatePicker` para datas.
-5. Valores de variável ou de classe de vidro diferentes dos globais vão em `design-screens.css`, sob `[data-screen="<tela>"]`. Esse arquivo foi gerado dos HTML por um script que não está versionado; mudança pontual se faz à mão, mantendo o mesmo seletor.
-6. Se a tela precisar de CSS próprio (mobile, listas), escreva-o em `globals.css` sob `[data-screen="<tela>"]`, com tokens, sem cor nova.
-7. O `CloudBackdrop` já entra pelo shell, em tela inteira. A tela não monta canvas próprio.
-8. Se a tela não tiver HTML próprio (como a Caixa de entrada e a Biblioteca), ela cai em `data-screen-fallback` e usa só tokens e componentes atuais. Não inventa cor.
-9. Aplique as regras de desempenho (seção 10): sem `backdrop-filter` sobre o fundo animado em listas longas, sem animação ligada ao scroll.
-10. Teste:
+3. Use `Glass` para vidro, `HtmlDialog` para pop-ups e `DatePicker` para datas.
+4. Valores de variável ou de classe de vidro diferentes dos globais vão em `design-screens.css`, sob `[data-screen="<tela>"]`.
+5. Se a tela precisar de CSS próprio (mobile, listas), escreva-o em `globals.css` sob `[data-screen="<tela>"]`, com tokens, sem cor nova.
+6. O `CloudBackdrop` já entra pelo shell, em tela inteira. A tela não monta canvas próprio.
+7. Sem id próprio em `screen.ts`, a tela cai em `data-screen-fallback` e usa só tokens e componentes atuais. Não inventa cor.
+8. Aplique as regras de desempenho (seção 10): sem `backdrop-filter` sobre o fundo animado em listas longas, sem animação ligada ao scroll.
+9. Teste:
     - E2E com `data-*` de pronto (`[data-...]`), como em `apps/web/e2e/design-port.spec.ts`;
-    - axe nos dois temas (com `skipContrast: true` em tela portada);
-    - verificação sem texto de exemplo dos designs;
+    - axe nos dois temas (com `skipContrast: true` nas telas de `/app`);
+    - nenhum texto de exemplo na tela (`EXAMPLES` em `design-port.spec.ts`);
     - tema claro, tema escuro e 390 px de largura.
-11. Arquivo derivado do React Bits leva o aviso de licença na primeira linha (seção 12).
+10. Arquivo derivado do React Bits leva o aviso de licença na primeira linha (seção 12).
 
 ## 12. Origem dos componentes e licenças
 
@@ -358,7 +331,7 @@ Valores recorrentes:
 | Radix UI e `lucide-react` | MIT e ISC | Em uso, base dos primitivos e dos ícones. |
 | React Bits | MIT com Commons Clause | Em uso, nos filtros de vidro líquido e nos efeitos derivados. Ver abaixo. |
 | Motion Primitives, Origin UI, cobe | MIT | Permitidos, mas hoje sem uso no código. |
-| Paper Shaders | Apache-2.0 | Foi usado antes do port dos designs. Removido do projeto. |
+| Paper Shaders | Apache-2.0 | Removido do projeto. |
 | GSAP, Lenis | Gratuito (GSAP) e MIT | Removidos do projeto. |
 | Aceternity UI | Proíbe redistribuir o fonte | Proibido. Nenhum código dele entra. |
 | shadergradient | Não adotada | Proibido. |
@@ -388,6 +361,6 @@ Arquivos que carregam o aviso hoje incluem `LiquidGlassFilters.tsx`, `design-gla
 - Shell e componentes: `apps/web/src/components/app/`
 - Primitivos: `apps/web/src/components/ui/`, `apps/web/src/components/magicui/`
 - Tema: `apps/web/src/lib/theme.ts`, `apps/web/src/lib/theme-wave.ts`
-- Designs aprovados: `docs/designs/`
+- Licenças e template da imagem de prévia: `docs/designs/`
 - Testes de design: `apps/web/src/styles/tokens.test.ts`, `apps/web/e2e/design-port.spec.ts`, `apps/web/e2e/support/ab.ts`
 - Gate de chunks: `apps/web/scripts/check-chunks.mjs`

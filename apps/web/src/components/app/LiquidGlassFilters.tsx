@@ -1,7 +1,7 @@
 // Derivado de React Bits (https://github.com/DavidHDev/react-bits), Copyright (c) 2026 David Haz, MIT + Commons Clause; ver LICENSE-react-bits.md
 //
-// Filtros SVG de vidro líquido dos `.html` de docs/designs (`#meta-glass-dock` e `#meta-glass-btn`) e o script
-// que monta os mapas de deslocamento e liga a classe `svg-glass-ok` (design.md §13.4 item 4), como estão.
+// Filtros SVG de vidro líquido (`#meta-glass-dock` e `#meta-glass-btn`) e o script
+// que monta os mapas de deslocamento e liga a classe `svg-glass-ok` (design.md §13.4 item 4).
 // Renderizado uma vez pelo AppShell; as regras `html.svg-glass-ok .meta-glass-*` ficam em design-glass.css.
 import { useEffect } from 'react';
 
@@ -11,7 +11,7 @@ function buildGlassDisplacementUri(w: number, h: number, radius: number, borderW
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
 
-// configuracoes.html monta os mapas com 366 px de largura no dock e desfoque de 8 px no botão; os demais .html, 360 e 9.
+// Configurações monta os mapas com 366 px de largura no dock e desfoque de 8 px no botão; as demais telas, 360 e 9.
 const MAPS = {
   default: { dock: buildGlassDisplacementUri(360, 64, 32, 0.07, 11, 'dock'), btn: buildGlassDisplacementUri(80, 40, 20, 0.09, 9, 'btn') },
   configuracoes: { dock: buildGlassDisplacementUri(366, 64, 32, 0.07, 11, 'dock'), btn: buildGlassDisplacementUri(80, 40, 20, 0.09, 8, 'btn') },

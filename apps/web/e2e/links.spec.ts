@@ -1,4 +1,4 @@
-// F2.5 (com F5.7): Configurações → Vínculos GURI↔Moodle, uma linha por turma do GURI como em configuracoes.html.
+// F2.5 (com F5.7): Configurações → Vínculos GURI↔Moodle, uma linha por turma do GURI.
 import { describe, expect, it } from 'vitest';
 import { axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
 import { syncNow } from './support/fixture';

@@ -1,7 +1,7 @@
 import { Check, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
 
-// Seletor com o visual do "Vínculos GURI↔Moodle" de Configurações (glass-select-*, docs/designs/configuracoes),
+// Seletor com o visual do "Vínculos GURI↔Moodle" de Configurações (glass-select-*),
 // no lugar do <select> nativo, cujo menu o navegador desenha sem os tokens do app. Rotas sem design próprio
 // recebem as mesmas regras em screen-fallback.css.
 

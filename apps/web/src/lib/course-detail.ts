@@ -1,4 +1,4 @@
-// Mapeamento da API para o Detalhe da cadeira copiado de cadeira_detalhe.html (design.md §13.4 item 11).
+// Mapeamento da API para o Detalhe da cadeira (design.md §13.4 item 11).
 import type { AssignmentStatus, AttendanceSummary, CourseCard, Deadline } from '@faculdoug/core';
 import { dateKey } from './format';
 

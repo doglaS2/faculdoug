@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
 import { runMigrations } from '../db/migrations';
 import { replaceGoogleEvents, type GoogleEventInput } from '../db/repositories/google-events';
+import { replaceAcademicAttempts } from '../db/repositories/academic';
+import { upsertDirectoryEmail } from '../db/repositories/directory';
 import { replaceRuWeek } from '../db/repositories/ru-meals';
+import { replaceScheduleSlots } from '../db/repositories/schedule';
+import type { GuriAcademicAttempt, GuriScheduleSlot } from '../guri/types';
 import { calendarQuery } from './calendar';
 
 const NOW = Date.parse('2026-12-01T12:00:00Z') / 1000;
@@ -197,5 +201,102 @@ describe('calendarQuery: cardápio do RU', () => {
     expect(otherDays.every((d) => Array.isArray(d.meals) && d.meals.length === 0)).toBe(true);
     expect(JSON.stringify(res)).not.toContain('Fora novembro');
     expect(JSON.stringify(res)).not.toContain('Fora janeiro');
+  });
+});
+
+describe('calendarQuery: aulas da grade (add-class-schedule §7)', () => {
+  const slot = (o: Partial<GuriScheduleSlot>): GuriScheduleSlot => ({
+    weekday: 1,
+    start: '19:30',
+    end: '22:15',
+    code: 'AL9001',
+    name: 'ESTRUTURAS DE DADOS II',
+    room: 'A1 - Prédio Fictício 304 - Sala de Aula Fictícia',
+    kind: 'teorica',
+    startsOn: '2026-12-07',
+    endsOn: '2026-12-21',
+    ...o,
+  });
+  const att = (code: string, situation: string, teachers: string[]): GuriAcademicAttempt => ({
+    code,
+    name: `CADEIRA ${code}`,
+    situation,
+    termYear: 2026,
+    termPeriod: 2,
+    credits: 4,
+    ch: 60,
+    grade: null,
+    teachers,
+  });
+  const classesOf = async (month: string) => new Map((await calendarQuery(db, month))!.days.map((d) => [d.date, d.classes]));
+
+  it('slot de segunda aparece em toda segunda entre De e Até, inclusive nos limites, e não fora', async () => {
+    await replaceScheduleSlots(db, [slot({})], NOW);
+    const days = await classesOf('2026-12');
+    const withClass = [...days].filter(([, c]) => c.length > 0).map(([d]) => d);
+    expect(withClass).toEqual(['2026-12-07', '2026-12-14', '2026-12-21']);
+    expect(days.get('2026-12-28')).toEqual([]);
+    expect(days.get('2026-12-01')).toEqual([]);
+  });
+
+  it('domingo fica vazio e outro mês fora do período não recebe a aula', async () => {
+    await replaceScheduleSlots(db, [slot({ startsOn: '2026-09-28', endsOn: '2026-12-19' })], NOW);
+    expect((await classesOf('2026-12')).get('2026-12-06')).toEqual([]);
+    expect([...(await classesOf('2027-01')).values()].every((c) => c.length === 0)).toBe(true);
+  });
+
+  it('ordena por início, depois fim, depois nome', async () => {
+    await replaceScheduleSlots(
+      db,
+      [
+        slot({ code: 'B', name: 'BETA FICTÍCIA', start: '19:30', end: '22:15' }),
+        slot({ code: 'A', name: 'ALFA FICTÍCIA', start: '19:30', end: '22:15' }),
+        slot({ code: 'C', name: 'GAMA FICTÍCIA', start: '18:30', end: '19:25' }),
+        slot({ code: 'D', name: 'DELTA FICTÍCIA', start: '19:30', end: '21:10' }),
+      ],
+      NOW,
+    );
+    expect((await classesOf('2026-12')).get('2026-12-07')!.map((c) => c.code)).toEqual(['C', 'D', 'A', 'B']);
+  });
+
+  it('docentes da Matrícula pelo código, nomes pelo displayCourseName e e-mail só com found', async () => {
+    await replaceScheduleSlots(db, [slot({}), slot({ code: 'AL9002', name: 'CÁLCULO NUMÉRICO', start: '18:30', end: '19:25' })], NOW);
+    await replaceAcademicAttempts(
+      db,
+      [
+        att('AL9001', 'Reprovado com nota', ['DOCENTE FICTÍCIO ANTIGO']),
+        att('AL9001', 'Matrícula', ['DOCENTE FICTÍCIA DOIS', 'DOCENTE FICTÍCIO TRÊS']),
+        att('AL9001', 'Matrícula', ['DOCENTE FICTÍCIA DOIS', 'DOCENTE FICTÍCIO UM']),
+      ],
+      NOW,
+    );
+    await upsertDirectoryEmail(db, { nameKey: 'DOCENTE FICTICIA DOIS', status: 'found', email: 'docente.ficticia.dois@unipampa.edu.br', fetchedAt: NOW });
+    await upsertDirectoryEmail(db, { nameKey: 'DOCENTE FICTICIO TRES', status: 'ambiguous', email: null, fetchedAt: NOW });
+    await upsertDirectoryEmail(db, { nameKey: 'DOCENTE FICTICIO UM', status: 'not_found', email: null, fetchedAt: NOW });
+    const day = (await classesOf('2026-12')).get('2026-12-07')!;
+    expect(day).toEqual([
+      { code: 'AL9002', name: 'Cálculo Numérico', start: '18:30', end: '19:25', room: 'A1 - Prédio Fictício 304 - Sala de Aula Fictícia', kind: 'teorica', teachers: [] },
+      {
+        code: 'AL9001',
+        name: 'Estruturas de Dados II',
+        start: '19:30',
+        end: '22:15',
+        room: 'A1 - Prédio Fictício 304 - Sala de Aula Fictícia',
+        kind: 'teorica',
+        teachers: [
+          { name: 'Docente Fictícia Dois', email: 'docente.ficticia.dois@unipampa.edu.br' },
+          { name: 'Docente Fictício Três', email: null },
+          { name: 'Docente Fictício Um', email: null },
+        ],
+      },
+    ]);
+  });
+
+  it('scheduleSynced é false sem a meta (classes vazias) e true com ela', async () => {
+    const before = (await calendarQuery(db, '2026-12'))!;
+    expect(before.scheduleSynced).toBe(false);
+    expect(before.days.every((d) => d.classes.length === 0)).toBe(true);
+    await replaceScheduleSlots(db, [], NOW);
+    expect((await calendarQuery(db, '2026-12'))!.scheduleSynced).toBe(true);
   });
 });

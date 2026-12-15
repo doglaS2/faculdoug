@@ -89,7 +89,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `class-schedule :: Teacher Email From The Google Directory`
   - Touch: `packages/core/src/google/people.ts`, `google/sync.ts`, `db/repositories/google-events.ts`, `google/people.test.ts`, `google/google-sync.test.ts`, `db/repositories/chat-people.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/google packages/core/src/db/repositories/chat-people.test.ts` verde.
-- [ ] 3.3 `classes` e `scheduleSynced` em `CalendarResponse` e `calendarQuery` (design §7).
+- [x] 3.3 `classes` e `scheduleSynced` em `CalendarResponse` e `calendarQuery` (design §7).
   - Covers: `class-schedule :: Classes In The Calendar API`
   - Touch: `packages/core/src/api-types.ts`, `queries/calendar.ts`, `queries/calendar.test.ts`, `apps/server/src/routes/queries.test.ts`, `apps/web/src/lib/home.test.ts`, `apps/web/src/lib/note-done.test.ts` (design §10, tipos em testes existentes)
   - Verify: `pnpm exec vitest run packages/core/src/queries/calendar.test.ts apps/server apps/web/src/lib/home.test.ts apps/web/src/lib/note-done.test.ts` verde.

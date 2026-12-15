@@ -158,8 +158,20 @@ const RuMeal = z
     juice: z.string().nullable(),
   })
   .strict();
+const ClassSession = z
+  .object({
+    code: z.string(),
+    name: z.string(),
+    start: z.string().regex(/^\d{2}:\d{2}$/),
+    end: z.string().regex(/^\d{2}:\d{2}$/),
+    room: z.string().nullable(),
+    kind: z.enum(['teorica', 'pratica', 'extensao']),
+    teachers: z.array(z.object({ name: z.string(), email: z.string().nullable() }).strict()),
+  })
+  .strict();
 const CalendarResponse = z
   .object({
+    scheduleSynced: z.boolean(),
     days: z.array(
       z
         .object({
@@ -168,6 +180,7 @@ const CalendarResponse = z
           notes: z.array(Note),
           events: z.array(GoogleEvent),
           meals: z.array(RuMeal),
+          classes: z.array(ClassSession),
         })
         .strict(),
     ),

@@ -129,7 +129,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - comparar cada par visualmente;
   - qualquer diferença de marcação fora de A1–A6 e das mudanças de estrutura do design §8.1 é `PARKED_SPEC_DRIFT`.
   - Verify: lista das diferenças encontradas (vazia) no relatório.
-- [ ] 5.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.
+- [x] 5.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.
   - Verify: `gh pr view --json baseRefName` devolve `dev`.
 
 ## Cobertura

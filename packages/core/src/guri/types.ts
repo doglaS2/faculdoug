@@ -120,3 +120,17 @@ export interface GuriAcademicAttempt {
   ch: number;
   grade: number | null;
 }
+
+export type GuriClassKind = 'teorica' | 'pratica' | 'extensao';
+/** Uma entrada com horário da grade de Meus Horários (design §3 de add-class-schedule). */
+export interface GuriScheduleSlot {
+  weekday: 1 | 2 | 3 | 4 | 5 | 6;
+  start: string; // HH:MM
+  end: string; // HH:MM
+  code: string;
+  name: string;
+  room: string | null;
+  kind: GuriClassKind;
+  startsOn: string; // yyyy-MM-dd
+  endsOn: string; // yyyy-MM-dd
+}

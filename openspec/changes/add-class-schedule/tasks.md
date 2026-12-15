@@ -67,7 +67,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 - [x] 2.1 M13 (design §2) e asserções de versão.
   - Touch: `packages/core/src/db/migrations.ts`, `migrations.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db/migrations.test.ts` verde.
-- [ ] 2.2 `parseSchedule` e tipos (design §3).
+- [x] 2.2 `parseSchedule` e tipos (design §3).
   - Covers: `class-schedule :: Weekly Schedule From GURI :: Timed entries become slots`, `Shared class group`
   - Touch: `packages/core/src/guri/types.ts`, `guri/parsers/schedule.ts`, `guri/parsers/schedule.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/guri/parsers/schedule.test.ts` verde com todos os casos de design §10.

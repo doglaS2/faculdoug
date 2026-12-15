@@ -4,7 +4,9 @@
 // nem para o banco. Sem Buffer nem node:*.
 import type { DbAdapter, DbTx } from '../db/adapter';
 import { photoCandidates, replaceChatSpaceMembers, spacesNeedingMembers, upsertGooglePerson, type ChatSpaceMemberRow, type PhotoStatus } from '../db/repositories/chat-people';
+import { directoryCandidates, upsertDirectoryEmail, type DirectoryStatus } from '../db/repositories/directory';
 import { getMeta } from '../db/repositories/meta';
+import { normalizeName } from '../domain/text';
 import type { HttpClient } from '../http/types';
 import { SyncAborted } from '../sync/moodle-sync';
 import { refreshChatSpaceName } from './chat';
@@ -162,10 +164,70 @@ export async function fetchPeoplePhotos(
   }
 }
 
-/** Runner `pessoas` (§6): participantes, depois as fotos de até 30 candidatos. */
+/** Teto de docentes procurados no diretório por execução (design §6.2 de add-class-schedule). */
+export const DIRECTORY_LOOKUPS_PER_RUN = 30;
+
+const UNIPAMPA_DOMAIN = '@unipampa.edu.br';
+
+interface ApiDirectoryPerson {
+  names?: { displayName?: unknown }[];
+  emailAddresses?: { value?: unknown }[];
+}
+
+/** O status e o e-mail aceito de uma resposta de `searchDirectoryPeople` para `name` (design §6.2 passo 3). */
+function directoryOutcome(name: string, res: { people?: unknown; nextPageToken?: unknown }): { status: DirectoryStatus; email: string | null } {
+  if (res.people !== undefined && !Array.isArray(res.people)) throw new GoogleParseError('pessoas');
+  const people = (res.people ?? []) as ApiDirectoryPerson[];
+  if (people.length === 0) return { status: 'not_found', email: null };
+  if (people.length >= 2 || nonEmpty(res.nextPageToken)) return { status: 'ambiguous', email: null };
+  const person = people[0];
+  const key = normalizeName(name);
+  const names = Array.isArray(person?.names) ? person.names : [];
+  const emails = Array.isArray(person?.emailAddresses) ? person.emailAddresses : [];
+  const sameName = names.some((n) => typeof n?.displayName === 'string' && normalizeName(n.displayName) === key);
+  const email = emails
+    .map((e) => (typeof e?.value === 'string' ? e.value.trim().toLowerCase() : ''))
+    .find((v) => v.endsWith(UNIPAMPA_DOMAIN));
+  return sameName && email !== undefined ? { status: 'found', email } : { status: 'not_found', email: null };
+}
+
+/**
+ * Design §6.2 de add-class-schedule: procura cada docente no diretório do domínio e grava o desfecho em
+ * `google_directory_emails`. `unexpected_status` vira `not_found`; qualquer outro erro sobe e interrompe, e o já
+ * gravado fica. Nome e e-mail nunca vão para log.
+ */
+export async function fetchDirectoryEmails(
+  db: Exec,
+  client: GoogleClient,
+  names: readonly string[],
+  now: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  for (const name of names) {
+    checkAbort(signal);
+    let outcome: { status: DirectoryStatus; email: string | null };
+    try {
+      const url = `${client.endpoints.people}/people:searchDirectoryPeople?query=${encodeURIComponent(name)}&readMask=names,emailAddresses&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE&pageSize=2`;
+      outcome = directoryOutcome(name, await client.getJson('people', url, signal));
+    } catch (err) {
+      if (!(err instanceof GoogleApiError && err.code === 'unexpected_status')) throw err;
+      outcome = { status: 'not_found', email: null };
+    }
+    await upsertDirectoryEmail(db, {
+      nameKey: normalizeName(name),
+      status: outcome.status,
+      email: outcome.status === 'found' ? outcome.email : null,
+      fetchedAt: now,
+    });
+  }
+}
+
+/** Runner `pessoas` (§6): participantes, as fotos de até 30 candidatos e o e-mail de até 30 docentes. */
 export async function syncPeople(db: DbAdapter, client: GoogleClient, photos: HttpClient, now: number, signal?: AbortSignal): Promise<void> {
   await syncChatMembers(db, client, signal);
   checkAbort(signal);
   const candidates = await photoCandidates(db, await selfIdOf(db), now, PHOTO_CANDIDATES_PER_RUN);
   await fetchPeoplePhotos(db, client, photos, candidates, now, signal);
+  checkAbort(signal);
+  await fetchDirectoryEmails(db, client, await directoryCandidates(db, now, DIRECTORY_LOOKUPS_PER_RUN), now, signal);
 }

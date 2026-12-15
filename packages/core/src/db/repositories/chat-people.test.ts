@@ -10,6 +10,7 @@ import {
   upsertGooglePerson,
 } from './chat-people';
 import { getChatSpace, upsertChatSpaces } from './chat-spaces';
+import { listDirectoryEmails, upsertDirectoryEmail } from './directory';
 import { deleteGoogleData } from './google-events';
 
 let db: NodeDb;
@@ -114,10 +115,12 @@ describe('participantes e pessoas (improve-chat-people §3 e §6)', () => {
     expect(await googlePerson(db, 'users/a')).toEqual({ user_id: 'users/a', photo_status: 'default', photo_data_url: null, fetched_at: 2 });
   });
 
-  it('deleteGoogleData apaga google_people e, por cascata, chat_space_members', async () => {
+  it('deleteGoogleData apaga google_people, google_directory_emails e, por cascata, chat_space_members', async () => {
     await replaceChatSpaceMembers(db, 'spaces/dm', [{ user_id: 'users/2', display_name: 'Colega Dois' }]);
     await upsertGooglePerson(db, { userId: 'users/2', status: 'photo', dataUrl: 'data:image/png;base64,AA==', fetchedAt: 1 });
+    await upsertDirectoryEmail(db, { nameKey: 'DOCENTE FICTICIA DOIS', status: 'found', email: 'docente.ficticia.dois@unipampa.edu.br', fetchedAt: 1 });
     await db.transaction((tx) => deleteGoogleData(tx));
+    expect(await listDirectoryEmails(db)).toEqual([]);
     expect(await db.all('SELECT * FROM google_people')).toEqual([]);
     expect(await db.all('SELECT * FROM chat_space_members')).toEqual([]);
     expect(await db.all('SELECT * FROM chat_spaces')).toEqual([]);

@@ -108,5 +108,6 @@ export async function deleteGoogleData(db: Exec): Promise<void> {
   // chat_space_members vai junto com chat_spaces, por cascata (improve-chat-people §3)
   await db.run('DELETE FROM chat_spaces');
   await db.run('DELETE FROM google_people');
+  await db.run('DELETE FROM google_directory_emails');
   await db.run("DELETE FROM meta WHERE substr(key, 1, 7) = 'google_' OR key = 'last_google_sync_at'");
 }

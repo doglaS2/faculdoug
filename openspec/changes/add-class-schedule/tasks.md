@@ -85,7 +85,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 - [x] 3.1 Repositório do diretório (design §6.1).
   - Touch: `packages/core/src/db/repositories/directory.ts`, `directory.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db/repositories/directory.test.ts` verde.
-- [ ] 3.2 `fetchDirectoryEmails`, passo 3 de `syncPeople`, limpeza em `runGoogleSync` e em `deleteGoogleData` (design §6.2 e §6.3).
+- [x] 3.2 `fetchDirectoryEmails`, passo 3 de `syncPeople`, limpeza em `runGoogleSync` e em `deleteGoogleData` (design §6.2 e §6.3).
   - Covers: `class-schedule :: Teacher Email From The Google Directory`
   - Touch: `packages/core/src/google/people.ts`, `google/sync.ts`, `db/repositories/google-events.ts`, `google/people.test.ts`, `google/google-sync.test.ts`, `db/repositories/chat-people.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/google packages/core/src/db/repositories/chat-people.test.ts` verde.

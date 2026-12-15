@@ -6,15 +6,16 @@ import { connectMockGoogle, MOCK_ACCOUNT, MOCK_PHOTO_PNG } from '../../../mock-u
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { runMigrations } from '../db/migrations';
 import { googlePerson, listChatSpaceMembers } from '../db/repositories/chat-people';
+import { listDirectoryEmails } from '../db/repositories/directory';
 import { setMeta } from '../db/repositories/meta';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { HttpTransportError, type HttpClient, type HttpRequest } from '../http/types';
 import { SyncAborted } from '../sync/moodle-sync';
 import { syncChat } from './chat';
 import { GoogleClient, singleGoogleHttp, type GoogleHttp } from './client';
-import { GoogleApiError } from './errors';
+import { GoogleApiError, GoogleParseError } from './errors';
 import { googleEndpoints, requestedScopes, type GoogleEndpoints } from './oauth';
-import { downloadPhoto, fetchPeoplePhotos, PHOTO_CANDIDATES_PER_RUN, photoUrlAllowed, resizedPhotoUrl, syncChatMembers, syncPeople } from './people';
+import { DIRECTORY_LOOKUPS_PER_RUN, downloadPhoto, fetchDirectoryEmails, fetchPeoplePhotos, PHOTO_CANDIDATES_PER_RUN, photoUrlAllowed, resizedPhotoUrl, syncChatMembers, syncPeople } from './people';
 import { runGoogleSync } from './sync';
 
 let mock: RunningMock;
@@ -397,5 +398,99 @@ describe('People API desligada pela runGoogleSync (§12)', () => {
     expect(await spaceName(DM_SPACE)).toBe('Colega Fictício');
     expect(await db.get('SELECT COUNT(*) AS n FROM google_people')).toEqual({ n: 0 });
     expect(mock.state.counters.photoCalls).toBe(0);
+  });
+});
+
+describe('e-mail dos docentes pelo diretório (add-class-schedule §6.2)', () => {
+  const directoryCalls = () => mock.state.google.requests.filter((r) => r.startsWith('/google/people/v1/people:searchDirectoryPeople'));
+  const byKey = async () => Object.fromEntries((await listDirectoryEmails(db)).map((r) => [r.name_key, [r.status, r.email, r.fetched_at]]));
+  /** Cliente falso que devolve sempre `body` para a busca no diretório. */
+  const fakeClient = (body: unknown) =>
+    ({ endpoints, getJson: () => Promise.resolve(body) }) as unknown as GoogleClient;
+
+  it('contra o mock: DOIS found (e-mail em minúsculas), TRÊS ambiguous, UM not_found', async () => {
+    const client = await googleClient();
+    await fetchDirectoryEmails(db, client, ['DOCENTE FICTÍCIA DOIS', 'DOCENTE FICTÍCIO TRÊS', 'DOCENTE FICTÍCIO UM'], NOW);
+    expect(await byKey()).toEqual({
+      'DOCENTE FICTICIA DOIS': ['found', 'docente.ficticia.dois@unipampa.edu.br', NOW],
+      'DOCENTE FICTICIO TRES': ['ambiguous', null, NOW],
+      'DOCENTE FICTICIO UM': ['not_found', null, NOW],
+    });
+    expect(DIRECTORY_LOOKUPS_PER_RUN).toBe(30);
+  });
+
+  it('a URL tem people:searchDirectoryPeople literal, a consulta codificada, readMask, sources e pageSize=2', async () => {
+    const client = await googleClient();
+    await fetchDirectoryEmails(db, client, ['DOCENTE FICTÍCIA DOIS'], NOW);
+    expect(directoryCalls()).toEqual([
+      `/google/people/v1/people:searchDirectoryPeople?query=${encodeURIComponent('DOCENTE FICTÍCIA DOIS')}&readMask=names,emailAddresses&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE&pageSize=2`,
+    ]);
+  });
+
+  it('e-mail em maiúsculas e com espaços é aceito e gravado em minúsculas', async () => {
+    await fetchDirectoryEmails(
+      db,
+      fakeClient({ people: [{ names: [{ displayName: 'Docente Fictícia Dois' }], emailAddresses: [{ value: ' Docente.Ficticia.Dois@UNIPAMPA.edu.br ' }] }] }),
+      ['DOCENTE FICTÍCIA DOIS'],
+      NOW,
+    );
+    expect(await byKey()).toEqual({ 'DOCENTE FICTICIA DOIS': ['found', 'docente.ficticia.dois@unipampa.edu.br', NOW] });
+  });
+
+  it('1 resultado com domínio diferente dá not_found', async () => {
+    await fetchDirectoryEmails(
+      db,
+      fakeClient({ people: [{ names: [{ displayName: 'Docente Fictícia Dois' }], emailAddresses: [{ value: 'docente.ficticia.dois@exemplo.com' }] }] }),
+      ['DOCENTE FICTÍCIA DOIS'],
+      NOW,
+    );
+    expect(await byKey()).toEqual({ 'DOCENTE FICTICIA DOIS': ['not_found', null, NOW] });
+  });
+
+  it('1 resultado com nome diferente dá not_found', async () => {
+    await fetchDirectoryEmails(
+      db,
+      fakeClient({ people: [{ names: [{ displayName: 'Outra Pessoa Fictícia' }], emailAddresses: [{ value: 'outra.pessoa@unipampa.edu.br' }] }] }),
+      ['DOCENTE FICTÍCIA DOIS'],
+      NOW,
+    );
+    expect(await byKey()).toEqual({ 'DOCENTE FICTICIA DOIS': ['not_found', null, NOW] });
+  });
+
+  it('1 resultado com nextPageToken dá ambiguous', async () => {
+    await fetchDirectoryEmails(
+      db,
+      fakeClient({ people: [{ names: [{ displayName: 'Docente Fictícia Dois' }], emailAddresses: [{ value: 'docente.ficticia.dois@unipampa.edu.br' }] }], nextPageToken: 'x' }),
+      ['DOCENTE FICTÍCIA DOIS'],
+      NOW,
+    );
+    expect(await byKey()).toEqual({ 'DOCENTE FICTICIA DOIS': ['ambiguous', null, NOW] });
+  });
+
+  it('people não array lança GoogleParseError', async () => {
+    await expect(fetchDirectoryEmails(db, fakeClient({ people: {} }), ['DOCENTE FICTÍCIA DOIS'], NOW)).rejects.toBeInstanceOf(GoogleParseError);
+  });
+
+  it('unexpected_status vira not_found', async () => {
+    const client = { endpoints, getJson: () => Promise.reject(new GoogleApiError('unexpected_status', 404)) } as unknown as GoogleClient;
+    await fetchDirectoryEmails(db, client, ['DOCENTE FICTÍCIA DOIS'], NOW);
+    expect(await byKey()).toEqual({ 'DOCENTE FICTICIA DOIS': ['not_found', null, NOW] });
+  });
+
+  it('peopleDisabled sobe api_disabled e o que já foi gravado fica', async () => {
+    const client = await googleClient();
+    await fetchDirectoryEmails(db, client, ['DOCENTE FICTÍCIA DOIS'], NOW);
+    await scenario('google-people-disabled');
+    const err = await fetchDirectoryEmails(db, client, ['DOCENTE FICTÍCIO UM'], NOW + 1).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(GoogleApiError);
+    expect((err as GoogleApiError).code).toBe('api_disabled');
+    expect(Object.keys(await byKey())).toEqual(['DOCENTE FICTICIA DOIS']);
+  });
+
+  it('sinal abortado antes da chamada interrompe com SyncAborted', async () => {
+    const ac = new AbortController();
+    ac.abort();
+    await expect(fetchDirectoryEmails(db, await googleClient(), ['DOCENTE FICTÍCIA DOIS'], NOW, ac.signal)).rejects.toBeInstanceOf(SyncAborted);
+    expect(directoryCalls()).toEqual([]);
   });
 });

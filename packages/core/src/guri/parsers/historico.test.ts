@@ -38,6 +38,7 @@ describe('parseHistorico', () => {
       credits: 4,
       ch: 60,
       grade: 3.4,
+      teachers: ['DOCENTE FICTÍCIO'],
     });
     expect(hist[0]).toMatchObject({ ch: 120, credits: 8, grade: 7.5 });
     expect(hist[2]).toMatchObject({ situation: 'Reprovado por Frequência', grade: 0 });
@@ -48,9 +49,9 @@ describe('parseHistorico', () => {
     expect(hist[10]).toMatchObject({ code: 'AL9001', situation: 'Matrícula', grade: null });
   });
 
-  it('não lê docentes nem tipo de CH nem o cabeçalho', () => {
+  it('lê docentes e não lê tipo de CH nem o cabeçalho', () => {
     const json = JSON.stringify(hist);
-    expect(json).not.toContain('DOCENTE');
+    expect(json).toContain('DOCENTE FICTÍCIO');
     expect(json).not.toContain('Teórica');
     expect(json).not.toContain('ALUNO TESTE');
   });
@@ -67,7 +68,32 @@ describe('parseHistorico', () => {
         credits: 4,
         ch: 60,
         grade: null,
+        teachers: [],
       },
+    ]);
+  });
+
+  it('docentes das tentativas em Matrícula: dois para AL9001 e um para AL0324, sem a titulação', () => {
+    expect(hist[10]!.teachers).toEqual(['DOCENTE FICTÍCIA DOIS', 'DOCENTE FICTÍCIO TRÊS']);
+    expect(hist[9]!.teachers).toEqual(['DOCENTE FICTÍCIO UM']);
+  });
+
+  it('tentativa sem linha de docente fica com lista vazia', () => {
+    expect(parseHistorico(`<h3>Histórico Escolar</h3>${attempt('X3', 'Matrícula', '2026/2', '-')}`)[0]!.teachers).toEqual([]);
+  });
+
+  it('o cabeçalho de semestre (1 célula) encerra a lista de docentes', () => {
+    const teachers = (names: string[]) =>
+      `<tr><td>Tipo CH</td><td colspan="3">Teórica</td></tr><tr><td><b>Docente (Titulação)</b></td><td></td><td></td><td></td></tr>${names
+        .map((n) => `<tr><td>${n}</td><td></td><td></td><td></td></tr>`)
+        .join('')}`;
+    const html = `<h3>Histórico Escolar</h3>${attempt('X4', 'Matrícula', '2026/2', '-')}${teachers(['DOCENTE FICTÍCIO A (Doutor)', 'DOCENTE FICTÍCIO A (Doutor)'])}
+<table><tr><td colspan="4"><b>1º Semestre de 2027</b></td></tr>
+<tr><td>DOCENTE FICTÍCIO B (Mestre)</td><td></td><td></td><td></td></tr>
+${attempt('X5', 'Matrícula', '2027/1', '-')}`;
+    expect(parseHistorico(html).map((a) => [a.code, a.teachers])).toEqual([
+      ['X4', ['DOCENTE FICTÍCIO A']],
+      ['X5', []],
     ]);
   });
 

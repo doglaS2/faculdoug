@@ -71,7 +71,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `class-schedule :: Weekly Schedule From GURI :: Timed entries become slots`, `Shared class group`
   - Touch: `packages/core/src/guri/types.ts`, `guri/parsers/schedule.ts`, `guri/parsers/schedule.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/guri/parsers/schedule.test.ts` verde com todos os casos de design §10.
-- [ ] 2.3 Docentes em `parseHistorico` e `teachers_json` (design §4).
+- [x] 2.3 Docentes em `parseHistorico` e `teachers_json` (design §4).
   - Covers: `class-schedule :: Teachers From The Academic Record`
   - Touch: `packages/core/src/guri/types.ts`, `guri/parsers/historico.ts`, `historico.test.ts`, `db/repositories/academic.ts`
   - Verify: `pnpm exec vitest run packages/core/src/guri/parsers/historico.test.ts packages/core/src/domain/academic-status.test.ts apps/server/src/routes/academic-routes.test.ts` verde.

@@ -119,6 +119,8 @@ export interface GuriAcademicAttempt {
   credits: number | null;
   ch: number;
   grade: number | null;
+  /** Nomes da linha de docentes, sem a titulação (design §4 de add-class-schedule). */
+  teachers: string[];
 }
 
 export type GuriClassKind = 'teorica' | 'pratica' | 'extensao';

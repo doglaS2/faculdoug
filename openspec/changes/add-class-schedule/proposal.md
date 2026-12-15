@@ -8,7 +8,7 @@ O calendário (`/app/calendario`) junta prazos do Moodle, anotações, Agenda do
 - **Docentes:** o parser do Histórico passa a ler as linhas de docente de cada tentativa. O app mostra os docentes das tentativas com situação "Matrícula" no cartão da disciplina de mesmo código. Sem docente, a linha do professor some.
 - **E-mail:** quando o bloco `pessoas` roda no sync do Google, o app procura cada docente no diretório pelo nome completo. O e-mail só é aceito com resultado único, nome normalizado igual e domínio `unipampa.edu.br`. O resultado fica guardado por 30 dias. Sem esse resultado, o e-mail some. Com a conta conectada e sem o bloco `pessoas` (ou sem o `chat`, de que ele depende), o calendário mostra um aviso no padrão do aviso de permissão da Agenda.
 - **API:** `GET /api/calendar` ganha `scheduleSynced` e, em cada dia, `classes`: a grade semanal expandida em todo dia entre as datas De e Até de cada turma, sem considerar feriados.
-- **Interface:** a partir de 1024 px, um painel à direita da grade mostra as aulas e o cardápio do RU do dia selecionado, com hoje selecionado ao abrir e todo dia clicável. Abaixo de 1024 px, aulas e RU viram as primeiras seções do pop-up do dia. O dia segue a ordem fixa Aulas, Restaurante Universitário, Prazos, Agenda, Anotações. O visual vem do design novo `docs/designs/calendario/calendario-aulas.html`, que reproduz a tela atual inteira com o painel novo. Ele é aprovado junto com esta change e portado literalmente.
+- **Interface:** a partir de 1024 px, um painel à direita da grade mostra as aulas e o cardápio do RU do dia selecionado, com hoje selecionado ao abrir e todo dia clicável. Abaixo de 1024 px, aulas e RU viram as primeiras seções do pop-up do dia. O dia segue a ordem fixa Aulas, Restaurante Universitário, Prazos, Agenda, Anotações. O visual vem do design novo `docs/designs/calendario/calendario-aulas.html`, gerado do app real da `dev` (DOM, CSS compilado e fundo de nuvens) com só o painel e as seções novas acrescentados. Ele é aprovado junto com esta change e portado literalmente.
 - **Mock:** o `mock-unipampa` ganha uma grade sintética com as mesmas classes `mh_*` e o mesmo texto literal da página real. O Histórico do mock ganha as linhas de docente no layout real. O mock também ganha a rota `people:searchDirectoryPeople` com um diretório fictício. Tudo com dados fictícios.
 
 ## Non-Goals
@@ -33,7 +33,7 @@ O calendário (`/app/calendario`) junta prazos do Moodle, anotações, Agenda do
 | Sondagem ao vivo: nome completo dá 1 resultado com e-mail `@unipampa.edu.br`; primeiro e último nome dão 2 resultados | VERIFIED (sondagem) | A regra é resultado único com nome igual (design §6). |
 | `packages/core/src/queries/calendar.ts:60-108` e `api-types.ts:232-234` | VERIFIED | `classes` e `scheduleSynced` entram no `CalendarResponse`. |
 | `apps/web/src/routes/app/CalendarPage.tsx:53,164,177`: `selected` começa `null`; dia sem dado fica `disabled` | VERIFIED | Muda a seleção e o clique (design §8). |
-| `docs/design-system.md:331`: tela nova exige `.html` aprovado antes do porte | VERIFIED | `calendario-aulas.html` faz parte desta change. |
+| `docs/design-system.md:331`: tela nova exige `.html` aprovado antes do porte (verificado em 2026-12-14; outro PR reescreve o arquivo) | VERIFIED | `calendario-aulas.html` faz parte desta change. |
 | `packages/mock-unipampa/fixtures/guri/meus-horarios.html` não tem nenhuma classe `mh_*` | VERIFIED | O mock ganha a grade sintética (design §9). |
 
 ## Impact
@@ -43,7 +43,7 @@ O calendário (`/app/calendario`) junta prazos do Moodle, anotações, Agenda do
   - core: parsers do GURI, `guri-sync`, migrations M13, repositórios, `google/people.ts`, `google/sync.ts`, `queries/calendar.ts`, `api-types.ts`;
   - mock: fixtures e rotas do GURI e do Google;
   - web: `CalendarPage.tsx`, E2E `calendar.spec.ts` e `design-port.spec.ts`;
-  - docs: `docs/arquitetura.md` e `docs/design-system.md`.
+  - docs: `docs/arquitetura.md`. `docs/design-system.md` não muda, porque outro PR o reescreve.
 - Banco: migração M13 com 2 tabelas novas e 1 coluna nova. Não há dado a migrar: o primeiro sync depois do deploy preenche tudo.
 - Google: uma chamada nova da People API, com o mesmo escopo e o mesmo throttle de 100 ms, até 30 por execução.
 - Operação: nada muda no deploy. Os usuários que conectaram o Google antes do bloco `pessoas` veem o aviso de reconexão no calendário.

@@ -37,7 +37,7 @@ The system SHALL read the teacher rows that follow the "Docente (Titulação)" r
 
 - **GIVEN** an attempt AL9001 with situation "Matrícula" followed by the rows "DOCENTE FICTÍCIA DOIS (Mestre)" and "DOCENTE FICTÍCIO TRÊS (Doutor)"
 - **WHEN** the record is parsed and the calendar is read
-- **THEN** every AL9001 class lists the teachers "DOCENTE FICTÍCIA DOIS" and "DOCENTE FICTÍCIO TRÊS" in that order
+- **THEN** every AL9001 class lists the teachers "Docente Fictícia Dois" and "Docente Fictício Três" in that order, the record names shown in the same title case the app uses for GURI course names
 
 #### Scenario: No teacher found
 
@@ -53,7 +53,7 @@ When the Google `pessoas` feature runs in a Google sync, the system SHALL search
 
 - **GIVEN** `pessoas` granted and a directory returning one person named "Docente Fictícia Dois" with `docente.ficticia.dois@unipampa.edu.br`
 - **WHEN** the Google sync runs and the calendar shows an AL9001 class
-- **THEN** the teacher "DOCENTE FICTÍCIA DOIS" has a `mailto:docente.ficticia.dois@unipampa.edu.br` link
+- **THEN** the teacher "Docente Fictícia Dois" has a `mailto:docente.ficticia.dois@unipampa.edu.br` link
 
 #### Scenario: Ambiguous or foreign result
 

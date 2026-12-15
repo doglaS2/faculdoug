@@ -8,7 +8,8 @@ O pedido: no calendário, mostrar as aulas do dia selecionado (início e fim, di
 - **D2 E-mail:** `people:searchDirectoryPeople` só com o bloco Google `pessoas` rodando. O e-mail só vale com resultado único, nome normalizado igual e domínio `unipampa.edu.br`. Fica guardado por 30 dias e vira link `mailto:`. Sem isso, o e-mail some. Com a conta conectada e o bloco faltando, aparece um aviso no padrão do aviso de permissão da Agenda.
 - **D3 Feriados:** a grade semanal aparece em todo dia entre De e Até de cada turma, com a legenda fixa "Horário semanal do GURI; feriados e recessos não são considerados.". Fora do período, nada.
 - **D4 Design:** novo `docs/designs/calendario/calendario-aulas.html`, aprovado junto com esta change e portado literalmente (§8).
-- **D5 Ajuste do operador sobre o rascunho do `.html`:** o `.html` reflete a tela atual inteira, não só o `calendario.html` antigo. Ele inclui a Agenda, o cardápio do RU, o aviso da Agenda e a legenda do celular, como o app já mostra. O dia segue uma ordem fixa de seções: **Aulas, Restaurante Universitário, Prazos, Agenda, Anotações**. Aulas e RU ficam no painel lateral no desktop e no pop-up no celular.
+- **D5 O `.html` é a tela atual:** o operador reprovou o primeiro rascunho, que tinha o visual antigo. O `.html` desta change é gerado do app real da `dev` (9128337) rodando com o `mock-unipampa`. Ele leva o DOM do calendário e do shell, o CSS compilado do app com as fontes embutidas e o fundo de nuvens como imagem fixa: o quadro que o `CloudBackdrop` desenha com `prefers-reduced-motion`, nos temas claro e escuro, em 1440 e 390 px. Sobre essa base entra só o que é novo. O dia segue uma ordem fixa de seções: **Aulas, Restaurante Universitário, Prazos, Agenda, Anotações**. Aulas e RU ficam no painel lateral no desktop e no pop-up no celular.
+- **D7 Designs antigos:** outro PR apaga os designs antigos de `docs/designs/` e reescreve `docs/design-system.md`. Esta change não depende de nenhum arquivo antigo de design. `calendario-aulas.html` é o único design de `/app/calendario`.
 
 Decisão desta spec, pedida pelo operador:
 
@@ -233,7 +234,7 @@ export interface CalendarResponse {
 2. **Aulas do dia.** Para cada dia `date` (`yyyy-MM-dd`):
    - o dia da semana é `new Date(Date.UTC(y, m - 1, d)).getUTCDay()` (0 = domingo; domingo nunca tem aula);
    - a aula vale para o dia quando o slot tem `weekday` igual a esse valor e `starts_on <= date <= ends_on`, comparando os textos;
-   - cada aula vira `{ code, name, start, end, room, kind, teachers }`, com `teachers = (mapa[code] ?? []).map((name) => ({ name, email: emails.get(normalizeName(name)) ?? null }))`.
+   - cada aula vira `{ code, name: displayCourseName(name), start, end, room, kind, teachers }`, com `teachers = (mapa[code] ?? []).map((name) => ({ name: displayCourseName(name), email: emails.get(normalizeName(name)) ?? null }))`. `displayCourseName` é a função de `domain/text.ts:20` que o app já usa para nomes do GURI. Ela transforma "ESTRUTURAS DE DADOS II" em "Estruturas de Dados II" e "DOCENTE FICTÍCIA DOIS" em "Docente Fictícia Dois", como no `.html`. A busca do e-mail usa o nome original.
 3. **Ordem.** Por `start`, depois `end`, depois `name` (`localeCompare` com `'pt-BR'`).
 4. **Grade sincronizada.** `scheduleSynced = (await scheduleSyncedAt(db)) !== null`.
 5. **Rota.** A rota `GET /api/calendar` não muda.
@@ -244,10 +245,11 @@ export interface CalendarResponse {
 
 `docs/designs/calendario/calendario-aulas.html` é a fonte aprovada da tela, para marcação e medidas. O SHA-256 aprovado está em `tasks.md` 0.2. Ele é calculado sobre o conteúdo com CR removido (`tr -d '\r'`), para não depender de `core.autocrlf`. Nesse arquivo:
 
-- o que está marcado com `[AULAS]` é novo;
-- o resto reproduz a tela atual do `CalendarPage.tsx`: cabeçalho, aviso da Agenda, grade, legenda do celular, pop-up com Prazos, Agenda, Anotações e RU, todos com os componentes atuais.
+- **Novo:** os elementos com `data-aulas`, `data-aulas-wrapper` ou `data-aulas-column` (o aviso do e-mail, o wrapper de duas colunas, a coluna da grade e o painel), a troca de `max-w-[1120px]` por `max-w-[1480px]` no `<main>` (o valor antigo fica em `data-main-original`), os modelos das seções e cartões novos (`window.__DESIGN__.T`) e o bloco CSS comentado `[AULAS]` com os dois utilitários do Tailwind que a tela atual ainda não usa.
+- **Tela atual:** todo o resto é o DOM e o CSS do app na `dev`, capturados do navegador. Isso inclui o shell, o cabeçalho, a grade, a legenda do celular e a moldura e as seções do pop-up (Prazos, Agenda, Anotações, RU).
+- **Fora do porte:** o `<script>` do `.html` só simula o comportamento para a aprovação (tema, seleção do dia, painel e pop-up) e não é portado. A URL com `#base` mostra só a tela atual, sem nada novo. Ela serve de prova de fidelidade: em 1440 px, claro e escuro, e em 390 px, ela difere do app em 0,05 % dos pixels (o texto "Atualizado há N minutos" e um ícone deslocado em subpixel).
 
-O porte segue a regra literal de `docs/design-system.md` §2. As cores são as variáveis CSS do `.html`, que no app já apontam para a paleta atual (`design-system.md:36`). O executor:
+O executor:
 
 - não muda marcação, classe ou texto dos blocos atuais, exceto as mudanças desta seção;
 - porta os blocos `[AULAS]` com as mesmas tags, classes, estilos inline, textos e ícones (lucide-react: `GraduationCap`, `MapPin`, `UserRound`, `Clock`, `AlertTriangle`, `Utensils`).
@@ -264,7 +266,7 @@ Mudanças de estrutura que vêm do `.html` e o executor porta (também `[AULAS]`
 Adaptações permitidas, e só estas:
 
 - **A1:** atributos `data-*` de teste (§8.6).
-- **A2:** no `.html`, as seções Aulas e RU do pop-up levam `lg:hidden`. No app elas são renderizadas só quando `!isDesktop`. O efeito visual é o mesmo, e o DOM do desktop não duplica o painel.
+- **A2:** as seções Aulas e RU do pop-up só são renderizadas quando `!isDesktop`, como o script do `.html` faz.
 - **A3:** os dados vêm da API: datas pelos helpers atuais (`fullDateLabel`, `noteDateLabel`, `eventTimeLabel`, `timeLabel`) e o horário da aula como `${start} – ${end}` (travessão U+2013 entre espaços, como no `.html`).
 - **A4:** a animação `popup-stagger` usa o contador `stagger` que já existe.
 - **A5:** os dois avisos aparecem só nas condições do §8.5.
@@ -310,7 +312,7 @@ Cada seção só aparece com itens, como hoje. Hoje a ordem é Agenda, Prazos, A
 
 **Painel lateral** (`<aside>`, só a partir de lg, sempre do `panelDate`):
 
-1. O título é `fullDateLabel(panelDate)` e o subtítulo é o dia da semana por extenso (`Domingo` … `Sábado`).
+1. O título é `fullDateLabel(panelDate)` e o subtítulo é o dia da semana por extenso, um destes sete: `Domingo`, `Segunda-feira`, `Terça-feira`, `Quarta-feira`, `Quinta-feira`, `Sexta-feira`, `Sábado`.
 2. A seção Aulas aparece sempre, com este conteúdo:
    - sem `data`: com `isError`, o parágrafo de vazio do `.html` com o texto "Não foi possível carregar o calendário."; sem erro, um bloco `aria-busy="true"` com as classes `glass-surface h-[120px] animate-pulse rounded-[16px]`;
    - com `data` e `scheduleSynced === false`: o parágrafo de vazio com "A grade de horários aparece depois da próxima sincronização com o GURI.";
@@ -381,6 +383,8 @@ O painel e o aviso do §8.5 usam essas funções e esses textos, sem repetir as 
 - **Dia:** `data-day-opens="true"` quando `opens`.
 
 O `data-day-panel` do pop-up continua.
+
+Os atributos `data-side-panel-weekday`, `data-side-panel-body`, `data-aulas`, `data-aulas-wrapper`, `data-aulas-column` e `data-main-original` são ganchos do script do `.html` e não são portados.
 
 ## 9. Mock (`packages/mock-unipampa`)
 
@@ -481,6 +485,8 @@ Todos com Vitest, com as descrições em português e só dados fictícios.
   - domingo fica vazio;
   - a ordem é por início;
   - os docentes e o e-mail `found` aparecem; `ambiguous` e `not_found` dão `email: null`;
+  - nome da aula e docentes saem pelo `displayCourseName`: `ESTRUTURAS DE DADOS II` dá `Estruturas de Dados II`, e `DOCENTE FICTÍCIA DOIS` e `DOCENTE FICTÍCIO TRÊS` dão `Docente Fictícia Dois` e `Docente Fictício Três`;
+  - o e-mail é achado pela chave `normalizeName` do nome original;
   - sem docente, `teachers: []`;
   - `scheduleSynced` é `false` sem a meta e `true` com ela.
 - **`migrations.test.ts`:** a versão passa a 13 (§2).
@@ -509,18 +515,18 @@ Todos com Vitest, com as descrições em português e só dados fictícios.
     - teste novo com `connectGoogle()`, num dia com AL9001 (segunda ou quarta), em 1440 px:
       - espera até 30 s, recarregando, até `[data-class-email]` aparecer, no mesmo padrão de `waitDayMeals` (`ru-menu.spec.ts:37-54`);
       - confere o `href` `mailto:docente.ficticia.dois@unipampa.edu.br`;
-      - confere que o docente TRÊS não tem `[data-class-email]`;
+      - confere que o `[data-class-teacher]` com o texto `Docente Fictício Três` não tem `[data-class-email]`;
       - confere que `[data-calendar-pessoas-scope]` não aparece;
     - teste novo do aviso: `mockScenario('google-no-people-scope')` e depois `connectGoogle()`. Com isso, `[data-calendar-pessoas-scope]` aparece com o texto de §8.5 e um link para `/app/configuracoes`. Sem `connectGoogle()`, num teste à parte, o aviso não aparece;
     - axe com `skipContrast: true` no painel, nos dois temas.
   - **`google-calendar.spec.ts:44`:** a asserção passa a conferir que a lista `data-day-section` do pop-up é `['deadlines', 'events', 'notes']` filtrada pelas seções presentes, nessa ordem, e contém `events`.
   - **`ru-menu.spec.ts:85-93`:** em 1440 px, o dia só com cardápio continua habilitado, e o `sr-only` contém `, mostrar o dia no painel`. O clique mostra `[data-side-panel="<dia>"] [data-day-meals]` e não abre `[data-day-panel]`. O clique em "Fechar detalhes do dia" sai. Em `ru-menu.spec.ts:145`, `axe({ include: '[data-day-meals]' })` passa a `axe({ include: '[data-side-panel] [data-day-meals]' })`, com a checagem de contraste mantida. Se o contraste reprovar, é `PARKED_SPEC_DRIFT`: a decisão de cor é do operador.
-  - **`design-port.spec.ts`:** `HTML_FILE` ganha `calendario: 'calendario/calendario-aulas.html'`.
+  - **`design-port.spec.ts`:** se, na `dev` clonada na task 0.2, `PAIRS` ainda tiver o par `calendario`, `HTML_FILE` ganha `calendario: 'calendario/calendario-aulas.html'`. Se o par não existir mais (o PR que apaga os designs antigos pode tê-lo tirado), o arquivo não muda.
   - Rodar só `calendar`, `google-calendar`, `ru-menu`, `design-port`, `notes`, `date-picker` e `journey`, que tocam `[data-calendar-day]`.
 
 ## 11. Documentação
 
-- **`docs/design-system.md`:** a linha de `/app/calendario` na tabela da §2 passa a citar `calendario-aulas.html`. Uma nota na mesma seção diz: "`calendario-aulas.html` (change add-class-schedule) reproduz a tela atual do calendário com o painel do dia; `calendario.html` fica como histórico."
+- **`docs/design-system.md`:** esta change não o edita. Outro PR reescreve o arquivo (D7).
 - **`docs/arquitetura.md`:**
   - §4.3 GURI: Meus Horários dá o termo e a grade (`parseSchedule`), e o Histórico dá os docentes.
   - §4.5 Google: `pessoas` também procura o e-mail dos docentes no diretório, com 30 dias de cache e até 30 por execução.
@@ -543,7 +549,7 @@ Todos com Vitest, com as descrições em português e só dados fictícios.
 
 - Só GET no GURI e na People API. Nenhum POST em Meus Horários.
 - O nome e o e-mail do docente ficam no banco do próprio aluno (`users/<id>/faculdoug.db`) e nunca vão para log, notificação ou relatório.
-- Fixtures, mock, testes e screenshots só com nomes fictícios (`DOCENTE FICTÍCIO…`, `Prédio Fictício`). O `.html` usa `DOCENTE EXEMPLO…` e `@exemplo.edu.br`.
+- Fixtures, mock, testes e screenshots só com nomes fictícios (`DOCENTE FICTÍCIO…`, `Prédio Fictício`). O `.html` usa os mesmos dados fictícios do mock: os nomes `Docente Fictícia Dois` e `Docente Fictício Três` e o e-mail `docente.ficticia.dois@unipampa.edu.br`.
 - O link `mailto:` é montado só com o e-mail que passou pela regra do domínio. O texto vem do React, sem `dangerouslySetInnerHTML`.
 
 ## 14. Rollout e rollback

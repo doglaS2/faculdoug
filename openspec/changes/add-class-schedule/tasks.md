@@ -21,7 +21,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - algo do design não puder ser feito como escrito;
   - um trecho citado não existir no código;
   - um comando de `Verify` não puder rodar.
-- **Fonte visual aprovada:** `docs/designs/calendario/calendario-aulas.html`, só leitura, com o SHA-256 da task 0.2. Cópia literal com as adaptações A1–A5 (design §8.1). Nada de corrigir contraste, trocar cor ou mexer em espaçamento.
+- **Fonte visual aprovada:** `docs/designs/calendario/calendario-aulas.html`, só leitura, com o SHA-256 da task 0.2. Cópia literal com as adaptações A1–A6 e as mudanças de estrutura do design §8.1. Nada de corrigir contraste, trocar cor ou mexer em espaçamento.
 - **Shell:** todo comando roda no Git Bash, na raiz de um clone novo da `dev` (task 0.2).
 - **Testes por task:** `pnpm exec vitest run <arquivos>` na raiz. Cada task termina com o `Verify` dela verde (saída 0, nenhum teste falhando e nenhum pulado além dos que já eram pulados) e com `pnpm typecheck` verde.
 - **TDD:** comportamento novo segue red-green. O teste da task é escrito primeiro e precisa falhar pelo motivo esperado antes do código.
@@ -44,7 +44,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Verify: a mensagem de aprovação cita o fingerprint `sha256:` desta change.
 - [ ] 0.2 Clonar a `dev` atualizada num diretório novo, criar a branch `feat-class-schedule` e conferir as duas âncoras.
   - Verify: o comando de fingerprint acima imprime o fingerprint aprovado.
-  - Verify: `tr -d '\r' < docs/designs/calendario/calendario-aulas.html | sha256sum` imprime `afc7318f12a4eac98f307408fbc5deec405ea19819aee7f9b835a4c003c4d6ca`.
+  - Verify: `tr -d '\r' < docs/designs/calendario/calendario-aulas.html | sha256sum` imprime `00a2691ebb7b27ae0eaa115eddc1728c530b1fd7d6a9cc807f4d6026b5ca5139`.
   - Divergência em qualquer uma das duas: `PARKED_SPEC_DRIFT`.
 
 ## 1. Mock
@@ -118,8 +118,8 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 5. Documentação e validação
 
-- [ ] 5.1 `docs/design-system.md` e `docs/arquitetura.md` (design §11).
-  - Verify: `rg -n "calendario-aulas.html" docs/design-system.md` e `rg -n "guri_schedule_slots|google_directory_emails" docs/arquitetura.md` com pelo menos 1 linha cada.
+- [ ] 5.1 `docs/arquitetura.md` (design §11). `docs/design-system.md` não muda.
+  - Verify: `rg -n "guri_schedule_slots|google_directory_emails" docs/arquitetura.md` com pelo menos 1 linha.
 - [ ] 5.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes;
   - E2E só dos afetados: `FACULDOUG_PHASE=cs1 pnpm e2e apps/web/e2e/calendar.spec.ts apps/web/e2e/google-calendar.spec.ts apps/web/e2e/ru-menu.spec.ts apps/web/e2e/design-port.spec.ts apps/web/e2e/notes.spec.ts apps/web/e2e/date-picker.spec.ts apps/web/e2e/journey.spec.ts`, verde;
@@ -127,7 +127,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Verify: as saídas dos sete comandos no relatório.
 - [ ] 5.3 Conferência visual do porte, em 1440 px e 390 px, nos dois temas, contra `calendario-aulas.html`:
   - comparar `.e2e-screenshots/cs1/` com o `.html` aberto no agent-browser, nos pares gravados por `design-port.spec.ts`;
-  - qualquer diferença de marcação fora de A1–A5 é `PARKED_SPEC_DRIFT`.
+  - qualquer diferença de marcação fora de A1–A6 e das mudanças de estrutura do design §8.1 é `PARKED_SPEC_DRIFT`.
   - Verify: lista das diferenças encontradas (vazia) no relatório.
 - [ ] 5.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.
   - Verify: `gh pr view --json baseRefName` devolve `dev`.

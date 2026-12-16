@@ -5,6 +5,7 @@ import {
   getCalendar,
   getChatMessages,
   getChatSpaces,
+  searchChatPeople,
   getCourse,
   getCourses,
   getDashboard,
@@ -42,6 +43,7 @@ export const queryKeys = {
   mailRules: ['mail', 'rules'] as const,
   chatSpaces: ['chat', 'spaces'] as const,
   chatMessages: (id: string) => ['chat', 'messages', id] as const,
+  chatPeople: (q: string) => ['chat', 'people', q] as const,
   librarySearch: (q: string) => ['library', 'search', q] as const,
   libraryCopies: (id: string) => ['library', 'copies', id] as const,
   libraryBibliography: ['library', 'bibliography'] as const,
@@ -137,6 +139,10 @@ export const useMailRules = (enabled = true) => useQuery({ queryKey: queryKeys.m
 
 /** Conversas da aba Chat; só busca com o Chat liberado (sem ele a API responde 409). */
 export const useChatSpaces = (enabled: boolean) => useQuery({ queryKey: queryKeys.chatSpaces, queryFn: getChatSpaces, enabled });
+
+/** Pessoas da Unipampa na busca do Chat (add-chat-search §5.1); a lista não é guardada no servidor. */
+export const useChatPeople = (q: string, enabled: boolean) =>
+  useQuery({ queryKey: queryKeys.chatPeople(q), queryFn: () => searchChatPeople(q), enabled, staleTime: 300_000, retry: false });
 
 /** Intervalo da conversa aberta (design D10): o react-query pausa com a aba do navegador oculta. */
 export const CHAT_POLL_MS = 10_000;

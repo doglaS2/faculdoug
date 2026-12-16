@@ -1,4 +1,5 @@
 import {
+  adoptDirectMessage,
   attachmentDisposition,
   AttachmentLengthMismatch,
   CHAT_MAX_ATTACHMENT_BYTES,
@@ -6,7 +7,12 @@ import {
   chatSpacesQuery,
   cleanFilename,
   cleanMimeType,
+  CHAT_PEOPLE_MAX_QUERY,
+  CHAT_PEOPLE_MIN_QUERY,
   createChatMessage,
+  findDirectMessage,
+  findLocalDirectMessage,
+  GoogleApiError,
   getChatMessage,
   getChatMessageByClientId,
   getChatSpace,
@@ -16,13 +22,18 @@ import {
   openChatMedia,
   refreshChatSpace,
   saveSentChatMessage,
+  searchChatPeople,
+  setupDirectMessage,
   storedChatAttachments,
   SyncAborted,
   toChatMessage,
   uploadChatAttachment,
   type ChatAttachmentRef,
   type ChatMessage,
+  type ChatPerson,
   type ChatSpace,
+  type DirectMessageLookup,
+  type DirectMessageSent,
 } from '@faculdoug/core';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -47,6 +58,17 @@ const ATTACHMENT_INDEX = /^\d{1,3}$/;
 /** Validade de uma referência de upload entregue ao aluno (§14.3) e quantas ficam guardadas por aluno. */
 const REF_TTL_MS = 3_600_000;
 const MAX_ISSUED_REFS = 50;
+
+/** Busca de pessoas e DMs (add-chat-search §4): consulta, `userId` emitido e corpo do primeiro envio. */
+const PeopleQuery = z.object({ q: z.string() }).strict();
+const LookupBody = z.object({ userId: z.string().regex(/^\d{1,30}$/) }).strict();
+const DirectMessageBody = z
+  .object({ userId: z.string().regex(/^\d{1,30}$/), text: z.string().max(4096), clientId: z.string().uuid() })
+  .strict()
+  .refine((b) => b.text.trim() !== '');
+/** Validade de uma pessoa devolvida pela busca (§4.1) e quantas ficam guardadas por aluno. */
+const PERSON_TTL_MS = 3_600_000;
+const MAX_ISSUED_PEOPLE = 200;
 
 /** Chave de `issuedRefs` (§14.3). */
 const refKey = (ref: ChatAttachmentRef) => JSON.stringify([ref.resourceName ?? null, ref.attachmentUploadToken ?? null]);
@@ -81,6 +103,22 @@ export function chatRoutes(ctx: AppContext) {
     issuedRefs.set(refKey(ref), now + REF_TTL_MS);
   };
 
+  /** Pessoas devolvidas a este aluno pela busca (add-chat-search §4.1): chave `userId`, nome e expiração em ms. */
+  const issuedPeople = new Map<string, { displayName: string; expires: number }>();
+  const issuePerson = (p: ChatPerson) => {
+    const now = Date.now();
+    for (const [key, v] of issuedPeople) if (v.expires <= now) issuedPeople.delete(key);
+    issuedPeople.delete(p.userId);
+    if (issuedPeople.size >= MAX_ISSUED_PEOPLE) issuedPeople.delete(issuedPeople.keys().next().value!);
+    issuedPeople.set(p.userId, { displayName: p.displayName, expires: now + PERSON_TTL_MS });
+  };
+  /** Pessoa emitida e ainda válida, ou `null`. */
+  const issuedPerson = (userId: string) => {
+    const p = issuedPeople.get(userId);
+    return p !== undefined && p.expires > Date.now() ? p : null;
+  };
+  const spaceIdOf = (name: string) => name.slice('spaces/'.length);
+
   let chatTransfersInFlight = 0;
   /** Vez do aluno e vaga global. 'busy': este aluno já tem uma transferência do Chat em andamento ou na fila; null: o navegador desistiu na fila. */
   const enterChatTransfer = async (signal: AbortSignal): Promise<(() => void) | 'busy' | null> => {
@@ -101,6 +139,94 @@ export function chatRoutes(ctx: AppContext) {
   };
 
   return new Hono()
+    .get('/api/chat/people', async (c) => {
+      const parsed = PeopleQuery.safeParse(c.req.query());
+      const q = parsed.success ? parsed.data.q.trim() : '';
+      if (q.length < CHAT_PEOPLE_MIN_QUERY || q.length > CHAT_PEOPLE_MAX_QUERY) return c.json({ error: 'invalid_query' }, 400);
+      if (!ctx.google.hasFeature('chat') || !ctx.google.hasFeature('pessoas')) return c.json({ error: 'feature_unavailable' }, 409);
+      const client = ctx.google.apiClient();
+      if (!client) return c.json({ error: 'google_unreachable' }, 502);
+      let people: ChatPerson[];
+      try {
+        people = await searchChatPeople(ctx.db, client, q);
+      } catch (err) {
+        return unreachable(c, err, 'chat_people_failed');
+      }
+      for (const p of people) issuePerson(p);
+      return c.json<ChatPerson[]>(people);
+    })
+    .post('/api/chat/direct-messages/lookup', async (c) => {
+      const parsed = LookupBody.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
+      if (!ctx.google.hasFeature('chat')) return c.json({ error: 'feature_unavailable' }, 409);
+      const { userId } = parsed.data;
+      const person = issuedPerson(userId);
+      if (!person) return c.json({ error: 'not_found' }, 404);
+      const googleSub = await sub();
+      const local = await findLocalDirectMessage(ctx.db, `users/${userId}`, `users/${googleSub}`);
+      if (local !== null) return c.json<DirectMessageLookup>({ spaceId: spaceIdOf(local) });
+      const client = ctx.google.apiClient();
+      if (!client) return c.json({ error: 'google_unreachable' }, 502);
+      let name: string | null;
+      try {
+        name = await findDirectMessage(client, userId);
+      } catch (err) {
+        return unreachable(c, err, 'chat_lookup_failed');
+      }
+      if (name === null) return c.json<DirectMessageLookup>({ spaceId: null });
+      const now = Math.floor(Date.now() / 1000);
+      await adoptDirectMessage(ctx.db, name, { userId, displayName: person.displayName }, now);
+      try {
+        await refreshChatSpace(ctx.db, client, name, now);
+      } catch (err) {
+        // a conversa aberta tenta de novo pelo refresh=1; no log, só o evento e o nome do erro
+        ctx.logger.warn({ event: 'chat_refresh_failed', error: err instanceof Error ? err.name : 'unknown' }, 'falha ao buscar as mensagens da conversa');
+      }
+      return c.json<DirectMessageLookup>({ spaceId: spaceIdOf(name) });
+    })
+    .post('/api/chat/direct-messages', async (c) => {
+      const parsed = DirectMessageBody.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json({ error: 'invalid_body' }, 400);
+      if (!ctx.google.hasFeature('chat') || !ctx.google.hasFeature('conversas')) return c.json({ error: 'feature_unavailable' }, 409);
+      const { userId, text, clientId } = parsed.data;
+      const person = issuedPerson(userId);
+      if (!person) return c.json({ error: 'not_found' }, 404);
+      const googleSub = await sub();
+      // mesmo clientId já gravado: devolve a mesma conversa e mensagem, sem chamar o Google de novo
+      const known = await getChatMessageByClientId(ctx.db, clientId);
+      if (known) return c.json<DirectMessageSent>({ spaceId: spaceIdOf(known.space_name), message: toChatMessage(known, googleSub) }, 201);
+      const client = ctx.google.apiClient();
+      if (!client) return c.json({ error: 'google_unreachable' }, 502);
+      let name = await findLocalDirectMessage(ctx.db, `users/${userId}`, `users/${googleSub}`);
+      if (name === null) {
+        try {
+          name = await findDirectMessage(client, userId);
+        } catch (err) {
+          return unreachable(c, err, 'chat_dm_failed');
+        }
+      }
+      if (name === null) {
+        try {
+          // requestId = clientId: o reenvio devolve o mesmo espaço
+          name = await setupDirectMessage(client, userId, clientId);
+        } catch (err) {
+          if (err instanceof GoogleApiError && err.code === 'unexpected_status' && [400, 403, 404].includes(err.status)) {
+            ctx.logger.warn({ event: 'chat_dm_refused', error: err.name, status: err.status }, 'o Google Chat recusou a conversa');
+            return c.json({ error: 'dm_refused' }, 422);
+          }
+          return unreachable(c, err, 'chat_dm_failed');
+        }
+      }
+      await adoptDirectMessage(ctx.db, name, { userId, displayName: person.displayName }, Math.floor(Date.now() / 1000));
+      let created: Awaited<ReturnType<typeof createChatMessage>>;
+      try {
+        created = await createChatMessage(client, name, { text, attachment: null }, clientId);
+      } catch (err) {
+        return unreachable(c, err, 'chat_send_failed');
+      }
+      const row = await saveSentChatMessage(ctx.db, name, created, clientId);
+      return c.json<DirectMessageSent>({ spaceId: spaceIdOf(name), message: toChatMessage(row, googleSub) }, 201);
+    })
     .get('/api/chat/spaces', async (c) => {
       if (!ctx.google.hasFeature('chat')) return c.json({ error: 'feature_unavailable' }, 409);
       return c.json<ChatSpace[]>(await chatSpacesQuery(ctx.db, await sub()));

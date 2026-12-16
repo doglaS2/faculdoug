@@ -52,6 +52,18 @@ export async function upsertChatSpaces(db: Exec, spaces: readonly { name: string
   }
 }
 
+/**
+ * DM achada ou criada fora da sincronização (add-chat-search §3.3), na transação do chamador: insere só se ainda não
+ * existe, com `api_display_name = ''`, `first_synced_at = now` e cursores nulos. Nunca apaga outras conversas.
+ */
+export async function insertChatSpace(db: Exec, s: { name: string; type: ChatSpaceType; displayName: string }, now: number): Promise<void> {
+  await db.run(
+    `INSERT INTO chat_spaces (name, space_type, display_name, first_synced_at, api_display_name) VALUES (?, ?, ?, ?, '')
+     ON CONFLICT(name) DO NOTHING`,
+    [s.name, s.type, s.displayName, now],
+  );
+}
+
 export async function setChatSpaceCursor(db: Exec, name: string, cursor: { lastSyncedCreateTime: string | null; lastActiveAt: number | null }): Promise<void> {
   await db.run('UPDATE chat_spaces SET last_synced_create_time = COALESCE(?, last_synced_create_time), last_active_at = COALESCE(?, last_active_at) WHERE name = ?', [
     cursor.lastSyncedCreateTime,

@@ -61,6 +61,7 @@ describe('Conta Google em Configurações', () => {
     await wait('[data-google-state="connected"]');
     expect(await text('[data-google-email]')).toBe('Conectado como aluno.teste@unipampa.edu.br');
     expect(await text('[data-google-features]')).toContain('Agenda');
+    expect(await count('[data-google-feature="conversas"]')).toBe(1);
     expect(await count('[data-google-missing]')).toBe(0);
     // o resultado é lido uma vez: recarregar não o mostra de novo
     await openSettings();
@@ -160,7 +161,7 @@ describe('Conta Google em Configurações', () => {
     await mockScenario('google-no-people-scope');
     await connectGoogle();
     const s = await getGoogleStatus();
-    expect(s.grantedFeatures).toEqual(['agenda', 'email', 'chat']);
+    expect(s.grantedFeatures).toEqual(['agenda', 'email', 'chat', 'conversas']);
     expect(s.missingFeatures).toEqual(['pessoas']);
     await openSettings();
     await wait('[data-google-missing]');

@@ -126,7 +126,7 @@ describe('POST /api/google/connect e GET /api/google/callback', () => {
     expect(u.origin + u.pathname).toBe(`${mock.url}/google/oauth/auth`);
     expect(u.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/google/callback`);
     expect(u.searchParams.get('scope')).toBe(
-      'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.messages.readonly https://www.googleapis.com/auth/chat.messages.create https://www.googleapis.com/auth/chat.memberships.readonly https://www.googleapis.com/auth/directory.readonly',
+      'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.messages.readonly https://www.googleapis.com/auth/chat.messages.create https://www.googleapis.com/auth/chat.memberships.readonly https://www.googleapis.com/auth/directory.readonly https://www.googleapis.com/auth/chat.spaces.create',
     );
     expect(u.searchParams.get('code_challenge_method')).toBe('S256');
     expect(u.searchParams.get('prompt')).toBe('select_account consent');
@@ -134,7 +134,7 @@ describe('POST /api/google/connect e GET /api/google/callback', () => {
     expect(await callback(await authorize(authUrl))).toBe(`${SETTINGS}?google=conectado`);
     await ctx.google.scheduler.idle();
     const s = await status();
-    expect(s).toMatchObject({ connected: true, email: 'aluno.teste@unipampa.edu.br', problem: null, grantedFeatures: ['agenda', 'email', 'chat', 'pessoas'], missingFeatures: [], implementedFeatures: ['agenda', 'email', 'chat', 'pessoas'] });
+    expect(s).toMatchObject({ connected: true, email: 'aluno.teste@unipampa.edu.br', problem: null, grantedFeatures: ['agenda', 'email', 'chat', 'pessoas', 'conversas'], missingFeatures: [], implementedFeatures: ['agenda', 'email', 'chat', 'pessoas', 'conversas'] });
     for (const gone of ['connecting', 'connectError', 'connectMode', 'keyring']) expect(gone in s).toBe(false);
     expect(s.lastRun).toMatchObject({ ok: true });
     expect(await getMeta(ctx.db, 'google_email')).toBe('aluno.teste@unipampa.edu.br');

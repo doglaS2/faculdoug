@@ -318,9 +318,10 @@ export function personResource(
   return { status: 404, body: { error: { code: 404, message: 'Requested entity was not found.', status: 'NOT_FOUND' } } };
 }
 
-// ---------- Diretório de docentes (change add-class-schedule, design §9.3) ----------
+// ---------- Diretório da Unipampa (add-class-schedule §9.3; busca por prefixo desde add-chat-search §7.1) ----------
 
 export interface DirectoryPerson {
+  resourceName: string;
   names: { displayName: string }[];
   emailAddresses: { value: string }[];
 }
@@ -328,20 +329,48 @@ export interface DirectoryPerson {
 /** Sem acento, maiúsculas e espaços colapsados, para comparar consulta e nome. */
 const directoryKey = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
-const person = (displayName: string, value: string): DirectoryPerson => ({ names: [{ displayName }], emailAddresses: [{ value }] });
+const person = (resourceName: string, displayName: string, value: string): DirectoryPerson => ({
+  resourceName,
+  names: [{ displayName }],
+  emailAddresses: [{ value }],
+});
 
-const DIRECTORY: Record<string, DirectoryPerson[]> = {
-  [directoryKey('DOCENTE FICTÍCIA DOIS')]: [person('Docente Fictícia Dois', 'docente.ficticia.dois@unipampa.edu.br')],
-  [directoryKey('DOCENTE FICTÍCIO TRÊS')]: [
-    person('Docente Fictício Três', 'docente.ficticio.tres@unipampa.edu.br'),
-    person('Docente Fictício Três Filho', 'docente.ficticio.tres.filho@unipampa.edu.br'),
-  ],
-};
+/** Diretório fictício, na ordem em que o mock devolve. Colega Externo tem e-mail fora do domínio. */
+const DIRECTORY: readonly DirectoryPerson[] = [
+  person('people/200000000000000000011', 'Docente Fictícia Dois', 'docente.ficticia.dois@unipampa.edu.br'),
+  person('people/200000000000000000012', 'Docente Fictício Três', 'docente.ficticio.tres@unipampa.edu.br'),
+  person('people/200000000000000000013', 'Docente Fictício Três Filho', 'docente.ficticio.tres.filho@unipampa.edu.br'),
+  person('people/100000000000000000001', 'Aluno Teste', 'aluno.teste@unipampa.edu.br'),
+  person('people/200000000000000000001', 'Colega Fictício', 'colega.ficticio@unipampa.edu.br'),
+  person('people/200000000000000000002', 'Colega Dois', 'colega.dois@unipampa.edu.br'),
+  person('people/200000000000000000006', 'Colega Novo Exemplo', 'colega.novo@unipampa.edu.br'),
+  person('people/200000000000000000007', 'Colega Com Conversa', 'colega.conversa@unipampa.edu.br'),
+  person('people/200000000000000000008', 'Colega Externo', 'colega.externo@exemplo.org'),
+];
 
-/** Pessoas do diretório fictício para `query`; qualquer nome fora da tabela não tem ninguém. */
+/** Palavras de um texto sob `directoryKey`, separadas por qualquer caractere fora de `[A-Z0-9]`. */
+const directoryWords = (s: string) => directoryKey(s).split(/[^A-Z0-9]+/).filter((w) => w !== '');
+
+/**
+ * Pessoas do diretório fictício para `query`, por prefixo como o Google: cada palavra da consulta precisa ser
+ * começo de uma palavra do nome ou da parte local do e-mail. Consulta sem palavras não devolve ninguém.
+ */
 export function directoryResource(query: string): DirectoryPerson[] {
-  return DIRECTORY[directoryKey(query)] ?? [];
+  const words = directoryWords(query);
+  if (words.length === 0) return [];
+  return DIRECTORY.filter((p) => {
+    const own = [...directoryWords(p.names[0]!.displayName), ...directoryWords(p.emailAddresses[0]!.value.split('@')[0]!)];
+    return words.every((w) => own.some((o) => o.startsWith(w)));
+  });
 }
+
+/** Pessoa do diretório pelo `resourceName` (`people/<id>`), ou `undefined`. */
+export function directoryPerson(resourceName: string): DirectoryPerson | undefined {
+  return DIRECTORY.find((p) => p.resourceName === resourceName);
+}
+
+/** Escopo da funcionalidade `conversas` (add-chat-search §7.1), que o cenário `google-no-conversas-scope` tira da troca. */
+export const CONVERSAS_SCOPES = ['https://www.googleapis.com/auth/chat.spaces.create'] as const;
 
 /** Resposta de `GET /google/photos/:file`, pela parte de `:file` antes do primeiro `=`. */
 export function photoResponse(

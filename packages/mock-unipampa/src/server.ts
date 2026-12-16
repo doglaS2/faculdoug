@@ -34,6 +34,8 @@ import {
   normalizeScope,
   OTHER_ACCOUNT,
   PEOPLE_SCOPES,
+  CONVERSAS_SCOPES,
+  directoryPerson,
   directoryResource,
   personResource,
   photoResponse,
@@ -438,6 +440,9 @@ export function createMockApp(state: MockState = createState()) {
       // google-no-people-scope (G5): uma conexão anterior à G5, sem os escopos de `pessoas`.
       if (state.google.noPeopleScopeNext) scopes = scopes.filter((s) => !(PEOPLE_SCOPES as readonly string[]).includes(s));
       state.google.noPeopleScopeNext = false;
+      // google-no-conversas-scope (add-chat-search §7.3): uma conexão anterior ao bloco `conversas`.
+      if (state.google.noConversasScopeNext) scopes = scopes.filter((s) => !(CONVERSAS_SCOPES as readonly string[]).includes(s));
+      state.google.noConversasScopeNext = false;
       const refresh = `mock-refresh-${token()}`;
       const access = `mock-access-${token()}`;
       state.google.refreshTokens.set(refresh, { clientId: entry.clientId, scopes, sub: account.sub });
@@ -545,6 +550,61 @@ export function createMockApp(state: MockState = createState()) {
     // google-mail-inline-image (add-chat-mail-attachments §9.2): só o format=full da mensagem 2 muda.
     const mail = state.google.mailInlineImage && m.n === 2 && format !== 'metadata' ? inlineImageMail(m, Buffer.from(MOCK_PIXEL_PNG_BASE64, 'base64')) : m;
     return c.json(messageResource(state, mail, format, c.req.queries('metadataHeaders') ?? []));
+  });
+
+  // DMs (add-chat-search §7.2): a DM de `currentSpaces` cujos participantes incluem `member`.
+  const directMessageWith = (member: string) =>
+    currentSpaces(state).find((s) => s.spaceType === 'DIRECT_MESSAGE' && spaceMembers(s).some((m) => m.name === member));
+
+  // `spaces:findDirectMessage` (add-chat-search §7.2), antes das rotas `spaces/:id`.
+  app.get('/google/chat/v1/*', async (c, next) => {
+    if (c.req.path !== '/google/chat/v1/spaces:findDirectMessage') return next();
+    if (state.google.chatFindDown) return c.json({ error: { code: 500, message: 'Internal error', status: 'INTERNAL' } }, 500);
+    const name = c.req.query('name') ?? '';
+    if (!/^users\/\d+$/.test(name)) return c.json({ error: { code: 400, message: 'Invalid user name.', status: 'INVALID_ARGUMENT' } }, 400);
+    const dm = directMessageWith(name);
+    if (!dm) return c.json({ error: { code: 404, message: 'Direct message not found.', status: 'NOT_FOUND' } }, 404);
+    return c.json(spaceResource(state, dm));
+  });
+
+  // `spaces:setup` (add-chat-search §7.2): só DM com uma pessoa, idempotente por `requestId`.
+  app.post('/google/chat/v1/*', async (c, next) => {
+    if (c.req.path !== '/google/chat/v1/spaces:setup') return next();
+    state.counters.chatSetupCalls++;
+    if (state.google.chatSetupReject) return c.json({ error: { code: 403, message: 'The caller does not have permission', status: 'PERMISSION_DENIED' } }, 403);
+    const invalid = () => c.json({ error: { code: 400, message: 'Invalid space setup.', status: 'INVALID_ARGUMENT' } }, 400);
+    const body = (await c.req.json().catch(() => null)) as {
+      space?: { spaceType?: unknown };
+      requestId?: unknown;
+      memberships?: { member?: { name?: unknown; type?: unknown } }[];
+    } | null;
+    const member = Array.isArray(body?.memberships) && body.memberships.length === 1 ? body.memberships[0]?.member : undefined;
+    if (body?.space?.spaceType !== 'DIRECT_MESSAGE' || typeof member?.name !== 'string' || !/^users\/\d+$/.test(member.name) || member.type !== 'HUMAN') {
+      return invalid();
+    }
+    const memberName = member.name;
+    const existing = directMessageWith(memberName);
+    if (existing) return c.json(spaceResource(state, existing));
+    const requestId = typeof body.requestId === 'string' ? body.requestId : '';
+    const seen = requestId ? state.google.chatSetupRequests.get(requestId) : undefined;
+    const again = seen ? currentSpaces(state).find((s) => s.name === seen) : undefined;
+    if (again) return c.json(spaceResource(state, again));
+    const person = directoryPerson(`people/${memberName.slice('users/'.length)}`);
+    if (!person) return c.json({ error: { code: 404, message: 'User not found.', status: 'NOT_FOUND' } }, 404);
+    const space = {
+      name: `spaces/dm-criada-${state.google.chatSetupSpaces.length + 1}`,
+      spaceType: 'DIRECT_MESSAGE' as const,
+      displayName: '',
+      members: [
+        { name: SELF_USER, displayName: 'Aluno Teste', type: 'HUMAN' as const },
+        { name: memberName, displayName: person.names[0]!.displayName, type: 'HUMAN' as const },
+      ],
+      messages: [],
+      createdAtMs: state.clockNow ?? Date.now(),
+    };
+    state.google.chatSetupSpaces.push(space);
+    if (requestId) state.google.chatSetupRequests.set(requestId, space.name);
+    return c.json(spaceResource(state, space));
   });
 
   // Chat (design §9): spaces, spaces.messages.list (filter createTime > e orderBy) e messages.create com requestId.

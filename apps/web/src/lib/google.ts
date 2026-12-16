@@ -1,9 +1,9 @@
 // Textos da seção Conta Google (design §12.2 da change add-google-workspace-integration).
 import type { GoogleFeature, GoogleStatus } from '@faculdoug/core';
 
-export const FEATURE_LABEL: Record<GoogleFeature, string> = { agenda: 'Agenda', email: 'E-mail', chat: 'Chat', pessoas: 'Nomes e fotos no Chat' };
+export const FEATURE_LABEL: Record<GoogleFeature, string> = { agenda: 'Agenda', email: 'E-mail', chat: 'Chat', pessoas: 'Nomes e fotos no Chat', conversas: 'Conversas novas no Chat' };
 
-const API_NAME: Record<GoogleFeature, string> = { agenda: 'Google Calendar', email: 'Gmail', chat: 'Google Chat', pessoas: 'People' };
+const API_NAME: Record<GoogleFeature, string> = { agenda: 'Google Calendar', email: 'Gmail', chat: 'Google Chat', pessoas: 'People', conversas: 'Google Chat' };
 
 /** Sem cliente OAuth no servidor (design §12.3 da change add-multi-user-sessions). */
 export const NO_CLIENT_TEXT = 'O administrador ainda não configurou o Google neste servidor.';
@@ -22,7 +22,7 @@ export function connectResultText(result: string | null): string | null {
 
 /** Aviso de API desligada no projeto do aluno, a partir do último `errorCode` (item 6). */
 export function apiDisabledText(errorCode: string | null | undefined): string | null {
-  const m = /^api_disabled:(agenda|email|chat|pessoas)$/.exec(errorCode ?? '');
+  const m = /^api_disabled:(agenda|email|chat|pessoas|conversas)$/.exec(errorCode ?? '');
   return m ? `A API ${API_NAME[m[1] as GoogleFeature]} não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.` : null;
 }
 
@@ -38,6 +38,7 @@ const FEATURE_ARTICLE: Record<GoogleFeature, string> = {
   email: 'o E-mail',
   chat: 'o Chat',
   pessoas: 'os nomes e as fotos do Chat',
+  conversas: 'as conversas novas no Chat',
 };
 
 /**

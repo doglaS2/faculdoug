@@ -17,8 +17,8 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router';
 import { usePauseCloud } from '@/components/app/CloudBackdrop';
 import { HtmlDialog, HtmlDialogClose, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { useCourseNames } from '@/components/app/useNoteActions';
@@ -81,15 +81,33 @@ const useDesktop = () => useSyncExternalStore(subscribeDesktop, () => window.mat
 
 type CalendarDay = CalendarResponse['days'][number];
 
+/** `?dia=AAAA-MM-DD` válido no calendário (add-push-notifications §4.4); outro valor é ignorado. */
+export function linkedDayParam(raw: string | null): string | null {
+  if (raw === null || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const [y, m, d] = raw.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10) === raw ? raw : null;
+}
+
 /** Calendário mensal, semana começando no domingo (design.md §8.5 e §13.4). */
 export default function CalendarPage() {
   const todayKey = dateKey(new Date());
   const currentMonth = formatTz(new Date(), 'yyyy-MM');
-  const [month, setMonth] = useState(currentMonth);
+  // Destino de um aviso push: lido uma vez ao montar.
+  const [searchParams] = useSearchParams();
+  const [linkedDay] = useState(() => linkedDayParam(searchParams.get('dia')));
+  const [month, setMonth] = useState(linkedDay ? linkedDay.slice(0, 7) : currentMonth);
   const [selected, setSelected] = useState<string | null>(null);
   const isDesktop = useDesktop();
-  const [panelDate, setPanelDate] = useState(todayKey);
+  const [panelDate, setPanelDate] = useState(linkedDay !== null && isDesktop ? linkedDay : todayKey);
   const { data, isError } = useCalendar(month);
+  // Abaixo de 1024 px, o dia do aviso abre o pop-up quando os dados chegam, se tiver conteúdo.
+  const pendingLinkedDay = useRef(linkedDay !== null && !isDesktop);
+  useEffect(() => {
+    if (!pendingLinkedDay.current || !data) return;
+    pendingLinkedDay.current = false;
+    const day = data.days.find((d) => d.date === linkedDay);
+    if (day && (day.deadlines.length > 0 || day.notes.length > 0 || day.events.length > 0 || day.meals.length > 0 || day.classes.length > 0)) setSelected(day.date);
+  }, [data, linkedDay]);
   const googleStatus = useGoogleStatus().data;
   // Agenda sem escopo com a conta conectada (design §5.3 da change add-google-workspace-integration).
   const agendaWarning = featureScopeWarning(googleStatus, 'agenda');

@@ -186,7 +186,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Device Ownership On The Browser :: Sign out`, `Another student signs in on the same browser`, `Device removed elsewhere stays removed`
   - Touch: `apps/web/src/components/app/AppShell.tsx`, `routes/app/SettingsPage.tsx`, `routes/terms/TermsPage.tsx`, `lib/push.ts`, `lib/push.test.ts`
   - Verify: `pnpm exec vitest run apps/web/src/lib/push.test.ts` verde, com a regra de `resyncThisDevice` (outro dono, chave nova, aparelho listado, endpoint trocado, aparelho removido em outro lugar).
-- [ ] 7.5 `?dia=` no calendário e `#google` em Configurações (design §4.4).
+- [x] 7.5 `?dia=` no calendário e `#google` em Configurações (design §4.4).
   - Covers: `push-notifications :: Deep Links For Notice Destinations`
   - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `routes/app/SettingsPage.tsx`, `components/app/settings/GoogleSection.tsx`
   - Verify: `pnpm typecheck` e `pnpm lint` verdes; o comportamento é conferido no E2E da task 8.1.

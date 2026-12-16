@@ -74,7 +74,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 - [x] 2.2 `insertChatSpace`, `findLocalDirectMessage` e `cachedPhotos` (design §3.2).
   - Touch: `packages/core/src/db/repositories/chat-spaces.ts`, `chat-spaces.test.ts` (novo), `chat-people.ts`, `chat-people.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db/repositories/chat-spaces.test.ts packages/core/src/db/repositories/chat-people.test.ts` verde.
-- [ ] 2.3 Tipos e `chat-directory.ts` (design §3.1 e §3.3), exportados em `packages/core/src/index.ts`.
+- [x] 2.3 Tipos e `chat-directory.ts` (design §3.1 e §3.3), exportados em `packages/core/src/index.ts`.
   - Covers: `chat-search :: Unipampa Directory People Search`, `Open Existing Direct Message`, `Start Direct Message On First Send`
   - Touch: `packages/core/src/api-types.ts`, `google/chat-directory.ts`, `google/chat-directory.test.ts`, `index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/google/chat-directory.test.ts` verde, com todos os casos de design §8.1.

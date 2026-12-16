@@ -3,6 +3,9 @@
 /** Tipo de um evento gravado pela sincronização em `push_events` (design §6.1). */
 export type PushEventKind = 'new_activity' | 'grade' | 'chat_dm';
 
+/** O mesmo que `PushMessageKind` (nome de design §4.1). */
+export type PushKind = PushMessageKind;
+
 /** Tipo de um aviso enviado ao aparelho (design §7.1). */
 export type PushMessageKind =
   | 'deadline_24h'

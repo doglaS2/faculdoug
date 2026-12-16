@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { base64UrlDecode, base64UrlEncode } from '../google/oauth';
-import { buildPushRequest, encryptPayload, PUSH_PLAINTEXT_MAX, pushTopic, vapidAuthorization, vapidKeysFromJwk, type VapidJwk, type WebCryptoKeyPair } from './webpush';
+import { buildPushRequest, encodePushMessage, encryptPayload, PUSH_PLAINTEXT_MAX, pushTopic, vapidAuthorization, vapidKeysFromJwk, type VapidJwk, type WebCryptoKeyPair } from './webpush';
 import type { PushMessage } from './types';
 
 // RFC 8291 §5 (exemplo de cifragem).
@@ -143,5 +143,11 @@ describe('pushTopic', () => {
     expect(a).toHaveLength(32);
     expect(a).toBe(await pushTopic('prazo-2026-12-17'));
     expect(a).not.toBe(await pushTopic('prazo-2026-12-18'));
+  });
+});
+
+describe('encodePushMessage', () => {
+  it('lança quando nem o corpo cortado cabe (título gigante)', () => {
+    expect(() => encodePushMessage({ kind: 'test', title: 'x'.repeat(3100), body: 'b', tag: 't', url: '/app', actions: [] })).toThrow('push_message_too_large');
   });
 });

@@ -82,7 +82,7 @@ export async function encryptPayload(
   if (uaPublic.length !== 65 || uaPublic[0] !== 4) throw new Error('push_keys_invalid');
   if (authSecret.length !== 16) throw new Error('push_keys_invalid');
   const salt = opts.salt ?? crypto.getRandomValues(new Uint8Array(16));
-  const serverKeys = opts.serverKeys ?? ((await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])));
+  const serverKeys = opts.serverKeys ?? (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']));
 
   const uaKey = await crypto.subtle.importKey('raw', own(uaPublic), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
   const ecdhSecret = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, serverKeys.privateKey, 256));
@@ -134,6 +134,8 @@ export function encodePushMessage(message: PushMessage): Uint8Array {
       hi = mid - 1;
     }
   }
+  // título, URL e ações vêm limitados de messages.ts; se mesmo assim não couber, não envia.
+  if (best.length > PUSH_PLAINTEXT_MAX) throw new Error('push_message_too_large');
   return best;
 }
 
@@ -161,7 +163,7 @@ export async function buildPushRequest(args: {
     headers: {
       'Content-Encoding': 'aes128gcm',
       'Content-Type': 'application/octet-stream',
-      TTL: String(Math.max(0, Math.floor(ttl))),
+      TTL: String(Number.isFinite(ttl) ? Math.max(0, Math.floor(ttl)) : 0),
       Urgency: urgency,
       Topic: await pushTopic(topic),
       Authorization: await vapidAuthorization(subscription.endpoint, keys, subject, now),

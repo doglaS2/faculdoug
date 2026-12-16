@@ -191,7 +191,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `routes/app/SettingsPage.tsx`, `components/app/settings/GoogleSection.tsx`
   - Verify: `pnpm typecheck` e `pnpm lint` verdes; o comportamento é conferido no E2E da task 8.1.
 
-- [ ] 7.6 Seção "Empréstimos" em `/app/biblioteca`, com `?emprestimos` e o diálogo de renovação (design §16.6). Porte literal de `docs/designs/biblioteca/emprestimos.html` (o que está marcado com `data-loans-new`).
+- [x] 7.6 Seção "Empréstimos" em `/app/biblioteca`, com `?emprestimos` e o diálogo de renovação (design §16.6). Porte literal de `docs/designs/biblioteca/emprestimos.html` (o que está marcado com `data-loans-new`).
   - Covers: `push-notifications :: Loan Renewal Only On The Student's Request :: Notification action does not renew`
   - Touch: `apps/web/src/routes/app/LibraryPage.tsx`, `lib/api.ts`, `lib/queries.ts`
   - Verify: `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes; comportamento na jornada 9 da task 8.1.

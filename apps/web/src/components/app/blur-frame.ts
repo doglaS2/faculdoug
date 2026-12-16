@@ -7,8 +7,15 @@
 // rolagem vai a 60 fps e o visual não muda.
 //
 // O override é este arquivo (e o `HtmlDialog` que o liga): o `design-screens.css` gerado continua com a regra
-// do design, que vale até o fim da animação de abertura do painel; depois o fundo perde o filtro e as faixas
-// recebem o mesmo valor computado dele.
+// do design, mas o fundo perde o filtro já na montagem e as faixas recebem o mesmo valor computado dele no fim
+// da animação de abertura do painel.
+//
+// Durante a subida o fundo fica só escurecido, sem desfoque. Qualquer quadro que muda pixels sob a caixa de um
+// `backdrop-filter` faz o Chromium refazer o desfoque daquela caixa inteira, e a sombra e o conteúdo do painel
+// que sobe cobrem a tela e as faixas: com o desfoque ligado, a subida de 0,24 s saía em 3 a 5 quadros.
+
+/** Evento que a bandeja arrastada (sheet-drag.ts) dispara a cada quadro em que o painel se move. */
+export const SHEET_MOVE_EVENT = 'sheetmove';
 
 export type StripSide = 'top' | 'bottom' | 'left' | 'right';
 export const STRIP_SIDES: readonly StripSide[] = ['top', 'bottom', 'left', 'right'];
@@ -62,13 +69,13 @@ export interface BlurFrameElements {
   strips: Record<StripSide, HTMLElement>;
 }
 
-/** Fallback da troca, caso o `animationend` do painel não chegue (animação de 0,24 s no design). */
+/** Fallback das faixas, caso o `animationend` do painel não chegue (animação de 0,24 s no design). */
 export const BLUR_FRAME_FALLBACK_MS = 1000;
 
 /**
- * Liga a moldura: espera o fim da animação de abertura do painel (ou o fallback), copia o `backdrop-filter`
- * computado do fundo para as faixas, posiciona as faixas e tira o filtro do fundo, tudo na mesma tarefa, para
- * nenhum quadro ficar sem desfoque ou com faixa sobre o painel. Devolve a limpeza (listeners, observer, timer).
+ * Liga a moldura: lê o `backdrop-filter` computado do fundo e tira o filtro dele na hora; no fim da animação de
+ * abertura do painel (ou no fallback) copia o filtro para as faixas e as posiciona, na mesma tarefa, para
+ * nenhuma faixa ficar sobre o painel. Devolve a limpeza (listeners, observer, timer, filtro inline do fundo).
  */
 export function startBlurFrame({ overlay, content, strips }: BlurFrameElements, win: BlurFrameWindow): () => void {
   const computed = win.getComputedStyle(overlay);
@@ -81,6 +88,9 @@ export function startBlurFrame({ overlay, content, strips }: BlurFrameElements, 
   const previous = ['backdrop-filter', '-webkit-backdrop-filter'].map(
     (prop) => [prop, overlay.style.getPropertyValue(prop)] as const,
   );
+  overlay.style.setProperty('backdrop-filter', 'none');
+  overlay.style.setProperty('-webkit-backdrop-filter', 'none');
+  overlay.setAttribute('data-blur-frame', 'pending');
 
   const layout = () => {
     if (!active) return;
@@ -108,8 +118,6 @@ export function startBlurFrame({ overlay, content, strips }: BlurFrameElements, 
       strips[side].style.setProperty('-webkit-backdrop-filter', filter);
     }
     layout();
-    overlay.style.setProperty('backdrop-filter', 'none');
-    overlay.style.setProperty('-webkit-backdrop-filter', 'none');
     overlay.setAttribute('data-blur-frame', 'strips');
   };
 
@@ -120,6 +128,8 @@ export function startBlurFrame({ overlay, content, strips }: BlurFrameElements, 
 
   content.addEventListener('animationend', onAnimationDone);
   content.addEventListener('animationcancel', onAnimationDone);
+  // A bandeja arrastada (sheet-drag.ts) avisa a cada quadro em que se move: as faixas acompanham o painel.
+  content.addEventListener(SHEET_MOVE_EVENT, layout);
   win.addEventListener('resize', layout);
   const observer = win.ResizeObserver ? new win.ResizeObserver(layout) : null;
   observer?.observe(content);
@@ -131,16 +141,15 @@ export function startBlurFrame({ overlay, content, strips }: BlurFrameElements, 
   return () => {
     content.removeEventListener('animationend', onAnimationDone);
     content.removeEventListener('animationcancel', onAnimationDone);
+    content.removeEventListener(SHEET_MOVE_EVENT, layout);
     win.removeEventListener('resize', layout);
     observer?.disconnect();
     if (timer !== null) win.clearTimeout(timer);
-    if (active) {
-      for (const [prop, value] of previous) {
-        if (value) overlay.style.setProperty(prop, value);
-        else overlay.style.removeProperty(prop);
-      }
-      overlay.removeAttribute('data-blur-frame');
-      for (const side of STRIP_SIDES) strips[side].style.display = 'none';
+    for (const [prop, value] of previous) {
+      if (value) overlay.style.setProperty(prop, value);
+      else overlay.style.removeProperty(prop);
     }
+    overlay.removeAttribute('data-blur-frame');
+    for (const side of STRIP_SIDES) strips[side].style.display = 'none';
   };
 }

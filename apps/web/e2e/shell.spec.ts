@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { attr, axe, click, count, evalJs, open, press, reducedMotion, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
+import { attr, axe, click, count, dragBy, evalJs, open, press, reducedMotion, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
 import { signOutViaApi } from './support/fixture';
 
 const display = (sel: string) =>
@@ -42,6 +42,35 @@ describe('shell de /app', () => {
     expect(await count('[data-more-sync-button]')).toBe(1);
     await press('Escape');
     await sleep(300);
+  });
+
+  it('em 390 px o painel Mais não tem X visível e fecha por Esc, pela alça e arrastando a alça para baixo', async () => {
+    await viewport(390, 844);
+    await openApp();
+    const more = '[data-shell-bottom-nav] button[data-bottom-item]';
+    const handle = '[data-more-panel] [data-sheet-handle]';
+    await click(more);
+    await wait('[data-more-panel]');
+    expect(await count('[data-more-panel] [data-more-item]')).toBe(7);
+    expect(await evalJs<string[]>("[...document.querySelectorAll('[data-more-panel] button[aria-label]')].map(b => b.getAttribute('aria-label')).filter(l => /fechar/i.test(l))")).toEqual(['Fechar']);
+    expect(await attr(handle, 'aria-label')).toBe('Fechar');
+    await press('Escape');
+    await sleep(400);
+    expect(await count('[data-more-panel]')).toBe(0);
+
+    await click(more);
+    await wait('[data-more-panel]');
+    await sleep(700);
+    await dragBy(handle, 0, 240);
+    await sleep(400);
+    expect(await count('[data-more-panel]')).toBe(0);
+
+    await click(more);
+    await wait('[data-more-panel]');
+    await sleep(700);
+    await click(handle);
+    await sleep(400);
+    expect(await count('[data-more-panel]')).toBe(0);
   });
 
   it('/app sem sessão redireciona para /login', async () => {

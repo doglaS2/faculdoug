@@ -1,4 +1,4 @@
-import type { LinksResponse } from '@faculdoug/core';
+import type { LinksResponse, SyncRun } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
@@ -174,12 +174,27 @@ function AccountSection() {
   );
 }
 
+/** Fontes lidas pela sincronização, com o que cada uma traz para o app. */
+const SYNC_SOURCES = [
+  { key: 'guri', name: 'GURI', what: 'Frequência, grade e histórico' },
+  { key: 'moodle', name: 'Moodle', what: 'Cadeiras, prazos e avisos' },
+  { key: 'google', name: 'Google', what: 'Agenda, e-mail e Chat' },
+] as const;
+
+function runState(run: SyncRun | undefined) {
+  if (!run) return { label: 'Ainda não lido', color: 'var(--text-muted)', Icon: Clock };
+  if (run.ok === false) return { label: 'Com erro', color: 'var(--danger)', Icon: AlertTriangle };
+  if (run.ok === null) return { label: 'Em andamento', color: 'var(--warning)', Icon: RefreshCw };
+  return { label: 'Em dia', color: 'var(--success)', Icon: CheckCircle2 };
+}
+
 function SyncSection() {
   const { data: sync } = useSyncStatus();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const last = sync?.lastRun.moodle;
   const spinning = busy || sync?.running === true;
+  // O Google só aparece quando já foi lido alguma vez (conta conectada).
+  const sources = SYNC_SOURCES.filter((src) => src.key !== 'google' || sync?.lastRun.google);
   const syncNow = async () => {
     setBusy(true);
     try {
@@ -224,25 +239,44 @@ function SyncSection() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-[12px] p-4" style={{ backgroundColor: 'var(--surface-2)' }}>
-          <div className="flex items-center gap-2 text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
-            <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--success)' }} />
-            <span>Última execução</span>
-          </div>
-          <p data-last-sync className="mt-1.5 text-[18px] font-semibold tabular-nums">
-            {last ? `${when(last.finishedAt ?? last.startedAt)}${last.ok === false ? ' · com erro' : ''}` : 'Ainda não sincronizado'}
-          </p>
-        </div>
-        <div className="rounded-[12px] p-4" style={{ backgroundColor: 'var(--surface-2)' }}>
-          <div className="flex items-center gap-2 text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
-            <Clock className="h-3.5 w-3.5" style={{ color: 'var(--primary)' }} />
-            <span>Próxima execução</span>
-          </div>
-          <p data-next-sync className="mt-1.5 text-[18px] font-semibold tabular-nums">
-            {sync?.running ? 'Sincronizando agora…' : when(sync?.nextRunAt)}
-          </p>
-        </div>
+      <ul aria-label="Fontes sincronizadas" className="space-y-2">
+        {sources.map((src) => {
+          const run = sync?.lastRun[src.key];
+          const state = runState(run);
+          return (
+            <li
+              key={src.key}
+              data-sync-source={src.key}
+              className="flex items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5"
+              style={{ backgroundColor: 'var(--surface-2)' }}
+            >
+              <p className="min-w-0 truncate text-[12px]" style={{ color: 'var(--text-muted)' }}>
+                <span className="mr-2 text-[14px] font-semibold" style={{ color: 'var(--text)' }}>
+                  {src.name}
+                </span>
+                <span className="hidden sm:inline">{src.what}</span>
+              </p>
+              <p className="inline-flex shrink-0 items-center gap-1.5 text-[12px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                <state.Icon className="h-3.5 w-3.5" style={{ color: state.color }} aria-hidden />
+                {/* "Em dia" fica só no ícone e no leitor de tela; erro, andamento e "ainda não lido" aparecem escritos. */}
+                <span data-sync-source-state className={state.label === 'Em dia' ? 'sr-only' : 'font-semibold'} style={{ color: state.color }}>
+                  {state.label}
+                </span>
+                {run ? <span {...(src.key === 'moodle' ? { 'data-last-sync': '' } : {})}>{when(run.finishedAt ?? run.startedAt)}</span> : null}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="flex items-center justify-between gap-3 rounded-[12px] px-3.5 py-3" style={{ backgroundColor: 'var(--surface-2)' }}>
+        <p className="flex items-center gap-1.5 text-[13px] font-medium" style={{ color: 'var(--text-muted)' }}>
+          <Clock className="h-3.5 w-3.5" style={{ color: 'var(--primary)' }} aria-hidden />
+          Próxima execução
+        </p>
+        <p data-next-sync className="text-[15px] font-semibold tabular-nums">
+          {sync?.running ? 'Sincronizando agora…' : when(sync?.nextRunAt)}
+        </p>
       </div>
     </section>
   );

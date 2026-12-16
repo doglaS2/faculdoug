@@ -375,7 +375,7 @@ Rotas:
 | `/termos` | termos de uso (e o aceite de termos novos) |
 | `/admin` | área do administrador: alunos, servidor e avisos, cliente Google |
 
-No calendário, a partir de 1024 px, um painel lateral fixo mostra o dia selecionado (começa em hoje) com as aulas da grade semanal e o RU; o pop-up do dia abre só com prazo, evento da Agenda ou anotação. Abaixo de 1024 px, aulas e RU entram no pop-up. As seções do dia seguem sempre a ordem Aulas, Restaurante Universitário, Prazos, Agenda, Anotações.
+No calendário, a partir de 1024 px, um painel lateral fixo mostra o dia selecionado (começa em hoje) com as aulas da grade semanal e o RU; o pop-up do dia abre só com prazo, evento da Agenda ou anotação. Abaixo de 1024 px, aulas e RU entram no pop-up, que segue a ordem Aulas, Prazos, Agenda, Restaurante Universitário, Anotações; ali Aulas, Agenda e RU são gavetas com um resumo no cabeçalho (Aulas abre aberta, Agenda e RU fechadas, e o último estado fica em `localStorage['faculdoug-day-sections']`). No desktop as seções ficam sempre abertas, como antes.
 
 A grade vem da Integralização do aluno; pré-requisitos, vagas de CCCG e atalhos vêm de `packages/core/src/curricula/`, um arquivo por curso de Alegrete. Atualizar quando o PPC mudar = editar o arquivo do curso citando a página do PPC.
 

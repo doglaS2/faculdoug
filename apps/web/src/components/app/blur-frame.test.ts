@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BLUR_FRAME_FALLBACK_MS,
+  SHEET_MOVE_EVENT,
   startBlurFrame,
   STRIP_SIDES,
   stripRects,
@@ -169,10 +170,12 @@ describe('stripRects', () => {
 });
 
 describe('startBlurFrame', () => {
-  it('mantém o desfoque cheio até o animationend do painel e então troca pelas quatro faixas', () => {
+  it('abre sem desfoque enquanto o painel anima e no animationend liga as quatro faixas', () => {
     const { overlay, content, strips } = setup();
     expect(visibleStrips(strips)).toEqual([]);
-    expect(overlay.style.getPropertyValue('backdrop-filter')).toBe('');
+    expect(overlay.style.getPropertyValue('backdrop-filter')).toBe('none');
+    expect(overlay.style.getPropertyValue('-webkit-backdrop-filter')).toBe('none');
+    expect(overlay.attrs.get('data-blur-frame')).toBe('pending');
 
     content.dispatch('animationend');
 
@@ -188,11 +191,21 @@ describe('startBlurFrame', () => {
     for (const v of visible) expect(intersects(v, content.rect)).toBe(false);
   });
 
+  it('acompanha o painel arrastado: a cada sheetmove as faixas vão para a caixa nova', () => {
+    const { content, strips } = setup();
+    content.dispatch('animationend');
+    content.rect = { ...content.rect, top: content.rect.top + 120, bottom: content.rect.bottom + 120 };
+    content.dispatch(SHEET_MOVE_EVENT);
+    const visible = visibleStrips(strips);
+    expect(visible.find((v) => v.side === 'top')?.bottom).toBe(content.rect.top);
+    for (const v of visible) expect(intersects(v, content.rect)).toBe(false);
+  });
+
   it('ignora o animationend que borbulha dos itens do painel', () => {
     const { overlay, content, strips } = setup();
     content.dispatch('animationend', { child: true });
     expect(visibleStrips(strips)).toEqual([]);
-    expect(overlay.style.getPropertyValue('backdrop-filter')).toBe('');
+    expect(overlay.attrs.get('data-blur-frame')).toBe('pending');
   });
 
   it('troca na hora quando o painel não anima (prefers-reduced-motion)', () => {
@@ -250,7 +263,7 @@ describe('startBlurFrame', () => {
   it('limpa listeners, observer e timer no unmount e devolve o filtro inline do fundo', () => {
     const { overlay, content, strips, win, stop } = setup({ inlineFilter: 'blur(8px)' });
     content.dispatch('animationend');
-    expect(content.listenerCount()).toBe(2);
+    expect(content.listenerCount()).toBe(3);
     expect(win.resizeListeners.size).toBe(1);
 
     stop();
@@ -258,6 +271,19 @@ describe('startBlurFrame', () => {
     expect(content.listenerCount()).toBe(0);
     expect(win.resizeListeners.size).toBe(0);
     expect(observers[0]!.disconnected).toBe(true);
+    expect(overlay.attrs.has('data-blur-frame')).toBe(false);
+    expect(overlay.style.getPropertyValue('backdrop-filter')).toBe('blur(8px)');
+    expect(overlay.style.getPropertyValue('-webkit-backdrop-filter')).toBe('');
+    expect(visibleStrips(strips)).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('devolve o filtro inline do fundo quando fecha antes do fim da animação', () => {
+    const { overlay, strips, stop } = setup({ inlineFilter: 'blur(8px)' });
+    expect(overlay.style.getPropertyValue('backdrop-filter')).toBe('none');
+
+    stop();
+
     expect(overlay.attrs.has('data-blur-frame')).toBe(false);
     expect(overlay.style.getPropertyValue('backdrop-filter')).toBe('blur(8px)');
     expect(overlay.style.getPropertyValue('-webkit-backdrop-filter')).toBe('');

@@ -493,12 +493,12 @@ export default function HoursPage() {
       >
         <HtmlDialogClose
           aria-label="Fechar detalhes"
-          className="focus-ring cursor-pointer absolute right-5 top-5 z-30 flex h-9 w-9 items-center justify-center rounded-[999px]"
+          className="focus-ring cursor-pointer absolute right-5 top-5 max-sm:hidden z-30 flex h-9 w-9 items-center justify-center rounded-[999px]"
           style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
         >
           <X className="h-4 w-4" />
         </HtmlDialogClose>
-        <div className="pr-10 space-y-1">
+        <div data-sheet-drag className="space-y-1 sm:pr-10">
           <span
             className="inline-block rounded-[999px] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums"
             style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}

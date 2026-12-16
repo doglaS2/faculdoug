@@ -1,6 +1,6 @@
 // G2.4: Caixa de entrada, aba E-mail (design §12.1, §12.2 e §12.4 da change add-google-workspace-integration).
 import { describe, expect, it } from 'vitest';
-import { attr, axe, click, count, evalJs, fill, MOCK_URL, open, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
+import { attr, axe, click, count, evalJs, fill, MOCK_URL, open, press, reload, shot, snap, text, theme, viewport, wait } from './support/ab';
 import { connectGoogle, googleSyncNow, mockScenario, apiFetch } from './support/fixture';
 import { SCROLLBAR, scrollbarOf } from './support/scrollbar';
 
@@ -23,6 +23,14 @@ async function waitItems(n: number, timeoutMs = 8000): Promise<string[]> {
     await sleep(150);
   }
   throw new Error(`lista com ${last.length} itens, esperado ${n}`);
+}
+
+/** Abre o menu "Mais ações" da barra do leitor (Radix abre pelo teclado, como no menu do anexo do Chat). */
+async function openMoreActions(): Promise<void> {
+  await wait('[data-mail-more]');
+  await evalJs("document.querySelector('[data-mail-more]').focus()");
+  await press('Enter');
+  await wait('[role="menu"] [data-mail-classify]');
 }
 
 async function openInbox(query = ''): Promise<void> {
@@ -60,7 +68,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     const body = await evalJs<string>("document.querySelector('[data-mail-reader]').innerText");
     expect(body).toContain('Reunião amanhã às 10h no laboratório.');
     expect(body).not.toMatch(/Ã[-ÿ]/);
-    // corpo em HTML acompanha o tema: escuro adaptado com "Ver original"; claro tingido, separado do painel
+    // corpo em HTML acompanha o tema do app, sem alternância: escuro adaptado no tema escuro; claro tingido no claro
     await theme('dark');
     await reload();
     await click(`[data-mail-item="${M(1)}"]`);
@@ -72,9 +80,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     expect(await attr('[data-mail-body]', 'srcdoc')).toContain('scrollbar-color:rgb(158 178 232 / 0.4) transparent');
     await sleep(400);
     await shot('google-caixa-leitor-dark.png');
-    await click('[data-mail-original]');
-    expect(await attr('[data-mail-body]', 'data-mail-look')).toBe('original');
-    expect(await attr('[data-mail-original]', 'aria-pressed')).toBe('true');
+    expect(await count('[data-mail-original]')).toBe(0);
     await theme('light');
     await reload();
     await click(`[data-mail-item="${M(1)}"]`);
@@ -129,7 +135,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     await axe();
   });
 
-  it('o leitor cabe na janela (1440x900, 1366x768 e celular 390x844); a barra de ações fica inteira à vista e só o corpo rola por dentro', async () => {
+  it('o leitor cabe na janela (1440x900, 1366x768 e celular 390x844); a barra de ações fica numa linha só, inteira à vista, e só o corpo rola por dentro', async () => {
     await connectGoogle();
     for (const [w, h] of [[1440, 900], [1366, 768], [390, 844]] as const) {
       await viewport(w, h);
@@ -147,7 +153,15 @@ describe('Caixa de entrada: aba E-mail', () => {
       // o iframe é sandbox sem mesma origem (não dá para medir o conteúdo): o corpo do mock tem ~1500 px, então o quadro menor que isso rola por dentro
       expect(m.iframeBottom).toBeLessThanOrEqual(m.actionsTop);
       expect(m.iframeHeight).toBeLessThan(1000);
-      for (const sel of ['[data-mail-reply]', '[data-mail-reply-all]', '[data-mail-classify]', '[data-mail-open-gmail]']) {
+      // uma linha só: os três botões com a mesma altura e o mesmo centro vertical, dentro da largura da janela
+      const row = await evalJs<{ tops: number[]; heights: number[]; right: number; vw: number }>(
+        `(() => { const rs = ['[data-mail-reply]', '[data-mail-reply-all]', '[data-mail-more]'].map((s) => document.querySelector(s).getBoundingClientRect());
+          return { tops: rs.map((r) => Math.round(r.top)), heights: rs.map((r) => Math.round(r.height)), right: Math.max(...rs.map((r) => r.right)), vw: window.innerWidth }; })()`,
+      );
+      expect(new Set(row.tops).size).toBe(1);
+      expect(new Set(row.heights).size).toBe(1);
+      expect(row.right).toBeLessThanOrEqual(row.vw);
+      for (const sel of ['[data-mail-reply]', '[data-mail-reply-all]', '[data-mail-more]']) {
         expect(await evalJs<boolean>(`(() => { const b = document.querySelector('${sel}').getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight; })()`)).toBe(true);
       }
     }
@@ -225,7 +239,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     await openInbox(`?id=${M(3)}`);
     await wait('[data-mail-attachments]');
     expect(await text('[data-mail-attachments]')).toContain('documentos.pdf');
-    expect(await text('[data-mail-attachments]')).toContain('Imagens, áudios, vídeos e PDFs abrem aqui. Os outros arquivos são baixados.');
+    expect(await text('[data-mail-attachments]')).not.toContain('abrem aqui');
     expect(await attr('[data-mail-attachment-download="0"]', 'aria-label')).toBe('Baixar documentos.pdf');
     // clicar baixa pelo app (mock conta 1 attachments.get) e não mostra erro
     await click('[data-mail-attachment-download="0"]');
@@ -245,8 +259,10 @@ describe('Caixa de entrada: aba E-mail', () => {
     expect(dl.headers.get('content-disposition')).toContain('attachment; filename="documentos.pdf"');
     expect(await dl.text()).toContain('%PDF-1.4');
     expect(await text('[data-mail-body-text]')).toContain('Faltam documentos no seu cadastro.');
+    await openMoreActions();
     expect(await attr('[data-mail-open-gmail]', 'href')).toBe(`https://mail.google.com/mail/?authuser=aluno.teste%40unipampa.edu.br#inbox/${M(3)}`);
     expect(await attr('[data-mail-open-gmail]', 'target')).toBe('_blank');
+    await press('Escape');
     await click(`[data-mail-item="${M(8)}"]`);
     await wait('[data-mail-body]');
     expect(await text('[data-mail-reader-cc]')).toBe('colega@unipampa.edu.br, aluno.teste@unipampa.edu.br');
@@ -256,8 +272,8 @@ describe('Caixa de entrada: aba E-mail', () => {
     await viewport(1440, 900);
     await connectGoogle();
     await openInbox(`?id=${M(8)}`);
-    await wait('[data-mail-classify]');
     expect(await text(`[data-mail-item="${M(8)}"] [data-mail-badge]`)).toBe('Outros');
+    await openMoreActions();
     await click('[data-mail-classify]');
     await wait('[data-mail-classify-dialog]');
     await click('[data-mail-classify-category]');
@@ -380,7 +396,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     expect(await evalJs<string>('location.search')).toBe('');
   });
 
-  it('"Ver" de documentos.pdf abre o PDF no leitor a partir de um blob:', async () => {
+  it('"Ver" de documentos.pdf abre o PDF num visualizador próprio, a partir de um blob:, com "Abrir em nova aba"', async () => {
     await viewport(1440, 900);
     await connectGoogle();
     await openInbox(`?id=${M(3)}`);
@@ -390,6 +406,15 @@ describe('Caixa de entrada: aba E-mail', () => {
     await wait('[data-attachment-preview] iframe');
     expect(await attr('[data-attachment-preview] iframe', 'src')).toMatch(/^blob:/);
     expect(await attr('[data-attachment-preview] iframe', 'title')).toBe('documentos.pdf');
+    expect(await count('[data-attachment-viewer] [data-attachment-preview] iframe')).toBe(1);
+    expect(await attr('[data-attachment-viewer-newtab]', 'href')).toMatch(/^blob:/);
+    expect(await attr('[data-attachment-viewer-newtab]', 'target')).toBe('_blank');
+    // o visualizador ocupa quase a janela toda, sem dividir a altura com o corpo do e-mail
+    const viewer = await evalJs<{ h: number; vh: number }>("(() => ({ h: document.querySelector('[data-attachment-viewer]').getBoundingClientRect().height, vh: innerHeight }))()");
+    expect(viewer.h).toBeGreaterThan(viewer.vh * 0.85);
+    await click('[data-attachment-viewer-close]');
+    await sleep(300);
+    expect(await count('[data-attachment-viewer]')).toBe(0);
   });
 
   it('google-mail-inline-image: a imagem cid: da mensagem 2 vira data: no corpo e não aparece na lista de anexos', async () => {

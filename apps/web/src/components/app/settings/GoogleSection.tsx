@@ -2,21 +2,19 @@ import type { GoogleStatus } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { AlertTriangle, CalendarDays, Check, KeyRound, MessageCircle, MessageCirclePlus, Mail, RefreshCw, Unplug, UserRound } from 'lucide-react';
+import { AlertTriangle, KeyRound, Mail, RefreshCw, Unplug } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { HtmlAlertAction, HtmlAlertCancel, HtmlAlertDescription, HtmlAlertDialog, HtmlAlertTitle } from '@/components/app/HtmlDialog';
 import { connectGoogle, disconnectGoogle, startGoogleSync } from '@/lib/api';
-import { apiDisabledText, connectResultText, FEATURE_LABEL, missingFeaturesText, NO_CLIENT_TEXT, RECONNECT_REQUIRED_TEXT } from '@/lib/google';
+import { apiDisabledText, connectResultText, missingFeaturesText, NO_CLIENT_TEXT, RECONNECT_REQUIRED_TEXT } from '@/lib/google';
 import { queryKeys, useGoogleStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 
 // Seção "Conta Google" de Configurações (design §12.2 da change add-google-workspace-integration), com o padrão
 // visual das outras seções (glass-surface, títulos e botões iguais). Conexão de um clique pelo cliente OAuth Web do
 // servidor, configurado pelo admin (design §12.3 da change add-multi-user-sessions).
-
-const FEATURE_ICON = { agenda: CalendarDays, email: Mail, chat: MessageCircle, pessoas: UserRound, conversas: MessageCirclePlus } as const;
 
 const BTN = 'focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-opacity hover:opacity-85';
 const BTN_PRIMARY = 'focus-ring inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90';
@@ -52,10 +50,13 @@ export function GoogleSection() {
   const location = useLocation();
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  // Resultado da volta do Google (`?google=`), lido uma vez ao montar.
-  const [result] = useState(() => connectResultText(new URLSearchParams(location.search).get('google')));
+  // Resultado da volta do Google (`?google=`), lido uma vez ao montar. O sucesso vira toast: o card já mostra
+  // "Conectado como", e uma caixa "Conta Google conectada." ali em cima seria repetida.
+  const [outcome] = useState(() => new URLSearchParams(location.search).get('google'));
+  const result = outcome === 'conectado' ? null : connectResultText(outcome);
 
   useEffect(() => {
+    if (outcome === 'conectado') toast(connectResultText(outcome));
     if (new URLSearchParams(location.search).has('google')) void navigate(location.pathname, { replace: true });
     // Só ao montar: o parâmetro sai da URL e não volta.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -106,7 +107,7 @@ export function GoogleSection() {
             <Mail className="h-4 w-4" />
           </span>
           <h2 id="sec-google" className="text-[18px] font-semibold tracking-[-0.015em]">
-            Conta Google
+            Google
           </h2>
         </div>
         <span
@@ -138,23 +139,37 @@ export function GoogleSection() {
                   : 'Ainda não sincronizado'}
               </p>
             </div>
-            <ul data-google-features className="flex flex-wrap gap-2" aria-label="Funcionalidades liberadas">
-              {s.grantedFeatures.map((f) => {
-                const Icon = FEATURE_ICON[f];
-                return (
-                  <li
-                    key={f}
-                    data-google-feature={f}
-                    className="inline-flex items-center gap-1.5 rounded-[999px] px-2.5 py-1 text-[12px] font-semibold"
-                    style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-                  >
-                    <Icon className="h-3.5 w-3.5" style={{ color: 'var(--accent-2)' }} aria-hidden />
-                    {FEATURE_LABEL[f]}
-                    <Check className="h-3.5 w-3.5" style={{ color: 'var(--success)' }} aria-hidden />
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="flex w-full flex-wrap items-center gap-2.5 sm:w-auto">
+              {revoked ? null : (
+                <button
+                  type="button"
+                  data-google-sync
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await startGoogleSync();
+                      toast('Sincronizando com o Google...');
+                    }, 'Não foi possível sincronizar agora.')
+                  }
+                  className={`${BTN} flex-1 justify-center whitespace-nowrap sm:flex-none`}
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Sincronizar agora
+                </button>
+              )}
+              <button
+                type="button"
+                data-google-disconnect
+                disabled={busy}
+                onClick={() => setConfirmOpen(true)}
+                className={`${BTN} flex-1 justify-center whitespace-nowrap sm:flex-none`}
+                style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+              >
+                <Unplug className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} />
+                Desconectar
+              </button>
+            </div>
           </div>
 
           {revoked ? (
@@ -179,38 +194,6 @@ export function GoogleSection() {
             </div>
           ) : null}
           {disabledApi ? <Notice kind="api-disabled">{disabledApi}</Notice> : null}
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            {revoked ? null : (
-              <button
-                type="button"
-                data-google-sync
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await startGoogleSync();
-                    toast('Sincronizando com o Google...');
-                  }, 'Não foi possível sincronizar agora.')
-                }
-                className={BTN}
-                style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Sincronizar agora
-              </button>
-            )}
-            <button
-              type="button"
-              data-google-disconnect
-              disabled={busy}
-              onClick={() => setConfirmOpen(true)}
-              className={BTN}
-              style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-            >
-              <Unplug className="h-3.5 w-3.5" style={{ color: 'var(--danger)' }} />
-              Desconectar
-            </button>
-          </div>
         </div>
       ) : s.client === 'present' ? (
         <div data-google-state="ready" className="flex flex-wrap items-center gap-4">

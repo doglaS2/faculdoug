@@ -1,5 +1,6 @@
-import { Download, File, FileText, FileX, HardDrive, Image as ImageIcon, Loader2, MoreVertical, Music, Pause, Play, Video } from 'lucide-react';
+import { Download, ExternalLink, File, FileText, FileX, HardDrive, Image as ImageIcon, Loader2, MoreVertical, Music, Pause, Play, Video, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { HtmlDialog, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ApiError, saveBlob } from '@/lib/api';
 import { CHAT_TRANSFER_BUSY_TEXT, previewKind } from '@/lib/attachments';
@@ -426,6 +427,12 @@ export interface AttachmentCardProps {
   downloadProps?: Record<string, string>;
   /** `chat`: mídia compacta sem nome visível e "Baixar" no menu de três pontinhos. Padrão: cartão completo (e-mail). */
   variant?: 'default' | 'chat';
+  /**
+   * Onde abre a prévia do cartão completo: `inline`, embaixo do nome (padrão); `dialog`, imagem, vídeo e PDF num
+   * visualizador próprio (tela cheia no celular, janela grande no desktop) e o áudio embaixo do nome. O e-mail usa
+   * `dialog` para a prévia não disputar a altura com o corpo.
+   */
+  preview?: 'inline' | 'dialog';
   /** Horário da mensagem, mostrado dentro do player quando a bolha é só a mídia (Chat). */
   time?: string;
   /** Mensagem enviada por quem usa o app: muda as cores do player (Chat). */
@@ -449,6 +456,7 @@ export function AttachmentCard({
   unavailable = false,
   downloadProps,
   variant = 'default',
+  preview = 'inline',
   time,
   mine = false,
 }: AttachmentCardProps) {
@@ -458,6 +466,7 @@ export function AttachmentCard({
   const [busy, setBusy] = useState<'view' | 'download' | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
   const urlRef = useRef<string | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
@@ -602,6 +611,143 @@ export function AttachmentCard({
           <MediaScrim time={time} menu={menu('bare')} started={loaded} />
         </div>
         {failureRow}
+      </div>
+    );
+  }
+
+  // no visualizador próprio, imagem, vídeo e PDF sempre mostram "Ver" (a imagem pré-carregada abre na hora)
+  const inViewer = preview === 'dialog' && (kind === 'image' || kind === 'video' || kind === 'pdf');
+  const openViewer = async () => {
+    if (await view()) setViewerOpen(true);
+  };
+  const downloadButton = (
+    <button
+      type="button"
+      data-attachment-download
+      {...downloadProps}
+      disabled={busy !== null}
+      onClick={() => void download()}
+      aria-label={`Baixar ${name}`}
+      className={BTN}
+      style={BTN_STYLE}
+    >
+      {busy === 'download' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Download className="h-3.5 w-3.5" aria-hidden />}
+      Baixar
+    </button>
+  );
+  const previewBody =
+    url === null ? null : mediaError ? (
+      <p className="text-[12px]" style={MUTED}>
+        O navegador não abre este formato. Use Baixar.
+      </p>
+    ) : kind === 'image' ? (
+      <img src={url} alt={name} onError={() => setMediaError(true)} style={inViewer ? { maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' } : { maxHeight: 320 }} />
+    ) : kind === 'audio' ? (
+      <audio controls src={url} onError={() => setMediaError(true)} className={preview === 'dialog' ? 'w-full' : undefined} />
+    ) : kind === 'video' ? (
+      <video controls src={url} onError={() => setMediaError(true)} style={inViewer ? { maxHeight: '100%', maxWidth: '100%' } : { maxHeight: 320 }} />
+    ) : kind === 'pdf' ? (
+      <iframe title={name} src={url} className={inViewer ? 'h-full w-full' : undefined} style={inViewer ? { opacity: IFRAME_OVER_CANVAS_OPACITY } : { height: 480, width: '100%', opacity: IFRAME_OVER_CANVAS_OPACITY }} />
+    ) : null;
+
+  if (preview === 'dialog') {
+    return (
+      <div data-attachment data-attachment-kind={kind} className="space-y-2 rounded-[12px] px-3 py-2" style={{ backgroundColor: 'var(--surface-2)' }}>
+        <div className="flex min-w-0 items-center gap-2 text-[13px]" style={{ color: 'var(--text)' }}>
+          <Icon className={ICON} style={ICON_STYLE} aria-hidden />
+          <span className="min-w-0 truncate font-medium" title={name}>
+            {name}
+          </span>
+          {unavailable ? (
+            <span className="shrink-0" style={MUTED}>
+              Indisponível no app
+            </span>
+          ) : driveUrl ? (
+            <a href={driveUrl} target="_blank" rel="noopener noreferrer" className={`${BTN} ml-auto`} style={BTN_STYLE}>
+              Abrir no Drive
+            </a>
+          ) : (
+            <>
+              {size !== null ? (
+                <span className="shrink-0 text-[12px]" style={MUTED}>
+                  {formatSize(size)}
+                </span>
+              ) : null}
+              <span className="ml-auto flex shrink-0 gap-1.5">
+                {inViewer || (kind === 'audio' && url === null) ? (
+                  <button
+                    type="button"
+                    data-attachment-view
+                    disabled={busy !== null}
+                    onClick={() => void (inViewer ? openViewer() : view())}
+                    aria-label={`${VIEW_LABEL[kind]} ${name}`}
+                    className={BTN}
+                    style={BTN_STYLE}
+                  >
+                    {busy === 'view' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+                    {VIEW_LABEL[kind]}
+                  </button>
+                ) : null}
+                {downloadButton}
+              </span>
+            </>
+          )}
+        </div>
+        {failureRow}
+        {kind === 'audio' && url !== null ? <div data-attachment-preview>{previewBody}</div> : null}
+        {inViewer ? (
+          <HtmlDialog
+            open={viewerOpen && url !== null}
+            onOpenChange={setViewerOpen}
+            mobileSheet={false}
+            backdropClassName="modal-backdrop open fixed inset-0 z-50 flex items-center justify-center sm:p-6"
+            backdropStyle={{ background: 'var(--scrim)' }}
+            panelClassName="modal-panel flex h-[100dvh] w-full flex-col overflow-hidden sm:h-[min(92dvh,1100px)] sm:max-w-[1100px] sm:rounded-[14px]"
+            panelStyle={{ backgroundColor: 'var(--surface)', boxShadow: '0 0 0 1px var(--border)' }}
+            contentProps={{ 'data-attachment-viewer': '', 'aria-describedby': undefined }}
+          >
+            <div className="flex shrink-0 items-center gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4 sm:pt-2" style={{ borderBottom: '1px solid var(--border)' }}>
+              <Icon className={ICON} style={ICON_STYLE} aria-hidden />
+              <HtmlDialogTitle className="min-w-0 flex-1 truncate text-[14px] font-semibold" style={{ color: 'var(--text)' }} title={name}>
+                {name}
+              </HtmlDialogTitle>
+              {kind === 'pdf' && url !== null ? (
+                // o Chrome do Android não mostra PDF embutido: a aba nova entrega o blob ao leitor de PDF do sistema
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-attachment-viewer-newtab
+                  aria-label={`Abrir ${name} em nova aba`}
+                  title="Abrir em nova aba"
+                  className={`${BTN} h-9`}
+                  style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+                >
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                  <span className="max-sm:sr-only">Abrir em nova aba</span>
+                </a>
+              ) : null}
+              <button type="button" disabled={busy !== null} onClick={() => void download()} aria-label={`Baixar ${name}`} className={`${BTN} h-9`} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
+                {busy === 'download' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : <Download className="h-3.5 w-3.5" aria-hidden />}
+                Baixar
+              </button>
+              <button
+                type="button"
+                data-attachment-viewer-close
+                onClick={() => setViewerOpen(false)}
+                aria-label="Fechar"
+                title="Fechar"
+                className="focus-ring inline-grid h-9 w-9 shrink-0 place-items-center rounded-[9px]"
+                style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+            <div data-attachment-preview className="grid min-h-0 flex-1 place-items-center overflow-auto" style={{ backgroundColor: 'var(--surface-2)' }}>
+              {previewBody}
+            </div>
+          </HtmlDialog>
+        ) : null}
       </div>
     );
   }

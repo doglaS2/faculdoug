@@ -78,7 +78,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 2. Core: dados e detecção
 
-- [ ] 2.1 M14, repositório de push, preferências e `classesByDay` exportada (design §4.1, §6.1, §8.2).
+- [x] 2.1 M14, repositório de push, preferências e `classesByDay` exportada (design §4.1, §6.1, §8.2).
   - Touch: `packages/core/src/db/migrations.ts`, `migrations.test.ts`, `db/repositories/push.ts`, `db/repositories/push.test.ts`, `queries/calendar.ts`, `packages/core/src/index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db packages/core/src/queries/calendar.test.ts` verde; o teste do repositório cobre deduplicação, `insertPushMark` devolvendo `false` na repetição, `prunePushTables`, `setPushActive(false)` apagando eventos pendentes e marcas `cx:`/`cxs:`, e preferências inválidas voltando ao padrão.
 - [ ] 2.2 Eventos de tarefa nova e de nota do Moodle (design §6.2, §6.3).

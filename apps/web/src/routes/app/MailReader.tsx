@@ -303,7 +303,7 @@ function ClassifyDialog({ open, onOpenChange, email, name }: { open: boolean; on
       panelClassName="modal-panel glass-surface relative w-full max-w-[440px] space-y-4 rounded-[14px] p-6"
       contentProps={{ 'data-mail-classify-dialog': '' }}
     >
-      <div className="space-y-1">
+      <div data-sheet-drag className="space-y-1">
         <HtmlDialogTitle className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
           Classificar remetente
         </HtmlDialogTitle>

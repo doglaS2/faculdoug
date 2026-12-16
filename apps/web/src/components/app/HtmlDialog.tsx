@@ -1,7 +1,11 @@
 import { AlertDialog as AlertDialogPrimitive, Dialog as DialogPrimitive } from 'radix-ui';
-import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { cn } from '@/lib/utils';
 import { startBlurFrame, STRIP_SIDES, type StripSide } from './blur-frame';
+import { useSheetDrag } from './sheet-drag';
+
+/** Largura em que o `HtmlDialog` vira bandeja (abaixo de `sm`) e o arrasto vale. */
+export const SHEET_MEDIA = '(max-width: 639.98px)';
 
 /**
  * As quatro faixas de desfoque em volta do painel (ver blur-frame.ts). Ficam ocultas até o fim da animação de
@@ -77,6 +81,14 @@ export function HtmlDialog({
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const [contentNode, setContentNode] = useState<HTMLDivElement | null>(null);
+  const setContent = useCallback((el: HTMLDivElement | null) => {
+    contentRef.current = el;
+    setContentNode(el);
+  }, []);
+  const dismiss = useCallback(() => onOpenChange(false), [onOpenChange]);
+  // Bandeja do celular: arrasta pela alça e pelo cabeçalho (`data-sheet-drag`) para fechar (sheet-drag.ts).
+  useSheetDrag({ node: contentNode, overlayRef, onDismiss: dismiss, media: SHEET_MEDIA, enabled: mobileSheet });
   const responsiveBackdrop = mobileSheet
     ? cn(backdropClassName, 'items-end p-0 sm:items-center sm:p-4')
     : backdropClassName;
@@ -92,13 +104,21 @@ export function HtmlDialog({
         <DialogPrimitive.Overlay ref={overlayRef} className={responsiveBackdrop} style={backdropStyle}>
           {blurFrame ? <BlurFrameStrips overlayRef={overlayRef} contentRef={contentRef} /> : null}
           <DialogPrimitive.Content
-            ref={contentRef}
+            ref={setContent}
             className={responsivePanel}
             style={panelStyle}
             {...contentProps}
           >
             {mobileSheet ? (
-              <div aria-hidden="true" className="mx-auto mb-3 h-1 w-10 rounded-full opacity-30 sm:hidden" style={{ backgroundColor: 'var(--text-muted)' }} />
+              // Alça da bandeja: fecha no toque e no Enter, e é a zona de arrasto. Sem X visível no celular.
+              <DialogPrimitive.Close
+                data-sheet-handle
+                data-sheet-drag
+                aria-label="Fechar"
+                className="sheet-handle focus-ring mx-auto -mt-4 -mb-3 flex h-11 w-24 cursor-grab items-center justify-center rounded-full sm:hidden"
+              >
+                <span aria-hidden="true" className="h-1 w-10 rounded-full opacity-30" style={{ backgroundColor: 'var(--text-muted)' }} />
+              </DialogPrimitive.Close>
             ) : null}
             {children}
           </DialogPrimitive.Content>

@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Bell,
   Calendar,
-  ChevronRight,
   Clock,
   FileText,
   GitBranch,
@@ -27,13 +26,22 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { startSync } from '@/lib/api';
 import { greetingLabel } from '@/lib/format';
 import { matchCurriculum } from '@/routes/app/grade/grid';
-import { queryKeys, useAcademic, useDashboard, useNotifications, useRefreshAfterSync, useSession } from '@/lib/queries';
+import {
+  queryKeys,
+  useAcademic,
+  useChatSpaces,
+  useDashboard,
+  useGoogleStatus,
+  useMailMessages,
+  useNotifications,
+  useRefreshAfterSync,
+  useSession,
+} from '@/lib/queries';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
 import { triggerWaveThemeChange } from '@/lib/theme-wave';
 import { CloudBackdrop, pauseCloudSync, resumeCloudSync } from './CloudBackdrop';
@@ -51,6 +59,7 @@ import {
   WIDE_DOCK_SCREENS,
   type ScreenId,
 } from './screen';
+import { useSheetDrag } from './sheet-drag';
 import { ShellBanners } from './ShellBanners';
 import { SYNC_PILL_COLOR, SyncPill, useSyncLabel } from './SyncPill';
 
@@ -449,50 +458,6 @@ function ThemeToggle({ screen }: { screen: ScreenId | null }) {
   );
 }
 
-/** Alternador de tema compacto com rótulos para a sheet "Mais" no mobile. */
-function MobileThemeSegmented({ screen }: { screen: ScreenId | null }) {
-  const { choice, setChoice } = useTheme();
-  const reduced = useReducedMotion();
-  const index = Math.max(0, THEME_OPTIONS.findIndex((o) => o.id === choice));
-  return (
-    <div
-      role="group"
-      aria-label="Aparência"
-      data-more-theme-toggle
-      className="relative grid grid-cols-3 rounded-[12px] p-1"
-      style={{ backgroundColor: 'var(--surface-2)', boxShadow: 'var(--surface-inset-ring)' }}
-    >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/3)] rounded-[9px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-        style={{
-          backgroundColor: 'var(--surface)',
-          boxShadow: '0 2px 8px -2px rgba(15, 16, 28, 0.16), 0 0 0 1px var(--border)',
-          transform: `translate3d(${index * 100}%, 0, 0)`,
-        }}
-      />
-      {THEME_OPTIONS.map((opt) => {
-        const active = choice === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            aria-label={opt.label}
-            aria-pressed={active}
-            data-more-theme-option={opt.id}
-            onClick={(e) => triggerWaveThemeChange(e, () => setChoice(opt.id), reduced, waveDuration(screen))}
-            className="focus-ring relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 rounded-[9px] text-[13px] font-medium transition-colors sm:h-9 sm:min-h-0"
-            style={{ color: active ? 'var(--accent-2)' : 'var(--text-muted)' }}
-          >
-            <opt.Icon className="h-3.5 w-3.5 shrink-0" />
-            <span>{opt.shortLabel}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 function SyncButton({
   screen,
   lastSyncedLabel,
@@ -697,24 +662,269 @@ function BottomItem({
   );
 }
 
-const MORE_ITEMS = [
-  { to: '/app/grade', label: 'Grade', Icon: GitBranch, id: 'grade' },
-  { to: '/app/caixa', label: 'Caixa de entrada', Icon: Inbox, id: 'caixa' },
-  { to: '/app/horas', label: 'Horas', Icon: Clock, id: 'horas' },
-  { to: '/app/biblioteca', label: 'Biblioteca', Icon: LibraryBig, id: 'biblioteca' },
-  { to: '/app/notificacoes', label: 'Notificações', Icon: Bell, id: 'notificacoes' },
-  { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes' },
-] as const;
+/**
+ * Seções do painel "Mais" (variante D, docs/designs/inbox/mais-opcoes.html), na ordem do bento de 3 colunas.
+ * `span` é quantas colunas o bloco ocupa; `row` põe ícone e rótulo lado a lado. A Caixa de entrada é o destaque.
+ */
+const MORE_ITEMS: { to: string; label: string; Icon: LucideIcon; id: string; span: 1 | 2 | 3; row?: boolean }[] = [
+  { to: '/app/caixa', label: 'Caixa de entrada', Icon: Inbox, id: 'caixa', span: 2 },
+  { to: '/app/notificacoes', label: 'Notificações', Icon: Bell, id: 'notificacoes', span: 1 },
+  { to: '/app/grade', label: 'Grade', Icon: GitBranch, id: 'grade', span: 1 },
+  { to: '/app/horas', label: 'Horas', Icon: Clock, id: 'horas', span: 1 },
+  { to: '/app/biblioteca', label: 'Biblioteca', Icon: LibraryBig, id: 'biblioteca', span: 1 },
+  { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes', span: 3, row: true },
+];
+
+const SPAN_CLASS = { 1: '', 2: 'col-span-2', 3: 'col-span-3' } as const;
+
+/** Conversas do Chat esperando (com mensagem não vista) e e-mails não lidos; `null` sem Google ou sem permissão. */
+function useInboxCounts(open: boolean): { chats: number | null; mails: number | null } {
+  const { data: status } = useGoogleStatus();
+  const mailAllowed = status?.connected === true && status.grantedFeatures.includes('email');
+  const chatAllowed = status?.connected === true && status.grantedFeatures.includes('chat');
+  // Mesma chave da lista sem filtro da aba E-mail: `counts` ignora os filtros.
+  const { data: mail } = useMailMessages({}, open && mailAllowed);
+  const { data: spaces } = useChatSpaces(open && chatAllowed);
+  return {
+    chats: chatAllowed && spaces ? spaces.filter((s) => s.unseenCount > 0).length : null,
+    mails: mailAllowed && mail ? mail.counts.naoLidas : null,
+  };
+}
+
+/** Bloco "Modo escuro": interruptor claro/escuro e o botão Automático (segue o sistema). */
+function MoreThemeBlock({ screen }: { screen: ScreenId | null }) {
+  const { choice, resolved, setChoice } = useTheme();
+  const reduced = useReducedMotion();
+  const dark = resolved === 'dark';
+  const auto = choice === 'system';
+  return (
+    <div
+      role="group"
+      aria-labelledby="more-theme-label"
+      data-more-theme-toggle
+      className="col-span-3 flex min-h-[60px] items-center gap-2.5 rounded-[18px] py-2 pr-2 pl-3"
+      style={{ backgroundColor: 'var(--surface-2)', boxShadow: 'var(--surface-inset-ring)' }}
+    >
+      <Moon className="h-5 w-5 shrink-0" style={{ color: 'var(--accent-2)' }} aria-hidden="true" />
+      <span id="more-theme-label" className="min-w-0 flex-1 text-[13px] leading-tight font-semibold tracking-[-0.01em]">
+        Modo escuro
+        <small className="mt-0.5 block text-[11.5px] font-medium" style={{ color: 'var(--text-muted)' }}>
+          {auto ? 'Segue o sistema' : dark ? 'Ligado' : 'Desligado'}
+        </small>
+      </span>
+      <button
+        type="button"
+        aria-pressed={auto}
+        data-more-theme-option="system"
+        onClick={(e) => triggerWaveThemeChange(e, () => setChoice(auto ? resolved : 'system'), reduced, waveDuration(screen))}
+        className="focus-ring min-h-[44px] rounded-[999px] px-3 text-[12.5px] font-semibold"
+        style={
+          auto
+            ? { backgroundColor: 'var(--surface)', color: 'var(--accent-2)', boxShadow: '0 0 0 1px var(--border)' }
+            : { color: 'var(--text-muted)', boxShadow: 'inset 0 0 0 1px var(--border)' }
+        }
+      >
+        Automático
+      </button>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={dark}
+        aria-label="Modo escuro"
+        data-more-theme-option={dark ? 'dark' : 'light'}
+        onClick={(e) => triggerWaveThemeChange(e, () => setChoice(dark ? 'light' : 'dark'), reduced, waveDuration(screen))}
+        className="more-switch focus-ring relative h-11 w-[76px] shrink-0 rounded-[999px]"
+        style={{ backgroundColor: 'var(--surface)', boxShadow: 'inset 0 0 0 1px var(--border)' }}
+      >
+        <Sun className="absolute top-[13px] left-[11px] h-[18px] w-[18px]" style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
+        <Moon className="absolute top-[13px] right-[11px] h-[18px] w-[18px]" style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
+        <span
+          aria-hidden="true"
+          className="more-switch-knob absolute top-1 left-1 flex h-9 w-9 items-center justify-center rounded-[999px]"
+          style={dark ? { backgroundColor: 'var(--accent-2)', color: 'var(--bg)' } : { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
+        >
+          {dark ? <Moon className="h-[18px] w-[18px]" /> : <Sun className="h-[18px] w-[18px]" />}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Painel "Mais" do celular: cartão que cresce de dentro do slot Mais (globals.css, `.more-panel`), com a barra
+ * de baixo ainda à vista. Sem X: a alça fecha, e arrastar pela alça ou pelo cabeçalho, tocar fora e Esc também.
+ */
+function MorePanel({
+  open,
+  unread,
+  path,
+  screen,
+  onNavigate,
+  onClose,
+}: {
+  open: boolean;
+  unread: number;
+  path: string;
+  screen: ScreenId | null;
+  onNavigate: (to: string) => void;
+  onClose: () => void;
+}) {
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  useSheetDrag({ node: panel, overlayRef, onDismiss: onClose });
+  const { state: syncState, label: syncLabel, errorCode } = useSyncLabel();
+  const { busy: syncBusy, trigger: triggerSync } = useSyncAction(screen);
+  const syncSpinning = syncBusy || syncState === 'running';
+  const { chats, mails } = useInboxCounts(open);
+  const hasCounts = chats !== null || mails !== null;
+  const inboxLabel = [
+    'Caixa de entrada',
+    chats !== null ? `${chats} ${chats === 1 ? 'conversa esperando' : 'conversas esperando'}` : null,
+    mails !== null ? `${mails} ${mails === 1 ? 'e-mail não lido' : 'e-mails não lidos'}` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  return (
+    <DialogPrimitive.Portal>
+      <DialogPrimitive.Overlay
+        ref={overlayRef}
+        className="more-scrim fixed inset-0 z-[29] lg:hidden"
+        style={{ backgroundColor: 'var(--scrim)', opacity: 0.55 }}
+      />
+      <DialogPrimitive.Content
+        ref={setPanel}
+        data-more-panel
+        aria-describedby={undefined}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          panel?.querySelector<HTMLElement>('[data-more-item]')?.focus();
+        }}
+        className="more-panel fixed inset-x-3 z-[31] mx-auto max-w-[366px] rounded-[28px] px-3.5 pb-3.5 outline-none lg:hidden"
+        style={{
+          bottom: 'calc(max(0.75rem, env(safe-area-inset-bottom)) + 76px)',
+          backgroundColor: 'var(--surface)',
+          color: 'var(--text)',
+          boxShadow: '0 24px 60px -12px rgba(4, 11, 36, 0.45), 0 0 0 1px var(--border)',
+        }}
+      >
+        <DialogPrimitive.Close
+          data-sheet-handle
+          data-sheet-drag
+          aria-label="Fechar"
+          className="focus-ring mx-auto flex h-7 w-[88px] cursor-grab items-center justify-center rounded-[999px] py-2 before:absolute before:inset-x-0 before:-top-2 before:h-11"
+        >
+          <span aria-hidden="true" className="h-[5px] w-9 rounded-[999px]" style={{ backgroundColor: 'var(--border)' }} />
+        </DialogPrimitive.Close>
+        <div data-sheet-drag className="flex items-center justify-between gap-3 px-1 pb-3.5">
+          <div className="min-w-0">
+            <DialogPrimitive.Title className="text-[26px] leading-none font-semibold tracking-[-0.03em]">Mais</DialogPrimitive.Title>
+            <p className="mt-1.5 flex items-center gap-1.5 text-[12.5px]" style={{ color: 'var(--text-muted)' }}>
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-[999px] ${syncSpinning ? 'animate-pulse' : ''}`}
+                style={{ backgroundColor: SYNC_PILL_COLOR[syncState] }}
+              />
+              <span className="truncate">{syncLabel}</span>
+            </p>
+            {syncState === 'error' && errorCode ? (
+              <p className="mt-0.5 truncate pl-3.5 text-[11px]" style={{ color: 'var(--danger)' }}>
+                {errorCode}
+              </p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            data-more-sync-button
+            aria-label="Sincronizar"
+            disabled={syncBusy}
+            onClick={() => void triggerSync()}
+            className="focus-ring inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[999px] transition-transform active:scale-95 motion-reduce:transition-none"
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)', boxShadow: 'inset 0 0 0 2px var(--accent-2)' }}
+          >
+            <RefreshCw className={`h-5 w-5 ${syncSpinning ? 'animate-spin' : ''}`} aria-hidden="true" />
+          </button>
+        </div>
+        <nav aria-label="Outras seções" className="grid grid-cols-3 gap-2">
+          {MORE_ITEMS.map((item) => {
+            const active = matchesNavPath(path, item.to);
+            const inbox = item.id === 'caixa';
+            const notif = item.id === 'notificacoes';
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-more-item={item.id}
+                aria-current={active ? 'page' : undefined}
+                aria-label={inbox ? inboxLabel : notif && unread > 0 ? `Notificações, ${unread} não lidas` : undefined}
+                onClick={() => onNavigate(item.to)}
+                className={`focus-ring relative flex min-h-[84px] rounded-[18px] p-3 text-left text-[13px] leading-[1.15] font-semibold tracking-[-0.01em] transition-transform active:scale-[0.97] motion-reduce:transition-none ${
+                  item.row ? 'min-h-[56px] flex-row items-center gap-3' : 'flex-col items-start justify-between gap-2.5'
+                } ${SPAN_CLASS[item.span]}`}
+                style={
+                  inbox
+                    ? { backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }
+                    : {
+                        backgroundColor: 'var(--surface-2)',
+                        boxShadow: active ? 'inset 0 0 0 2px var(--accent-2)' : 'var(--surface-inset-ring)',
+                        color: 'var(--text)',
+                      }
+                }
+              >
+                {inbox ? (
+                  <>
+                    <span className="flex items-center gap-2 text-[14px]">
+                      <item.Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                      {item.label}
+                    </span>
+                    {hasCounts ? (
+                      <span aria-hidden="true" className="flex gap-4">
+                        {chats !== null ? (
+                          <span className="flex flex-col gap-1">
+                            <b className="text-[26px] leading-[0.9] font-bold tracking-[-0.03em] tabular-nums">{chats}</b>
+                            <span className="text-[11.5px] font-medium opacity-85">{chats === 1 ? 'conversa esperando' : 'conversas esperando'}</span>
+                          </span>
+                        ) : null}
+                        {mails !== null ? (
+                          <span className="flex flex-col gap-1">
+                            <b className="text-[26px] leading-[0.9] font-bold tracking-[-0.03em] tabular-nums">{mails}</b>
+                            <span className="text-[11.5px] font-medium opacity-85">{mails === 1 ? 'e-mail não lido' : 'e-mails não lidos'}</span>
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <item.Icon className="h-5 w-5 shrink-0" style={{ color: 'var(--accent-2)' }} aria-hidden="true" />
+                    <span>{item.label}</span>
+                    {notif && unread > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute top-2.5 right-2.5 inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[11px] font-semibold tabular-nums"
+                        style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}
+                      >
+                        {unread}
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </button>
+            );
+          })}
+          <MoreThemeBlock screen={screen} />
+        </nav>
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Portal>
+  );
+}
+
 
 function BottomNav({ unread, path, screen }: { unread: number; path: string; screen: ScreenId | null }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const navigate = useNavigate();
   const reduced = useReducedMotion();
-  const { state: syncState, label: syncLabel, errorCode } = useSyncLabel();
-  const { busy: syncBusy, trigger: triggerSync } = useSyncAction(screen);
-  const syncSpinning = syncBusy || syncState === 'running';
-
   const activeIndex = bottomNavActiveIndex(path);
   const hasActive = activeIndex >= 0;
   const moreIndex = BOTTOM_ITEMS.length;
@@ -786,8 +996,8 @@ function BottomNav({ unread, path, screen }: { unread: number; path: string; scr
         {BOTTOM_ITEMS.map((item, idx) => (
           <BottomItem key={item.to} item={item} index={idx} reduced={reduced} onHover={setHoveredIndex} />
         ))}
-        <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-          <SheetTrigger asChild>
+        <DialogPrimitive.Root open={moreOpen} onOpenChange={setMoreOpen}>
+          <DialogPrimitive.Trigger asChild>
             <button
               type="button"
               data-bottom-item
@@ -810,106 +1020,9 @@ function BottomNav({ unread, path, screen }: { unread: number; path: string; scr
               </motion.span>
               <span>Mais</span>
             </button>
-          </SheetTrigger>
-          {/* A sheet "Mais" (§8.4) concentra navegação secundária, aparência e sincronização no mobile. */}
-          <SheetContent
-            side="bottom"
-            className="max-h-[85dvh] overflow-y-auto rounded-t-[20px] border-0 p-0"
-            style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-          >
-            <div className="mx-auto mt-2.5 h-1 w-9 rounded-[999px]" style={{ backgroundColor: 'var(--border)' }} aria-hidden="true" />
-            <SheetHeader className="px-4 pt-3 pr-10 pb-1 text-left">
-              <SheetTitle className="text-[17px] font-semibold tracking-[-0.015em]" style={{ color: 'var(--text)' }}>
-                Mais opções
-              </SheetTitle>
-              <SheetDescription className="sr-only">Outras seções, tema e sincronização do faculdoug</SheetDescription>
-            </SheetHeader>
-            <div className="space-y-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-              <nav aria-label="Outras seções" className="space-y-1">
-                {MORE_ITEMS.map((item) => {
-                  const active = matchesNavPath(path, item.to);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      data-more-item={item.id}
-                      onClick={() => go(item.to)}
-                      className={`sidebar-nav-item focus-ring flex min-h-[44px] w-full items-center justify-between rounded-[12px] px-3 py-2 text-[14px] font-medium${active ? ' sidebar-nav-active' : ''}`}
-                      style={{ color: active ? 'var(--accent-2)' : 'var(--text)' }}
-                    >
-                      <span className="flex items-center gap-3">
-                        <span
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]"
-                          style={{
-                            backgroundColor: active ? 'var(--accent)' : 'var(--surface-2)',
-                            color: active ? 'var(--accent-2)' : 'var(--text-muted)',
-                          }}
-                        >
-                          <item.Icon className="h-4 w-4" />
-                        </span>
-                        <span>{item.label}</span>
-                      </span>
-                      <span className="flex items-center gap-2">
-                        {item.id === 'notificacoes' && unread > 0 && (
-                          <span
-                            className="inline-flex h-5 min-w-5 items-center justify-center rounded-[999px] px-1.5 text-[11px] font-semibold tabular-nums"
-                            style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}
-                          >
-                            {unread}
-                          </span>
-                        )}
-                        <ChevronRight className="h-4 w-4 opacity-40" aria-hidden="true" />
-                      </span>
-                    </button>
-                  );
-                })}
-              </nav>
-
-              <div className="space-y-3 border-t pt-3.5" style={{ borderColor: 'var(--border)' }}>
-                <div className="space-y-1.5">
-                  <p className="px-1 text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
-                    Aparência
-                  </p>
-                  <MobileThemeSegmented screen={screen} />
-                </div>
-
-                <div
-                  className="flex items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5"
-                  style={{ backgroundColor: 'var(--surface-2)', boxShadow: 'var(--surface-inset-ring)' }}
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className={`h-2 w-2 shrink-0 rounded-[999px] ${syncSpinning ? 'animate-pulse' : ''}`}
-                        style={{ backgroundColor: SYNC_PILL_COLOR[syncState] }}
-                      />
-                      <span className="truncate text-[13px] font-medium" style={{ color: 'var(--text)' }}>
-                        {syncLabel}
-                      </span>
-                    </div>
-                    {syncState === 'error' && errorCode ? (
-                      <p className="mt-0.5 truncate pl-4 text-[11px]" style={{ color: 'var(--danger)' }}>
-                        {errorCode}
-                      </p>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    data-more-sync-button
-                    disabled={syncBusy}
-                    onClick={() => void triggerSync()}
-                    className="focus-ring inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[10px] px-3.5 text-[12px] font-semibold transition-transform active:scale-95 sm:h-9 sm:min-h-0 sm:px-3"
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}
-                  >
-                    <RefreshCw className={`h-3.5 w-3.5 ${syncSpinning ? 'animate-spin' : ''}`} />
-                    <span>Sincronizar</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </SheetContent>
-        </Sheet>
+          </DialogPrimitive.Trigger>
+          <MorePanel open={moreOpen} unread={unread} path={path} screen={screen} onNavigate={go} onClose={() => setMoreOpen(false)} />
+        </DialogPrimitive.Root>
       </nav>
     </div>
   );

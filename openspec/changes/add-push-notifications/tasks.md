@@ -164,7 +164,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 6. Mock
 
-- [ ] 6.1 Serviço de push fictício (design §12.2).
+- [x] 6.1 Serviço de push fictício (design §12.2).
   - Touch: `packages/mock-unipampa/src/server.ts`, `src/scenarios.ts`, `src/push-mock.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa` verde: `POST /push/:id` grava sem o corpo, `push-gone` responde 410, `GET /__push` e `DELETE /__push`.
 

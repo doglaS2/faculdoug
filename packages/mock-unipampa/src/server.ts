@@ -921,6 +921,26 @@ export function createMockApp(state: MockState = createState()) {
     return c.json({ data: { copies } });
   });
 
+  // ---------- Serviço de push fictício (design §12.2 da change add-push-notifications) ----------
+  app.post('/push/:id', async (c) => {
+    const length = (await c.req.arrayBuffer()).byteLength;
+    const id = c.req.param('id');
+    state.push.received.push({
+      id,
+      ttl: c.req.header('ttl') ?? null,
+      urgency: c.req.header('urgency') ?? null,
+      topic: c.req.header('topic') ?? null,
+      encoding: c.req.header('content-encoding') ?? null,
+      length,
+    });
+    return c.body(null, state.push.gone ? 410 : 201);
+  });
+  app.get('/__push', (c) => c.json(state.push.received));
+  app.delete('/__push', (c) => {
+    state.push.received = [];
+    return c.body(null, 204);
+  });
+
   // ---------- Meu Pergamum (design §16.7 da change add-push-notifications) ----------
   const account = () => state.pergamumAccount;
   const issueTokens = () => {

@@ -55,6 +55,8 @@ export const SCENARIOS = [
   'pergamum-broken',
   // add-push-notifications (design §16.7): o refresh do Meu Pergamum é recusado com 401.
   'pergamum-refresh-denied',
+  // add-push-notifications (design §12.2): o serviço de push fictício responde 410 (inscrição morta).
+  'push-gone',
   // add-session-only-auth (design §8): fontes fora do ar e falhas pontuais de AJAX.
   'guri-down',
   'moodle-down',
@@ -175,6 +177,8 @@ export interface MockState {
   pergamumRequests: MockPergamumRequest[];
   /** Meu Pergamum fictício (add-push-notifications §16.7): tokens emitidos, empréstimos e renovações. */
   pergamumAccount: MockPergamumAccount;
+  /** Serviço de push fictício (add-push-notifications §12.2): o que chegou, sem o corpo, e o cenário de 410. */
+  push: { received: MockPushDelivery[]; gone: boolean };
   /** Contadores para os testes conferirem logins e cada requisição de escrita da Fase 4. */
   counters: {
     moodleLoginPosts: number;
@@ -333,6 +337,16 @@ function createGoogleState(): MockGoogleState {
   };
 }
 
+/** Um push recebido pelo serviço fictício: só os cabeçalhos e o tamanho, nunca o corpo cifrado. */
+export interface MockPushDelivery {
+  id: string;
+  ttl: string | null;
+  urgency: string | null;
+  topic: string | null;
+  encoding: string | null;
+  length: number;
+}
+
 /** Empréstimo do Meu Pergamum fictício; a devolução é relativa ao dia do relógio do mock. */
 export interface MockPergamumLoan {
   codExemplar: string;
@@ -402,6 +416,7 @@ export function createState(): MockState {
     pergamumSlow: false,
     pergamumRequests: [],
     pergamumAccount: createPergamumAccount(),
+    push: { received: [], gone: false },
     counters: {
       moodleLoginPosts: 0,
       guriLoginPosts: 0,
@@ -443,6 +458,7 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
   state.guriExpireNextPage = false;
   state.pergamumFailure = null;
   state.pergamumAccount.refreshDenied = false;
+  state.push.gone = false;
   switch (name) {
     case 'expired-session':
     case 'invalid-credentials':
@@ -542,6 +558,9 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'pergamum-broken':
       state.pergamumFailure = 'broken';
+      break;
+    case 'push-gone':
+      state.push.gone = true;
       break;
     case 'pergamum-refresh-denied':
       state.pergamumAccount.refreshDenied = true;

@@ -8,7 +8,7 @@ The system SHALL let the student send one attachment per Google Chat message, pi
 
 - **GIVEN** an open Chat conversation
 - **WHEN** the student attaches `nota.txt`, leaves the text empty and sends
-- **THEN** the file is uploaded to Google, the message is created with the attachment and no text, and the conversation shows it with a "Baixar" button
+- **THEN** the file is uploaded to Google, the message is created with the attachment and no text, and the conversation shows it with its name and a "Baixar" action in the attachment's three-dot menu
 
 #### Scenario: Blocked file type
 
@@ -57,13 +57,13 @@ The system SHALL relay Chat attachment bytes between the browser and Google in b
 
 ### Requirement: View Chat Attachments
 
-The system SHALL show each attachment of a Chat message with its name: images load inline automatically, audio, video and PDF open inline on request, every uploaded attachment can be downloaded, Google Drive attachments show an "Abrir no Drive" link, and unknown attachments show "Anexo indisponível no app".
+The system SHALL show each attachment of a Chat message: images load inline automatically, audio, video and PDF open inline on request, every uploaded attachment can be downloaded, Google Drive attachments show an "Abrir no Drive" link, and unknown attachments show "Anexo indisponível no app". Images, audio and video appear without a frame and without the file name on screen (the name stays in the alt text, the accessible label and the tooltip); other attachments show their name. Downloading is a "Baixar" item in a three-dot menu on each attachment, reachable by keyboard and screen reader.
 
 #### Scenario: Received attachments in a group message
 
 - **GIVEN** a received message with a PDF, a PNG and a Drive spreadsheet
 - **WHEN** the student opens the conversation
-- **THEN** the PDF shows "Ver" and "Baixar", the PNG appears as an image, and the spreadsheet shows "Abrir no Drive" linking to `https://drive.google.com/file/d/<id>/view`
+- **THEN** the PDF shows its name, "Ver" and a three-dot menu with "Baixar", the PNG appears as an image, and the spreadsheet shows "Abrir no Drive" linking to `https://drive.google.com/file/d/<id>/view`
 
 #### Scenario: Download response is never rendered by the server type
 

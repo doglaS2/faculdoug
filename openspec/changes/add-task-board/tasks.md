@@ -69,7 +69,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `packages/core/src/domain/moodle-date.ts`, `moodle-date.test.ts` (novos), `domain/time.ts`, `push/planner.ts`
   - Verify: `pnpm exec vitest run packages/core/src/domain/moodle-date.test.ts packages/core/src/push/planner.test.ts` verde.
 - [ ] 2.3 Parsers `assign-overview`, `quiz-index`, `quiz-view`, `intro` e a extensão de `assign-view`, com a correção da tabela aninhada (design §5.1 a §5.5).
-  - Covers: `task-board :: Teacher Text Safety`, `Grade Badge :: Grade column absent`
+  - Covers: `task-board :: Teacher Text Safety`, `Grade Badge :: Grade column absent`, `Grade Badge :: Quiz not yet graded`, `Automatic Delivery :: Never submitted quiz attempt`
   - Touch: `packages/core/src/moodle/parsers/assign-overview.ts`, `quiz-index.ts`, `quiz-view.ts`, `intro.ts` (novos), `assign-view.ts`, `moodle/types.ts`, `parsers.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/moodle/parsers` verde, com os casos de design §9.2 para parsers.
 - [ ] 2.4 Máquina de estados `allowedMoves`, `reconcile` e `badges` (design §3).
@@ -131,6 +131,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 - [ ] 7.1 **BLOQUEADA até o operador entregar o arquivo:** portar o design aprovado pelo usuário (arquivo a receber) para `/app/tarefas`.
   - Antes de começar: o operador registra no PR o caminho do arquivo e o SHA-256 dele; sem isso, a task não começa.
+  - Arquivo recebido em 2026-12-16: `C:\faculdoug\docs\designs\tarefas\tarefas.html` (original, fora do git, não editar), com cópia em `C:\faculdoug-clones\kanban\.probe\design\tarefas.html`; SHA-256 `69c33efe7a09eadbbf4172f44ae627488aa302ad4480891a354a3f06462c0d42`. O executor copia o arquivo para o clone dele e confere o SHA-256; diferente, para e reporta. A task continua bloqueada até o operador liberar, depois de o usuário decidir as divergências entre o arquivo e esta spec.
   - O porte muda só a aparência. Comportamento de design §8 e atributos `data-board-*` ficam como estão; o que o arquivo pedir que contrarie §8 é `PARKED_SPEC_DRIFT`.
   - Selo: o design do usuário mostra "ainda aceita até 19/12". O selo correto é "ainda aceita envios", sem data (design D7 e D13). O porte usa "ainda aceita envios" e não porta a data; isso não é `PARKED_SPEC_DRIFT`.
   - Largura (design D18): se o arquivo tiver colunas de largura fixa ou rolagem horizontal do quadro, o porte mantém a aparência dos cartões e colunas, mas com as colunas flexíveis de §8.2; isso não é `PARKED_SPEC_DRIFT`.
@@ -154,7 +155,8 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 - [ ] 9.1 Com a própria conta, no Moodle real, só leitura:
   - conferir no log da VPS o `moodleRequests` de duas sincronizações seguidas e comparar com 3 + 2N + A + Q, mais as releituras diárias e o `restore` quando houver (design §4.3);
-  - abrir o quadro e conferir um questionário com tentativa finalizada em Entregue; se não estiver, registrar a estrutura do cartão de tentativa com o script de sondagem (só estrutura) e abrir uma correção;
+  - abrir o quadro e conferir um questionário com tentativa "Finalizada" em Entregue e um com tentativa só "Nunca enviadas" fora de Entregue; se não estiver assim, registrar a estrutura com o script de sondagem (só estrutura) e abrir uma correção;
+  - se houver questionário aberto com data de fechamento, conferir o prazo do cartão (os rótulos `Abre:`/`Fecha:` ainda não foram vistos);
   - conferir uma tarefa entregue com atraso e uma vencida que ainda aceita envio, se houver.
   - Verify: o operador registra o resultado no PR ou na memória do projeto, sem nome, nota ou texto de ninguém.
 

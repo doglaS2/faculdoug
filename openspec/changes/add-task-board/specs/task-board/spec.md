@@ -120,7 +120,7 @@ The board SHALL allow these manual moves and no others: "A fazer" to "Fazendo" o
 
 ### Requirement: Automatic Delivery
 
-A Moodle card SHALL move to "Entregue" by itself, from any column, when the submission appears in Moodle: an assignment whose overview status is "Enviado para avaliação", or a quiz with a finished attempt or a grade. A Moodle assignment that does not require online submission SHALL move to "Entregue" by itself when its grade appears. The move SHALL happen at the synchronization that sees the change, without any student action.
+A Moodle card SHALL move to "Entregue" by itself, from any column, when the submission appears in Moodle: an assignment whose overview status is "Enviado para avaliação", or a quiz with an attempt whose state is "Finalizada" or a grade. A quiz attempt in any other state, such as "Nunca enviadas" or "Em progresso", SHALL NOT count as a delivery, even when the quiz page shows a final grade box. A Moodle assignment that does not require online submission SHALL move to "Entregue" by itself when its grade appears. The move SHALL happen at the synchronization that sees the change, without any student action.
 
 #### Scenario: Submission seen in the overview
 
@@ -133,6 +133,12 @@ A Moodle card SHALL move to "Entregue" by itself, from any column, when the subm
 - **GIVEN** a quiz card in "A fazer"
 - **WHEN** a synchronization finds a grade for it on the quiz index or a finished attempt on its page
 - **THEN** the card is in "Entregue"
+
+#### Scenario: Never submitted quiz attempt
+
+- **GIVEN** a quiz card in "A fazer" whose page shows one attempt in state "Nunca enviadas" and the box "A sua nota final neste questionário é Ainda não avaliado"
+- **WHEN** a synchronization reads that page
+- **THEN** the card is not in "Entregue"
 
 #### Scenario: Offline assignment graded
 
@@ -208,7 +214,7 @@ A card in "Entregue" SHALL show the badge "entregue com atraso" when it was deli
 
 ### Requirement: Grade Badge
 
-A Moodle card SHALL show the badge "Nota saiu" when the grade column of the course overview page (assignments) or of the quiz index (quizzes) has a value for it that is not empty and not "-". The grade value SHALL NOT be shown on the board. Grades from GURI SHALL NOT affect the board.
+A Moodle card SHALL show the badge "Nota saiu" when the grade column of the course overview page has a value for it that is not empty and not "-" (assignments), or when the grade column of the quiz index has a value that starts with a digit, ignoring anything after the first "/" (quizzes; "Ainda não avaliado" and "Ainda não avaliado/10,00" are not grades). The grade value SHALL NOT be shown on the board. Grades from GURI SHALL NOT affect the board.
 
 #### Scenario: Grade appears
 
@@ -221,6 +227,12 @@ A Moodle card SHALL show the badge "Nota saiu" when the grade column of the cour
 - **GIVEN** a course overview page without a grade column
 - **WHEN** a synchronization reads it
 - **THEN** no card of that course gains "Nota saiu"
+
+#### Scenario: Quiz not yet graded
+
+- **GIVEN** a quiz whose grade on the quiz index is "Ainda não avaliado/10,00"
+- **WHEN** a synchronization reads the index
+- **THEN** its card does not show "Nota saiu"
 
 ### Requirement: Accepts Late Submissions Badge
 

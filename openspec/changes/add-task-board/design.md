@@ -23,7 +23,7 @@ O brief do usuário (2026-12-16) e as respostas às perguntas da sondagem fechar
 - **D6 Desfazer Entregue manual (escolha do autor, a confirmar na aprovação):** Entregue → Pronto só para cartão que entrou em Entregue por movimento manual. Sem isso, um arrasto errado não teria volta. Cartão que o Moodle pôs em Entregue nunca sai por movimento manual.
 - **D7 "Ainda aceita envios" sem data:** decisão do usuário. O selo aparece em Expiradas enquanto a página da tarefa tiver o botão de envio, e some quando o botão sumir. No detalhe: "Envio atrasado: o Moodle ainda aceita" ou "Envio atrasado: encerrado no Moodle", só depois do prazo. A data limite não existe para o aluno (sondagem §5 e §6.1).
 - **D8 "Aberta em":** vem de `Aberto:`/`Abre:` em `activity-dates` e só aparece quando existe. Não há data de postagem no Moodle.
-- **D9 Nota:** "Nota saiu" vem só do Moodle, por atividade: coluna `NOTA` da visão geral de tarefas ou do índice de questionários, não vazia e diferente de `-`. O GURI fica de fora. O valor da nota não aparece no cartão.
+- **D9 Nota:** "Nota saiu" vem só do Moodle, por atividade: coluna `NOTA` da visão geral de tarefas, não vazia e diferente de `-`, ou do índice de questionários, quando o texto, sem espaços nas pontas e cortado antes da primeira `/` se houver, começa com um dígito (a sondagem v4 mostrou "Ainda não avaliado/99,99" como nota de questionário sem nota, na página; no índice pode aparecer igual). O GURI fica de fora. O valor da nota não aparece no cartão.
 - **D10 Cartão some com a atividade (escolha do autor, a confirmar na aprovação):** atividade apagada no Moodle (`deleteContentsNotIn`) ou cadeira que deixou de ser do termo atual apagam o item e o cartão, com as "Minhas anotações". Tarefa própria nunca é apagada pela sincronização.
 - **D11 Sem biblioteca nova:** arrasto com `useDraggable`/`useDroppable` de `@dnd-kit/core` (já instalado). Reordenar usa os próprios cartões como alvos de soltura, sem `@dnd-kit/sortable`. A data em português e o texto do professor são tratados com código próprio e com o `cheerio` que o core já usa.
 - **D12 Celular sem arrasto (escolha do autor, a confirmar na aprovação):** abaixo de 640 px (o mesmo `SHEET_MEDIA` das bandejas, `apps/web/src/components/app/HtmlDialog.tsx:8`) o deslizar lateral troca de coluna. Mover é só pelo "Mover para…", com os destinos permitidos. Arrastar e deslizar no mesmo gesto brigariam.
@@ -230,7 +230,7 @@ Todos comparam rótulos com `normalizeName` (sem acento, maiúsculo), como `assi
 ### 5.2 `quiz-index.ts` → `parseQuizIndex(html, pageUrl): QuizIndexRow[]`
 
 - Tabela: `table.generaltable` com cabeçalho `NOME`. Colunas: `NOME` (link **relativo** `view.php?id=N`, resolvido contra `pageUrl`), a coluna cujo cabeçalho contém `ENCERRA`, `FECHA` ou `CLOSES` (prazo), `NOTA` (opcional).
-- Linha: `{ cmid, closeText: string | null, gradeText: string | null }`.
+- Linha: `{ cmid, closeText: string | null, gradeText: string | null }`. `gradeText` só conta como nota quando a parte antes da primeira `/` começa com um dígito (D9); "Ainda não avaliado" e "Ainda não avaliado/10,00" = sem nota. Sem prazo, o índice mostra "Sem data de fechamento" (sondagem v4), que `parseMoodleDate` devolve como `null`.
 - Sem tabela com `NOME` e sem a mensagem de lista vazia do Moodle = `ParseError('quiz_index')`.
 
 ### 5.3 `assign-view.ts` estendido
@@ -249,11 +249,11 @@ Correção obrigatória: as linhas da tabela de status passam a ser só as diret
 ### 5.4 `quiz-view.ts` → `parseQuizView(html): QuizView`
 
 - `openedText`: `Aberto:` ou `Abre:`; `closeText`: `Fechado:` ou `Fecha:`, em `activity-dates`.
-- `finished`: existe `#feedback` (nota final) ou algum `.card` dentro de `#region-main ul.list-unstyled` cujo texto normalizado contém `FINALIZADA` ou `FINISHED`.
+- `finished`: algum cartão de tentativa (`.card` dentro de `#region-main ul.list-unstyled`) tem, na tabela do cartão, a linha cujo `th` normalizado é `SITUACAO` ou `STATE` com o `td` normalizado igual a `FINALIZADA` ou `FINISHED`. `#feedback` não conta: a sondagem v4 achou `#feedback` ("A sua nota final neste questionário é Ainda não avaliado/…") em questionário cuja única tentativa estava "Nunca enviadas". Os outros estados vistos, "Nunca enviadas" e "Em progresso", não são entrega.
 - `intro`: §5.5 sobre `div#intro.activity-description`, ou `null`.
 - Página sem `body#page-mod-quiz-view` = `ParseError('quiz_view')`.
 
-A sondagem confirmou `#feedback`, a lista de cartões e os rótulos de data com o questionário encerrado. O texto "Finalizada" dentro do cartão é a string do Moodle em pt-BR para tentativa finalizada, mas não foi visto (rótulos internos do cartão não mapeados). A task 9.1 confere no Moodle real.
+A sondagem v4 (21 questionários de 12 cadeiras em andamento, 16 cartões de tentativa) confirmou a estrutura do cartão: `h4.card-title` "Tentativa N" e uma tabela com `th.cell` "Situação", "Iniciado", "Concluído", "Duração", "Nota" e `td.cell` com o valor. Situações vistas: "Finalizada" (11), "Nunca enviadas" (4), "Em progresso" (1). Nenhum questionário tinha `Abre:` ou `Fecha:`: os encerrados mostram `Fechado:` (com ou sem `Aberto:`), e os 8 abertos não tinham data nenhuma em `activity-dates`.
 
 ### 5.5 `intro.ts` → `parseIntro(el, baseUrl): { blocks: IntroBlock[]; truncated: boolean }`
 
@@ -416,17 +416,17 @@ Esta seção fixa o comportamento e os estados. O visual é do porte (task 7). O
 ### 9.1 Mock (`packages/mock-unipampa`)
 
 - `GET /moodle/mod/assign/index.php?id=` → 303 para `/moodle/course/overview.php?id=<id>&expand[]=mod_assign`; `GET /moodle/course/overview.php` com `body#page-course-overview` e `table.course-overview-table` gerada do estado (fixture `fixtures/moodle/course-overview.html`).
-- `GET /moodle/mod/quiz/index.php?id=` (`table.generaltable`, links relativos) e `GET /moodle/mod/quiz/view.php?id=` (`activity-dates`, `#intro`, lista `ul.list-unstyled` com cartões, `#feedback`), fixtures `quiz-index.html` e `quiz-view.html`.
+- `GET /moodle/mod/quiz/index.php?id=` (`table.generaltable`, links relativos) e `GET /moodle/mod/quiz/view.php?id=` (`activity-dates`, `#intro`, lista `ul.list-unstyled` com cartões no formato da sondagem v4, tabela `th.cell`/`td.cell` com "Situação", e `#feedback`), fixtures `quiz-index.html` e `quiz-view.html`.
 - `assign-view.html` ganha `div#intro.activity-description` com texto, link, imagem `pluginfile` e uma tabela; anexos `introattachment`; `Aberto:`; classes `submissionstatussubmitted`, `earlysubmission`/`latesubmission`/`overdue`; o botão "Adicionar envio" conforme o estado; e uma variante com tabela dentro de "Texto online" para o teste de §5.3.
-- Estado novo em `state.moodle`: `boardCourse` com tarefas e questionários fictícios cobrindo: no prazo, entregue no prazo, entregue com atraso, vencida aceitando, vencida encerrada, sem envio online com e sem nota, sem prazo, questionário aberto, questionário finalizado com nota. Cenários: `board-submit` (marca entregue), `board-reopen` (desfaz a entrega), `board-due-moved` (prazo para o futuro), `board-grade` (nota na tarefa sem envio online), `board-overview-broken` (visão geral sem tabela).
+- Estado novo em `state.moodle`: `boardCourse` com tarefas e questionários fictícios cobrindo: no prazo, entregue no prazo, entregue com atraso, vencida aceitando, vencida encerrada, sem envio online com e sem nota, sem prazo, questionário aberto, questionário finalizado com nota, questionário finalizado com nota pendente ("Ainda não avaliado" no índice), questionário só com tentativa "Nunca enviadas" e `#feedback`, questionário "Em progresso". Cenários: `board-submit` (marca entregue), `board-reopen` (desfaz a entrega), `board-due-moved` (prazo para o futuro), `board-grade` (nota na tarefa sem envio online), `board-overview-broken` (visão geral sem tabela).
 - `state.counters.moodleRequests` conta toda requisição (GET e POST) em `/moodle/*`, inclusive o 303, para os testes de custo.
 
 ### 9.2 Testes
 
 - `domain/board.test.ts`: tabela de `allowedMoves` (cada coluna × origem própria, Moodle com envio online, Moodle sem envio online sem nota, Moodle sem envio online com nota, Entregue manual ou automático) e `reconcile` para cada regra de §3.3, inclusive `deliveredLate`, D15 e idempotência. `routes/board.test.ts` e o repositório conferem D14 (topo da coluna de destino).
 - `domain/moodle-date.test.ts`: os 12 meses, dia com 1 e 2 dígitos, horário de verão inexistente no fuso atual, texto `-`.
-- Parsers com as fixtures: `assign-overview` (com e sem `NOTA`, `-`), `quiz-index` (link relativo), `quiz-view` (finalizada, sem tentativa, `#feedback`), `intro` (link `javascript:` vira texto, imagem vira link, limite de 300 blocos), `assign-view` (os campos novos e a tabela aninhada ignorada).
-- `sync/board-sync.test.ts` contra o mock: criação de itens e cartões, Entregue automático, atraso, reaberta volta à coluna anterior, prazo movido sai de Expiradas, nota da tarefa sem envio online vai para Entregue, teto de 10 páginas, `ParseError` parcial da visão geral. **Custo:** com o mock de N cadeiras e sessão aberta, a segunda sincronização sem mudança tem `requests` = 3 + 2N + A + Q, e `state.counters.moodleRequests` = `requests` + A. **Primeira sincronização com entregas antigas:** cartões que nascem entregues ficam com `deliveredAt` = prazo e fora dos últimos 7 dias. **Ordem e espera de erro:** prazo futuro antes dos vencidos; página com `ParseError` não é relida antes de 24 h.
+- Parsers com as fixtures: `assign-overview` (com e sem `NOTA`, `-`), `quiz-index` (link relativo), `quiz-view` (finalizada; sem tentativa; só "Nunca enviadas" com `#feedback` = não entregue; "Em progresso" = não entregue), `quiz-index` com "Sem data de fechamento" e com nota "Ainda não avaliado" e "Ainda não avaliado/10,00" (sem nota), "8,50" e "8,50/10,00" (nota), `intro` (link `javascript:` vira texto, imagem vira link, limite de 300 blocos), `assign-view` (os campos novos e a tabela aninhada ignorada).
+- `sync/board-sync.test.ts` contra o mock: criação de itens e cartões, Entregue automático, atraso, reaberta volta à coluna anterior, prazo movido sai de Expiradas, nota da tarefa sem envio online vai para Entregue, questionário finalizado com nota pendente vai para Entregue sem "Nota saiu", questionário só "Nunca enviadas" ou "Em progresso" fica fora de Entregue, teto de 10 páginas, `ParseError` parcial da visão geral. **Custo:** com o mock de N cadeiras e sessão aberta, a segunda sincronização sem mudança tem `requests` = 3 + 2N + A + Q, e `state.counters.moodleRequests` = `requests` + A. **Primeira sincronização com entregas antigas:** cartões que nascem entregues ficam com `deliveredAt` = prazo e fora dos últimos 7 dias. **Ordem e espera de erro:** prazo futuro antes dos vencidos; página com `ParseError` não é relida antes de 24 h.
 - `apps/server/src/routes/board.test.ts`: as cinco rotas, cada erro da tabela de §6, `afterId`, renumeração, campo errado para a origem, Entregue manual da tarefa sem envio online, desfazer.
 - `isolation.test.ts`: `/api/board` entra em `READ_ROUTES`; com o quadro de B vazio, o aluno B recebe 404 ao ler, alterar ou excluir o id do cartão do aluno A, e o cartão de A não muda.
 - `migrations.test.ts`: versão 15 e preservação dos dados da M14.
@@ -456,8 +456,8 @@ Esta seção fixa o comportamento e os estados. O visual é do porte (task 7). O
 ## 13. Riscos
 
 - A visão geral de tarefas é do Moodle 4.5/5.x e pode mudar numa atualização. Mitigação: cabeçalho por nome, `ParseError` parcial e fallback por gatilho de prazo próximo (§4.2 passo 2).
-- O texto "Finalizada" no cartão de tentativa não foi visto no Moodle real. Mitigação: `#feedback` e a nota do índice também marcam o questionário como entregue; a task 9.1 confere.
-- Os rótulos `Abre:`/`Fecha:` de questionário aberto não foram vistos (todos estavam encerrados). Mitigação: o prazo vem primeiro do evento e do índice (§4.4).
+- A situação da tentativa só é lida em pt-BR e en (`FINALIZADA`/`FINISHED`). Outro idioma no perfil do aluno deixaria o questionário sem entrega automática; a nota do índice ainda marca. A task 9.1 confere.
+- Os rótulos `Abre:`/`Fecha:` não foram vistos: na sondagem v4 nenhum questionário aberto tinha data. Mitigação: o prazo vem primeiro do evento e do índice (§4.4), e `Abre:`/`Fecha:` continuam aceitos ao lado de `Aberto:`/`Fechado:`.
 - Reabertura sem caso real: a regra de §3.3 passo 3 trata qualquer saída de "entregue".
 - Seis colunas em 640 a 1023 px ficam com cerca de 90 px cada (D18). Mitigação: cartão que se adapta (§8.2) e título completo no detalhe; a conferência visual da task 7.1 inclui 640 px.
 - O agent-browser headless sem WebGL deixaria o `CloudBackdrop` sem desenhar. Mitigação: a task 7.1 confere o contexto WebGL antes de cada print; sem ele, o print não vale e a task para, sem fundo substituto.

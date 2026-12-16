@@ -4,7 +4,7 @@ O aluno vê o que vence em "Prazos" (Início e Calendário), mas não tem onde o
 
 ## What Changes
 
-- **Página Tarefas** (`/app/tarefas`): quadro com seis colunas fixas (A fazer, Fazendo, Travado, Pronto, Entregue, Expiradas), arrasto entre colunas com só os destinos permitidos, detalhe do cartão, ocultar, tarefas próprias e versão celular com uma coluna por vez. O visual vem de um design que o usuário vai entregar depois; esta change fixa o comportamento e deixa a task de porte bloqueada até o arquivo chegar.
+- **Página Tarefas** (`/app/tarefas`): quadro com seis colunas fixas (A fazer, Fazendo, Travado, Pronto, Entregue, Expiradas), arrasto entre colunas com só os destinos permitidos, detalhe do cartão, ocultar, tarefas próprias e versão celular com uma coluna por vez. A partir de 640 px as seis colunas sempre cabem na largura da tela, com ou sem o detalhe aberto, sem rolagem horizontal; abaixo disso vale o quadro de uma coluna. A página fica sobre o mesmo fundo animado das outras páginas do app, e protótipos e prints de revisão também usam esse fundo real. O visual vem de um design que o usuário vai entregar depois; esta change fixa o comportamento e deixa a task de porte bloqueada até o arquivo chegar.
 - **Cartões do Moodle:** toda tarefa (`assign`) e questionário (`quiz`) das cadeiras do semestre atual vira um cartão durável por `cmid`, inclusive as sem prazo. O cartão vai sozinho para Entregue quando a entrega aparece no Moodle, para Expiradas no prazo sem entrega, volta quando o professor reabre ou muda o prazo, e ganha os selos "sem prazo", "entregue com atraso", "Nota saiu" e "ainda aceita envios".
 - **Tarefa sem envio online:** vai sozinha para Entregue quando a nota sai; antes disso o aluno pode movê-la para Entregue à mão. É o único tipo de cartão do Moodle que aceita Entregue manual.
 - **Tarefas próprias:** título obrigatório; prazo, disciplina, descrição, passos, links e observações opcionais; podem ser excluídas.
@@ -17,7 +17,7 @@ O aluno vê o que vence em "Prazos" (Início e Calendário), mas não tem onde o
 
 - Design visual: cores, tipografia, espaçamento e disposição exata vêm do arquivo do usuário, portado numa task própria.
 - Nota do GURI no quadro: o GURI só tem a nota final da disciplina.
-- Data limite (`cutoffdate`) com data: o Moodle não mostra ao aluno; só "ainda aceita envios" sim ou não.
+- Data limite (`cutoffdate`) com data: o Moodle não mostra ao aluno; só "ainda aceita envios" sim ou não. O design do usuário mostra "ainda aceita até 19/12"; o porte usa "ainda aceita envios", sem data.
 - Baixar anexo do professor pelo servidor: o cartão leva ao link do Moodle.
 - Imagens do texto do professor: dependem da sessão do Moodle no navegador; viram link.
 - Push novo para tarefa própria, ou mudança nos kinds de push.

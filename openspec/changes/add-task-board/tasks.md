@@ -22,6 +22,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - um trecho citado não existir no código;
   - um comando de `Verify` não puder rodar.
 - **Visual:** a task 6 constrói a página funcional com os componentes e tokens atuais (`apps/web/src/styles/tokens.css`, `docs/design-system.md`) e os atributos `data-board-*` de design §8.1. O visual final é só da task 7, que fica bloqueada até o operador entregar o design aprovado pelo usuário.
+- **Fundo real (design D19):** a página, todo protótipo do quadro e todo print de revisão desta change usam o fundo animado real do app, o `CloudBackdrop` (`canvas#cloud-shader-canvas`) rodando. Protótipo roda dentro do app (`/app/tarefas` contra o mock) ou importa o próprio `CloudBackdrop.tsx`; nunca imagem, gradiente, cor parada ou print do fundo no lugar. Antes de cada print, confirme no navegador que `document.querySelector('#cloud-shader-canvas').getContext('webgl')` não é `null` que `data-shader-speed` é `1`, que `document.hidden` é `false` e que `<html>` não tem a classe `theme-switching` (o loop pausa nesses casos, `CloudBackdrop.tsx:144-148`). Se não for, o print não vale: pare com `PARKED_SPEC_DRIFT` e reporte, sem fundo substituto.
 - **Shell:** todo comando roda no Git Bash, na raiz de um clone novo da `dev` em `C:\faculdoug-clones\<nome>` (task 0.2).
 - **Testes por task:** `pnpm exec vitest run <arquivos>` na raiz. Cada task termina com:
   - o `Verify` dela verde: saída 0, nenhum teste falhando e nenhum pulado além dos que já eram pulados;
@@ -110,7 +111,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `apps/web/src/lib/api.ts`, `lib/queries.ts`, `lib/board.ts`, `lib/board.test.ts` (novos), `lib/queries.test.ts`
   - Verify: `pnpm exec vitest run apps/web/src/lib/board.test.ts apps/web/src/lib/queries.test.ts` verde.
 - [ ] 6.2 Página `/app/tarefas` funcional com os estados e os atributos de design §8, rota e título em `PAGE_TITLES`, links de Prazos no Início e no Calendário. A navegação fica para a task 6.4.
-  - Covers: os cenários de interface de `task-board`, verificados pela task 6.5
+  - Covers: os cenários de interface de `task-board`, verificados pela task 6.5, inclusive `Board Fits The Screen Width` e `Real Animated Backdrop` (design D18, D19, §8.2)
   - Touch: `apps/web/src/router.tsx`, `components/app/nav.ts` (só `PAGE_TITLES`), `routes/app/TasksPage.tsx` (novo), `HomePage.tsx`, `lib/home.ts`, `CalendarPage.tsx`
   - Verify: `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes.
 - [ ] 6.3 Bandejas do celular (design D16, §8.3): detalhe, "Mover para…", nova tarefa e filtro do Entregue como `HtmlDialog` em modo bandeja, sem X visível, fechando por arrasto (`useSheetDrag`/`attachSheetDrag`), toque fora e Esc; todo pedido de fechar por `composerCloseAction` com a confirmação "Descartar esta tarefa?"; gravação pendente do detalhe salva antes de fechar.
@@ -122,7 +123,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `apps/web/src/components/app/nav.ts`, `nav.test.ts`, `AppShell.tsx`
   - Verify: `pnpm exec vitest run apps/web/src/components/app/nav.test.ts` verde, com a lista nova da barra, do "Mais" e do trilho, e `/app/cadeiras/m101` acendendo o "Mais".
 - [ ] 6.5 E2E (design §9.2).
-  - Covers: os cenários de `task-board` com interface: `Board Columns`, `Mobile Sheets`, `Navigation Placement`, `Manual Moves :: Allowed drag`, `Forbidden columns dimmed while dragging`, `Undo a manual delivery`, `Automatic Delivery :: Offline assignment graded` (pela tela depois do cenário `board-grade`), `Student Tasks :: Create with title only`, `Hide And Delete :: Hidden card stays transparent`, `Delivered Column Window`, `Card Detail`, `Mobile Board`, `Accepts Late Submissions Badge :: Still accepting`, `Deadlines And Calendar Lead To The Board` (inclusive `Card no longer on the board`)
+  - Covers: os cenários de `task-board` com interface: `Board Columns` (inclusive `Card detail floating on a narrower screen`), `Board Fits The Screen Width`, `Real Animated Backdrop`, `Mobile Sheets`, `Navigation Placement`, `Manual Moves :: Allowed drag`, `Forbidden columns dimmed while dragging`, `Undo a manual delivery`, `Automatic Delivery :: Offline assignment graded` (pela tela depois do cenário `board-grade`), `Student Tasks :: Create with title only`, `Hide And Delete :: Hidden card stays transparent`, `Delivered Column Window`, `Card Detail`, `Mobile Board`, `Accepts Late Submissions Badge :: Still accepting`, `Deadlines And Calendar Lead To The Board` (inclusive `Card no longer on the board`)
   - Touch: `apps/web/e2e/tasks.spec.ts` (novo), `apps/web/e2e/calendar.spec.ts`, `apps/web/e2e/home.spec.ts`, `apps/web/e2e/shell.spec.ts` (`:24`, `:39`, `:54`, `:116` e o caso novo de `/app/cadeiras/m101`), `notes.spec.ts:207`, `library.spec.ts:37` e `:46`, `grade.spec.ts:18`
   - Verify: na task 8.2.
 
@@ -131,8 +132,11 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 - [ ] 7.1 **BLOQUEADA até o operador entregar o arquivo:** portar o design aprovado pelo usuário (arquivo a receber) para `/app/tarefas`.
   - Antes de começar: o operador registra no PR o caminho do arquivo e o SHA-256 dele; sem isso, a task não começa.
   - O porte muda só a aparência. Comportamento de design §8 e atributos `data-board-*` ficam como estão; o que o arquivo pedir que contrarie §8 é `PARKED_SPEC_DRIFT`.
+  - Selo: o design do usuário mostra "ainda aceita até 19/12". O selo correto é "ainda aceita envios", sem data (design D7 e D13). O porte usa "ainda aceita envios" e não porta a data; isso não é `PARKED_SPEC_DRIFT`.
+  - Largura (design D18): se o arquivo tiver colunas de largura fixa ou rolagem horizontal do quadro, o porte mantém a aparência dos cartões e colunas, mas com as colunas flexíveis de §8.2; isso não é `PARKED_SPEC_DRIFT`.
+  - Fundo (design D19): se o arquivo tiver fundo próprio (imagem, gradiente ou cor), o porte não o leva; a página fica sobre o `CloudBackdrop` do app.
   - Touch: `apps/web/src/routes/app/TasksPage.tsx` e componentes novos que o porte pedir
-  - Verify: E2E da task 8.2 verde de novo depois do porte, e conferência visual com o agent-browser em 1440×900 e 390×844, temas claro e escuro, contra o arquivo, gravada em `.e2e-screenshots/task-board/`.
+  - Verify: E2E da task 8.2 verde de novo depois do porte, e conferência visual com o agent-browser em 1440×900, 1024×768, 640×800 e 390×844, temas claro e escuro, contra o arquivo, gravada em `.e2e-screenshots/task-board/`, com o fundo real conferido antes de cada print (regra "Fundo real").
 
 ## 8. Documentação e validação
 
@@ -159,6 +163,8 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 | Requirement | Tasks |
 |---|---|
 | Board Columns | 6.2, 6.5 |
+| Board Fits The Screen Width | 6.2, 6.5, 7.1 |
+| Real Animated Backdrop | 6.2, 6.5, 7.1 |
 | Moodle Cards Membership | 2.5, 3.1 |
 | Manual Moves | 2.4, 5.1, 6.2, 6.5 |
 | Automatic Delivery | 1.1, 3.1, 6.5 |

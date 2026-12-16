@@ -122,7 +122,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Library Loan Notice`, `Connection Problem Notice`
   - Touch: `packages/core/src/push/planner.ts`, `push/messages.ts`, `push/planner.test.ts`, `push/messages.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/push` verde, com item renovável, reservado, vários, snapshot velho e nenhum título de livro no texto.
-- [ ] 3B.5 Rotas `GET /api/library/loans` e `POST /api/library/loans/renew` e o teste de que `smoke-live.ts` não tem `renovacao` (design §16.4, §16.6).
+- [x] 3B.5 Rotas `GET /api/library/loans` e `POST /api/library/loans/renew` e o teste de que `smoke-live.ts` não tem `renovacao` (design §16.4, §16.6).
   - Covers: `push-notifications :: Loan Renewal Only On The Student's Request`
   - Touch: `apps/server/src/routes/library.ts`, `routes/library-loans.test.ts`, `apps/server/scripts/smoke-live.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/routes/library-loans.test.ts apps/server/scripts` verde, com a contagem de renovações do mock igual a 1 no caso confirmado e 0 nos recusados, e os status 409, 502 `pergamum_unavailable` e 502 `pergamum_renew_unknown`.

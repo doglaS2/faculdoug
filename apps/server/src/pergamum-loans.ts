@@ -11,6 +11,8 @@ import {
   setMeta,
   type DbAdapter,
   type PergamumAccountClient,
+  type PergamumLoanKey,
+  type PergamumRenewResult,
   type PergamumTokens,
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
@@ -179,4 +181,38 @@ export class PergamumLoans {
       for (const key of PERGAMUM_PROBLEM_KEYS) await deleteMeta(tx, key);
     });
   }
+
+  /**
+   * Renovação a pedido do aluno (design §16.4), toda sob a `pergamumLock`: refresh com o token gravado antes de tudo,
+   * uma chamada de renovação com os itens e, depois, a releitura do retrato. Nada aqui mexe em `pergamum_fail_streak`.
+   */
+  renew(items: PergamumLoanKey[], now: number): Promise<RenewOutcome> {
+    return this.o.lock(async () => {
+      let tokens: PergamumTokens | null;
+      try {
+        tokens = await this.refreshLocked(now);
+      } catch {
+        return { kind: 'unavailable' };
+      }
+      if (tokens === null) return { kind: 'reconnect' };
+      let results: PergamumRenewResult[];
+      try {
+        results = await this.o.client().renew(tokens.accessToken, items);
+      } catch {
+        return { kind: 'unknown' };
+      }
+      try {
+        await this.store(await this.o.client().loans(tokens.accessToken), now);
+      } catch {
+        // o retrato antigo fica; a próxima sincronização corrige
+      }
+      return { kind: 'ok', results };
+    });
+  }
 }
+
+export type RenewOutcome =
+  | { kind: 'ok'; results: PergamumRenewResult[] }
+  | { kind: 'reconnect' }
+  | { kind: 'unavailable' }
+  | { kind: 'unknown' };

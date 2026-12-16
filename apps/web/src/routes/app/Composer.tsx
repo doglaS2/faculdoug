@@ -9,6 +9,7 @@ import { formatSize, parseRecipients } from '@/lib/mail';
 import { canRecord, useAudioRecorder } from '@/lib/recorder';
 import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 import { RecorderBar } from './RecorderBar';
+import { composerCloseAction } from './composer-close';
 
 // Compositor (G3, design §11 e §12.4): texto simples, envio só por clique em "Enviar", `clientId` novo a cada
 // abertura (o servidor recusa repetido) e nunca reenvio sozinho. Falha mantém o texto.
@@ -105,14 +106,19 @@ export function Composer({ mode, selfEmail, onClose }: { mode: ComposeMode; self
     }
   };
 
-  const discard = () => (dirty ? setConfirmDiscard(true) : onClose());
+  // Esc, toque fora, arrasto da bandeja e o botão Descartar passam por aqui: rascunho sujo nunca some sem confirmação.
+  const discard = () => {
+    const action = composerCloseAction(dirty, sending);
+    if (action === 'confirm') setConfirmDiscard(true);
+    else if (action === 'close') onClose();
+  };
 
   return (
     <>
       <HtmlDialog
         open
         onOpenChange={(o) => {
-          if (!o && !sending) discard();
+          if (!o) discard();
         }}
         backdropClassName="modal-backdrop open fixed inset-0 z-50 flex items-center justify-center p-4"
         backdropStyle={{ background: 'rgba(8, 8, 16, 0.62)', backdropFilter: 'blur(8px)' }}

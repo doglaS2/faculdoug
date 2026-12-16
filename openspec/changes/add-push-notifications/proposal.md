@@ -7,23 +7,24 @@ Hoje o FaculDoug só avisa dentro do próprio app: o sino em `/app/notificacoes`
 - **Canal Web Push sem dependência nova:** o core ganha a criptografia `aes128gcm` (RFC 8291) e o cabeçalho VAPID (RFC 8292) sobre WebCrypto. O servidor envia direto aos serviços de push dos navegadores (Google, Mozilla, Apple e Microsoft), só para endpoints dessa lista.
 - **Chave VAPID fora do repositório:** um arquivo PEM gerado na VPS com `openssl`, entregue ao app por `LoadCredential` (`FACULDOUG_VAPID_KEY_FILE`). Sem a chave, o push fica desligado e a página diz isso.
 - **Inscrições por aparelho:** tabela nova no registro, uma linha por endpoint, ligada ao aluno com exclusão em cascata. Um endpoint pertence a um aluno só. Inscrição recusada com 404 ou 410 é apagada. "Sair" apaga a inscrição do aparelho, e "Sair de todos os aparelhos" apaga todas.
-- **Seis tipos de aviso** (dos sete aprovados), com títulos, corpos, ações, tags e destinos dos protótipos aprovados:
+- **Os sete tipos de aviso aprovados**, com títulos, corpos, ações, tags e destinos dos protótipos aprovados:
   1. prazo de tarefa do Moodle, 24 h e 2 h antes, só se não entregue;
   2. tarefa ou avaliação nova;
   3. nota nova (Moodle ou GURI), nunca com o valor;
+  4. livro do Pergamum vence amanhã, sem o título do livro;
   5. mensagem direta nova no Chat, com remetente e corpo neutro, sem aviso com o app aberto e visível;
   6. resumo da manhã às 7 h;
   7. conexão parada.
-- **Livro do Pergamum (aviso 4) fica fora desta change.** O app não tem nenhum dado de empréstimo do aluno: o cliente do Pergamum é público e sem login. A decisão está na pergunta aberta 1 do design.
+- **Biblioteca (aviso 4):** uma conta do Meu Pergamum por aluno. O login do app também entra no Pergamum com a mesma matrícula e senha, e só o refresh token (rotativo) vai para o cofre. Os empréstimos sincronizam em segundo plano, um por vez por aluno. "Renovar" só a pedido do aluno, na página, com confirmação; testes automatizados nunca renovam de verdade.
 - **Detecção sem duplicar:** a sincronização grava eventos de push (`push_events`) na mesma transação em que detecta a novidade, com chave de deduplicação. Os avisos por horário usam marcas (`push_marks`). Um despachante por aluno agrupa o que está pendente num aviso por tipo.
-- **Página nova "Notificações push"** em `/app/push`, no menu logo abaixo de Configurações: ativar ou desativar neste aparelho, aparelhos inscritos, um interruptor por tipo, trecho da mensagem do Chat (desligado por padrão), horário de silêncio e "Enviar teste". Ela explica o caso do iPhone fora da Tela de Início, do navegador sem suporte, da permissão negada e do servidor sem chave. O visual está em `docs/designs/inbox/notificacoes.html`, aprovado junto com esta change.
+- **Página nova "Avisos no celular"** em `/app/push`, no menu logo abaixo de Configurações: ativar ou desativar neste aparelho, aparelhos inscritos, um interruptor por tipo, trecho da mensagem do Chat (desligado por padrão), horário de silêncio e "Enviar teste". Ela explica o caso do iPhone fora da Tela de Início, do navegador sem suporte, da permissão negada e do servidor sem chave. O visual está em `docs/designs/inbox/notificacoes.html`, aprovado junto com esta change.
 - **Service worker mínimo** em `/sw.js`: mostra o aviso e trata o toque. Não intercepta requisições e não guarda nada em cache. A CSP da página passa a aceitar worker da própria origem.
 - **Selo do Android:** `badge-96.png`, monocromático, com as três formas da logo.
 - **Destinos que faltavam:** `/app/calendario?dia=AAAA-MM-DD` abre o dia, e `/app/configuracoes#google` rola até a Conta Google.
 
 ## Non-Goals
 
-- Aviso de empréstimo do Pergamum e renovação de livro (pergunta aberta 1).
+- Renovação automática ou direto pela notificação: o aviso só abre a página com a confirmação.
 - WhatsApp, e-mail ou SMS como canal.
 - Aviso de e-mail novo, convite da Agenda, falta, frequência em risco, popup do Moodle e mensagem de grupo do Chat.
 - Funcionamento offline, cache de páginas, instalação forçada do PWA ou qualquer handler `fetch` no service worker.
@@ -44,7 +45,8 @@ Hoje o FaculDoug só avisa dentro do próprio app: o sino em `/app/notificacoes`
 | `packages/core/src/sync/moodle-sync.ts:247-264`: atividade nova só gera aviso com `contents_synced_at` já preenchido | VERIFIED | O primeiro sync de uma cadeira não gera enxurrada. |
 | `packages/core/src/sync/moodle-sync.ts:324-340`: o status anterior da tarefa está à mão quando a nota é lida | VERIFIED | A nota nova do Moodle compara `grade` anterior e atual. |
 | `packages/core/src/sync/guri-sync.ts:225-227` e `repositories/academic.ts:96-104`: o Histórico substitui `academic_attempts` sem diff | VERIFIED | É preciso comparar as notas antes de substituir (design §6.3). |
-| `packages/core/src/pergamum/client.ts:1,144,163,170`: só busca pública, "sem login nem credencial" | VERIFIED | Não há dado de empréstimo. O aviso 4 sai desta change. |
+| `packages/core/src/pergamum/client.ts:1,144,163,170`: só busca pública, "sem login nem credencial" | VERIFIED | O empréstimo pede um cliente novo do Meu Pergamum (design §16). |
+| Sondagem de 2026-12-16: `POST /api/login` com matrícula e senha da Unipampa devolve access JWT de 7200 s e refresh opaco que roda a cada uso; `titulos-pendentes` responde 200 | VERIFIED (login real do operador) | O servidor checa empréstimos em segundo plano sem guardar a senha (design §16.1). |
 | `packages/core/src/google/chat.ts:251-259`: mensagens novas por espaço, sem a primeira busca e sem as do próprio aluno | VERIFIED | O DM nasce no mesmo ponto, só para `DIRECT_MESSAGE`. |
 | `packages/core/src/sync/engine.ts:98-106` e `google/sync.ts:107-112`: pausa por credencial e `reconnect_required` | VERIFIED | Base do aviso 7. Não existe contador de falhas seguidas; ele é calculado de `sync_runs`. |
 | `apps/server/src/config.ts:64`: Google a cada 5 min | VERIFIED | Mensagem direta chega em até cerca de 5 min. |
@@ -60,8 +62,9 @@ Hoje o FaculDoug só avisa dentro do próprio app: o sino em `/app/notificacoes`
   - core: módulo `push/` (criptografia, VAPID, textos, planejamento), migração M14, repositório de push, ganchos em `moodle-sync.ts`, `guri-sync.ts` e `google/chat.ts`, e o helper de aulas do dia exportado de `queries/calendar.ts`;
   - server: chave VAPID em `config.ts`, migração R2 do registro, `push/` (envio, inscrições, despachante, presença), rotas `/api/push/*`, ganchos em `context.ts`, `google/account.ts`, `routes/session.ts`, CSP em `public-headers.ts` e o cabeçalho próprio de `/sw.js`;
   - web: `public/sw.js`, `public/badge-96.png`, página `/app/push`, menu (`AppShell.tsx`, `nav.ts`, `screen.ts`), `router.tsx`, `lib/api.ts`, `lib/queries.ts`, `?dia=` no calendário e `#google` em Configurações;
+  - Pergamum: cliente `pergamum/account.ts` no core, cofre `pergamum-token`, `PergamumLoans` e `pergamumLock` no servidor, rotas `/api/library/*`, página de empréstimos (`LibraryPage`) e mock do Meu Pergamum;
   - mock: serviço de push fictício em `mock-unipampa`;
-  - docs: `docs/arquitetura.md`, `docs/guia-de-configuracao.md`, `docs/brand/README.md`.
-- Banco: migração M14 na base de cada aluno (2 tabelas) e R2 no registro (1 tabela). Não há dado a migrar.
-- Operação: o operador gera a chave VAPID na VPS, acrescenta `LoadCredential` à unidade e reinicia o app (design §10). Sem esse passo, o deploy automático sobe o código com o push desligado.
+  - docs: `docs/arquitetura.md`, `docs/guia-de-configuracao.md`, `docs/brand/README.md`, `openspec/project.md`.
+- Banco: migração M14 na base de cada aluno (3 tabelas: `push_events`, `push_marks` e `library_loans`) e R2 no registro (1 tabela). Não há dado a migrar.
+- Operação: o operador gera a chave VAPID na VPS, acrescenta `LoadCredential` à unidade e reinicia o app (design §13). Sem esse passo, o deploy automático sobe o código com o push desligado.
 - Dependências: nenhuma nova.

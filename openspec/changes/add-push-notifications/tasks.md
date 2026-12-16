@@ -23,7 +23,8 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - um comando de `Verify` não puder rodar.
 - **Fontes visuais aprovadas** (só leitura, com os SHA-256 da task 0.2):
   - página: `docs/designs/inbox/notificacoes.html`, cópia literal do que está marcado com `data-push-new`;
-  - avisos: `docs/designs/inbox/push-{resumo-manha,prazo,tarefa-nova,nota,chat-dm,conexao}.html`, com os textos já transcritos em design §7. `push-biblioteca.html` fica no repositório, sem implementação (design D11);
+  - empréstimos: `docs/designs/biblioteca/emprestimos.html`, cópia literal do que está marcado com `data-loans-new`;
+  - avisos: `docs/designs/inbox/push-{resumo-manha,prazo,tarefa-nova,nota,biblioteca,chat-dm,conexao}.html`, com os textos já transcritos em design §7 e §16.5;
   - selo: `docs/designs/inbox/badge-96.png` e `badge-96.svg`, copiados sem mudança.
   - Nada de corrigir contraste, trocar cor ou mexer em espaçamento.
 - **Shell:** todo comando roda no Git Bash, na raiz de um clone novo da `dev` (task 0.2).
@@ -33,6 +34,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 - **PR:** só para `dev`, com texto na primeira pessoa do singular. Merge só por ordem do operador.
 - **Dependências:** nenhuma nova e nenhuma atualização (design D1). Sem Docker. Sem Playwright (`@playwright/test`, Playwright MCP, `@axe-core/playwright`): navegador só pelo agent-browser no WSL, que o `pnpm e2e` já usa.
 - **Sistemas reais:** nunca acessar GURI, Moodle, Google, Pergamum, a VPS ou um serviço de push real (FCM, Mozilla, Apple, Microsoft). Tudo roda contra o `mock-unipampa`.
+- **Renovação:** nenhum teste, script ou verificação do executor chama a renovação real do Pergamum (design §16.4). Renovar só contra o mock.
 - **Segredos:** nenhuma chave VAPID, PEM ou chave privada em arquivo versionado. Chave de teste só gerada em memória ou em pasta temporária.
 - **Dados:** nenhum dado pessoal real, nome real de pessoa, cadeira de aluno real, e-mail real, matrícula, senha ou credencial em código, fixture, log, screenshot, commit ou PR.
 - **Vagas de navegador:** toda execução do agent-browser ocupa uma vaga criada de forma atômica em `C:\faculdoug-clones\browser-slots` (`mkdir slot1` ou `mkdir slot2`, com `owner.txt`). Se as duas existirem, esperar. Apagar a própria vaga ao terminar. No máximo 2 navegadores ao mesmo tempo, sempre headless.
@@ -45,12 +47,13 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design, spec, `docs/designs/inbox/notificacoes.html` e o selo.
+- [ ] 0.1 Obter aprovação explícita do operador para proposal, design, spec, `docs/designs/inbox/notificacoes.html`, `docs/designs/biblioteca/emprestimos.html` e o selo.
   - Verify: a mensagem de aprovação cita o fingerprint `sha256:` desta change.
 - [ ] 0.2 Clonar a `dev` atualizada num diretório novo em `C:\faculdoug-clones\`, criar a branch `feat-push-notifications` e conferir as âncoras.
   - Verify: o comando de fingerprint acima imprime o fingerprint aprovado.
-  - Verify: `for f in docs/designs/inbox/notificacoes.html docs/designs/inbox/push-*.html docs/designs/inbox/badge-96.svg; do printf '%s  %s\n' "$(tr -d '\r' < "$f" | sha256sum | cut -c1-64)" "$f"; done; printf '%s  %s\n' "$(sha256sum < docs/designs/inbox/badge-96.png | cut -c1-64)" docs/designs/inbox/badge-96.png` imprime:
-    - `53e3a7caae95ee430061528b23dec9433cdb04843ba851751c84e60df2475815  docs/designs/inbox/notificacoes.html`
+  - Verify: `for f in docs/designs/inbox/notificacoes.html docs/designs/biblioteca/emprestimos.html docs/designs/inbox/push-*.html docs/designs/inbox/badge-96.svg; do printf '%s  %s\n' "$(tr -d '\r' < "$f" | sha256sum | cut -c1-64)" "$f"; done; printf '%s  %s\n' "$(sha256sum < docs/designs/inbox/badge-96.png | cut -c1-64)" docs/designs/inbox/badge-96.png` imprime:
+    - `fac481e2c9b67bfb9cae9bf3ae4939417e598513c36f04c12ce695ec837d4e1c  docs/designs/inbox/notificacoes.html`
+    - `1077b390a9a3b43d6615ef343cf9437e4e00f0a4b7752de31a6007c2e14c66ac  docs/designs/biblioteca/emprestimos.html`
     - `bdd3728170e99f5b724465d4832a7f462e220f2e68c9cc5f7171206c5e52f64e  docs/designs/inbox/push-biblioteca.html`
     - `d10d6275d411ccb8999e7161990d3ce3382f98392ee07dc0c080c3c69edfbffe  docs/designs/inbox/push-chat-dm.html`
     - `ca3a074362e1211fa3554ec7a162e22885ec2ec5c5277e5d5dbd7d5696ceefa9  docs/designs/inbox/push-conexao.html`
@@ -77,19 +80,19 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 - [ ] 2.1 M14, repositório de push, preferências e `classesByDay` exportada (design §4.1, §6.1, §8.2).
   - Touch: `packages/core/src/db/migrations.ts`, `migrations.test.ts`, `db/repositories/push.ts`, `db/repositories/push.test.ts`, `queries/calendar.ts`, `packages/core/src/index.ts`
-  - Verify: `pnpm exec vitest run packages/core/src/db packages/core/src/queries/calendar.test.ts` verde; o teste do repositório cobre deduplicação, `insertPushMark` devolvendo `false` na repetição, `prunePushTables` e preferências inválidas voltando ao padrão.
+  - Verify: `pnpm exec vitest run packages/core/src/db packages/core/src/queries/calendar.test.ts` verde; o teste do repositório cobre deduplicação, `insertPushMark` devolvendo `false` na repetição, `prunePushTables`, `setPushActive(false)` apagando eventos pendentes e marcas `cx:`/`cxs:`, e preferências inválidas voltando ao padrão.
 - [ ] 2.2 Eventos de tarefa nova e de nota do Moodle (design §6.2, §6.3).
   - Covers: `push-notifications :: Push Event Detection Without Duplicates :: First sync creates no event`, `Same grade read again`
   - Touch: `packages/core/src/sync/moodle-sync.ts`, `sync/moodle-sync.test.ts`
-  - Verify: `pnpm exec vitest run packages/core/src/sync` verde, com evento para `assign` e `quiz` novos, nenhum para outro `modname`, nenhum no primeiro sync, nota nova gera e nota igual não gera.
+  - Verify: `pnpm exec vitest run packages/core/src/sync` verde, com evento para `assign` e `quiz` novos, nenhum para outro `modname`, nenhum no primeiro sync, nota nova gera e nota igual não gera; os testes ligam `meta.push_active = '1'` antes, e sem a meta nenhum evento é gravado.
 - [ ] 2.3 Eventos de nota do GURI (design §6.3).
   - Covers: `push-notifications :: Push Event Detection Without Duplicates :: GURI grade appears`
   - Touch: `packages/core/src/sync/guri-sync.ts`, `sync/guri-sync.test.ts`
-  - Verify: `pnpm exec vitest run packages/core/src/sync/guri-sync.test.ts` verde, com primeira leitura do Histórico sem evento, Histórico vazio já lido gerando evento na primeira nota, nota nova com evento sem o valor (nem na chave), nota igual sem evento.
+  - Verify: `pnpm exec vitest run packages/core/src/sync/guri-sync.test.ts` verde, com primeira leitura do Histórico sem evento, Histórico vazio já lido gerando evento na primeira nota, nota nova com evento sem o valor (nem na chave), nota igual sem evento; sem `meta.push_active = '1'`, nenhum evento.
 - [ ] 2.4 Eventos de mensagem direta (design §6.4).
   - Covers: `push-notifications :: Push Event Detection Without Duplicates :: Group messages are ignored`
   - Touch: `packages/core/src/google/chat.ts`, `google/chat.test.ts`
-  - Verify: `pnpm exec vitest run packages/core/src/google` verde, com DM gerando um evento por conversa e por execução, sem o texto; grupo, `SPACE` e primeira busca sem evento.
+  - Verify: `pnpm exec vitest run packages/core/src/google` verde, com DM gerando um evento por conversa e por execução, sem o texto; grupo, `SPACE` e primeira busca sem evento; sem `meta.push_active = '1'`, nenhum evento.
 
 ## 3. Core: textos e planejamento
 
@@ -101,6 +104,28 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Deadline Reminders`, `Morning Summary :: Nothing to say`, `Connection Problem Notice :: Passing failure is quiet`, `Third failure`, `One notice per day`
   - Touch: `packages/core/src/push/planner.ts`, `push/planner.test.ts`, `packages/core/src/index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/push/planner.test.ts` verde com os casos de design §12.1, inclusive a regra da madrugada, o frescor de 24 h, a hora-limite das 12:00 do resumo, "Sair" sem aviso de conexão e o teto de 3 avisos por problema contínuo (com `desde` estável, marcas `cxs:` e limpeza ao resolver) e `reconnect_required` fora da sequência `failing` do Google.
+
+## 3B. Biblioteca (design §16)
+
+- [ ] 3B.1 Mock do Meu Pergamum (design §16.7).
+  - Touch: `packages/mock-unipampa/src/server.ts`, `src/scenarios.ts`, `src/pergamum-account-mock.test.ts`
+  - Verify: `pnpm exec vitest run packages/mock-unipampa` verde: login do `ALUNO TESTE`, refresh rotativo com o antigo dando 401, 3 empréstimos fictícios, renovação que só muda o mock e conta chamadas, cenário `pergamum-refresh-denied`.
+- [ ] 3B.2 `pergamum/account.ts`, `library_loans` na M14 e repositório (design §16.2, §16.3).
+  - Covers: `push-notifications :: Library Loan Sync`
+  - Touch: `packages/core/src/pergamum/account.ts`, `pergamum/account.test.ts`, `packages/core/src/db/migrations.ts`, `db/repositories/library-loans.ts`, `db/repositories/library-loans.test.ts`, `packages/core/src/index.ts`
+  - Verify: `pnpm exec vitest run packages/core/src/pergamum packages/core/src/db` verde.
+- [ ] 3B.3 Login no Pergamum no login do app, cofre `pergamum-token`, `PergamumLoans` com `pergamumLock`, limpeza em "Sair" e na exclusão (design §16.2, §16.3).
+  - Covers: `push-notifications :: Library Account Without Stored Password`
+  - Touch: `apps/server/src/routes/session.ts`, `credentials.ts`, `context.ts`, `students.ts`, `server-context.ts`, `apps/server/src/pergamum-loans.ts`, `pergamum-loans.test.ts`, `routes/session.test.ts`
+  - Verify: `pnpm exec vitest run apps/server/src/pergamum-loans.test.ts apps/server/src/routes` verde, com gravar-antes-de-usar, 401 virando `reconnect_required`, duas execuções paralelas serializadas, login concorrente com sync sem perder o token novo, "Sair" limpando token e metas, a leitura das 06:30 por carona, nenhuma leitura sem sessões ou com a vaga abortada, exceção dentro de `maybeRun` sem derrubar o agendador, sync segurando a `pergamumLock` com o login do app aceito em até ~5 s, o login aceito com o Pergamum fora do ar e o teto de 5 s.
+- [ ] 3B.4 Aviso 4 no planner e nos textos, e a fonte `pergamum` na conexão (design §6.7, §7.7, §16.5).
+  - Covers: `push-notifications :: Library Loan Notice`, `Connection Problem Notice`
+  - Touch: `packages/core/src/push/planner.ts`, `push/messages.ts`, `push/planner.test.ts`, `push/messages.test.ts`
+  - Verify: `pnpm exec vitest run packages/core/src/push` verde, com item renovável, reservado, vários, snapshot velho e nenhum título de livro no texto.
+- [ ] 3B.5 Rotas `GET /api/library/loans` e `POST /api/library/loans/renew` e o teste de que `smoke-live.ts` não tem `renovacao` (design §16.4, §16.6).
+  - Covers: `push-notifications :: Loan Renewal Only On The Student's Request`
+  - Touch: `apps/server/src/routes/library.ts`, `routes/library-loans.test.ts`, `apps/server/scripts/smoke-live.test.ts`
+  - Verify: `pnpm exec vitest run apps/server/src/routes/library-loans.test.ts apps/server/scripts` verde, com a contagem de renovações do mock igual a 1 no caso confirmado e 0 nos recusados, e os status 409, 502 `pergamum_unavailable` e 502 `pergamum_renew_unknown`.
 
 ## 4. Servidor: chave, registro e envio
 
@@ -119,7 +144,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 5. Servidor: despachante e API
 
-- [ ] 5.1 `push/dispatcher.ts`, `push/presence.ts`, relógio de 60 s e ganchos em `context.ts` e `google/account.ts` (design §4.2, §8).
+- [ ] 5.1 `push/dispatcher.ts`, `push/presence.ts`, relógio de 5 min e ganchos em `context.ts` e `google/account.ts` (design §4.2, §8).
   - Covers: `push-notifications :: Push Preferences And Quiet Hours :: Quiet night`, `Type off`, `One Message Per Type Per Run`, `Direct Message Notice :: App open and visible`, `Push Event Detection Without Duplicates :: Enabling push does not replay the past`
   - Touch: `apps/server/src/push/dispatcher.ts`, `push/dispatcher.test.ts`, `push/presence.ts`, `context.ts`, `google/account.ts` (inclusive o tipo `GoogleHost`), `main.ts`, `server-context.ts`
   - Verify: `pnpm exec vitest run apps/server/src/push` verde com os casos de design §12.1 e com `close()` esperando a rodada em curso.
@@ -131,6 +156,11 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Minimal Service Worker :: Worker allowed by the page policy`
   - Touch: `apps/server/src/public-headers.ts`, `public-headers.test.ts`, `app.ts`, `app.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/public-headers.test.ts apps/server/src/app.test.ts` verde, com `/sw.js` respondendo os quatro cabeçalhos de §4.3.
+
+- [ ] 5.4 Conjunto ativo, `meta.push_active`, `pushSlots`, relógio único de 5 min, limpeza diária de inscrições e o teste de custo (design §17).
+  - Covers: `push-notifications :: Lightweight Operation`
+  - Touch: `apps/server/src/push/active.ts`, `push/dispatcher.ts`, `push/budget.test.ts`, `server-context.ts`, `main.ts`, `registry/daily.ts`, `registry/daily.test.ts`, `vitest.config.ts`
+  - Verify: `pnpm exec vitest run apps/server/src/push apps/server/src/registry` verde, com o `budget.test.ts` dentro dos tetos de design §17 (o teste imprime a mediana de CPU e o crescimento do heap), o guarda de §8.1 antes de `prunePushTables` e o `daily.test.ts` tirando do conjunto ativo o aluno que perdeu a última inscrição, e exclusão ou fechamento do aluno durante uma rodada com 410 terminando sem travar.
 
 ## 6. Mock
 
@@ -161,16 +191,21 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Touch: `apps/web/src/routes/app/CalendarPage.tsx`, `routes/app/SettingsPage.tsx`, `components/app/settings/GoogleSection.tsx`
   - Verify: `pnpm typecheck` e `pnpm lint` verdes; o comportamento é conferido no E2E da task 8.1.
 
+- [ ] 7.6 Seção "Empréstimos" em `/app/biblioteca`, com `?emprestimos` e o diálogo de renovação (design §16.6). Porte literal de `docs/designs/biblioteca/emprestimos.html` (o que está marcado com `data-loans-new`).
+  - Covers: `push-notifications :: Loan Renewal Only On The Student's Request :: Notification action does not renew`
+  - Touch: `apps/web/src/routes/app/LibraryPage.tsx`, `lib/api.ts`, `lib/queries.ts`
+  - Verify: `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes; comportamento na jornada 9 da task 8.1.
+
 ## 8. E2E
 
-- [ ] 8.1 `apps/web/e2e/push.spec.ts` e o `global-setup.ts` com a chave temporária e `FACULDOUG_PUSH_TEST_ORIGIN` (design §12.3, jornadas 1 a 8).
+- [ ] 8.1 `apps/web/e2e/push.spec.ts` e o `global-setup.ts` com a chave temporária e `FACULDOUG_PUSH_TEST_ORIGIN` (design §12.3, jornadas 1 a 8, e a jornada 9 de design §16.7, depois da 7.6).
   - Covers: cenários de interface de `Notification Push Page`, `Expired Subscription Cleanup :: Gone subscription removed` e `Deep Links For Notice Destinations`
   - Touch: `apps/web/e2e/push.spec.ts`, `apps/web/e2e/support/global-setup.ts`
   - Verify: na task 9.2.
 
 ## 9. Documentação e validação
 
-- [ ] 9.1 `docs/arquitetura.md` (push, tabelas `push_events`, `push_marks`, `push_subscriptions`, rotas, CSP), `docs/guia-de-configuracao.md` (design §13, passos 1 a 3) e `deploy/vps/faculdoug.service` (`LoadCredential=vapid-key:/etc/faculdoug/vapid.pem` e `Environment=FACULDOUG_VAPID_KEY_FILE=%d/vapid-key`).
+- [ ] 9.1 `openspec/project.md` (a linha do Pergamum em External Dependencies passa a citar o Meu Pergamum com login), `docs/arquitetura.md` (push, tabelas `push_events`, `push_marks`, `push_subscriptions`, `library_loans`, cofre `pergamum-token`, rotas, CSP), `docs/guia-de-configuracao.md` (design §13, passos 1 a 3) e `deploy/vps/faculdoug.service` (`LoadCredential=vapid-key:/etc/faculdoug/vapid.pem` e `Environment=FACULDOUG_VAPID_KEY_FILE=%d/vapid-key`).
   - Verify: `rg -n "push_subscriptions|FACULDOUG_VAPID_KEY_FILE" docs/arquitetura.md docs/guia-de-configuracao.md deploy/vps/faculdoug.service` com pelo menos uma linha em cada arquivo; `pnpm exec vitest run scripts` verde (testes dos scripts de deploy).
 - [ ] 9.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes;
@@ -188,6 +223,9 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 - [ ] 10.1 Depois do merge na `main` e do deploy automático, seguir design §13 passos 1 a 5 na VPS. O executor não faz esta task.
   - Verify: o operador recebe "Teste do FaculDoug" no PC e no iPhone (app da Tela de Início).
+
+- [ ] 10.2 Medir o custo na VPS, com o operador (design §17): 24 h antes e 24 h depois do deploy, `systemctl show faculdoug -p MemoryCurrent` a cada hora e o `CPUUsageNSec` no começo e no fim. O executor não faz esta task.
+  - Verify: aumento de no máximo 30 MB de memória média e 1 ponto percentual de CPU média.
 
 ## Cobertura
 
@@ -211,3 +249,8 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 | Device Ownership On The Browser | 7.2, 7.4 |
 | Minimal Service Worker | 5.3, 7.1 |
 | Deep Links For Notice Destinations | 7.5, 8.1 |
+| Library Account Without Stored Password | 3B.3 |
+| Library Loan Sync | 3B.2, 3B.3 |
+| Library Loan Notice | 3B.4 |
+| Loan Renewal Only On The Student's Request | 3B.5, 7.6, 8.1 |
+| Lightweight Operation | 5.4, 10.2 |

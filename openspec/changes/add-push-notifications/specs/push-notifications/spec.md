@@ -100,7 +100,7 @@ When a push service answers `404` or `410`, the server SHALL delete that subscri
 
 ### Requirement: Push Event Detection Without Duplicates
 
-The sync SHALL record push events in the student's database in the same transaction that detects the change (for Google Chat, right after the transaction that stores the new messages), each with a unique dedupe key, only after a baseline exists: a new Moodle `assign` or `quiz` activity in a course whose contents were already synced; a Moodle grade that differs from a previously read status and is not empty; a GURI record grade that is new or changed when the academic record had already been read before, even if it was empty; and new messages in a Google Chat `DIRECT_MESSAGE` space that is not on its first fetch, excluding the student's own messages. Events SHALL NOT contain a grade value or a message text, neither in their data nor in their dedupe key. Events recorded while the student has no subscription SHALL be discarded without sending.
+The sync SHALL record push events in the student's database in the same transaction that detects the change (for Google Chat, right after the transaction that stores the new messages), each with a unique dedupe key, only after a baseline exists: a new Moodle `assign` or `quiz` activity in a course whose contents were already synced; a Moodle grade that differs from a previously read status and is not empty; a GURI record grade that is new or changed when the academic record had already been read before, even if it was empty; and new messages in a Google Chat `DIRECT_MESSAGE` space that is not on its first fetch, excluding the student's own messages. Events SHALL NOT contain a grade value or a message text, neither in their data nor in their dedupe key. No event SHALL be recorded while the student is outside the active set (no subscribed device or every type off), and pending events SHALL be deleted when the student leaves it.
 
 #### Scenario: First sync creates no event
 
@@ -133,13 +133,13 @@ The sync SHALL record push events in the student's database in the same transact
 
 #### Scenario: Enabling push does not replay the past
 
-- **GIVEN** grade events recorded while the student had no subscription
+- **GIVEN** a grade changed while the student had no subscribed device
 - **WHEN** the student enables push and the dispatcher runs
-- **THEN** none of those events is sent
+- **THEN** no grade message is sent for that change
 
 ### Requirement: Deadline Reminders
 
-The system SHALL remind the student of a Moodle `assign` deadline that is in the future and not submitted, once when 24 hours or less remain and once when 2 hours or less remain, only if the Moodle source had a successful sync in the last 24 hours. A 24-hour moment that falls between 22:00 and 07:00 local time SHALL wait until 07:00 and SHALL be absorbed by that day's morning summary when it is sent. The 24-hour reminder SHALL group every pending deadline of the same local day under one tag per day. A changed due date SHALL create new reminders.
+The system SHALL remind the student of a Moodle `assign` deadline that is in the future and not submitted, once when 24 hours or less remain and once when 2 hours or less remain, only if the Moodle source had a successful sync in the last 24 hours. Only when the student turned quiet hours on, a 24-hour moment that falls inside the quiet window SHALL wait until that morning's summary time and SHALL be absorbed by the morning summary when it is sent; with quiet hours off, the 24-hour reminder SHALL be sent at its moment, also at night. The 24-hour reminder SHALL group every pending deadline of the same local day under one tag per day. A changed due date SHALL create new reminders.
 
 #### Scenario: One deadline tomorrow
 
@@ -149,8 +149,8 @@ The system SHALL remind the student of a Moodle `assign` deadline that is in the
 
 #### Scenario: Three deadlines on the same day
 
-- **GIVEN** three unsubmitted assignments due tomorrow at 8:00, 12:00 and 18:00, none reminded yet, because push was turned on today at 17:55
-- **WHEN** the dispatcher runs today at 18:00
+- **GIVEN** three unsubmitted assignments due tomorrow at 8:00, 12:00 and 18:00, and push turned on today at 17:59:30
+- **WHEN** the first dispatcher run happens today at 18:00
 - **THEN** one message "3 prazos amanhã" lists the three courses in time order and ends with "Nenhum entregue."
 - **AND** its tag is `prazo-<date>`
 
@@ -172,9 +172,15 @@ The system SHALL remind the student of a Moodle `assign` deadline that is in the
 - **WHEN** a deadline reaches 24 hours left
 - **THEN** no deadline reminder is sent
 
+#### Scenario: Night reminder without quiet hours
+
+- **GIVEN** quiet hours off and an assignment due tomorrow at 23:00
+- **WHEN** the dispatcher runs today at 23:00
+- **THEN** the student receives "Prazo amanhã às 23h"
+
 #### Scenario: Night reminder goes into the summary
 
-- **GIVEN** an assignment due tomorrow at 23:00, so its 24-hour moment is today at 23:00
+- **GIVEN** quiet hours on from 22:00 to 07:00 and an assignment due tomorrow at 23:00, so its 24-hour moment is today at 23:00
 - **WHEN** the clock passes 23:00
 - **THEN** no reminder is sent that night
 - **AND** the next morning summary counts the deadline and the 24-hour reminder is not sent separately
@@ -210,7 +216,7 @@ The system SHALL notify a new grade with the course or component name and never 
 
 ### Requirement: Direct Message Notice
 
-The system SHALL notify new Google Chat direct messages with the sender's name as the title and the neutral body "Mensagem nova no Chat." or "<k> mensagens novas no Chat.". It SHALL show a message excerpt of at most 100 characters only for a single message and only when the student turned on "Mostrar trecho da mensagem", which SHALL be off by default. It SHALL NOT notify when the student's app sent a presence signal in the last 90 seconds, when the conversation was seen after the message, or when the event is older than 12 hours. Several conversations SHALL become one message "N mensagens novas" with "De <A> (<k>) e <B> (<k>).".
+The system SHALL notify new Google Chat direct messages with the sender's name as the title and the neutral body "Mensagem nova no Chat." or "<k> mensagens novas no Chat.". It SHALL show a message excerpt of at most 100 characters only for a single message and only when the student turned on "Mostrar trecho da mensagem", which SHALL be off by default. It SHALL NOT notify when the student's app sent a presence signal in the last 150 seconds, when the conversation was seen after the message, or when the event is older than 12 hours. Several conversations SHALL become one message "N mensagens novas" with "De <A> (<k>) e <B> (<k>).".
 
 #### Scenario: Neutral body by default
 
@@ -264,7 +270,7 @@ Once per local day, at the first dispatcher run from 07:00, or right after the q
 
 ### Requirement: Connection Problem Notice
 
-The system SHALL notify a stopped connection: at once when Moodle or GURI is paused by a credential error or Google needs reconnection, and from the third consecutive non-credential failure of a source. A credential pause caused by the student's own "Sair", which clears the saved sessions, SHALL NOT count as a problem. It SHALL send at most one notice per problem per local day and at most three notices for the same ongoing problem, list every current problem in one message with the tag `conexao` and `requireInteraction`, leave out problems already resolved, and never include an e-mail address or a technical error message. A Google-only problem SHALL read "Reconecte sua conta Google" with "O login expirou. E-mail, Chat e Agenda estão parados desde <desde>." and the action "Reconectar" to `/app/configuracoes#google`.
+The system SHALL notify a stopped connection: at once when Moodle or GURI is paused by a credential error, Google needs reconnection or the library refresh token was refused, and from the third consecutive non-credential failure of a source. A credential pause caused by the student's own "Sair", which clears the saved sessions, SHALL NOT count as a problem. It SHALL send at most one notice per problem per local day and at most three notices for the same ongoing problem, list every current problem in one message with the tag `conexao` and `requireInteraction`, leave out problems already resolved, and never include an e-mail address or a technical error message. A Google-only problem SHALL read "Reconecte sua conta Google" with "O login expirou. E-mail, Chat e Agenda estão parados desde <desde>." and the action "Reconectar" to `/app/configuracoes#google`.
 
 #### Scenario: Google expired
 
@@ -292,9 +298,9 @@ The system SHALL notify a stopped connection: at once when Moodle or GURI is pau
 
 #### Scenario: Signing out is not a problem
 
-- **GIVEN** the student tapped "Sair" on one device and has another device subscribed
+- **GIVEN** the student tapped "Sair" on one device, had the library marked `reconnect_required`, and has another device subscribed
 - **WHEN** the dispatcher runs
-- **THEN** no connection message is sent
+- **THEN** no connection message is sent, neither for Moodle, GURI nor the library
 
 #### Scenario: Three days at most
 
@@ -310,11 +316,11 @@ The system SHALL notify a stopped connection: at once when Moodle or GURI is pau
 
 ### Requirement: Push Preferences And Quiet Hours
 
-Each student SHALL have preferences valid for all of their devices: one switch per notice type (deadlines, new activities, grades, direct messages, morning summary, connection), all on by default; the direct message excerpt, off by default; and quiet hours, on by default from 22:00 to 07:00, set in 30-minute steps and allowed to cross midnight. During quiet hours no message SHALL be sent except the student's own test; pending items SHALL be sent grouped at the first run after the window, leaving out what is no longer valid. A type turned off SHALL discard its events without sending.
+Each student SHALL have preferences valid for all of their devices: one switch per notice type (deadlines, new activities, grades, library loans, direct messages, morning summary, connection), all on by default; the direct message excerpt, off by default; and quiet hours, off by default and proposed as 22:00 to 07:00 when turned on, set in 30-minute steps and allowed to cross midnight. During quiet hours no message SHALL be sent except the student's own test; pending items SHALL be sent grouped at the first run after the window, leaving out what is no longer valid. A type turned off SHALL discard its events without sending.
 
 #### Scenario: Quiet night
 
-- **GIVEN** quiet hours from 22:00 to 07:00 and two grade events recorded at 23:00
+- **GIVEN** quiet hours turned on from 22:00 to 07:00 and two grade events recorded at 23:00
 - **WHEN** the dispatcher runs at 23:01 and again at 07:00
 - **THEN** nothing is sent at 23:01 and one message "2 notas novas" is sent at 07:00
 
@@ -331,7 +337,7 @@ Each student SHALL have preferences valid for all of their devices: one switch p
 
 ### Requirement: One Message Per Type Per Run
 
-Each dispatcher run SHALL send at most one message per type, in the order connection, morning summary, 2-hour deadlines, 24-hour deadlines, new activities, grades and direct messages, except that 2-hour reminders are one per deadline and 24-hour reminders are one per local day. It SHALL record its marks and handled events before sending and SHALL run after each Moodle/GURI sync, after each Google sync and every 60 seconds.
+Each dispatcher run SHALL send at most one message per type, in the order connection, morning summary, library loans, 2-hour deadlines, 24-hour deadlines, new activities, grades and direct messages, except that 2-hour reminders are one per deadline and 24-hour reminders are one per local day. It SHALL record its marks and handled events before sending and SHALL run after each Moodle/GURI sync, after each Google sync and on one server-wide 5-minute clock, only for students in the active set.
 
 #### Scenario: Burst after a sync
 
@@ -340,7 +346,7 @@ Each dispatcher run SHALL send at most one message per type, in the order connec
 
 ### Requirement: Notification Push Page
 
-The app SHALL have a page "Notificações push" at `/app/push`, listed in the side menu right below "Configurações" and in the mobile "Mais" menu after "Configurações". It SHALL let the student enable or disable push on the current device, list their devices with removal of the others, switch each type, switch the direct message excerpt, set the quiet hours and send a test to the current device. It SHALL explain, instead of the enable button, when the server has no VAPID key, when the browser does not support push, when permission was denied, and, on iPhone or iPad outside the Home Screen app, that push needs the app added to the Home Screen on iOS 16.4 or later, with the steps. Permission SHALL be requested only from the enable button.
+The app SHALL have a page "Avisos no celular" at `/app/push`, while the bell list keeps the name "Notificações", listed in the side menu right below "Configurações" and in the mobile "Mais" menu after "Configurações". It SHALL let the student enable or disable push on the current device, list their devices with removal of the others, switch each type, switch the direct message excerpt, set the quiet hours and send a test to the current device. It SHALL explain, instead of the enable button, when the server has no VAPID key, when the browser does not support push, when permission was denied, and, on iPhone or iPad outside the Home Screen app, that push needs the app added to the Home Screen on iOS 16.4 or later, with the steps. Permission SHALL be requested only from the enable button.
 
 #### Scenario: Enable on a supported browser
 
@@ -370,7 +376,7 @@ The app SHALL have a page "Notificações push" at `/app/push`, listed in the si
 #### Scenario: Menu position
 
 - **WHEN** the side menu is shown
-- **THEN** "Notificações push" is the item right below "Configurações"
+- **THEN** "Avisos no celular" is the item right below "Configurações"
 
 ### Requirement: Device Ownership On The Browser
 
@@ -432,3 +438,119 @@ The calendar SHALL accept `?dia=AAAA-MM-DD`, showing that month and selecting th
 
 - **WHEN** the student opens `/app/configuracoes#google`
 - **THEN** the Google account section is scrolled into view
+
+### Requirement: Library Account Without Stored Password
+
+When a student signs in to the app, the server SHALL also sign in to Meu Pergamum with the same registration number and password, without changing whether the app sign-in is accepted, and SHALL keep only the returned refresh token in the student's encrypted vault, never the password or the access token. Every read or write of that token (sign-in, loan sync, renewal, "Sair" and account deletion) SHALL run one at a time per student, and a refresh SHALL save the rotated token before any other call. A refused refresh SHALL delete the stored token and mark the library as needing a new app sign-in only if the stored token is still the one that was refused. "Sair" and account deletion SHALL delete the stored token and clear the library problem state. Meu Pergamum SHALL be called at sign-in only after the app sign-in is accepted, with a 5-second limit.
+
+#### Scenario: Sign-in stores only the refresh token
+
+- **WHEN** a student signs in and Meu Pergamum accepts the credentials
+- **THEN** the vault holds the library refresh token and no password or access token
+
+#### Scenario: Pergamum down does not block the app
+
+- **GIVEN** Meu Pergamum answers 503
+- **WHEN** a student signs in with valid Unipampa credentials
+- **THEN** the app sign-in is accepted and no library token is stored
+
+#### Scenario: Two runs never refresh at the same time
+
+- **WHEN** a loan sync and a renewal start at the same moment for one student
+- **THEN** the second waits for the first, and each refresh uses the token saved by the previous one
+
+#### Scenario: Sign-in during a running sync
+
+- **GIVEN** a loan sync holding an old token
+- **WHEN** the student signs in again and a new token is stored, and then the sync's refresh is refused
+- **THEN** the new token stays and the library is not marked `reconnect_required`
+
+#### Scenario: Refused refresh
+
+- **GIVEN** Meu Pergamum answers 401 to the refresh
+- **WHEN** the loan sync runs
+- **THEN** the stored token is deleted, the library is marked `reconnect_required` and the connection notice lists "Biblioteca: login expirou."
+
+### Requirement: Library Loan Sync
+
+The server SHALL read the student's active loans from Meu Pergamum only as a step at the end of the existing Moodle/GURI sync, with no scheduler or timer of its own, when the last read is missing, older than 6 hours, or from before 06:30 today after 06:30, and SHALL replace the stored snapshot with title, library, due date, renewals, renewal limit and reserved flag. A loan SHALL be renewable when it is not reserved, not overdue and has fewer renewals than the limit.
+
+#### Scenario: Snapshot replaced
+
+- **GIVEN** a stored snapshot with two loans
+- **WHEN** the sync reads three loans
+- **THEN** the stored snapshot has exactly those three loans
+
+### Requirement: Library Loan Notice
+
+Once per local day, at the morning summary time, the system SHALL notify the loans due the next day, only when the loan snapshot is less than 24 hours old, never showing the book title. One loan SHALL read "Livro vence amanhã" and "1 empréstimo da biblioteca vence em <dd/MM>. Renove para não ficar bloqueado."; several SHALL read "N livros vencem amanhã" and "Empréstimos da biblioteca vencem em <dd/MM>. Renove todos de uma vez.". The renewal action SHALL appear only when at least one of those loans is renewable, and otherwise the body SHALL end with "Devolva na biblioteca." instead of the renewal sentence.
+
+#### Scenario: One renewable loan
+
+- **GIVEN** one renewable loan due tomorrow
+- **WHEN** the dispatcher runs at 07:00
+- **THEN** the message is "Livro vence amanhã" with the actions "Renovar" and "Ver empréstimos" and without the book title
+
+#### Scenario: Reserved loan cannot be renewed
+
+- **GIVEN** one reserved loan due tomorrow
+- **WHEN** the dispatcher runs at 07:00
+- **THEN** the body is "1 empréstimo da biblioteca vence em <dd/MM>. Devolva na biblioteca." and the only action is "Ver empréstimos"
+
+### Requirement: Loan Renewal Only On The Student's Request
+
+The app SHALL renew Meu Pergamum loans only when the student taps "Renovar" or "Renovar todos" on the library page and confirms, and only for loans of the current snapshot that are renewable. The notification action "Renovar" SHALL open the page with the confirmation instead of renewing. Automated tests and audit scripts SHALL never call the real renewal; renewal SHALL be exercised only against the mock.
+
+#### Scenario: Confirmed renewal
+
+- **GIVEN** a renewable loan in the snapshot
+- **WHEN** the student taps "Renovar" and confirms
+- **THEN** one renewal request with that loan reaches Meu Pergamum and the snapshot is read again
+
+#### Scenario: Not renewable refused
+
+- **WHEN** the page asks to renew a reserved loan
+- **THEN** the response is `400 not_renewable` and no renewal request reaches Meu Pergamum
+
+#### Scenario: Notification action does not renew
+
+- **WHEN** the student taps "Renovar" on the loan notice
+- **THEN** `/app/biblioteca?emprestimos=renovar` opens with the confirmation and nothing is renewed until the student confirms
+
+#### Scenario: Renewal result unknown
+
+- **GIVEN** Meu Pergamum times out on the renewal request
+- **WHEN** the student confirms a renewal
+- **THEN** the response is `502 pergamum_renew_unknown` and the page asks the student to check the loans
+
+#### Scenario: Audit script never renews
+
+- **WHEN** the test suite inspects `apps/server/scripts/smoke-live.ts`
+- **THEN** it does not contain the renewal path
+
+### Requirement: Lightweight Operation
+
+The push feature SHALL ride on the existing Moodle/GURI and Google syncs and SHALL add only one server-wide clock of 5 minutes, with no scheduler, timer or connection per student or per subscription. It SHALL do no work, record no event and receive no presence signal for a student without a subscribed device or with every notice type off; the only exception is the library loan read, which feeds the library page for every student with a library token. Dispatcher runs SHALL be one at a time per student and at most two at a time on the server, sending to at most 4 devices at once with a 5-second timeout. Handled events and marks older than 30 days and subscriptions without a successful delivery for 90 days SHALL be deleted. A dispatcher run, with the push sender replaced by a fake, SHALL stay within a median of 50 ms of CPU for a realistic student and SHALL NOT grow the heap by more than 5 MB over 100 runs.
+
+#### Scenario: Inactive student costs nothing
+
+- **GIVEN** a student without any subscribed device
+- **WHEN** the student's sync finds a new grade and the server clock ticks
+- **THEN** no push event is recorded and the dispatcher does not touch the student's database
+
+#### Scenario: Global limit
+
+- **WHEN** five active students finish their syncs at the same moment
+- **THEN** at most two dispatcher runs execute at the same time
+
+#### Scenario: Cost budget
+
+- **GIVEN** a student with 300 deadlines, 2000 chat messages, 500 marks and 10 devices
+- **WHEN** the dispatcher runs 20 times after 3 warm-up runs, with a fake push sender
+- **THEN** the median CPU time per run is at most 50 ms
+
+#### Scenario: Old subscription removed
+
+- **GIVEN** a subscription whose last successful delivery was 91 days ago
+- **WHEN** the daily job runs
+- **THEN** the subscription is deleted and, if it was the student's last one, the student leaves the active set

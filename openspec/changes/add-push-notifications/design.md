@@ -17,14 +17,14 @@ Este documento é o contrato de execução. Quem implementa não toma decisão: 
 | D1 | Web Push implementado no core sobre WebCrypto (`crypto.subtle`): `aes128gcm` (RFC 8291) e JWT ES256 do VAPID (RFC 8292). Nenhuma dependência nova. | Pacote `web-push`: 4.0.0 é uma major de 2026-11-10 (ESM novo, 1 mês de uso) e 3.6.7 traz `minimist`, `asn1.js`, `jws` e `https-proxy-agent`. O protocolo é pequeno, tem vetor de teste oficial (RFC 8291 §5), e o envio próprio permite a lista fechada de endpoints (D5). |
 | D2 | Chave VAPID = arquivo PEM EC P-256 gerado na VPS com `openssl`, entregue por `LoadCredential` em `FACULDOUG_VAPID_KEY_FILE`. A chave pública é derivada da privada. `sub` do JWT = `FACULDOUG_PUBLIC_ORIGIN`. | Script próprio de geração: o projeto já gera a chave mestra com `openssl` (`docs/guia-de-configuracao.md:188`). E-mail no `sub`: poria um dado pessoal em configuração; RFC 8292 aceita `https:`. |
 | D3 | Inscrições no registro (`registry.db`, tabela `push_subscriptions`), com `endpoint UNIQUE` e `user_id` em cascata. | Base do aluno: o mesmo aparelho usado por dois alunos ficaria com o endpoint nas duas bases, e o aluno A receberia aviso no aparelho do aluno B. |
-| D4 | Eventos de push gravados pela sincronização, na mesma transação da novidade (`push_events`); avisos por horário calculados a cada minuto do banco local, com marcas (`push_marks`). | Ler a tabela `notifications` por cursor: ela não guarda a nota anterior, o tipo de espaço do Chat nem o `modname`, e a nota do GURI nem vira notificação. |
+| D4 | Eventos de push gravados pela sincronização, na mesma transação da novidade (`push_events`); avisos por horário calculados do banco local por um relógio único do servidor de 5 min (§17), com marcas (`push_marks`). | Ler a tabela `notifications` por cursor: ela não guarda a nota anterior, o tipo de espaço do Chat nem o `modname`, e a nota do GURI nem vira notificação. |
 | D5 | O servidor só envia para `https://` na porta 443 de `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com` e `*.notify.windows.com`. | Aceitar qualquer endpoint: o endpoint vem do navegador, e o servidor faria POST para qualquer URL (SSRF). |
-| D6 | "Não avisar com o app aberto" é decidido no servidor, por presença: o app visível envia `POST /api/push/presence` a cada 30 s. Com presença nos últimos 90 s, a mensagem direta não gera push. | Suprimir no service worker: o Safari exige que todo push vire notificação e revoga a inscrição de quem não mostra (WebKit, "Meet Web Push"). |
+| D6 | "Não avisar com o app aberto" é decidido no servidor, por presença: o app visível envia `POST /api/push/presence` a cada 60 s, só quando o aluno tem push ativo com mensagens diretas ligadas. Com presença nos últimos 150 s, a mensagem direta não gera push. | Suprimir no service worker: o Safari exige que todo push vire notificação e revoga a inscrição de quem não mostra (WebKit, "Meet Web Push"). |
 | D7 | Um aviso por tipo por rodada do despachante. Itens do mesmo tipo pendentes juntos viram a variante "vários itens" do protótipo. | Um push por item: vira enxurrada depois do horário de silêncio e contraria os protótipos. |
 | D8 | Sem reenvio. Cada aviso é tentado uma vez por aparelho, e o serviço de push guarda pelo `TTL`. | Fila com reenvio: mais estado para um caso raro. Falha passageira só perde aquele aviso, e o log registra. |
 | D9 | `public/sw.js` em JavaScript puro, sem import e sem handler `fetch`. Testado por Vitest carregando o arquivo com `self` falso. | Service worker pelo Vite como segunda entrada: muda o build e o `check-chunks`. Um arquivo pequeno não precisa disso. |
-| D10 | A página nova é `/app/push`, com o título "Notificações push", logo abaixo de Configurações. | `/app/notificacoes` já é a lista do sino (`router.tsx:94`). Repetir o nome "Notificações" no menu deixaria dois itens iguais. Pergunta aberta 2. |
-| D11 | O aviso 4 (Pergamum) fica fora. | O app não tem nenhum dado de empréstimo (`pergamum/client.ts:1`). Pergunta aberta 1. |
+| D10 | A página nova é `/app/push`, com o título "Avisos no celular" (decisão do operador, 2026-12-16), logo abaixo de Configurações. A lista do sino continua "Notificações". | Repetir o nome "Notificações": `/app/notificacoes` já é a lista do sino (`router.tsx:94`), e o menu teria dois itens iguais. |
+| D11 | O aviso 4 (Pergamum) entra com uma conta do Meu Pergamum por aluno: login com matrícula e senha durante o login do app, só o refresh token guardado no cofre, sincronização dos empréstimos em segundo plano e renovação só a pedido do aluno (§16). | Ficar fora: o operador mandou segurar e entregar os 7 juntos. Login OIDC: a sondagem mostrou que o login direto funciona e não é obrigatório passar pelo OIDC. |
 
 ## 3. O que funciona com o app fechado
 
@@ -36,7 +36,7 @@ A senha da Unipampa não é guardada (`openspec/project.md`, Important Constrain
 | GURI | Notas do Histórico | Igual ao Moodle (`TEMPO_SESSAO_TOTAL=14400` ocioso, mantida pelo sync de 30 min). |
 | Grade semanal (GURI) | Aulas do dia | O retrato em `guri_schedule_slots` continua válido depois que a sessão cai; ele muda pouco no semestre. |
 | Google | Mensagens diretas e a própria conexão | Pelo refresh token. O cliente é Interno (sem expiração de 7 dias). Para com revogação, troca de senha ou `invalid_grant`, que grava `reconnect_required` (`google/sync.ts:107-112`). |
-| Pergamum | Nada do aluno | O app só consulta o acervo público. |
+| Pergamum (Meu Pergamum) | Empréstimos ativos e data de devolução | Pelo refresh token, que roda a cada uso (sondagem de 2026-12-16, §16.1). A vida do refresh token é desconhecida (token opaco). Refresh recusado pausa a biblioteca até o próximo login no app, e o aviso 7 avisa. |
 
 Comportamento de cada aviso com a fonte parada:
 
@@ -45,6 +45,7 @@ Comportamento de cada aviso com a fonte parada:
 | 1 Prazo | Não sai se o último sync bem-sucedido do Moodle tem mais de 24 h, porque o aviso afirma "não entregue" | — | — |
 | 2 Tarefa nova | Para (não há sync) | — | — |
 | 3 Nota | Para a parte do Moodle | Para a parte do GURI | — |
+| 4 Biblioteca | — | — | — |
 | 5 Mensagem direta | — | — | Para |
 | 6 Resumo | Sai só com as aulas; a frase de prazos some se o Moodle está sem sync bem-sucedido há mais de 24 h | Aulas do último retrato | — |
 | 7 Conexão | Avisa | Avisa | Avisa |
@@ -57,7 +58,7 @@ O aviso 7 é o que cobre a sessão expirada: o aluno precisa entrar de novo para
 sync Moodle/GURI (core) --grava--> push_events (base do aluno)
 sync Google (core)      --grava--> push_events
                                        |
-relógio do servidor (60 s) --+         v
+relógio do servidor (5 min) -+         v
 fim de sync Unipampa ---------+--> PushDispatcher do aluno --lê--> deadlines, guri_schedule_slots,
 fim de sync Google -----------+         |                            sync_runs, meta, chat_spaces
                                         | compõe (core/push/messages.ts)
@@ -77,10 +78,10 @@ fim de sync Google -----------+         |                            sync_runs, 
   - `buildPushRequest({ subscription, payload, keys, subject, now, ttl, urgency, topic })`: devolve `{ url, headers, body }` com `Content-Encoding: aes128gcm`, `Content-Type: application/octet-stream`, `TTL`, `Urgency`, `Topic` e `Authorization`.
   - Tudo com `crypto.subtle` e `Uint8Array`, sem `Buffer` nem `node:*`.
 - `messages.ts`: funções puras que devolvem `PushMessage` (§7). Formatação de hora e data com `formatTz` de `domain/time.ts`.
-- `planner.ts`: funções que leem o banco e devolvem candidatos por tipo (§6), sem rede.
+- `planner.ts`: funções que leem o banco e devolvem candidatos por tipo (§6), sem rede. Recebem `{ now, prefs, hasSession: boolean, authProblem: AuthProblem }`, calculados pelo despachante: `hasSession = ctx.sessions.load() !== null` (as sessões ficam no cofre, não no banco) e uma cópia de `ctx.authProblem`. O problema de credencial vem da memória do contexto, e não das metas `auth_problem_*`, porque `syncWithSlot` atualiza `ctx.authProblem` (`context.ts:167-168`) sem chamar `saveAuthProblem`; ao abrir o contexto, a memória vem das metas (`context.ts:232`). Os testes do planner passam os dois explícitos.
 - `endpoint.ts`: `isAllowedPushEndpoint(url, testOrigin: string | null)` (§5.2).
 - `types.ts`: `PushKind`, `PushMessage`, `PushPrefs`, `PushEventRow`.
-- `db/repositories/push.ts`: `insertPushEvent` (`ON CONFLICT(dedupe_key) DO NOTHING`), `pendingPushEvents(kind)`, `markPushEventsHandled(ids, now)`, `insertPushMark(key, now)` (devolve `true` só quando cria), `hasPushMark(key)`, `prunePushTables(now)`, `getPushPrefs`, `setPushPrefs`.
+- `db/repositories/push.ts`: `insertPushEvent` (`ON CONFLICT(dedupe_key) DO NOTHING`), `pendingPushEvents(kind)`, `markPushEventsHandled(ids, now)`, `insertPushMark(key, now)` (devolve `true` só quando cria), `hasPushMark(key)`, `prunePushTables(now)`, `getPushPrefs`, `setPushPrefs`, `getPushActive`, `setPushActive(active)` (com `false`, apaga na mesma transação os eventos pendentes e as marcas `cx:` e `cxs:`, §6.1).
 - `queries/calendar.ts`: `classesByDay` passa a ser exportada sem mudar o comportamento.
 
 ### 4.2 Servidor (`apps/server/src/push/`)
@@ -95,7 +96,7 @@ fim de sync Google -----------+         |                            sync_runs, 
 Ligações:
 
 - `config.ts`: `vapidKeyFile: string | null` de `FACULDOUG_VAPID_KEY_FILE` e `pushTestOrigin: string | null` de `FACULDOUG_PUSH_TEST_ORIGIN` (§5.2). O push fica ligado só com `vapidKeyFile` e `publicOrigin` presentes. Com `vapidKeyFile` e sem `publicOrigin`, a subida falha com `FACULDOUG_VAPID_KEY_FILE exige FACULDOUG_PUBLIC_ORIGIN`.
-- `main.ts`: carrega a chave junto da chave mestra e põe `push` (sender, presença, relógio) no `ServerContext`. O relógio é um `setInterval` de 60 s que chama `dispatch` de cada contexto aberto, um aluno por vez, e para no fechamento ordenado.
+- `main.ts`: carrega a chave junto da chave mestra e põe `push` (sender, presença, relógio) no `ServerContext`. O relógio é um único `setInterval` de 5 min para o servidor inteiro, que chama `dispatch` só dos alunos do conjunto ativo (§17), e para no fechamento ordenado.
 - `context.ts`: o `AppContext` ganha `push: PushDispatcher | null`. `syncWithSlot` chama `ctx.push?.dispatch()` no fim, depois de atualizar `ctx.authProblem` (`context.ts:167-168`), sem esperar a rede de push dentro do slot da Unipampa (a chamada é `void`, com erro logado).
 - `google/account.ts`: o tipo `GoogleHost` (`account.ts:79`) ganha `push: PushDispatcher | null`, e depois de `runGoogleSync` a conta chama `void this.host.push?.dispatch()`.
 - `students.ts`: nada novo. A exclusão em cascata do registro apaga as inscrições (`users.ts:70-72`).
@@ -112,8 +113,8 @@ Ligações:
 - `apps/web/public/sw.js` (§10.4) e `apps/web/public/badge-96.png`, cópia de `docs/designs/inbox/badge-96.png`. O SVG mestre vai para `docs/brand/faculdoug-notification-badge.svg`, cópia de `docs/designs/inbox/badge-96.svg`, com uma linha nova na tabela de `docs/brand/README.md`.
 - `src/lib/push.ts`: detecção de suporte, ativação, desativação, ressincronização e rótulo do aparelho (§10.2).
 - `src/routes/app/PushPage.tsx`: a página (§10.1).
-- `src/components/app/AppShell.tsx`: item `PUSH_ITEM = { to: '/app/push', label: 'Notificações push', icon: BellRing }` depois de `SETTINGS_ITEM` em `RAIL_ITEMS` e no menu lateral aberto. No celular, o item entra em `MORE_ITEMS` depois de Configurações. Um efeito no shell faz a presença (§8.6), a ressincronização (§10.2) e escuta o `postMessage` do service worker para navegar.
-- `nav.ts`: `PAGE_TITLES['/app/push'] = 'Notificações push'` e `/app/push` em `MORE_NAV_PATHS`. `screen.ts`: `ScreenId` ganha `'push'`, igual a `configuracoes` em tudo: `waveDuration` 460 ms, `mainColumnClass` com `lg:pb-10`, dentro de `WIDE_DOCK_SCREENS` e de `CLIP_X_SCREENS`; `syncToast` cai no `default`.
+- `src/components/app/AppShell.tsx`: item `PUSH_ITEM = { to: '/app/push', label: 'Avisos no celular', icon: BellRing }` depois de `SETTINGS_ITEM` em `RAIL_ITEMS` e no menu lateral aberto. No celular, o item entra em `MORE_ITEMS` depois de Configurações. Um efeito no shell faz a presença (§8.6), a ressincronização (§10.2) e escuta o `postMessage` do service worker para navegar.
+- `nav.ts`: `PAGE_TITLES['/app/push'] = 'Avisos no celular'` e `/app/push` em `MORE_NAV_PATHS`. `screen.ts`: `ScreenId` ganha `'push'`, igual a `configuracoes` em tudo: `waveDuration` 460 ms, `mainColumnClass` com `lg:pb-10`, dentro de `WIDE_DOCK_SCREENS` e de `CLIP_X_SCREENS`; `syncToast` cai no `default`.
 - `router.tsx`: rota `push`, carregada com `React.lazy`, dentro de `RequireSession`/`AppShell`.
 - `CalendarPage.tsx`: lê `?dia=AAAA-MM-DD` válido uma vez ao montar. O mês vira o do dia. A partir de 1024 px, `panelDate` vira o dia; abaixo, `selected` vira o dia (o pop-up abre se o dia tiver conteúdo). Valor inválido é ignorado.
 - `GoogleSection.tsx`: `id="google"` na `<section>`. `SettingsPage.tsx`: ao montar com `location.hash === '#google'`, rola até a seção com `scrollIntoView({ block: 'start' })`.
@@ -123,7 +124,7 @@ Ligações:
 
 ### 5.1 Requisição
 
-- `POST` para o endpoint, com `fetch` global (nunca o proxy do Moodle), `redirect: 'manual'` e timeout de 10 s.
+- `POST` para o endpoint, com `fetch` global (nunca o proxy do Moodle), `redirect: 'manual'` e timeout de 5 s. Os aparelhos de um aviso são enviados em lote de no máximo 4 por vez.
 - Corpo: o JSON do `PushMessage` (§7.1) cifrado. O JSON tem no máximo 3000 bytes em UTF-8; acima disso, o corpo do aviso é cortado até caber. Corpo cifrado de até 4096 bytes nunca recebe 413 (RFC 8030).
 - Cabeçalhos por tipo:
 
@@ -136,6 +137,7 @@ Ligações:
 | nota | 86400 | `normal` |
 | mensagem direta | 3600 | `high` |
 | conexão | 86400 | `normal` |
+| biblioteca | 43200 | `normal` |
 | teste | 60 | `high` |
 
 - `Topic` = os 32 primeiros caracteres do SHA-256 em base64url da `tag` do aviso. Aviso pendente com o mesmo `Topic` é substituído no serviço de push.
@@ -166,12 +168,14 @@ O log nunca tem endpoint, chaves, corpo, título, texto nem matrícula. Cada env
 ```sql
 CREATE TABLE push_events (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK (kind IN ('new_activity','grade','chat_dm')), dedupe_key TEXT NOT NULL UNIQUE, data_json TEXT NOT NULL, created_at INTEGER NOT NULL, handled_at INTEGER);
 CREATE INDEX idx_push_events_pending ON push_events(kind, handled_at);
+CREATE INDEX idx_push_events_handled ON push_events(handled_at) WHERE handled_at IS NOT NULL;
 CREATE TABLE push_marks (key TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
+CREATE INDEX idx_push_marks_created ON push_marks(created_at);
 ```
 
 As preferências ficam em `meta.push_prefs` (§8.2). `prunePushTables` roda em cada `dispatch` e apaga eventos tratados e marcas com mais de 30 dias, exceto as marcas `cx:` e `cxs:` (§6.7), que só são apagadas quando o problema delas se resolve.
 
-Os eventos são gravados sempre, com ou sem aparelho inscrito. O despachante sem aparelho marca todos como tratados sem enviar (§8.1). Assim, ligar o push não dispara aviso do passado.
+Os eventos só são gravados com `meta.push_active = '1'` (§17): a sincronização lê essa meta uma vez por execução e, sem ela, não insere nada. Ao sair do conjunto ativo, o servidor grava `push_active = '0'` e apaga os eventos pendentes e as marcas `cx:` e `cxs:`. Assim, ligar o push não dispara aviso do passado e aluno sem aparelho não acumula linhas.
 
 ### 6.2 Tarefa ou avaliação nova
 
@@ -205,22 +209,24 @@ Candidato: linha de `deadlines` com `modname = 'assign'`, `due_at > now` e sem `
 
 - **Frescor:** nenhum aviso de prazo sai se não houver linha de `sync_runs` com `source = 'moodle'`, `ok = 1` e `finished_at >= now - 86400`.
 - **2 h:** `due_at - now <= 7200` e sem marca `p2:<event_id>:<due_at>`. Grava `p2:…` e também `p24:<event_id>:<due_at>`.
-- **24 h:** `due_at - now <= 86400`, sem marca `p24:<event_id>:<due_at>` e fora da regra da madrugada. A janela da regra é fixa em 22:00–07:00, de propósito (decisão aprovada com os protótipos), e não acompanha o horário de silêncio configurado:
+- **24 h:** `due_at - now <= 86400`, sem marca `p24:<event_id>:<due_at>` e fora da regra da madrugada.
+- **Regra da madrugada** (decisão do operador, 2026-12-16: só vale com o horário de silêncio ligado):
   - momento do aviso `m = due_at - 86400`;
-  - se a hora local de `m` está em [22:00, 07:00), o aviso só pode sair a partir das 07:00 do dia seguinte a `m` (ou do mesmo dia, se `m` é depois da meia-noite). Se o resumo da manhã desse dia sair (§6.6), ele grava `p24:…` desses prazos, e eles não saem sozinhos.
+  - com o silêncio desligado, não há regra: o aviso sai em `m`, mesmo de madrugada;
+  - com o silêncio ligado e `m` dentro da janela configurada, o aviso fica em espera até a hora do resumo `S` da manhã em que a janela termina (§6.6). Se o resumo dessa manhã sair, ele grava `p24:…` desses prazos, e eles não saem sozinhos. Se não sair (tipo desligado, sem conteúdo enviado ou hora-limite), eles saem como aviso de 24 h a partir de `S`.
 - Ao sair o aviso de 24 h de um prazo do dia `D`, ele agrupa todos os candidatos do dia `D` com `due_at - now <= 86400`, inclusive os que já tinham marca. Grava `p24:…` de todos. A `tag` é por dia, então o aviso novo substitui o anterior do mesmo dia.
 - Mudou a data do prazo: a marca nova tem outro `due_at`, então sai aviso novo.
 
 ### 6.6 Resumo da manhã (por horário)
 
 - Uma vez por dia local `D`, marca `resumo:<D>`.
-- Sai na primeira rodada do despachante a partir das 07:00 de `D`. Com o horário de silêncio ligado e cobrindo 07:00, sai na primeira rodada depois do fim do silêncio.
+- Hora do resumo `S` de `D`: 07:00, ou o fim do silêncio quando ele está ligado e a janela contém 07:00. Sai na primeira rodada do despachante a partir de `S`.
 - Hora-limite: 12:00 local. Uma rodada a partir das 12:00 de `D` sem a marca grava `resumo:<D>` sem enviar (servidor reiniciado à tarde, push ativado à tarde). Os prazos em espera pela regra da madrugada saem então como aviso de 24 h.
 - Aulas: `classesByDay(db, [D])`, ordenadas por início.
 - Prazos: candidatos de §6.5 com `now < due_at <= now + 604800`, só com o frescor de §6.5 atendido.
 - Sem aula e sem prazo: grava a marca e não envia.
 - Ao enviar, grava `p24:…` dos prazos em espera pela regra da madrugada de §6.5.
-- Com o tipo "Resumo da manhã" desligado, nada é gravado, e os prazos em espera saem como aviso de 24 h a partir das 07:00.
+- Com o tipo "Resumo da manhã" desligado, nada é gravado, e os prazos em espera saem como aviso de 24 h a partir de `S`.
 
 ### 6.7 Conexão (por horário)
 
@@ -228,8 +234,10 @@ Problemas calculados a cada rodada, por fonte:
 
 | Fonte | Problema | Condição | Desde |
 |---|---|---|---|
-| `moodle`, `guri` | `auth` | `ctx.authProblem[fonte]` não nulo e `ctx.sessions.load() !== null` (depois de "Sair", `signOutStudent` apaga as sessões, `context.ts:276-279`, e não há aviso; numa expiração real o objeto continua, com a fonte em `null`, `context.ts:124`) | `finished_at` da última linha de `sync_runs` da fonte com `error_code` de credencial (`invalid_credentials`, `captcha_required`, `session_expired`); sem linha, o `created_at` da marca `cxs:` |
+| `moodle`, `guri` | `auth` | `authProblem[fonte]` não nulo e `hasSession` (§4.1) (depois de "Sair", `signOutStudent` apaga as sessões, `context.ts:276-279`, e não há aviso; numa expiração real o objeto continua, com a fonte em `null`, `context.ts:124`) | `finished_at` da última linha de `sync_runs` da fonte com `error_code` de credencial (`invalid_credentials`, `captcha_required`, `session_expired`); sem linha, o `created_at` da marca `cxs:` |
 | `moodle`, `guri`, `google` | `failing` | as 3 últimas linhas terminadas de `sync_runs` da fonte têm `ok = 0` e nenhuma é de credencial (para `google`, `reconnect_required` também conta como credencial) | `started_at` da linha mais antiga do trecho contínuo de linhas terminadas com `ok = 0`, contado para trás a partir da última, sem limite de 3 |
+| `pergamum` | `auth` | `meta.pergamum_auth_problem = 'reconnect_required'` (§16.3) e `hasSession` | `meta.pergamum_auth_since`; sem ela, o `created_at` da marca `cxs:` |
+| `pergamum` | `failing` | `meta.pergamum_fail_streak >= 3` (§16.3) e `hasSession` | `meta.pergamum_fail_since` |
 | `google` | `auth` | `meta.google_auth_problem = 'reconnect_required'` | `finished_at` da última linha `google` com `error_code = 'reconnect_required'`; sem linha, o `created_at` da marca `cxs:` |
 
 - `auth` avisa já na primeira vez: a fonte para de rodar depois da pausa, então nunca chega à terceira falha.
@@ -246,7 +254,7 @@ Fonte aprovada: `docs/designs/inbox/push-*.html`. Os destinos dos protótipos (`
 
 ```ts
 interface PushMessage {
-  kind: 'deadline_24h' | 'deadline_2h' | 'new_activity' | 'grade' | 'chat_dm' | 'morning' | 'connection' | 'test';
+  kind: 'deadline_24h' | 'deadline_2h' | 'new_activity' | 'grade' | 'library' | 'chat_dm' | 'morning' | 'connection' | 'test'; // chave em types: deadline_24h e deadline_2h → deadline, morning → morning, o resto igual
   title: string;            // até 60 caracteres
   body: string;             // até 180 caracteres
   tag: string;
@@ -301,9 +309,10 @@ interface PushMessage {
 
 - `desde`: `<hora>` se for hoje, senão `<dd/MM> às <hora>`.
 - Só Google `auth`: título `Reconecte sua conta Google`; corpo `O login expirou. E-mail, Chat e Agenda estão parados desde <desde>.`; ação `Reconectar` (`/app/configuracoes#google`).
-- Só Moodle ou GURI `auth`: título `Entre de novo no FaculDoug`; corpo `A sessão do Moodle expirou. Prazos, tarefas e notas estão parados desde <desde>.` ou `A sessão do GURI expirou. Notas e frequência estão parados desde <desde>.`; ação `Entrar` (`/login?reauth=1`). Texto novo, fora dos protótipos (pergunta aberta 3).
-- Só uma fonte `failing`: título `<Fonte> parado`; corpo `A sincronização falha desde <desde>.`; ação `Resolver` (`/app/configuracoes`). Texto novo (pergunta aberta 3).
-- Vários problemas: título `N conexões paradas`; corpo = um trecho por problema, na ordem Google, Moodle, GURI: `Google: login expirou.`, `<Fonte>: sessão expirou.` ou `<Fonte>: sincronização falha desde <desde>.`; ação `Resolver` (`/app/configuracoes`).
+- Só Moodle ou GURI `auth`: título `Entre de novo no FaculDoug`; corpo `A sessão do Moodle expirou. Prazos, tarefas e notas estão parados desde <desde>.` ou `A sessão do GURI expirou. Notas e frequência estão parados desde <desde>.`; ação `Entrar` (`/login?reauth=1`). Texto novo, aceito pelo operador (§15.3).
+- Só uma fonte `failing`: título `<Fonte> parado`; corpo `A sincronização falha desde <desde>.`; ação `Resolver` (`/app/configuracoes`). Texto novo, aceito pelo operador (§15.3).
+- Só a biblioteca `auth`: título `Entre de novo no FaculDoug`; corpo `O login da biblioteca expirou. Os avisos de empréstimo estão parados desde <desde>.`; ação `Entrar` (`/login?reauth=1`). Só a biblioteca `failing`: título `Biblioteca parada`; corpo `A sincronização falha desde <desde>.`; ação `Resolver` (`/app/configuracoes`).
+- Vários problemas: título `N conexões paradas`; corpo = um trecho por problema, na ordem Google, Moodle, GURI, Biblioteca (no trecho, `Biblioteca: login expirou.` ou `Biblioteca: sincronização falha desde <desde>.`): `Google: login expirou.`, `<Fonte>: sessão expirou.` ou `<Fonte>: sincronização falha desde <desde>.`; ação `Resolver` (`/app/configuracoes`).
 - `tag = conexao` e `requireInteraction: true` em todos.
 
 ### 7.8 Teste
@@ -316,23 +325,23 @@ Título `Teste do FaculDoug`; corpo `Os avisos chegam neste aparelho.`; toque `/
 
 `PushDispatcher.dispatch()` roda sob uma trava própria do aluno; chamada durante uma rodada é descartada. Passos:
 
-1. Se o dispatcher já foi fechado, sai. `closeStudentContext` chama `ctx.push.close()`, que marca o dispatcher como fechado e espera a rodada em curso terminar antes de fechar a base. Erros de uma rodada são logados (`push_dispatch_failed`, só com o nome do erro) e engolidos.
-2. `prunePushTables(now)`.
-3. Sem inscrição do aluno ou com o push desligado no servidor: marca todos os eventos pendentes como tratados e sai, sem gravar marca de horário.
+1. Guarda, antes de tocar o banco: dispatcher já fechado, push desligado no servidor ou aluno fora do conjunto ativo (§17): sai sem consultar nada. O `PushDispatcher` é criado com `isActive: () => boolean`, ligado ao `ServerContext.push.active` do aluno. `closeStudentContext` chama `ctx.push.close()`, que marca o dispatcher como fechado e espera a rodada em curso terminar antes de fechar a base. Erros de uma rodada são logados (`push_dispatch_failed`, só com o nome do erro) e engolidos.
+2. Sob `pushSlots` (§17): `prunePushTables(now)`.
+3. Calcula `hasSession` (§4.1) e lê `meta.push_prefs`.
 4. Dentro do horário de silêncio: sai sem tratar nada.
-5. Compõe, nesta ordem, no máximo um aviso de cada: conexão, resumo, prazo de 2 h (um por prazo), prazo de 24 h (um por dia `D`), tarefa nova, nota, mensagem direta.
-6. Tipo desligado: eventos dele marcados como tratados, sem envio; avisos por horário dele não são avaliados e não gravam marca.
+5. Compõe, nesta ordem, no máximo um aviso de cada: conexão, resumo, biblioteca, prazo de 2 h (um por prazo), prazo de 24 h (um por dia `D`), tarefa nova, nota, mensagem direta.
+6. Tipo desligado: eventos dele marcados como tratados, sem envio; avisos por horário dele não são avaliados e não gravam marca. Com "Conexão parada" desligado, a limpeza de problemas resolvidos de §6.7 roda assim mesmo.
 7. Para cada aviso composto: grava as marcas e marca os eventos como tratados na mesma transação, e só depois envia (`PushSender.send`). Uma falha no envio não volta atrás (D8).
 
 ### 8.2 Preferências (`meta.push_prefs`)
 
 ```json
-{ "types": { "deadline": true, "new_activity": true, "grade": true, "chat_dm": true, "morning": true, "connection": true },
+{ "types": { "deadline": true, "new_activity": true, "grade": true, "library": true, "chat_dm": true, "morning": true, "connection": true },
   "chatExcerpt": false,
-  "quiet": { "enabled": true, "start": "22:00", "end": "07:00" } }
+  "quiet": { "enabled": false, "start": "22:00", "end": "07:00" } }
 ```
 
-- Ausente ou inválido: vale o padrão acima.
+- Ausente ou inválido: vale o padrão acima. O silêncio vem desligado (decisão do operador, 2026-12-16); ao ligar, a página propõe 22:00–07:00.
 - `start` e `end` em passos de 30 min, `HH:MM` de `00:00` a `23:30`, diferentes entre si. A janela pode passar da meia-noite.
 - Valem para todos os aparelhos do aluno.
 
@@ -350,13 +359,13 @@ Título `Teste do FaculDoug`; corpo `Os avisos chegam neste aparelho.`; toque `/
 
 Um evento de mensagem direta é tratado sem envio quando:
 
-- a presença do aluno (§8.6) é de menos de 90 s; ou
+- a presença do aluno (§8.6) é de menos de 150 s; ou
 - `chat_spaces.seen_at >= lastCreateTime` da conversa; ou
 - o evento tem mais de 12 h.
 
 ### 8.6 Presença
 
-- O shell, com `document.visibilityState === 'visible'`, envia `POST /api/push/presence` ao montar, a cada 30 s e no `visibilitychange` para visível. Com a aba escondida, para.
+- O shell, com `document.visibilityState === 'visible'`, envia `POST /api/push/presence` ao montar, a cada 60 s e no `visibilitychange` para visível, só quando `GET /api/push/settings` (já no cache do React Query) mostra este aparelho inscrito e `types.chat_dm` ligado. Com a aba escondida, para.
 - O servidor guarda só o horário, em memória, por aluno. Reinício zera.
 
 ## 9. Inscrições
@@ -419,12 +428,13 @@ Layout em `main` com a mesma largura de Configurações (`max-w-[980px]`), seç�
    - `Tarefas e avaliações novas` · `Quando o professor posta no Moodle.`
    - `Notas novas` · `Do Moodle e do GURI. O valor só aparece no app.`
    - `Mensagens diretas no Chat` · `Só conversas individuais. Não avisa com o app aberto.`, e abaixo, recuado, `Mostrar trecho da mensagem` · `Aparece na tela de bloqueio. Desligado, mostra só quem mandou.` (desabilitado com o tipo desligado)
+   - `Livros da biblioteca` · `Um dia antes da devolução.` (entre `Notas novas` e `Mensagens diretas no Chat`)
    - `Resumo da manhã` · `Às 7 h: aulas do dia e prazos da semana.`
    - `Conexão parada` · `Quando o login expira ou a sincronização para.`
-4. **Horário de silêncio** (`Moon`): interruptor `Silenciar à noite`, dois `GlassSelect` (`Das`, `Até`) com as 48 opções de 30 min, e a linha `Os avisos desse período chegam juntos quando ele acaba. Prazo de 24 h que cairia entre 22 h e 7 h entra no resumo da manhã.`
+4. **Horário de silêncio** (`Moon`): interruptor `Silenciar à noite` (desligado por padrão), dois `GlassSelect` (`Das`, `Até`) com as 48 opções de 30 min, desabilitados com o interruptor desligado, e a linha `Os avisos desse período chegam juntos quando ele acaba. Prazo de 24 h que cairia nesse período entra no resumo da manhã.`
 5. Rodapé: `As preferências valem para todos os seus aparelhos.`
 
-Textos que o protótipo da página não mostra e que fazem parte desta aprovação: `Nenhum aparelho inscrito.`, `Nenhum aviso ainda`, `O serviço de push não aceitou o teste. Desative e ative de novo neste aparelho.` e, para `429 too_soon`, o toast `Espere alguns segundos para testar de novo.` A frase do horário de silêncio é estática (§6.5).
+Textos que o protótipo da página não mostra e que fazem parte desta aprovação: `Nenhum aparelho inscrito.`, `Nenhum aviso ainda`, `O serviço de push não aceitou o teste. Desative e ative de novo neste aparelho.` e, para `429 too_soon`, o toast `Espere alguns segundos para testar de novo.` A frase do horário de silêncio é estática.
 
 As seções 3 e 4 aparecem em todos os estados com o servidor ligado; mudar um controle grava na hora (`PUT /api/push/settings`) e mostra `toast('Preferências salvas')`. Interruptores são o `Switch` de `components/ui/switch.tsx`; seletores, o `GlassSelect`.
 
@@ -469,7 +479,7 @@ As seções 3 e 4 aparecem em todos os estados com o servidor ligado; mudar um c
 
 - `push/webpush.test.ts`: o vetor da RFC 8291 §5 reproduz o corpo cifrado exato; o JWT tem `aud`, `exp` e `sub` certos e assinatura que `crypto.subtle.verify` aceita com a chave pública; `buildPushRequest` monta os cabeçalhos de §5.1.
 - `push/messages.test.ts`: cada variante de §7 com os exemplos dos protótipos, com nomes fictícios; corte com `…`; lista; formatação de hora.
-- `push/planner.test.ts` sobre banco em memória: regras de §6.5 (2 h, 24 h, madrugada, frescor, entregue, data mudada), §6.6 (vazio, sem frescor, silêncio às 07:00) e §6.7 (`auth` imediato, `failing` na 3ª, marca diária, resolvido).
+- `push/planner.test.ts` sobre banco em memória: regras de §6.5 (2 h, 24 h, madrugada com o silêncio ligado e desligado, frescor, entregue, data mudada), §6.6 (vazio, sem frescor, silêncio cobrindo 07:00, hora-limite) e §6.7 (`auth` imediato, `failing` na 3ª, marca diária, resolvido).
 - `push/endpoint.test.ts`: aceita os quatro serviços; recusa `http:`, outra porta, usuário na URL, host parecido (`fcm.googleapis.com.exemplo.org`), mais de 1024 caracteres; aceita a origem de teste só quando passada.
 - Sync: `moodle-sync`, `guri-sync` e `google/chat` gravam os eventos de §6.2 a §6.4 só com baseline; nada no primeiro sync; grupo e `SPACE` não geram `chat_dm`; nota igual não gera evento.
 - Servidor: `push/sender.test.ts` contra um servidor HTTP local (`test-server.ts`): 201, 410 apaga, 500 mantém, timeout, redirect não seguido, log sem endpoint. `push/dispatcher.test.ts`: §8 (sem inscrição, silêncio, tipo desligado, presença, conversa vista, agrupamento, ordem). `routes/push.test.ts`: §9.3, isolamento (aluno A não lista nem apaga do B), troca de dono, limite de 10, `logout-all` apaga tudo, exclusão de conta apaga em cascata. `config.test.ts`: as variáveis novas. `public-headers.test.ts`: `worker-src 'self'` e os cabeçalhos de `/sw.js`.
@@ -492,10 +502,10 @@ O Chromium do agent-browser não pode falar com o FCM. Antes de cada ativação,
 
 Jornadas:
 
-1. Menu: o item "Notificações push" aparece logo abaixo de Configurações (desktop e "Mais" no celular) e abre `/app/push`.
+1. Menu: o item "Avisos no celular" aparece logo abaixo de Configurações (desktop e "Mais" no celular) e abre `/app/push`.
 2. Ativar: o aparelho aparece na lista como "este aparelho".
 3. Enviar teste: o mock registra um push para `e2e-1` com `TTL: 60` e `Urgency: high`.
-4. Preferências: desligar "Notas novas", recarregar, continua desligado; mudar o silêncio para 23:00–06:00.
+4. Preferências: desligar "Notas novas", recarregar, continua desligado; o silêncio vem desligado; ligar e mudar para 23:00–06:00.
 5. Inscrição morta: com `push-gone`, "Enviar teste" faz o aparelho sumir da lista.
 6. Estados: `Notification.permission = 'denied'` mostra o texto de bloqueio; sem `PushManager` e com user agent de iPhone mostra os passos da Tela de Início.
 7. `?dia=` no calendário seleciona o dia; `/app/configuracoes#google` rola até a Conta Google.
@@ -527,12 +537,135 @@ O guia (`docs/guia-de-configuracao.md`) ganha uma seção com os passos 1 a 3.
 | Aparelho compartilhado recebe aviso de outro aluno | Endpoint único com troca de dono; o navegador apaga a inscrição ao sair e ao entrar com outra matrícula |
 | SSRF pelo endpoint | Lista fechada (§5.2) |
 | iOS revoga inscrição sem notificação | O service worker sempre mostra notificação; a supressão é no servidor |
-| GURI em manutenção de madrugada gera 3 falhas seguidas | Silêncio segura o aviso, e problema resolvido antes do envio não entra |
+| GURI em manutenção de madrugada gera 3 falhas seguidas | Com o silêncio ligado, ele segura o aviso, e problema resolvido antes do envio não entra. Com o silêncio desligado (padrão), o aviso pode chegar de madrugada; a página oferece o silêncio |
 
-## 15. Perguntas abertas
+## 15. Decisões do operador (2026-12-16)
 
-1. **Aviso 4 (livro do Pergamum).** O app não tem empréstimo do aluno: o cliente do Pergamum é só busca pública (`pergamum/client.ts:1`). Para avisar, seria preciso entrar no "Meu Pergamum" com a conta do aluno, e sem senha guardada só daria se o Pergamum aceitar sessão longa. Ninguém mediu isso. Recomendação: tirar o aviso 4 desta change e abrir uma change própria depois de uma sondagem read-only do login do Pergamum. Sem ela, a ação "Renovar" também não existe.
-2. **Nome e rota da página.** Já existe "Notificações" no menu (a lista do sino, `/app/notificacoes`), logo acima de Configurações. Recomendação: "Notificações push" em `/app/push`, logo abaixo de Configurações, como está nesta change.
-3. **Textos que os protótipos não cobrem.** Conexão com só o Moodle ou só o GURI (sessão expirada ou falhando), nota única do GURI, resumo sem aula e o teste. Recomendação: aceitar os textos de §7.2, §7.5, §7.7 e §7.8.
-4. **Conexão na pausa por credencial.** Sessão expirada pausa a fonte, que para de rodar e nunca chega à 3ª falha. Recomendação: avisar já na pausa por credencial e deixar a regra da 3ª falha seguida para as falhas passageiras, como está em §6.7.
-5. **Horário de silêncio padrão.** Recomendação: ligado, das 22:00 às 07:00, igual à janela da regra do prazo de 24 h.
+1. **Aviso 4 (biblioteca):** entra nesta change; os 7 avisos são entregues juntos. A sondagem e o desenho estão em §16.
+2. **Nome da página:** "Avisos no celular", em `/app/push`, logo abaixo de Configurações. A lista do sino continua "Notificações".
+3. **Textos fora dos protótipos:** aceitos os de §7 e §10.1.
+4. **Conexão:** avisa já na pausa por sessão expirada; a regra da 3ª falha seguida vale só para falha passageira.
+5. **Horário de silêncio:** desligado por padrão. A regra que leva o prazo de 24 h ao resumo da manhã só vale com o silêncio ligado (§6.5).
+
+6. **Visual da seção de empréstimos:** `docs/designs/biblioteca/emprestimos.html`, gerado nesta rodada, vai para aprovação junto com o fingerprint (task 0.1).
+
+## 16. Biblioteca (Meu Pergamum)
+
+### 16.1 Sondagem de 2026-12-16 (read-only)
+
+Feita com GETs públicos, leitura do JavaScript do catálogo (`https://unipampa.pergamum.com.br`) e um login real do operador, sem renovar nada:
+
+| Fato | Fonte | Status |
+|---|---|---|
+| `POST /api/login` com JSON `{ username, password }` devolve `{ token_type: "Bearer", expires_in: 7200, access_token, refresh_token }`; access é JWT de 7200 s; refresh é opaco | login real | VERIFIED |
+| O aluno entra com a matrícula e a senha da Unipampa (`msg_login` de `GET /api/parametros/instituicao`) | config pública | VERIFIED |
+| Login sem captcha: atividade 93 ("Desabilitar Captcha na autenticação dos usuários") ligada, 1120 (reCAPTCHA no formulário) ausente em `GET /api/parametros/funcionalidades` | config pública | VERIFIED |
+| `usaOAuth: true` existe, mas o login direto funcionou; OIDC não é obrigatório | login real | VERIFIED |
+| `POST /api/login` `{ grant_type: "refresh_token", scope: "", refresh_token }` devolve um par novo; o refresh antigo passa a dar 401 (rotação) | login real | VERIFIED |
+| `GET /api/emprestimo/titulos-pendentes?showDetails=0` com `Authorization: Bearer` devolve `{ titulos, numRenovacoesPermitidas }` (10 na Unipampa) | login real | VERIFIED |
+| Campos de cada título: `codExemplar`, `codBibliotecaExemplar`, `descricao`, `tipoObra`, `dataDevolucaoPrevista` (`dd/MM/yyyy`), `qtdeRenovacoes`, `reservado`, `descBiblioteca` | JavaScript do catálogo (o operador não tinha empréstimo) | INFERRED |
+| `POST /api/emprestimo/renovacao` com `[{ codExemplar, codBibliotecaExemplar }]` devolve `[{ sucesso, exemplar, mensagem }]`; o catálogo só oferece renovar sem reserva, sem atraso e com `qtdeRenovacoes < numRenovacoesPermitidas` | JavaScript do catálogo | INFERRED |
+| Renovação pela internet ligada (atividade 17) e com e-mail automático ao aluno (atividade 117) | config pública | VERIFIED |
+| Vida do refresh token | — | UNKNOWN |
+
+### 16.2 Conta do Meu Pergamum por aluno
+
+- Core: `packages/core/src/pergamum/account.ts`, cliente separado do de acervo, com `HttpClient` próprio (throttle de 300 ms, timeout de 15 s, sem cookie e sem seguir redirect), sobre `PERGAMUM_BASE_URL`:
+  - `login(matricula, senha)`, `refresh(refreshToken)`, `loans(accessToken)` e `renew(accessToken, items)`;
+  - erros: `PergamumAuthError` (400/401 no login ou no refresh), `PergamumApiError` (outros status), `ParseError('pergamum_loans')`; falha de transporte continua `HttpTransportError`;
+  - `loans` converte `dataDevolucaoPrevista` para `AAAA-MM-DD` e rejeita item sem `codExemplar`, `codBibliotecaExemplar` ou data válida.
+- `ServerContext` ganha `createPergamumAccountClient()`, ao lado de `createMoodleClient()`.
+- Cofre: entrada `pergamum-token` (`users/<userId>/vault/pergamum-token.enc`, mesmo cofre e mesma chave do `SessionStore`), com `{ refresh: string, savedAt: number }`. Nunca a senha nem o access token. Classe `PergamumTokenStore` em `credentials.ts`, no molde do `SessionStore`.
+- Trava: o `AppContext` ganha `pergamumLock` (`createLock` de `db/adapter.ts`). Tudo que lê ou grava o token passa por ela: login, sincronização, renovação, "Sair" e exclusão. A ordem é sempre `students.withLock` por fora e `pergamumLock` por dentro, nunca o inverso.
+- Login do app (`routes/session.ts`): depois do `classify` de `:131-132`, só se o login for aceito, o servidor chama `pergamum.login(username, password)` com teto de 5 s (passado o teto, conta como falha). A senha não é usada depois disso. Nunca muda o aceite do login. Dentro do `withLock` de `:180-196`, o servidor espera a `pergamumLock` por no máximo 5 s; passado esse teto (uma leitura ou renovação em curso segura a trava), o refresh novo é descartado, com log `pergamum_login_failed` e `timeout`, e o login do app segue aceito. Com a trava obtida: com sucesso, grava o `refresh_token` no cofre e apaga `pergamum_auth_problem`, `pergamum_auth_since`, `pergamum_fail_streak` e `pergamum_fail_since`; os empréstimos são lidos na sincronização que o login já dispara (§16.3). O `access_token` do login é descartado. Falha: só o log `pergamum_login_failed` com o status ou `timeout`.
+- "Sair" (`signOutStudent`) e `deleteStudent`, sob a `pergamumLock`: apagam a entrada `pergamum-token` e as quatro metas `pergamum_*` de problema.
+- Quem já estava logado antes do deploy não tem token: a biblioteca e o aviso 4 só começam depois do próximo login no app. A página mostra o estado `not_connected` (§16.6).
+
+### 16.3 Sincronização dos empréstimos
+
+- `PergamumLoans` é um campo do `AppContext`, sem agendador nem timer próprio: pega carona na sincronização da Unipampa (a cada 30 min). Em `performSync` (`context.ts:137-146`), depois do `finally` que solta a vaga da Unipampa e só no caminho que adquiriu a vaga, chama `await ctx.pergamumLoans.maybeRun(now)`. Sem sessões (`:138`, só depois de "Sair", que já apagou o token) ou com a vaga abortada (`:140`), não roda; fica para a próxima sincronização. Se `syncWithSlot` lançar, `maybeRun` também não roda. `maybeRun` captura qualquer exceção e só loga (`pergamum_loans_failed`, só com o nome do erro), para nunca derrubar o runner do agendador. Ele só roda quando há token e `meta.pergamum_loans_synced_at` é nulo, tem mais de 6 h, ou é de antes das 06:30 de hoje com `now` depois das 06:30. Na prática: até 4 leituras por dia e uma logo depois das 06:30, que a sincronização das 06:30–07:00 apanha antes do aviso das 07:00. Essa leitura roda para todo aluno com token, com ou sem aparelho de push, porque alimenta a página `/app/biblioteca`; não depende do conjunto ativo (§17).
+- O login já dispara `ctx.scheduler.trigger('session')` (`session.ts:208`); como `pergamum_loans_synced_at` é nulo ou antigo, essa sincronização lê os empréstimos. O `trigger()` próprio de §16.2 sai: no login, basta isso.
+- `closeStudentContext` (`context.ts:266-270`) e `deleteStudent` (`students.ts:144-166`) esperam a `pergamumLock` antes de fechar a base.
+- Sem token no cofre ou com `pergamum_auth_problem`, uma execução não faz nada.
+- Uma execução, toda sob a `pergamumLock`:
+  1. lê o token do cofre (`T`);
+  2. `refresh(T)`;
+  3. grava o refresh novo no cofre antes de qualquer outra chamada;
+  4. `loans` com o access novo;
+  5. substitui o retrato `library_loans` numa transação e grava `meta.pergamum_loans_synced_at = now` e `pergamum_fail_streak = 0`.
+- Erros:
+  - `PergamumAuthError` no passo 2: se o cofre ainda guarda `T`, apaga o token e grava `meta.pergamum_auth_problem = 'reconnect_required'` e `meta.pergamum_auth_since = now`; se o token mudou, ignora. O próximo login no app conserta.
+  - Outro erro: `pergamum_fail_streak + 1` e, se era 0, `pergamum_fail_since = now`. Se o erro veio depois do passo 3, o token novo já está salvo.
+  - Resposta do refresh perdida na rede: o Pergamum já rodou o token e o cofre guarda o antigo, então a próxima execução recebe 401 e vira `reconnect_required`. Risco aceito; o aviso 7 avisa.
+- Migração M14 ganha a tabela:
+
+```sql
+CREATE TABLE library_loans (cod_exemplar TEXT NOT NULL, cod_biblioteca_exemplar TEXT NOT NULL, title TEXT NOT NULL, kind TEXT NOT NULL, library TEXT NOT NULL, due_date TEXT NOT NULL, renewals INTEGER NOT NULL, renewals_allowed INTEGER NOT NULL, reserved INTEGER NOT NULL, PRIMARY KEY (cod_exemplar, cod_biblioteca_exemplar));
+```
+
+- Renovável = `reserved = 0`, `due_date >= hoje` e `renewals < renewals_allowed` (a mesma regra do catálogo).
+
+### 16.4 Renovação só a pedido do aluno
+
+- Rota do aluno `POST /api/library/loans/renew` `{ items: [{ codExemplar, codBibliotecaExemplar }] }`, de 1 a 20 itens. Cada item precisa estar no retrato e ser renovável; senão `400 not_renewable`, sem chamar o Pergamum.
+- Sob a `pergamumLock`: lê o token (`T`), `refresh(T)`, grava o token novo, `renew` uma vez com os itens, depois `loans` e troca o retrato.
+- Respostas:
+  - `200 { results: [{ codExemplar, ok, message }] }`, com `message` cortada em 200 caracteres;
+  - sem token ou com `pergamum_auth_problem`: `409 pergamum_reconnect`;
+  - `PergamumAuthError` no refresh: faz o mesmo que no sync (se o cofre ainda guarda `T`) e responde `409 pergamum_reconnect`;
+  - falha de rede, timeout ou 5xx no refresh: `502 pergamum_unavailable`, nada foi renovado;
+  - falha de rede, timeout ou 5xx no `renew`: `502 pergamum_renew_unknown` (o resultado é desconhecido; a página diz `Não deu para confirmar a renovação. Confira seus empréstimos.` e recarrega a lista);
+  - falha no `loans` depois de um `renew` bem-sucedido: `200` com os `results` e o retrato antigo (a próxima sincronização corrige).
+  - Erros da renovação não mexem em `pergamum_fail_streak`. Não há novo envio automático.
+- Só a página chama a rota, depois de o aluno tocar em "Renovar" ou "Renovar todos" e confirmar no diálogo. A ação "Renovar" do aviso não renova: ela abre `/app/biblioteca?emprestimos=renovar`, que abre o mesmo diálogo (protótipo `push-biblioteca.html`: "o toque abre /app/biblioteca com o botão Renovar em destaque").
+- Log: só `pergamum_renew` com a quantidade de itens e de sucessos. Nunca título nem código.
+- O Pergamum manda um e-mail ao aluno a cada renovação (atividade 117).
+- **Testes automatizados nunca renovam de verdade:** `renew` só é chamado contra o mock nos testes; `smoke:live` e qualquer script de auditoria não chamam a renovação, e um teste confere isso (`apps/server/scripts/smoke-live.ts` sem a string `renovacao`). A verificação real da renovação é manual, com o operador presente e escolhendo o empréstimo.
+
+### 16.5 Aviso "Livro vence amanhã" (`push-biblioteca.html`)
+
+- Uma vez por dia local `D`, marca `biblio:<D>`, na primeira rodada a partir de `S` (a hora do resumo, §6.6). `kind = 'library'`, chave de preferência `types.library`.
+- Só com `meta.pergamum_loans_synced_at >= now - 86400`. Com retrato velho, nada é gravado; a partir das 12:00 (hora-limite, como o resumo), a marca é gravada sem enviar.
+- Itens: `library_loans` com `due_date` = `D + 1 dia`. Sem item: grava a marca e não envia.
+- Um item: título `Livro vence amanhã`; corpo `1 empréstimo da biblioteca vence em <dd/MM>. Renove para não ficar bloqueado.`; ações `Renovar` (`/app/biblioteca?emprestimos=renovar`) e `Ver empréstimos` (`/app/biblioteca?emprestimos`) se for renovável, senão só `Ver empréstimos` e o corpo `1 empréstimo da biblioteca vence em <dd/MM>. Devolva na biblioteca.`
+- Vários: título `N livros vencem amanhã`; corpo `Empréstimos da biblioteca vencem em <dd/MM>. Renove todos de uma vez.`; ações `Renovar todos` e `Ver empréstimos` se ao menos um for renovável, senão só `Ver empréstimos` e o corpo `Empréstimos da biblioteca vencem em <dd/MM>. Devolva na biblioteca.`
+- Toque: `/app/biblioteca?emprestimos`. `tag = biblio-<D+1>`. Nunca o título do livro.
+- Os corpos com "Devolva na biblioteca." são texto novo, no padrão aprovado em §15.3.
+
+### 16.6 Interface
+
+- Visual: `docs/designs/biblioteca/emprestimos.html`, aprovado junto com esta change, cópia literal do que está marcado com `data-loans-new`. Estados pelo hash: `#lista`, `#confirmar`, `#resultado`, `#vazio`, `#sem-conta`.
+- `/app/biblioteca` ganha a seção "Empréstimos", no topo da página, antes do conteúdo atual:
+  - cada empréstimo: título, biblioteca, `Devolver até <dd/MM>`, `Renovações <n> de <limite>`, etiqueta `Vence amanhã`, `Reservado` ou `Atrasado` quando for o caso, e botão `Renovar` se for renovável;
+  - `Renovar todos` no cabeçalho da seção quando houver mais de um renovável;
+  - confirmação: diálogo `Renovar <n> empréstimo(s) no Pergamum?` com o texto `O Pergamum manda um e-mail a cada renovação.` e os botões `Renovar` e `Cancelar`;
+  - resultado: a lista por item com `Renovado até <dd/MM>` ou a `message` do Pergamum;
+  - sem empréstimo: `Nenhum empréstimo ativo.`; `not_connected` ou `reconnect_required`: `Entre de novo no app para ver seus empréstimos.` com o botão `Entrar` (`/login?reauth=1`).
+- `?emprestimos` rola até a seção; `?emprestimos=renovar` também abre o diálogo com os renováveis que vencem amanhã.
+- API: `GET /api/library/loans` → `200 { status: 'ok' | 'not_connected' | 'reconnect_required', syncedAt, loans: [...] }`; `loans` é `[]` quando `status` não é `ok`.
+
+### 16.7 Testes
+
+- Mock (`mock-unipampa`): `POST /pergamum/api/login` (senha do `ALUNO TESTE` aceita, refresh que roda e recusa o antigo com 401), `GET /pergamum/api/emprestimo/titulos-pendentes` com 3 empréstimos fictícios (um amanhã renovável, um amanhã reservado, um daqui a 10 dias), `POST /pergamum/api/emprestimo/renovacao` que só altera o estado do mock e conta as chamadas, e o cenário `pergamum-refresh-denied`.
+- Unitários: `account.test.ts` (conversão de data, erros, refresh rotativo), `pergamum-loans.test.ts` (ordem gravar-antes-de-usar, falha depois do refresh mantém o token novo, 401 vira `reconnect_required`, duas execuções paralelas viram uma de cada vez), planner do aviso 4, rota de renovação (item não renovável, sem token, contagem de chamadas no mock), conexão com a fonte `pergamum`, e o teste de que `smoke-live.ts` não tem `renovacao`.
+- E2E: a jornada 9 de `push.spec.ts` abre `/app/biblioteca?emprestimos=renovar`, confirma e vê o mock registrar uma renovação. Tudo contra o mock.
+
+## 17. Leveza (requisito do operador, 2026-12-16)
+
+A VPS é pequena (B2ats_v2, `MemoryMax=700M` em `deploy/vps/faculdoug.service`). A change não pode pesar:
+
+- **Carona nas sincronizações que já existem.** Nada de loop novo por aluno: os eventos nascem na sincronização do Moodle, do GURI e do Google (§6.2–§6.4); os empréstimos vêm no fim da sincronização da Unipampa (§16.3); o despachante roda no fim dessas sincronizações. O único relógio novo é um `setInterval` de 5 min para o servidor inteiro, para os avisos por horário (prazos, resumo, biblioteca, conexão). Atraso máximo: 5 min.
+- **Conjunto ativo.** `ServerContext.push.active: Set<userId>` = alunos com ao menos uma inscrição e ao menos um tipo ligado. Montado na subida (uma consulta `SELECT DISTINCT user_id FROM push_subscriptions` mais `meta.push_prefs` de cada um ao abrir o contexto) e atualizado na inscrição, na remoção, no 404/410, em `logout-all`, na exclusão, em `PUT /api/push/settings` e no job diário que apaga inscrições antigas. Todos chamam a mesma `push.refreshActive(userId)`, que reavalia o aluno e grava `push_active` sob `students.withLock`. Exceção: o 404/410 visto dentro de uma rodada não toma `students.withLock` nem espera nada; só marca o aluno como pendente, na memória, e a reavaliação roda depois que a rodada termina, fora dela. Assim, `closeStudentContext` (chamado com o lock do aluno em `students.ts:113-118` e `:145`) nunca espera uma rodada que espera esse mesmo lock. Depois de `push.close()`, `refreshActive` desse contexto não faz nada; o Set é corrigido na próxima abertura. Ao entrar ou sair, grava `meta.push_active` (§6.1). Fora do conjunto: nenhum evento gravado, nenhuma rodada, nenhuma presença enviada pelo app, nenhum timer. A única exceção é a leitura de empréstimos (§16.3), que alimenta a página da biblioteca e roda para todo aluno com token; o teto da VPS (task 10.2) a cobre.
+- **Nada por inscrição.** Nenhum timer nem conexão por aparelho; a inscrição é só uma linha no registro.
+- **Serializado por aluno e limitado no servidor.** Uma rodada por aluno de cada vez (§8.1) e no máximo 2 rodadas ao mesmo tempo no servidor inteiro (`pushSlots`, um semáforo como os de sincronização). O relógio passa pelos alunos ativos um por vez dentro desse limite.
+- **Envio enxuto.** Até 4 aparelhos por vez, timeout de 5 s, uma tentativa só (§5).
+- **Intervalos conservadores.** Relógio de 5 min; empréstimos no máximo a cada 6 h (mais a leitura das 06:30); presença a cada 60 s só com a aba visível e só para quem tem mensagens diretas ligadas; teste no máximo a cada 30 s.
+- **Índices e limpeza.** `push_events` tem índice por `(kind, handled_at)` e por `handled_at`; `push_marks` por `created_at`; `push_subscriptions` por `user_id` e `endpoint UNIQUE`; `library_loans` pela chave primária. Eventos tratados e marcas com mais de 30 dias são apagados em cada rodada (§6.1). O job diário (`registry/daily.ts`) apaga inscrições sem envio bem-sucedido há 90 dias (`COALESCE(last_success_at, created_at) < now - 90 d`) e chama `push.refreshActive(userId)` para cada aluno afetado.
+- **Sem dependência nova** (D1).
+- **Teto de custo**, medido em teste e na VPS:
+  - teste `apps/server/src/push/budget.test.ts`, com um aluno de banco realista (300 prazos, 2000 mensagens de Chat, 500 marcas, 10 aparelhos) e o `PushSender` trocado por um fake sem rede e sem criptografia (o envio é conferido pela contagem de chamadas; a criptografia tem teste próprio em §12.1). Medidas:
+    - CPU: `process.cpuUsage()` antes e depois de cada rodada; 3 rodadas de aquecimento e depois a mediana de 20 rodadas, com teto de 50 ms (o alvo esperado é bem menor; o teto já é a margem para CI compartilhado);
+    - memória: o `gc` é exposto por `poolOptions.forks.execArgv: ['--expose-gc']` só para esse arquivo (projeto `budget` no `vitest.config.ts`); `gc()` antes e depois de 100 rodadas, com teto de 5 MB de crescimento de `heapUsed`;
+    - aluno fora do conjunto ativo: a rodada não toca o banco (adaptador espião com zero chamadas);
+    - relógio: com 200 alunos abertos e 10 ativos e `Date.now` injetado, o relógio chama `dispatch` só para os 10 ativos e abre só os bancos deles (contagem, sem tempo de parede);
+  - na VPS (task 10.2): 24 h antes e 24 h depois do deploy, `systemctl show faculdoug -p MemoryCurrent` e o tempo de CPU do serviço; teto de +30 MB de memória média e +1 ponto percentual de CPU média. Acima disso, o operador decide se volta atrás.

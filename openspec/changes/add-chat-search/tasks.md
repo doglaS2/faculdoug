@@ -103,7 +103,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 5. Documentação e validação
 
-- [ ] 5.1 `docs/arquitetura.md` (design §9).
+- [x] 5.1 `docs/arquitetura.md` (design §9).
   - Verify: `rg -n "chat-directory|direct-messages|chat.spaces.create" docs/arquitetura.md` imprime pelo menos 3 linhas.
 - [ ] 5.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes;

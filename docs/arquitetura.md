@@ -101,10 +101,11 @@ O GURI devolve HTML renderizado no servidor em ISO-8859-1.
 
 ### 4.5 Google (`google/`)
 
-- `oauth.ts`: PKCE S256, URL de autorização, troca de código, refresh, revogação e leitura do `id_token`. Define as funcionalidades e seus escopos: `agenda`, `email`, `chat` e `pessoas`.
+- `oauth.ts`: PKCE S256, URL de autorização, troca de código, refresh, revogação e leitura do `id_token`. Define as funcionalidades e seus escopos: `agenda`, `email`, `chat`, `pessoas` e `conversas`.
 - `client.ts`: `GoogleClient` com um `HttpClient` por serviço, cada um com seu throttle (Gmail 250 ms; Agenda, Chat, People e fotos 100 ms) e timeout de 30 s.
 - `calendar.ts`, `gmail.ts`, `chat.ts`, `people.ts`: leitura de cada API e gravação no banco. Gmail e Chat também enviam mensagens.
 - `pessoas` também procura o e-mail dos docentes no diretório do domínio (`people:searchDirectoryPeople`), até 30 nomes por execução. O e-mail só vale com resultado único, nome normalizado igual e domínio `unipampa.edu.br`. Todo resultado fica guardado por 30 dias. Sem `pessoas` rodando, os e-mails guardados são apagados.
+- `chat-directory.ts`: busca de pessoas da Unipampa para o Chat (`people:searchDirectoryPeople`, até 8 pessoas do domínio, sem o próprio aluno, foto só do cache), `findDirectMessage` (`spaces:findDirectMessage`), `setupDirectMessage` (`spaces:setup` com `requestId`) e adoção da DM no banco, com o participante e o nome. Nome, e-mail e consulta nunca vão para log.
 - `classify.ts`: classifica e-mails por uma lista ordenada de regras. A primeira que casa vence.
 - `mime.ts`: decodificação e montagem de mensagens MIME.
 - `sync.ts`: `runGoogleSync` roda as funcionalidades concedidas na ordem agenda, e-mail, chat, pessoas e grava uma linha em `sync_runs` com `source = 'google'`.
@@ -189,7 +190,7 @@ Rotas (`routes/`, todas sob `/api`):
 | `assignments.ts` | formulário de entrega, envio de arquivo e envio para avaliação, por `cmid` |
 | `google.ts` | `/google/status`, `/google/connect`, `/google/connection`, `/google/sync` |
 | `mail.ts` | `/mail/messages`, leitura, anexos, marcar como lido, `/mail/send`, envio com anexos (multipart), `/mail/rules` |
-| `chat.ts` | `/chat/spaces`, mensagens de um espaço, envio, marcar como visto, upload e download de anexo |
+| `chat.ts` | `/chat/spaces`, mensagens de um espaço, envio, marcar como visto, upload e download de anexo, `/chat/people`, `/chat/direct-messages/lookup` e `/chat/direct-messages` (pessoas emitidas por aluno, 1 h) |
 | `library.ts` | `/library/search`, `/library/titles/:id/copies`, `/library/bibliography` |
 
 As transferências de anexo usam o `requestTimeout` de 1 hora do servidor e vagas globais próprias, fora das de sincronização: `chatTransferSlots` (4) para upload e download do Chat e `gmailAttachmentSlots` (1) para o envio com anexos e o download de anexo do Gmail. Cada aluno tem no máximo uma transferência do Chat por vez (a segunda recebe 429), e o corpo de um upload que fica 60 s sem byte é encerrado com 400.
@@ -253,7 +254,7 @@ Pausa de autenticação (`authProblem`):
 - Conexão Web de um clique: `POST /api/google/connect` devolve o `authUrl` com o `state` do aluno; o Google volta para `GET /api/google/callback` (`routes/google-callback.ts`, global), que adota o token só para o aluno do cookie e com o `state` do fluxo dele, e redireciona para `/app/configuracoes?google=<resultado>`. O endereço de retorno vem de `redirect.ts`.
 - `credentials.ts`: o cliente OAuth Web do servidor (`vault/google-client.enc`, enviado pelo admin) e o token de cada aluno (`users/<userId>/vault/google-token.enc`: refresh token, escopos, e-mail, `sub`).
 - O repositório não traz cliente OAuth: o admin cria um projeto Interno no Google Cloud (ver o guia).
-- Escopos pedidos por funcionalidade: Agenda somente leitura; Gmail com `gmail.modify` (ler, marcar como lido e enviar); Chat com leitura de espaços e mensagens e criação de mensagens; Pessoas com participantes de espaços e diretório.
+- Escopos pedidos por funcionalidade: Agenda somente leitura; Gmail com `gmail.modify` (ler, marcar como lido e enviar); Chat com leitura de espaços e mensagens e criação de mensagens; Pessoas com participantes de espaços e diretório. Conversas novas: `chat.spaces.create`, só para criar DM no primeiro envio.
 - Concessão parcial é aceita: só as funcionalidades com todos os escopos sincronizam.
 - `invalid_grant` ou token revogado grava `meta.google_auth_problem = reconnect_required` e pausa o Google até nova conexão.
 - Agenda: retrato de janela fixa, com substituição completa a cada ciclo.

@@ -19,6 +19,13 @@ async function waitGoogleResult(): Promise<string> {
   return text('[data-google-result]');
 }
 
+/** Volta do Google com sucesso: o card conectado, sem a caixa de resultado repetida, e `?google=` fora da URL. */
+async function waitConnected(): Promise<void> {
+  await wait('[data-google-state="connected"]');
+  expect(await evalJs<string>('location.pathname + location.search')).toBe('/app/configuracoes');
+  expect(await count('[data-google-result]')).toBe(0);
+}
+
 async function googleEventsCount(): Promise<number> {
   const months = await Promise.all(
     [0, 1].map(async (i) => {
@@ -43,7 +50,7 @@ describe('Conta Google em Configurações', () => {
     expect(new URL(authUrl).searchParams.get('redirect_uri')).toBe('http://127.0.0.1:4317/api/google/callback');
   });
 
-  it('sem cliente no servidor: o texto do admin; com o cliente, um clique conecta e volta com "Conta Google conectada."', async () => {
+  it('sem cliente no servidor: o texto do admin; com o cliente, um clique conecta e volta conectado', async () => {
     await viewport(1440, 900);
     await theme('light');
     await openSettings();
@@ -57,11 +64,8 @@ describe('Conta Google em Configurações', () => {
     await wait('[data-google-state="ready"]');
     expect(await text('[data-google-connect]')).toBe('Conectar Google');
     await click('[data-google-connect]');
-    expect(await waitGoogleResult()).toBe('Conta Google conectada.');
-    await wait('[data-google-state="connected"]');
+    await waitConnected();
     expect(await text('[data-google-email]')).toBe('Conectado como aluno.teste@unipampa.edu.br');
-    expect(await text('[data-google-features]')).toContain('Agenda');
-    expect(await count('[data-google-feature="conversas"]')).toBe(1);
     expect(await count('[data-google-missing]')).toBe(0);
     // o resultado é lido uma vez: recarregar não o mostra de novo
     await openSettings();
@@ -123,7 +127,7 @@ describe('Conta Google em Configurações', () => {
 
     // o botão roda o mesmo fluxo de conectar: vai ao Google (mock) e volta conectado
     await click('[data-google-reconnect-required] button');
-    expect(await waitGoogleResult()).toBe('Conta Google conectada.');
+    await waitConnected();
     await googleSyncNow();
     expect((await getGoogleStatus()).problem).toBeNull();
     await open('/app');

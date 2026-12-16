@@ -105,18 +105,18 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 - [x] 5.1 `docs/arquitetura.md` (design §9).
   - Verify: `rg -n "chat-directory|direct-messages|chat.spaces.create" docs/arquitetura.md` imprime pelo menos 3 linhas.
-- [ ] 5.2 Gates:
+- [x] 5.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes;
   - E2E só dos afetados, verde: `FACULDOUG_PHASE=chat-search pnpm e2e apps/web/e2e/chat-search.spec.ts apps/web/e2e/chat.spec.ts apps/web/e2e/mail.spec.ts apps/web/e2e/google-account.spec.ts apps/web/e2e/mobile-qa-regressions.spec.ts`;
   - `npx openspec validate add-chat-search --strict --no-interactive` verde.
   - Verify: o relatório traz as saídas dos sete comandos.
-- [ ] 5.3 Conferência visual do porte contra `chat-busca.html`:
+- [x] 5.3 Conferência visual do porte contra `chat-busca.html`:
   - com o agent-browser em `set media <tema> reduced-motion`, gravar em `.e2e-screenshots/chat-search/` o `/app/caixa/chat` portado, rodando com o mock do E2E, e o `chat-busca.html` aberto por `file://`;
   - capturar os estados `#busca`, `#rascunho` e `#busca-sem-permissao` em 1440×900 e 390×844, nos temas claro e escuro;
   - comparar cada par visualmente;
   - qualquer diferença de marcação fora de A1–A6 é `PARKED_SPEC_DRIFT`.
   - Verify: o relatório lista as diferenças encontradas, e a lista está vazia.
-- [ ] 5.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.
+- [x] 5.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.
   - Verify: `gh pr view --json baseRefName` devolve `dev`.
 
 ## 6. Depois do deploy (só o operador)

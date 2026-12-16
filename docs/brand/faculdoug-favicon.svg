@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <defs>
+    <clipPath id="ct"><path d="M 13.18 13.18 Q 10.00 10.00 14.50 10.00 L 80.10 10.00 Q 84.60 10.00 81.89 13.59 L 55.21 48.90 Q 52.49 52.49 49.31 49.31 Z"/></clipPath>
+    <clipPath id="cb"><path d="M 72.79 79.10 Q 75.51 75.51 78.69 78.69 L 114.82 114.82 Q 118.00 118.00 113.50 118.00 L 47.90 118.00 Q 43.40 118.00 46.11 114.41 Z"/></clipPath>
+    <clipPath id="cs"><path d="M 87.92 14.87 Q 91.60 10.00 97.70 10.00 L 111.90 10.00 Q 118.00 10.00 114.32 14.87 L 40.08 113.13 Q 36.40 118.00 30.30 118.00 L 16.10 118.00 Q 10.00 118.00 13.68 113.13 Z"/></clipPath>
+    <linearGradient id="gt" x1="18" y1="18" x2="78" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A77FF"/>
+      <stop offset="100%" stop-color="#0131CD"/>
+    </linearGradient>
+    <linearGradient id="gb" x1="50" y1="66" x2="110" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#102878"/>
+      <stop offset="100%" stop-color="#06123B"/>
+    </linearGradient>
+    <linearGradient id="gs" x1="110" y1="18" x2="18" y2="110" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D2FF4D"/>
+      <stop offset="48%" stop-color="#7AE800"/>
+      <stop offset="100%" stop-color="#12AA00"/>
+    </linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="3.5" stdDeviation="2.8" flood-color="#040B24" flood-opacity="0.30"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#ct)">
+    <path d="M 13.18 13.18 Q 10.00 10.00 14.50 10.00 L 80.10 10.00 Q 84.60 10.00 81.89 13.59 L 55.21 48.90 Q 52.49 52.49 49.31 49.31 Z" fill="url(#gt)"/>
+    <polygon points="10.0,10.0 84.6,10.0 49.0,28.2" fill="#FFFFFF" opacity="0.20"/>
+  </g>
+  <g clip-path="url(#cb)">
+    <path d="M 72.79 79.10 Q 75.51 75.51 78.69 78.69 L 114.82 114.82 Q 118.00 118.00 113.50 118.00 L 47.90 118.00 Q 43.40 118.00 46.11 114.41 Z" fill="url(#gb)"/>
+    <polygon points="75.5,75.5 79.0,103.8 43.4,118.0" fill="#FFFFFF" opacity="0.12"/>
+  </g>
+  <g filter="url(#sh)">
+    <path d="M 87.92 14.87 Q 91.60 10.00 97.70 10.00 L 111.90 10.00 Q 118.00 10.00 114.32 14.87 L 40.08 113.13 Q 36.40 118.00 30.30 118.00 L 16.10 118.00 Q 10.00 118.00 13.68 113.13 Z" fill="url(#gs)"/>
+    <g clip-path="url(#cs)">
+      <path d="M 90.13 11.95 Q 91.60 10.00 94.04 10.00 L 102.36 10.00 Q 104.80 10.00 103.33 11.95 L 24.67 116.05 Q 23.20 118.00 20.76 118.00 L 12.44 118.00 Q 10.00 118.00 11.47 116.05 Z" fill="#FFFFFF" opacity="0.28"/>
+    </g>
+  </g>
+</svg>

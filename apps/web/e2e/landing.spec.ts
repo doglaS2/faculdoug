@@ -169,6 +169,36 @@ describe('landing', () => {
     expect(gaps.filter((g) => g.gap > 1)).toEqual([]);
   });
 
+  it('no celular, enquanto o bloco claro sobe, o bloco escuro cobre a tela de borda a borda e por trás dos cantos', { timeout: 120000 }, async () => {
+    await viewport(390, 844);
+    await theme('light');
+    await openLanding('/');
+    // a medida tardia do useScrollStory roda 1,2 s depois das fontes
+    await sleep(1500);
+    const leaks: string[] = [];
+    for (const id of ['abertura', 'inicio', 'grade', 'calendario', 'entrar']) {
+      // o topo do bloco claro a 60% da tela: o escuro já está preso e parcialmente coberto
+      await jump(await evalJs<number>(`(() => { const c = document.getElementById('${id}').querySelector('.com'); return Math.round(c.getBoundingClientRect().top + scrollY - innerHeight * 0.6); })()`));
+      // O que está pintado nas bordas laterais, logo acima do bloco claro e no vão dos cantos arredondados
+      // dele tem que ser o bloco escuro; o fundo claro do body ali é o defeito.
+      leaks.push(
+        ...(await evalJs<string[]>(
+          `(() => {
+            const sec = document.getElementById('${id}');
+            const sem = sec.querySelector('.sem');
+            const top = Math.round(sec.querySelector('.com').getBoundingClientRect().top);
+            const w = innerWidth;
+            const pts = [[0, 120], [w - 1, 120], [0, top - 2], [w - 1, top - 2], [Math.round(w / 2), top - 2], [2, top + 2], [w - 3, top + 2]];
+            return pts
+              .filter(([x, y]) => { const e = document.elementFromPoint(x, y); return !e || e.closest('.sem') !== sem; })
+              .map(([x, y]) => '${id} ' + x + ',' + y + ' ' + (document.elementFromPoint(x, y)?.tagName ?? 'nada'));
+          })()`,
+        )),
+      );
+    }
+    expect(leaks).toEqual([]);
+  });
+
   it('a marca é texto "FaculDoug" em Syne, sem imagem, e o rodapé leva ao GitHub do autor', async () => {
     await viewport(1440, 900);
     await openLanding('/');

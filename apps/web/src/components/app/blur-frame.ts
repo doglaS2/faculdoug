@@ -14,6 +14,9 @@
 // `backdrop-filter` faz o Chromium refazer o desfoque daquela caixa inteira, e a sombra e o conteúdo do painel
 // que sobe cobrem a tela e as faixas: com o desfoque ligado, a subida de 0,24 s saía em 3 a 5 quadros.
 
+/** Evento que a bandeja arrastada (sheet-drag.ts) dispara a cada quadro em que o painel se move. */
+export const SHEET_MOVE_EVENT = 'sheetmove';
+
 export type StripSide = 'top' | 'bottom' | 'left' | 'right';
 export const STRIP_SIDES: readonly StripSide[] = ['top', 'bottom', 'left', 'right'];
 
@@ -125,6 +128,8 @@ export function startBlurFrame({ overlay, content, strips }: BlurFrameElements, 
 
   content.addEventListener('animationend', onAnimationDone);
   content.addEventListener('animationcancel', onAnimationDone);
+  // A bandeja arrastada (sheet-drag.ts) avisa a cada quadro em que se move: as faixas acompanham o painel.
+  content.addEventListener(SHEET_MOVE_EVENT, layout);
   win.addEventListener('resize', layout);
   const observer = win.ResizeObserver ? new win.ResizeObserver(layout) : null;
   observer?.observe(content);
@@ -136,6 +141,7 @@ export function startBlurFrame({ overlay, content, strips }: BlurFrameElements, 
   return () => {
     content.removeEventListener('animationend', onAnimationDone);
     content.removeEventListener('animationcancel', onAnimationDone);
+    content.removeEventListener(SHEET_MOVE_EVENT, layout);
     win.removeEventListener('resize', layout);
     observer?.disconnect();
     if (timer !== null) win.clearTimeout(timer);

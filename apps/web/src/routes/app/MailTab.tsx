@@ -355,7 +355,7 @@ export default function MailTab() {
           aria-label="Leitura"
           className={
             selectedId
-              ? 'fixed inset-0 z-40 flex h-[100dvh] flex-col overflow-y-auto overscroll-contain bg-bg p-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] lg:static lg:z-auto lg:h-[calc(100dvh-290px)] lg:min-h-[420px] lg:overflow-visible lg:bg-transparent lg:p-0'
+              ? 'fixed inset-0 z-40 flex h-[100dvh] flex-col overflow-y-auto overscroll-contain bg-bg lg:static lg:z-auto lg:h-[calc(100dvh-290px)] lg:min-h-[420px] lg:overflow-visible lg:bg-transparent'
               : 'hidden lg:block'
           }
         >

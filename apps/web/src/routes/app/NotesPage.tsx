@@ -369,7 +369,7 @@ function MobileNoteEditor({
         Edite o texto, a cor, a cadeira ou a data do post-it.
       </HtmlDialogDescription>
 
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div data-sheet-drag className="mb-3 flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => onMenu('pin')}
@@ -509,7 +509,7 @@ function DateDialog({ note, onClose, onSave }: { note: Note; onClose: () => void
       panelStyle={{ color: 'var(--text)' }}
       contentProps={{ 'data-note-date-dialog': '' }}
     >
-      <div className="space-y-1">
+      <div data-sheet-drag className="space-y-1">
         <HtmlDialogTitle className="text-[16px] font-semibold">Definir data</HtmlDialogTitle>
         <HtmlDialogDescription className="text-[13px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
           A anotação aparece neste dia do Calendário.

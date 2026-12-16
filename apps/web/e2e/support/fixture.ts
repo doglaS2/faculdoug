@@ -197,7 +197,11 @@ export async function connectGoogle(): Promise<string> {
   const { authUrl } = (await res.json()) as { authUrl: string };
   await ab(['open', authUrl]);
   await pollUntil('o navegador voltar do Google', async () => {
-    const { result } = (await ab(['eval', 'location.href + " " + !!document.querySelector("[data-google-result]")'])) as { result: string };
+    // Sucesso vira toast e o card conectado; erro mostra a caixa de resultado.
+    const { result } = (await ab([
+      'eval',
+      'location.href + " " + !!document.querySelector("[data-google-result], [data-google-state=\\"connected\\"]")',
+    ])) as { result: string };
     return result.includes('/app/configuracoes?google=') || result.endsWith(' true');
   });
   await pollUntil('conta Google conectar', async () => {

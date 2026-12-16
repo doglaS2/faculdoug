@@ -149,6 +149,19 @@
   z-index: 9999;
 }
 
+/* O ponto do alternador de tema tem grupo próprio na View Transition: a onda congela as transições
+   (html.theme-switching), e o grupo desliza o ponto da opção antiga para a nova, só com transform, na mesma duração
+   e curva do .theme-slider-dot. Os botões também têm grupo próprio (AppShell.tsx), depois do ponto na ordem do
+   documento, para o ícone ativo ficar por cima dele. Com movimento reduzido não há View Transition (theme-wave.ts). */
+.theme-slider-dot {
+  view-transition-name: theme-slider-dot;
+}
+
+::view-transition-group(theme-slider-dot) {
+  animation-duration: 0.34s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
@@ -641,6 +654,135 @@ html.theme-switching *::after {
   }
   .bottom-nav-item:active {
     transform: none;
+  }
+}
+
+/* Bandejas do celular (sheet-drag.ts): a alça e o cabeçalho marcados com data-sheet-drag são a zona de arrasto.
+   Sem touch-action ali, o navegador tomaria o gesto para rolar e cancelaria o arrasto. */
+[data-sheet-drag] {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[data-sheet-dragging] {
+  cursor: grabbing;
+}
+
+/* Arrastada para fora, a bandeja já saiu pela borda: sem animação de saída, o Radix desmonta na hora. */
+[data-sheet-dismissed],
+[data-sheet-dismissed] > * {
+  animation: none !important;
+}
+
+/* Painel "Mais" do celular (variante D, docs/designs/inbox/mais-opcoes.html): cresce de dentro do slot Mais.
+   A origem da escala é o centro do slot: o painel tem a largura da barra, alinhado a ela pela direita; o slot
+   tem 1/5 da largura útil (barra menos 2 × 6 px de borda) e fica 12 px abaixo do painel, com 64 px de altura. */
+.more-panel {
+  transform-origin: calc(100% - 6px - (100% - 12px) / 10) calc(100% + 44px);
+}
+
+.more-panel::after {
+  content: "";
+  position: absolute;
+  right: calc(6px + (100% - 12px) / 10 - 9px);
+  bottom: -9px;
+  width: 18px;
+  height: 18px;
+  background: var(--surface);
+  transform: rotate(45deg);
+  border-radius: 0 0 5px 0;
+  box-shadow: 1px 1px 0 0 var(--border);
+}
+
+.more-panel[data-state="open"] {
+  animation: more-grow 560ms cubic-bezier(0.22, 1.2, 0.36, 1) backwards;
+}
+
+/* Mola leve, de um único passe de 3 %, onde o navegador entende linear(). */
+@supports (animation-timing-function: linear(0, 1)) {
+  .more-panel[data-state="open"] {
+    animation-timing-function: linear(0, 0.25 6%, 0.6 12%, 0.85 18%, 0.97 24%, 1.025 30%, 1.03 35%, 1.015 45%, 1.002 60%, 1);
+  }
+}
+
+.more-panel[data-state="open"] > * {
+  animation: more-content-in 300ms cubic-bezier(0.22, 1, 0.36, 1) 120ms backwards;
+}
+
+.more-panel[data-state="closed"] {
+  animation: more-shrink 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.more-scrim[data-state="open"] {
+  animation: more-fade-in 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.more-scrim[data-state="closed"] {
+  animation: more-fade-out 220ms ease forwards;
+}
+
+@keyframes more-grow {
+  from {
+    transform: scale(0.08);
+    opacity: 0;
+    border-radius: 44px;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes more-shrink {
+  to {
+    transform: scale(0.08);
+    opacity: 0;
+  }
+}
+
+@keyframes more-content-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes more-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes more-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.more-switch-knob {
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.more-switch[aria-checked="true"] .more-switch-knob {
+  transform: translateX(32px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more-panel[data-state="open"],
+  .more-panel[data-state="open"] > *,
+  .more-scrim[data-state="open"] {
+    animation: more-fade-in 160ms linear backwards;
+  }
+  .more-panel[data-state="closed"],
+  .more-scrim[data-state="closed"] {
+    animation: more-fade-out 160ms linear forwards;
+  }
+  .more-switch-knob {
+    transition: none;
   }
 }
 

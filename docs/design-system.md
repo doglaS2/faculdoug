@@ -137,7 +137,7 @@ Seleção de texto usa `--accent` e `--accent-2`.
 
 `apps/web/src/components/app/screen.ts` mapeia a rota para a tela (`screenOf`), a duração da onda de tema, a classe da coluna principal e os textos do botão Sincronizar.
 
-`apps/web/src/components/app/nav.ts` define os títulos de página, os itens da barra móvel e os da sheet "Mais".
+`apps/web/src/components/app/nav.ts` define os títulos de página, os itens da barra móvel e as rotas do painel "Mais".
 
 ### 5.2 Sidebar em trilho (a partir de 1024 px)
 
@@ -165,7 +165,9 @@ Estados da pill:
 
 - A sidebar some. Entra uma cápsula flutuante de vidro, com `meta-glass-pill`, fixa na base (`bottom: max(0.75rem, env(safe-area-inset-bottom))`), com no máximo 366 px de largura e 64 px de altura.
 - Cinco slots: Início, Cadeiras, Calendário, Anotações e Mais. Definidos em `BOTTOM_NAV_PATHS` (`nav.ts`).
-- "Mais" abre uma sheet com Grade, Caixa de entrada, Horas, Biblioteca, Notificações e Configurações (`MORE_NAV_PATHS`). O slot Mais fica ativo quando a rota atual é uma delas.
+- "Mais" abre um painel flutuante (`MorePanel` em `AppShell.tsx`, classe `.more-panel` em `globals.css`, design aprovado em `docs/designs/inbox/mais-opcoes.html`). Ele cresce de dentro do slot Mais, com uma mola leve de 560 ms, e fecha encolhendo de volta em 220 ms. A barra de baixo continua à vista. Com movimento reduzido, o painel só esmaece.
+- O painel é um bento de 3 colunas: Caixa de entrada em destaque, em `--accent`, com as conversas do Chat esperando e os e-mails não lidos (os números só aparecem com o Google conectado e a permissão dada), depois Notificações (com contador), Grade, Horas, Biblioteca, Configurações e o bloco "Modo escuro" (interruptor claro/escuro e o botão "Automático", que segue o sistema). No cabeçalho ficam o estado da sincronização e o botão Sincronizar. As rotas são `MORE_NAV_PATHS`, e o slot Mais fica ativo quando a rota atual é uma delas.
+- Bandejas do celular (o painel Mais e todo `HtmlDialog`, que vira bandeja abaixo de 640 px) não têm X visível. A alça é um botão "Fechar". Arrastar para baixo pela alça ou pelo cabeçalho (`data-sheet-drag`) fecha a bandeja quando passa de 30 % da altura ou quando o gesto é rápido, senão ela volta com mola. Tocar fora e `Esc` também fecham. O gesto fica em `sheet-drag.ts`, usa só pointer events e a propriedade `translate`, e nunca começa no conteúdo que rola.
 - O indicador ativo desliza com mola (`useSpring`) e se deforma levemente com a velocidade. Há uma pílula de hover e um brilho (`bottom-nav-*` em `globals.css`).
 - Com movimento reduzido, o indicador salta direto, sem mola.
 - A coluna principal reserva `pb-[calc(6.5rem+env(safe-area-inset-bottom))]` para a cápsula não cobrir conteúdo.
@@ -217,7 +219,7 @@ Nas telas de `/app`, os primitivos do shadcn muitas vezes são só a base de com
 | Componente | Quando usar |
 |---|---|
 | `Glass.tsx` | Qualquer card de vidro. Passe o raio do uso. |
-| `HtmlDialog.tsx` | Pop-up com fundo e painel (`role="dialog"`). Dá foco, `Esc` e clique fora via Radix. Quem usa passa as classes do painel. |
+| `HtmlDialog.tsx` | Pop-up com fundo e painel (`role="dialog"`). Dá foco, `Esc` e clique fora via Radix. Quem usa passa as classes do painel. Abaixo de 640 px vira bandeja arrastável (seção 5.4); marque o cabeçalho com `data-sheet-drag`. |
 | `SubmissionDialog.tsx` | Fluxo de entrega de trabalho do Moodle. |
 | `DatePicker.tsx` | Todo campo de data. Input `type="date"` nativo é proibido (há teste). |
 | `GlassSelect.tsx` | Seletor no estilo de vidro de Configurações. |
@@ -226,7 +228,7 @@ Nas telas de `/app`, os primitivos do shadcn muitas vezes são só a base de com
 | `SyncPill.tsx` | Estado de sincronização. |
 | `ShellBanners.tsx` | Avisos persistentes. |
 | `RequireSession.tsx` | Guarda das rotas `/app/*`. |
-| `AttachmentCard.tsx` | Anexo do Chat e do e-mail: imagem, áudio, vídeo e PDF abrem no app a partir de um `blob:`, todo anexo tem "Baixar", Drive vira link. No Chat (`variant="chat"`) a mídia aparece sem moldura e sem o nome na tela (nome no alt, aria-label e title) e "Baixar" fica num menu de três pontinhos; no e-mail o cartão segue completo. |
+| `AttachmentCard.tsx` | Anexo do Chat e do e-mail: imagem, áudio, vídeo e PDF abrem no app a partir de um `blob:`, todo anexo tem "Baixar", Drive vira link. No Chat (`variant="chat"`) a mídia aparece sem moldura e sem o nome na tela (nome no alt, aria-label e title) e "Baixar" fica num menu de três pontinhos; no e-mail o cartão segue completo e imagem, vídeo e PDF abrem num visualizador próprio (`preview="dialog"`: tela cheia no celular, janela grande no desktop, com "Abrir em nova aba" no PDF). |
 | `RecorderBar.tsx` | Barra de gravação de áudio no lugar da área de texto dos compositores, com o tempo, "Cancelar" e "Parar". |
 
 Hooks de apoio: `useRevealOnScroll.ts` (revelação de entrada), `useNoteActions.ts` (ações do mural) e `useOpenNotification.ts`.
@@ -305,7 +307,7 @@ Valores recorrentes:
 1. Defina quais dados da API alimentam a tela. Elemento sem dado correspondente sai, sem placeholder.
 2. Registre a tela:
    - se ela tiver visual próprio, acrescente o id em `ScreenId` e o caminho em `BY_PATH` (`apps/web/src/components/app/screen.ts`), além da duração da onda de tema, da classe da coluna principal e dos textos de sincronização;
-   - acrescente o título em `PAGE_TITLES` (`nav.ts`) e o item na sidebar e na sheet "Mais" (`AppShell.tsx` e `nav.ts`);
+   - acrescente o título em `PAGE_TITLES` (`nav.ts`) e o item na sidebar e no painel "Mais" (`AppShell.tsx` e `nav.ts`);
    - declare a rota em `apps/web/src/router.tsx` e crie a página em `apps/web/src/routes/app/`.
 3. Use `Glass` para vidro, `HtmlDialog` para pop-ups e `DatePicker` para datas.
 4. Valores de variável ou de classe de vidro diferentes dos globais vão em `design-screens.css`, sob `[data-screen="<tela>"]`.

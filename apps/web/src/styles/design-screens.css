@@ -501,6 +501,35 @@ html.svg-glass-ok [data-screen="calendario"] .meta-glass-control {
   animation: popupItemIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* Gavetas do dia (Aulas, Agenda, RU): corpo anima grid-template-rows; o recorte tem folga lateral para a sombra dos cartões. */
+[data-screen="calendario"] .day-drawer-head {
+  margin: 0 -12px;
+  width: calc(100% + 24px);
+  transition: background-color 0.18s ease;
+}
+[data-screen="calendario"] .day-drawer-head:hover {
+  background: var(--glass-nav-hover);
+}
+[data-screen="calendario"] .day-drawer-chevron {
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-screen="calendario"] .day-drawer[data-drawer-open="true"] .day-drawer-chevron {
+  transform: rotate(180deg);
+}
+[data-screen="calendario"] .day-drawer-body {
+  display: grid;
+  grid-template-rows: var(--drawer-rows, 1fr);
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-screen="calendario"] .day-drawer-clip {
+  min-height: 0;
+  overflow: hidden;
+  margin: 0 -14px;
+}
+[data-screen="calendario"] .day-drawer-clip > * {
+  padding: 0 14px 14px;
+}
+
 [data-screen="calendario"] .moodle-cta-btn {
   background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 82%, #040B24) 100%);
   color: #FFFFFF;
@@ -1726,6 +1755,11 @@ html.svg-glass-ok [data-screen="grade"] .meta-glass-control {
   [data-screen="calendario"] .popup-stagger {
     animation: none !important;
     opacity: 1 !important;
+  }
+  [data-screen="calendario"] .day-drawer-body,
+  [data-screen="calendario"] .day-drawer-head,
+  [data-screen="calendario"] .day-drawer-chevron {
+    transition: none !important;
   }
   [data-screen="notificacoes"] .tab-slider-pill {
     transition: none !important;

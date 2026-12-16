@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BLUR_FRAME_FALLBACK_MS,
+  SHEET_MOVE_EVENT,
   startBlurFrame,
   STRIP_SIDES,
   stripRects,
@@ -190,6 +191,16 @@ describe('startBlurFrame', () => {
     for (const v of visible) expect(intersects(v, content.rect)).toBe(false);
   });
 
+  it('acompanha o painel arrastado: a cada sheetmove as faixas vão para a caixa nova', () => {
+    const { content, strips } = setup();
+    content.dispatch('animationend');
+    content.rect = { ...content.rect, top: content.rect.top + 120, bottom: content.rect.bottom + 120 };
+    content.dispatch(SHEET_MOVE_EVENT);
+    const visible = visibleStrips(strips);
+    expect(visible.find((v) => v.side === 'top')?.bottom).toBe(content.rect.top);
+    for (const v of visible) expect(intersects(v, content.rect)).toBe(false);
+  });
+
   it('ignora o animationend que borbulha dos itens do painel', () => {
     const { overlay, content, strips } = setup();
     content.dispatch('animationend', { child: true });
@@ -252,7 +263,7 @@ describe('startBlurFrame', () => {
   it('limpa listeners, observer e timer no unmount e devolve o filtro inline do fundo', () => {
     const { overlay, content, strips, win, stop } = setup({ inlineFilter: 'blur(8px)' });
     content.dispatch('animationend');
-    expect(content.listenerCount()).toBe(2);
+    expect(content.listenerCount()).toBe(3);
     expect(win.resizeListeners.size).toBe(1);
 
     stop();

@@ -1,6 +1,6 @@
 // F2.5 / H1: tela Horas, anel na Home e ausência de metas manuais em Configurações.
 import { describe, expect, it } from 'vitest';
-import { attr, axe, click, count, evalJs, open, press, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { attr, axe, click, count, dragBy, evalJs, open, press, reload, snap, text, theme, viewport, wait } from './support/ab';
 import { clickAt, waitBlurFrame } from './support/blur-frame';
 
 const GROUP = 'ACEE - Unipampa Cidadã';
@@ -102,6 +102,34 @@ describe('Horas', () => {
     await wait(300);
     expect(await count('[data-request-dialog]')).toBe(0);
     expect(await count('[data-blur-strip]')).toBe(0);
+  });
+
+  it('no celular, a bandeja de detalhes não tem X visível, volta com pouco arrasto e fecha arrastando ou tocando a alça', async () => {
+    await viewport(390, 844);
+    await open('/app/horas');
+    await wait('[data-hour-request="90001"]');
+    await click('[data-hour-request="90001"]');
+    await wait('[data-request-dialog="90001"]');
+    await waitBlurFrame('[data-request-dialog]');
+    const handle = '[data-request-dialog] [data-sheet-handle]';
+    expect(await attr(handle, 'aria-label')).toBe('Fechar');
+    expect(await evalJs<string>(`getComputedStyle(document.querySelector('[aria-label="Fechar detalhes"]')).display`)).toBe('none');
+
+    await dragBy(handle, 0, 30);
+    await wait(500);
+    expect(await count('[data-request-dialog]')).toBe(1);
+    expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-request-dialog]')).translate")).toBe('none');
+
+    await dragBy(handle, 0, 300);
+    await wait(500);
+    expect(await count('[data-request-dialog]')).toBe(0);
+    expect(await count('[data-blur-strip]')).toBe(0);
+
+    await click('[data-hour-request="90001"]');
+    await wait('[data-request-dialog="90001"]');
+    await click(handle);
+    await wait(500);
+    expect(await count('[data-request-dialog]')).toBe(0);
   });
 
   it('screenshots nos dois temas e axe', async () => {

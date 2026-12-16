@@ -31,11 +31,21 @@ import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { sendPushPresence, startSync } from '@/lib/api';
+import { deletePushDevice, getPushSettings, sendPushPresence, startSync, subscribePush } from '@/lib/api';
 import { greetingLabel } from '@/lib/format';
 import { matchCurriculum } from '@/routes/app/grade/grid';
-import { browserDeviceId, pushSupport, resyncThisDevice } from '@/lib/push';
-import { queryKeys, useAcademic, useDashboard, useNotifications, usePushConfig, usePushSettings, useRefreshAfterSync, useSession } from '@/lib/queries';
+import { browserPushDeps, pushSupport, resyncThisDevice } from '@/lib/push';
+import {
+  queryKeys,
+  useAcademic,
+  useDashboard,
+  useNotifications,
+  usePushConfig,
+  usePushDeviceId,
+  usePushSettings,
+  useRefreshAfterSync,
+  useSession,
+} from '@/lib/queries';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
 import { triggerWaveThemeChange } from '@/lib/theme-wave';
 import { CloudBackdrop, pauseCloudSync, resumeCloudSync } from './CloudBackdrop';
@@ -919,7 +929,6 @@ function BottomNav({ unread, path, screen }: { unread: number; path: string; scr
   );
 }
 
-/** Shell de `/app/*`. */
 /** Presença do app visível a cada 60 s (add-push-notifications §8.6). */
 const PRESENCE_MS = 60_000;
 
@@ -937,19 +946,26 @@ function usePushShell(matricula: string | null): void {
   const qc = useQueryClient();
   const config = usePushConfig();
   const enabled = config.data?.enabled === true && pushSupport() === 'supported';
-  const settings = usePushSettings(enabled);
-  const [deviceId, setDeviceId] = useState<string | null>(null);
   const publicKey = config.data?.publicKey ?? null;
+  // Ressincroniza antes de ler o id: a query do id só liga depois, e as preferências só com o aparelho inscrito.
+  const [resynced, setResynced] = useState(false);
+  const deviceId = usePushDeviceId(enabled && resynced).data ?? null;
+  const settings = usePushSettings(enabled && deviceId !== null);
 
   useEffect(() => {
     if (!enabled || publicKey === null || matricula === null) return;
     let cancelled = false;
+    const cachedSettings = () => qc.fetchQuery({ queryKey: queryKeys.pushSettings, queryFn: getPushSettings, staleTime: 30_000 });
     void (async () => {
-      await resyncThisDevice(publicKey, matricula).catch(() => 'none');
-      const id = await browserDeviceId().catch(() => null);
+      const outcome = await resyncThisDevice(publicKey, matricula, { ...browserPushDeps(), api: { subscribe: subscribePush, remove: deletePushDevice, settings: cachedSettings } }).catch(
+        () => 'none' as const,
+      );
       if (cancelled) return;
-      setDeviceId(id);
-      await qc.invalidateQueries({ queryKey: queryKeys.pushSettings });
+      if (outcome !== 'none') {
+        await qc.invalidateQueries({ queryKey: queryKeys.pushDevice });
+        if (outcome !== 'unsubscribed') await qc.invalidateQueries({ queryKey: queryKeys.pushSettings });
+      }
+      setResynced(true);
     })();
     return () => {
       cancelled = true;
@@ -987,6 +1003,7 @@ function usePushShell(matricula: string | null): void {
   }, [navigate]);
 }
 
+/** Shell de `/app/*`. */
 export function AppShell() {
   const { pathname } = useLocation();
   useRefreshAfterSync();

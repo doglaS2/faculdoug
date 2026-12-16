@@ -162,12 +162,23 @@ export async function disableThisDevice(deps: PushDeps = browserPushDeps()): Pro
   clearDevice(deps.storage);
 }
 
-/** Antes de "Sair", "Sair de todos os aparelhos" e da exclusão: igual a `disableThisDevice`, sem lançar erro. */
-export async function forgetThisDevice(deps?: PushDeps): Promise<void> {
+/** Teto de espera do `forgetThisDevice`: a saída nunca fica presa ao push. */
+export const FORGET_TIMEOUT_MS = 3000;
+
+/** Antes de "Sair", "Sair de todos os aparelhos" e da exclusão: igual a `disableThisDevice`, sem lançar erro e com teto de 3 s. */
+export async function forgetThisDevice(deps?: PushDeps, timeoutMs = FORGET_TIMEOUT_MS): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    await disableThisDevice(deps ?? browserPushDeps());
+    await Promise.race([
+      disableThisDevice(deps ?? browserPushDeps()),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
   } catch {
     // a saída nunca é bloqueada pelo push
+  } finally {
+    clearTimeout(timer);
   }
 }
 

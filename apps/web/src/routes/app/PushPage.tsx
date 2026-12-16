@@ -3,13 +3,13 @@
 import { formatTz, type PushDevice, type PushPrefs, type PushTypeKey } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { Ban, BellOff, BellRing, Moon, MonitorSmartphone, Send, ServerOff, Share, Smartphone, X } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { GlassSelect } from '@/components/app/GlassSelect';
 import { Switch } from '@/components/ui/switch';
 import { ApiError, deletePushDevice, putPushSettings, sendPushTest } from '@/lib/api';
-import { browserDeviceId, disableThisDevice, enableThisDevice, pushPageState, pushSupport, type PushPageState } from '@/lib/push';
-import { queryKeys, usePushConfig, usePushSettings, useSession } from '@/lib/queries';
+import { disableThisDevice, enableThisDevice, pushPageState, pushSupport, type PushPageState } from '@/lib/push';
+import { queryKeys, usePushConfig, usePushDeviceId, usePushSettings, useSession } from '@/lib/queries';
 
 const dayMonth = (seconds: number) => formatTz(seconds * 1000, 'dd/MM');
 
@@ -82,18 +82,16 @@ export default function PushPage() {
   const config = usePushConfig();
   const enabled = config.data?.enabled === true;
   const settings = usePushSettings(enabled);
-  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const deviceId = usePushDeviceId(enabled).data ?? null;
   const [permission, setPermission] = useState<NotificationPermission>(() => ('Notification' in window ? Notification.permission : 'default'));
   const [testResult, setTestResult] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const refreshDevice = useCallback(async () => {
-    setDeviceId(await browserDeviceId().catch(() => null));
+  /** Depois de ativar ou desativar: permissão, id deste navegador (compartilhado com o shell) e lista. */
+  const refreshDevice = async () => {
     if ('Notification' in window) setPermission(Notification.permission);
-  }, []);
-  useEffect(() => {
-    void refreshDevice();
-  }, [refreshDevice]);
+    await qc.invalidateQueries({ queryKey: queryKeys.pushDevice });
+  };
 
   const devices: PushDevice[] = settings.data?.devices ?? [];
   const prefs = settings.data?.prefs;
@@ -109,6 +107,8 @@ export default function PushPage() {
     setBusy(true);
     try {
       await enableThisDevice(publicKey, matricula);
+    } catch {
+      toast('Não consegui ativar neste aparelho agora. Tente de novo.');
     } finally {
       setBusy(false);
       await refreshDevice();
@@ -121,6 +121,8 @@ export default function PushPage() {
     setBusy(true);
     try {
       await disableThisDevice();
+    } catch {
+      toast('Não consegui desativar neste aparelho agora. Tente de novo.');
     } finally {
       setBusy(false);
       setTestResult(null);
@@ -134,7 +136,7 @@ export default function PushPage() {
     try {
       setTestResult((await sendPushTest(deviceId)).delivered);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 429) toast('Espere alguns segundos para testar de novo.');
+      toast(err instanceof ApiError && err.status === 429 ? 'Espere alguns segundos para testar de novo.' : 'Não consegui enviar o teste agora.');
     }
     await reloadSettings();
   };
@@ -149,6 +151,8 @@ export default function PushPage() {
     try {
       await putPushSettings(next);
       toast('Preferências salvas');
+    } catch {
+      toast('Não consegui salvar as preferências. Tente de novo.');
     } finally {
       await reloadSettings();
     }

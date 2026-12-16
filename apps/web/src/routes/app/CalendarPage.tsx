@@ -92,22 +92,41 @@ export function linkedDayParam(raw: string | null): string | null {
 export default function CalendarPage() {
   const todayKey = dateKey(new Date());
   const currentMonth = formatTz(new Date(), 'yyyy-MM');
-  // Destino de um aviso push: lido uma vez ao montar.
-  const [searchParams] = useSearchParams();
-  const [linkedDay] = useState(() => linkedDayParam(searchParams.get('dia')));
+  // Destino de um aviso push (`?dia=`), também com a página já aberta: o service worker navega sem remontar a rota.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedDay = linkedDayParam(searchParams.get('dia'));
   const [month, setMonth] = useState(linkedDay ? linkedDay.slice(0, 7) : currentMonth);
   const [selected, setSelected] = useState<string | null>(null);
   const isDesktop = useDesktop();
   const [panelDate, setPanelDate] = useState(linkedDay !== null && isDesktop ? linkedDay : todayKey);
   const { data, isError } = useCalendar(month);
-  // Abaixo de 1024 px, o dia do aviso abre o pop-up quando os dados chegam, se tiver conteúdo.
-  const pendingLinkedDay = useRef(linkedDay !== null && !isDesktop);
+  // Abaixo de 1024 px, o dia do aviso abre o pop-up quando os dados do mês chegam, se tiver conteúdo.
+  const pendingLinkedDay = useRef<string | null>(null);
   useEffect(() => {
-    if (!pendingLinkedDay.current || !data) return;
-    pendingLinkedDay.current = false;
-    const day = data.days.find((d) => d.date === linkedDay);
-    if (day && (day.deadlines.length > 0 || day.notes.length > 0 || day.events.length > 0 || day.meals.length > 0 || day.classes.length > 0)) setSelected(day.date);
-  }, [data, linkedDay]);
+    if (searchParams.get('dia') === null) return;
+    if (linkedDay !== null) {
+      setMonth(linkedDay.slice(0, 7));
+      if (isDesktop) setPanelDate(linkedDay);
+      else pendingLinkedDay.current = linkedDay;
+    }
+    // O parâmetro sai da URL: recarregar não reabre o dia, e o mesmo aviso tocado de novo volta a funcionar.
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('dia');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, linkedDay, isDesktop, setSearchParams]);
+  useEffect(() => {
+    const target = pendingLinkedDay.current;
+    const day = target === null ? undefined : data?.days.find((d) => d.date === target);
+    // Dados de outro mês (o novo ainda carregando): espera.
+    if (!day) return;
+    pendingLinkedDay.current = null;
+    if ((day.deadlines.length > 0 || day.notes.length > 0 || day.events.length > 0 || day.meals.length > 0 || day.classes.length > 0)) setSelected(day.date);
+  }, [data]);
   const googleStatus = useGoogleStatus().data;
   // Agenda sem escopo com a conta conectada (design §5.3 da change add-google-workspace-integration).
   const agendaWarning = featureScopeWarning(googleStatus, 'agenda');

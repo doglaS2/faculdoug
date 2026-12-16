@@ -147,6 +147,14 @@ describe('enableThisDevice e disableThisDevice', () => {
     broken.deps.existingRegistration = () => Promise.reject(new Error('sem sw'));
     await expect(forgetThisDevice(broken.deps)).resolves.toBeUndefined();
   });
+
+  it('forget não prende a saída: com o servidor pendurado, volta no teto', async () => {
+    const b = fakeBrowser();
+    b.deps.api.remove = () => new Promise<void>(() => undefined);
+    const start = Date.now();
+    await forgetThisDevice(b.deps, 50);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
 });
 
 describe('resyncThisDevice (§10.2)', () => {

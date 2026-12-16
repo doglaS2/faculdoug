@@ -27,6 +27,7 @@ import {
   getSyncStatus,
   searchLibrary,
 } from './api';
+import { browserDeviceId } from './push';
 
 export const queryKeys = {
   session: ['session'] as const,
@@ -53,6 +54,7 @@ export const queryKeys = {
   libraryLoans: ['library', 'loans'] as const,
   pushConfig: ['push', 'config'] as const,
   pushSettings: ['push', 'settings'] as const,
+  pushDevice: ['push', 'device'] as const,
 };
 
 /**
@@ -67,6 +69,9 @@ export const useSession = () => useQuery({ queryKey: queryKeys.session, queryFn:
 /** Push (add-push-notifications §10): a config muda só com o servidor; a lista de aparelhos, nas ações da página. */
 export const usePushConfig = () => useQuery({ queryKey: queryKeys.pushConfig, queryFn: getPushConfig, staleTime: Infinity });
 export const usePushSettings = (enabled = true) => useQuery({ queryKey: queryKeys.pushSettings, queryFn: getPushSettings, enabled });
+/** Id (SHA-256 do endpoint) da inscrição deste navegador, ou `null`; local, sem rede. */
+export const usePushDeviceId = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.pushDevice, queryFn: () => browserDeviceId().catch(() => null), enabled, staleTime: Infinity });
 
 /** Empréstimos do Meu Pergamum (add-push-notifications §16.6). */
 export const useLibraryLoans = () => useQuery({ queryKey: queryKeys.libraryLoans, queryFn: getLibraryLoans });

@@ -36,13 +36,11 @@ export function LoansSection() {
   const [results, setResults] = useState<ResultLine[] | null>(null);
   const today = localDate(Math.floor(Date.now() / 1000));
 
-  // `?emprestimos` rola até a seção; `?emprestimos=renovar` também abre o diálogo com os que vencem amanhã. Lido uma
-  // vez, quando a lista chega; o parâmetro sai da URL para um recarregamento não reabrir o diálogo.
-  const deepLink = useRef(params.get('emprestimos'));
+  // `?emprestimos` rola até a seção; `?emprestimos=renovar` também abre o diálogo com os que vencem amanhã. Vale também
+  // com a página já aberta (o service worker navega sem remontar); o parâmetro sai da URL depois de lido.
+  const mode = params.get('emprestimos');
   useEffect(() => {
-    if (deepLink.current === null || !loans.data) return;
-    const mode = deepLink.current;
-    deepLink.current = null;
+    if (mode === null || !loans.data) return;
     sectionRef.current?.scrollIntoView({ block: 'start' });
     if (mode === 'renovar') {
       const due = loansDueTomorrow(loans.data.loans, today);
@@ -56,7 +54,7 @@ export function LoansSection() {
       },
       { replace: true },
     );
-  }, [loans.data, today, setParams]);
+  }, [mode, loans.data, today, setParams]);
 
   const data = loans.data;
   const list = data?.status === 'ok' ? data.loans : [];

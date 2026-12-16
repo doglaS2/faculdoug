@@ -110,7 +110,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 - [x] 3B.1 Mock do Meu Pergamum (design §16.7).
   - Touch: `packages/mock-unipampa/src/server.ts`, `src/scenarios.ts`, `src/pergamum-account-mock.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa` verde: login do `ALUNO TESTE`, refresh rotativo com o antigo dando 401, 3 empréstimos fictícios, renovação que só muda o mock e conta chamadas, cenário `pergamum-refresh-denied`.
-- [ ] 3B.2 `pergamum/account.ts`, `library_loans` na M14 e repositório (design §16.2, §16.3).
+- [x] 3B.2 `pergamum/account.ts`, `library_loans` na M14 e repositório (design §16.2, §16.3).
   - Covers: `push-notifications :: Library Loan Sync`
   - Touch: `packages/core/src/pergamum/account.ts`, `pergamum/account.test.ts`, `packages/core/src/db/migrations.ts`, `db/repositories/library-loans.ts`, `db/repositories/library-loans.test.ts`, `packages/core/src/index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/pergamum packages/core/src/db` verde.

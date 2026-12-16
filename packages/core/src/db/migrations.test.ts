@@ -250,14 +250,14 @@ describe('adaptador better-sqlite3', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('M14 cria push_events, push_marks e os índices de leveza (add-push-notifications §6.1, §17)', async () => {
+  it('M14 cria push_events, push_marks, library_loans e os índices de leveza (add-push-notifications §6.1, §16.3, §17)', async () => {
     const db = openNodeDb(':memory:');
     await runMigrations(db, MIGRATIONS.slice(0, 13));
     expect(await runMigrations(db)).toBe(14);
     const objects = await db.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE name IN ('push_events','push_marks','idx_push_events_pending','idx_push_events_handled','idx_push_marks_created') ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE name IN ('push_events','push_marks','library_loans','idx_push_events_pending','idx_push_events_handled','idx_push_marks_created') ORDER BY name",
     );
-    expect(objects.map((o) => o.name)).toEqual(['idx_push_events_handled', 'idx_push_events_pending', 'idx_push_marks_created', 'push_events', 'push_marks']);
+    expect(objects.map((o) => o.name)).toEqual(['idx_push_events_handled', 'idx_push_events_pending', 'idx_push_marks_created', 'library_loans', 'push_events', 'push_marks']);
     await expect(db.run("INSERT INTO push_events (kind, dedupe_key, data_json, created_at) VALUES ('mail', 'k', '{}', 1)")).rejects.toThrow();
     db.close();
   });

@@ -88,3 +88,5 @@ export * from './push/endpoint';
 export * from './db/repositories/push';
 export * from './push/messages';
 export * from './push/planner';
+export * from './pergamum/account';
+export * from './db/repositories/library-loans';

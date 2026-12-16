@@ -66,12 +66,13 @@ UPDATE chat_spaces SET api_display_name = display_name WHERE space_type <> 'DIRE
   `CREATE TABLE guri_schedule_slots (position INTEGER PRIMARY KEY, weekday INTEGER NOT NULL CHECK (weekday BETWEEN 1 AND 6), start_time TEXT NOT NULL, end_time TEXT NOT NULL, code TEXT NOT NULL, name TEXT NOT NULL, room TEXT, kind TEXT NOT NULL CHECK (kind IN ('teorica','pratica','extensao')), starts_on TEXT NOT NULL, ends_on TEXT NOT NULL);
 ALTER TABLE academic_attempts ADD COLUMN teachers_json TEXT NOT NULL DEFAULT '[]';
 CREATE TABLE google_directory_emails (name_key TEXT PRIMARY KEY, status TEXT NOT NULL CHECK (status IN ('found','not_found','ambiguous')), email TEXT, fetched_at INTEGER NOT NULL);`,
-  // M14 (change add-push-notifications, design §6.1)
+  // M14 (change add-push-notifications, design §6.1 e §16.3)
   `CREATE TABLE push_events (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK (kind IN ('new_activity','grade','chat_dm')), dedupe_key TEXT NOT NULL UNIQUE, data_json TEXT NOT NULL, created_at INTEGER NOT NULL, handled_at INTEGER);
 CREATE INDEX idx_push_events_pending ON push_events(kind, handled_at);
 CREATE INDEX idx_push_events_handled ON push_events(handled_at) WHERE handled_at IS NOT NULL;
 CREATE TABLE push_marks (key TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
-CREATE INDEX idx_push_marks_created ON push_marks(created_at);`,
+CREATE INDEX idx_push_marks_created ON push_marks(created_at);
+CREATE TABLE library_loans (cod_exemplar TEXT NOT NULL, cod_biblioteca_exemplar TEXT NOT NULL, title TEXT NOT NULL, kind TEXT NOT NULL, library TEXT NOT NULL, due_date TEXT NOT NULL, renewals INTEGER NOT NULL, renewals_allowed INTEGER NOT NULL, reserved INTEGER NOT NULL, PRIMARY KEY (cod_exemplar, cod_biblioteca_exemplar));`,
 ];
 
 function splitStatements(sql: string): string[] {

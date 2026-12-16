@@ -8,7 +8,7 @@ import { ApiError, fetchChatAttachment, lookupDirectMessage, markChatSeen, sendC
 import { CHAT_TRANSFER_BUSY_TEXT, chatFileProblem, previewKind } from '@/lib/attachments';
 import { formatSize } from '@/lib/mail';
 import { canRecord, useAudioRecorder } from '@/lib/recorder';
-import { AttachmentCard } from './AttachmentCard';
+import { AttachmentCard, isCompactChatMedia } from './AttachmentCard';
 import { RecorderBar } from './RecorderBar';
 import {
   CHAT_PEOPLE_MIN_QUERY,
@@ -213,7 +213,7 @@ export default function ChatTab() {
             Nenhuma conversa com esse nome.
           </p>
         ) : (
-          <ul className={query === '' ? 'lg:max-h-[calc(100vh-200px)] lg:min-h-[240px] lg:overflow-y-auto' : 'lg:max-h-[calc(100vh-200px)] lg:overflow-y-auto'}>
+          <ul className={query === '' ? 'lg:max-h-[calc(100vh-260px)] lg:min-h-[240px] lg:overflow-y-auto' : 'lg:max-h-[calc(100vh-260px)] lg:overflow-y-auto'}>
             {filtered.map((s) => (
               <li key={s.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
                 <SpaceItem s={s} selected={s.id === selected} onOpen={() => open(s.id)} />
@@ -334,6 +334,12 @@ interface Pending {
 /** Botões de anexar e gravar do compositor do Chat (§8.8). */
 const COMPOSER_ICON_BTN = `${INBOX_BTN} h-10 shrink-0 rounded-[12px] lg:rounded-[10px]`;
 const COMPOSER_ICON_STYLE = { backgroundColor: 'var(--surface-2)', color: 'var(--text)' } as const;
+
+/** Mensagem só com uma imagem, áudio ou vídeo: a bolha perde o padding e a mídia fica quase colada na borda. */
+function mediaOnly(m: ChatMessage): boolean {
+  const [a] = m.attachments;
+  return m.text === '' && m.attachments.length === 1 && a !== undefined && isCompactChatMedia(a.mimeType, a.driveUrl, a.kind === 'unavailable');
+}
 
 function MessageText({ text }: { text: string }) {
   return (
@@ -488,12 +494,12 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
                   ) : null}
                   <div
                     data-chat-bubble
-                    className="max-w-[80%] rounded-[14px] px-3 py-2 text-[14px] leading-relaxed"
+                    className={`max-w-[80%] rounded-[14px] text-[14px] leading-relaxed ${mediaOnly(m) ? 'p-1' : 'px-3 py-2'}`}
                     style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', ...(m.mine ? { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' } : { backgroundColor: 'var(--surface-2)', color: 'var(--text)' }) }}
                   >
                     {m.text !== '' ? <MessageText text={m.text} /> : null}
                     {m.attachments.length > 0 ? (
-                      <div className="my-1 space-y-1.5" style={{ whiteSpace: 'normal' }}>
+                      <div className={mediaOnly(m) ? 'space-y-1.5' : 'my-1 space-y-1.5'} style={{ whiteSpace: 'normal' }}>
                         {m.attachments.map((a) => (
                           <AttachmentCard
                             key={a.index}
@@ -505,11 +511,14 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
                             errorText="Não consegui abrir o anexo."
                             driveUrl={a.driveUrl}
                             unavailable={a.kind === 'unavailable'}
+                            variant="chat"
                           />
                         ))}
                       </div>
                     ) : null}
-                    <span className="ml-2 align-bottom text-[11px]">{chatTime(m.createdAt)}</span>
+                    <span className={m.attachments.length > 0 ? 'mt-0.5 block px-1.5 text-right text-[11px]' : 'ml-2 align-bottom text-[11px]'}>
+                      {chatTime(m.createdAt)}
+                    </span>
                   </div>
                 </div>
               ))}

@@ -226,7 +226,7 @@ Nas telas de `/app`, os primitivos do shadcn muitas vezes são só a base de com
 | `SyncPill.tsx` | Estado de sincronização. |
 | `ShellBanners.tsx` | Avisos persistentes. |
 | `RequireSession.tsx` | Guarda das rotas `/app/*`. |
-| `AttachmentCard.tsx` | Anexo do Chat e do e-mail: imagem, áudio, vídeo e PDF abrem no app a partir de um `blob:`, todo anexo tem "Baixar", Drive vira link. |
+| `AttachmentCard.tsx` | Anexo do Chat e do e-mail: imagem, áudio, vídeo e PDF abrem no app a partir de um `blob:`, todo anexo tem "Baixar", Drive vira link. No Chat (`variant="chat"`) a mídia aparece sem moldura e sem o nome na tela (nome no alt, aria-label e title) e "Baixar" fica num menu de três pontinhos; no e-mail o cartão segue completo. |
 | `RecorderBar.tsx` | Barra de gravação de áudio no lugar da área de texto dos compositores, com o tempo, "Cancelar" e "Parar". |
 
 Hooks de apoio: `useRevealOnScroll.ts` (revelação de entrada), `useNoteActions.ts` (ações do mural) e `useOpenNotification.ts`.

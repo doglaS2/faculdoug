@@ -104,10 +104,15 @@ describe('Caixa de entrada: aba Chat', () => {
     expect(await evalJs<{ href: string; target: string; rel: string } | null>(
       "(() => { const a = document.querySelector('[data-chat-thread] a[href^=\"https://exemplo.org\"]'); return a && { href: a.getAttribute('href'), target: a.target, rel: a.rel }; })()",
     )).toEqual({ href: 'https://exemplo.org/diagrama', target: '_blank', rel: 'noopener noreferrer' });
-    // anexos de g4 (add-chat-mail-attachments §11.4): o PDF com "Baixar", a imagem carregada e o Drive como link
+    // anexos de g4 (add-chat-mail-attachments §11.4): o PDF com "Baixar" no menu, a imagem carregada e o Drive como link
     await wait('[data-attachment-kind="image"] img');
     expect(await text('[data-chat-thread]')).toContain('rascunho.pdf');
-    expect(await attr('[data-attachment-kind="pdf"] [data-attachment-download]', 'aria-label')).toBe('Baixar rascunho.pdf');
+    expect(await attr('[data-attachment-kind="pdf"] [data-attachment-menu]', 'aria-label')).toBe('Mais opções para rascunho.pdf');
+    await evalJs("document.querySelector('[data-attachment-kind=\"pdf\"] [data-attachment-menu]').focus()");
+    await press('Enter');
+    await wait('[role="menu"] [data-attachment-download]');
+    expect(await attr('[role="menu"] [data-attachment-download]', 'aria-label')).toBe('Baixar rascunho.pdf');
+    await press('Escape');
     expect(await attr('[data-attachment-kind="image"] img', 'src')).toMatch(/^blob:/);
     expect(await evalJs<boolean>("document.querySelector('[data-attachment-kind=\"image\"] img').naturalWidth === 1")).toBe(true);
     expect(await evalJs<{ href: string; text: string } | null>(
@@ -207,9 +212,14 @@ describe('Caixa de entrada: aba Chat', () => {
     const card = '[data-chat-mine] [data-attachment]';
     expect(await text(card)).toContain('nota.txt');
     expect(await attr(card, 'data-attachment-kind')).toBe('none');
-    // txt não tem "Ver" nem "Ouvir": só "Baixar"
+    // txt não tem "Ver" nem "Ouvir": só "Baixar", no menu de três pontinhos
     expect(await count(`${card} [data-attachment-view]`)).toBe(0);
-    expect(await attr(`${card} [data-attachment-download]`, 'aria-label')).toBe('Baixar nota.txt');
+    expect(await attr(`${card} [data-attachment-menu]`, 'aria-label')).toBe('Mais opções para nota.txt');
+    await evalJs(`document.querySelector('${card} [data-attachment-menu]').focus()`);
+    await press('Enter');
+    await wait('[role="menu"] [data-attachment-download]');
+    expect(await attr('[role="menu"] [data-attachment-download]', 'aria-label')).toBe('Baixar nota.txt');
+    await press('Escape');
     expect((await mockState()).counters.chatUploadChunks).toBe(1);
     await axe();
   });

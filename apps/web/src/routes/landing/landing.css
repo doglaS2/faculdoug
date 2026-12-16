@@ -396,6 +396,9 @@ html.sc-landing { background: #040B24; }
   [data-sc-act] { height: auto !important; }
   [data-sc-stage] { height: auto !important; overflow: visible; }
   [data-sc-cue], [data-sc-reveal] { opacity: 1 !important; transform: none !important; }
+  /* o motor tira o clique de um cue que saiu de cena (pointer-events inline); aqui todo cue fica visível,
+     então continua clicável, senão o Entrar da abertura morre depois de rolar um pouco */
+  [data-sc-cue] { pointer-events: auto !important; }
   .mrail { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 50; pointer-events: none; }
   .mrail::before, .mrail__fill { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 4px; }
   .mrail::before { background: #1E3580; }
@@ -485,6 +488,11 @@ html.sc-landing { background: #040B24; }
   :is(.split, .close-stage) > .com { z-index: 1; margin-top: 56svh; border-radius: 28px 28px 0 0; box-shadow: 0 -20px 40px -16px rgba(0, 0, 0, 0.55); }
   .hero > .com { margin-top: 0; }
   .trav > .com { margin-top: 24svh; }
+  /* as abas saem da pilha, que está no bloco escuro preso: a camada delas prende junto, para o
+     compositor mover as duas no mesmo quadro; o JS só desloca as abas rumo ao menu */
+  .split.trav { display: flex; flex-direction: column; }
+  .trav > .sem { order: -2; }
+  .trav > .tabs-layer { order: -1; inset: auto; position: sticky; top: var(--st, 0px); height: var(--sh, 0px); margin-top: calc(-1 * var(--sh, 0px)); flex: none; }
   .close-stage > .com { margin-top: 40svh; }
   /* cada peça entra pela rolagem: sobe e cresce; as frases do lado escuro vêm da esquerda */
   .m-rv.m-rv { opacity: var(--m, 1) !important; transform: translate3d(0, calc((1 - var(--m, 1)) * 40px), 0) scale(calc(0.94 + var(--m, 1) * 0.06)) !important; }
@@ -494,5 +502,6 @@ html.sc-landing { background: #040B24; }
   /* o trecho destacado ganha um sublinhado que corre depois que a frase chega */
   .argument .hl { background: linear-gradient(#B9FC01, #B9FC01) no-repeat 0 100% / calc(clamp(0, var(--m, 1) * 2 - 1, 1) * 100%) 2px; }
   .m-measure :is(.split, .close-stage) > .sem { position: relative !important; transform: none !important; }
+  .m-measure .trav > .tabs-layer { position: relative !important; }
   .m-measure .m-rv.m-rv { transform: none !important; }
 }

@@ -643,3 +643,96 @@ html.theme-switching *::after {
     transform: none;
   }
 }
+
+/* Player de mídia do Chat, variante C · Cápsula (docs/designs/inbox/chat-midia-player.html).
+   Papéis de cor por lado da conversa: .chat-media-them (bolha surface-2) e .chat-media-me (bolha primary). */
+.chat-media-them {
+  --cm-btn-bg: var(--primary);
+  --cm-btn-fg: #ffffff;
+  --cm-fill: var(--primary);
+  --cm-meta: var(--text-muted);
+  --cm-strong: var(--text);
+  --cm-tile: var(--surface);
+  --cm-sweep: rgba(1, 49, 205, 0.12);
+  --cm-bubble: var(--surface-2);
+}
+
+.chat-media-me {
+  --cm-btn-bg: #ffffff;
+  --cm-btn-fg: var(--primary);
+  --cm-fill: #ffffff;
+  --cm-meta: rgba(255, 255, 255, 0.8);
+  --cm-strong: #ffffff;
+  --cm-tile: rgba(255, 255, 255, 0.14);
+  --cm-sweep: rgba(255, 255, 255, 0.18);
+  --cm-bubble: var(--primary);
+}
+
+.dark .chat-media-them {
+  --cm-btn-bg: var(--accent-2);
+  --cm-btn-fg: var(--bg);
+  --cm-fill: var(--accent-2);
+  --cm-sweep: rgba(185, 252, 1, 0.12);
+}
+
+.dark .chat-media-me {
+  --cm-fill: var(--accent-2);
+  --cm-tile: rgba(255, 255, 255, 0.12);
+  --cm-sweep: rgba(185, 252, 1, 0.2);
+}
+
+.chat-capsule-kebab:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.chat-capsule-eq i {
+  display: block;
+  width: 3px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--cm-meta);
+}
+
+.chat-capsule[data-state='playing'] .chat-capsule-eq i {
+  background: var(--cm-fill);
+  animation: chat-capsule-eq 0.9s ease-in-out infinite;
+}
+
+.chat-capsule-eq i:nth-child(2) {
+  animation-delay: -0.3s !important;
+}
+.chat-capsule-eq i:nth-child(3) {
+  animation-delay: -0.6s !important;
+}
+.chat-capsule-eq i:nth-child(4) {
+  animation-delay: -0.15s !important;
+}
+
+@keyframes chat-capsule-eq {
+  0%,
+  100% {
+    height: 5px;
+  }
+  50% {
+    height: 16px;
+  }
+}
+
+.chat-video-play {
+  transition: opacity 0.2s;
+}
+
+.chat-video[data-state='playing'] .chat-video-play {
+  opacity: 0;
+}
+
+.chat-video:hover .chat-video-play,
+.chat-video .chat-video-play:focus-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-capsule-eq i {
+    animation: none !important;
+  }
+}

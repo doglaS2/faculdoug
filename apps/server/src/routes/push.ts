@@ -1,6 +1,6 @@
 // Rotas de push do aluno (design §9.3 da change add-push-notifications). Tudo preso ao aluno do contexto: o app dele
 // não acessa o registro, só `ctx.pushSubscriptions` e `ctx.pushStudent`.
-import { getPushPrefs, isValidPushPrefs, setPushPrefs, type PushPrefs } from '@faculdoug/core';
+import { getPushPrefs, setPushPrefs, type PushPrefs } from '@faculdoug/core';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context';
@@ -44,7 +44,7 @@ export function pushRoutes(ctx: AppContext) {
     })
     .put('/api/push/settings', async (c) => {
       const parsed = PrefsBody.safeParse(await c.req.json().catch(() => null));
-      if (!parsed.success || !isValidPushPrefs(parsed.data)) return c.json({ error: 'invalid_prefs' }, 400);
+      if (!parsed.success) return c.json({ error: 'invalid_prefs' }, 400);
       const prefs: PushPrefs = parsed.data;
       await setPushPrefs(ctx.db, prefs);
       await ctx.pushStudent?.refresh();

@@ -89,7 +89,7 @@ export class PushSender {
         topic: message.tag,
       });
       res = await this.fetch(req.url, { method: 'POST', headers: req.headers, body: req.body, redirect: 'manual', signal: AbortSignal.timeout(this.o.timeoutMs ?? SEND_TIMEOUT_MS) });
-      await res.body?.cancel();
+      void res.body?.cancel().catch(() => undefined);
     } catch (err) {
       return fail(err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError') ? 'timeout' : 'network');
     }

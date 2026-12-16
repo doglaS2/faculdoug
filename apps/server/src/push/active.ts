@@ -85,6 +85,13 @@ export class ServerPush {
     if (plan.message) await this.sender.send(userId, plan.message, plan.ttl === undefined ? {} : { ttl: plan.ttl });
   }
 
+  /** Aluno apagado: sai do conjunto ativo, da presença e do controle de teste. */
+  forget(userId: string): void {
+    this.active.delete(userId);
+    this.presence.forget(userId);
+    this.lastTest.delete(userId);
+  }
+
   /** `void refreshActive(...)`, com o erro só no log. */
   refreshLater(userId: string): void {
     void this.refreshActive(userId).catch((err: unknown) =>

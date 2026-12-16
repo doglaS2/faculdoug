@@ -177,6 +177,8 @@ export async function deleteStudent(server: ServerContext, userId: string, reaso
     }
     await deleteUser(server.registry, userId);
     secureDeleteTree(join(server.config.dataDir, 'users', userId));
+    // Sai do conjunto ativo e da memória do push (add-push-notifications §17).
+    server.push?.forget(userId);
   }, () => {
     // Base ou cofre ilegível: a conta ainda é apagada, sem as etapas que dependem do contexto.
     server.logger.warn({ event: 'student_delete_step_failed', step: 'open' }, 'falha ao abrir o aluno para apagar');

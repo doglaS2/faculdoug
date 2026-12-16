@@ -92,7 +92,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `chat-search :: Conversation List Filter`, `Unipampa Directory People Search :: Short query`, `New Conversations Permission :: Connection made before this feature`
   - Touch: `apps/web/src/lib/chat.ts`, `chat.test.ts`, `lib/google.ts`, `google.test.ts`, `lib/api.ts`, `lib/queries.ts`, `apps/web/src/components/app/settings/GoogleSection.tsx` (só `FEATURE_ICON`, design §2)
   - Verify: `pnpm exec vitest run apps/web/src/lib/chat.test.ts apps/web/src/lib/google.test.ts apps/web/src/lib/queries.test.ts apps/web/src/lib/api.test.ts` verde.
-- [ ] 4.2 Porte de `chat-busca.html` (design §5.3 a §5.5 e §6).
+- [x] 4.2 Porte de `chat-busca.html` (design §5.3 a §5.5 e §6).
   - Covers: os cenários de interface de `chat-search`, verificados pela task 4.3
   - Touch: `apps/web/src/routes/app/ChatTab.tsx`, `ChatSearch.tsx` (novo), `ChatDraft.tsx` (novo)
   - Verify: `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes.

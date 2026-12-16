@@ -2,8 +2,8 @@
 // `data-push-new` em docs/designs/inbox/notificacoes.html.
 import { formatTz, type PushDevice, type PushPrefs, type PushTypeKey } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { Ban, BellOff, BellRing, Moon, MonitorSmartphone, Send, ServerOff, Share, Smartphone, X } from 'lucide-react';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Ban, BellOff, BellRing, Moon, MonitorSmartphone, Send, ServerOff, Share, Smartphone, SquarePlus, X } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { GlassSelect } from '@/components/app/GlassSelect';
 import { Switch } from '@/components/ui/switch';
@@ -26,6 +26,14 @@ const TYPES: { key: PushTypeKey; title: string; hint: string }[] = [
   { key: 'chat_dm', title: 'Mensagens diretas no Chat', hint: 'Só conversas individuais. Não avisa com o app aberto.' },
   { key: 'morning', title: 'Resumo da manhã', hint: 'Às 7 h: aulas do dia e prazos da semana.' },
   { key: 'connection', title: 'Conexão parada', hint: 'Quando o login expira ou a sincronização para.' },
+];
+
+/** Passos do iPhone e do iPad fora da Tela de Início (estado `ios-install`). */
+const IOS_STEPS: { text: string; Icon?: typeof Share }[] = [
+  { text: 'No Safari ou no Chrome, toque em Compartilhar.', Icon: Share },
+  { text: 'Toque em “Adicionar à Tela de Início”.', Icon: SquarePlus },
+  { text: 'Abra o FaculDoug pelo ícone novo.' },
+  { text: 'Volte a esta página e toque em Ativar.' },
 ];
 
 function Section({ id, icon, title, children, section }: { id: string; icon: ReactNode; title: string; children: ReactNode; section: string }) {
@@ -53,7 +61,8 @@ function SwitchRow({
   onChange,
   disabled,
   type,
-  indent,
+  className = 'rounded-[12px] p-3.5',
+  surface = true,
 }: {
   title: string;
   hint: string;
@@ -61,10 +70,12 @@ function SwitchRow({
   onChange: (v: boolean) => void;
   disabled?: boolean;
   type: string;
-  indent?: boolean;
+  className?: string;
+  /** Sem fundo próprio quando a linha está dentro de um cartão que agrupa outras (Chat e trecho). */
+  surface?: boolean;
 }) {
   return (
-    <div data-push-type={type} className={`flex items-center justify-between gap-4 rounded-[12px] p-3.5${indent ? ' ml-6' : ''}`} style={{ backgroundColor: 'var(--surface-2)' }}>
+    <div data-push-type={type} className={`flex items-center justify-between gap-4 ${className}`} style={surface ? { backgroundColor: 'var(--surface-2)' } : undefined}>
       <div className="min-w-0">
         <p className="text-[14px] font-semibold">{title}</p>
         <p className="mt-0.5 text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
@@ -225,18 +236,23 @@ export default function PushPage() {
           </div>
         )}
         {state === 'ios-install' && (
-          <div className="space-y-3">
-            <p className="text-[14px] font-semibold">No iPhone e no iPad, os avisos só chegam pelo app na Tela de Início, com iOS 16.4 ou mais novo.</p>
+          <div data-push-ios-install className="space-y-3">
+            <div>
+              <p className="text-[14px] font-semibold">No iPhone e no iPad, os avisos só funcionam com o FaculDoug na Tela de Início.</p>
+              <p className="mt-0.5 text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                Precisa do iOS 16.4 ou mais novo. Leva menos de um minuto:
+              </p>
+            </div>
             <ol className="space-y-2.5">
-              {['Toque em Compartilhar no Safari.', 'Escolha Adicionar à Tela de Início.', 'Abra o FaculDoug pelo ícone novo e volte a esta página.'].map((step, i) => (
-                <li key={step} className="flex items-center gap-3 rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
+              {IOS_STEPS.map(({ text, Icon }, i) => (
+                <li key={text} className="flex items-center gap-3 rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[999px] text-[13px] font-semibold" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>
                     {i + 1}
                   </span>
-                  <span className="text-[14px]">{step}</span>
-                  {i === 0 && (
+                  <span className="text-[14px]">{text}</span>
+                  {Icon && (
                     <span className="ml-auto" style={{ color: 'var(--text-muted)' }}>
-                      <Share className="h-4 w-4" aria-hidden="true" />
+                      <Icon className="h-4 w-4" aria-hidden="true" />
                     </span>
                   )}
                 </li>
@@ -311,22 +327,26 @@ export default function PushPage() {
       {serverOn && prefs && (
         <Section id="sec-push-types" section="types" title="O que avisar" icon={<BellRing className="h-4 w-4" aria-hidden="true" />}>
           <div className="space-y-2.5">
-            {TYPES.map((t) => (
-              <Fragment key={t.key}>
-                <SwitchRow type={t.key} title={t.title} hint={t.hint} checked={prefs.types[t.key]} onChange={(v) => setType(t.key, v)} />
-                {t.key === 'chat_dm' && (
+            {TYPES.map((t) =>
+              t.key === 'chat_dm' ? (
+                // O trecho é opção do Chat: mesmo cartão, mesma largura, separado só pelo espaçamento.
+                <div key={t.key} data-push-group="chat" className="rounded-[12px]" style={{ backgroundColor: 'var(--surface-2)' }}>
+                  <SwitchRow type={t.key} title={t.title} hint={t.hint} checked={prefs.types[t.key]} onChange={(v) => setType(t.key, v)} surface={false} className="p-3.5 pb-2" />
                   <SwitchRow
                     type="chat_excerpt"
-                    indent
+                    surface={false}
+                    className="p-3.5 pt-2"
                     title="Mostrar trecho da mensagem"
                     hint="Aparece na tela de bloqueio. Desligado, mostra só quem mandou."
                     checked={prefs.chatExcerpt}
                     disabled={!prefs.types.chat_dm}
                     onChange={(v) => void save({ ...prefs, chatExcerpt: v })}
                   />
-                )}
-              </Fragment>
-            ))}
+                </div>
+              ) : (
+                <SwitchRow key={t.key} type={t.key} title={t.title} hint={t.hint} checked={prefs.types[t.key]} onChange={(v) => setType(t.key, v)} />
+              ),
+            )}
           </div>
         </Section>
       )}

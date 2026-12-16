@@ -1,11 +1,10 @@
 // Planejamento dos avisos (design §6.5 a §6.7 e §8 da change add-push-notifications): lê a base do aluno e
 // devolve, por tipo, o aviso a enviar, as marcas a gravar e os eventos a dar como tratados. Sem rede.
-import { TZDate } from '@date-fns/tz';
 import type { DbAdapter, DbTx } from '../db/adapter';
 import { isRenewable, listLibraryLoans } from '../db/repositories/library-loans';
 import { getMeta } from '../db/repositories/meta';
 import { insertPushMark, markPushEventsHandled, pendingPushEvents } from '../db/repositories/push';
-import { TZ, formatTz } from '../domain/time';
+import { formatTz, localTimeToUnix } from '../domain/time';
 import type { AuthProblems } from '../sync/engine';
 import { chatPreviewText } from '../google/chat';
 import { classesByDay } from '../queries/calendar';
@@ -88,11 +87,7 @@ export function inQuietHours(quiet: PushQuietHours, at: number): boolean {
   return minutesInQuiet(quiet, minutesOf(at));
 }
 
-/** Instante do dia local `date` (`AAAA-MM-DD`) às `minutes` minutos, em São Paulo. */
-export function localTimeToUnix(date: string, minutes: number): number {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  return new TZDate(y, m - 1, d, Math.floor(minutes / 60), minutes % 60, TZ).getTime() / 1000;
-}
+export { localTimeToUnix } from '../domain/time';
 
 /** Hora do resumo `S` de `date`: 07:00, ou o fim do silêncio quando ele está ligado e contém 07:00 (§6.6). */
 export function morningTime(quiet: PushQuietHours, date: string): number {

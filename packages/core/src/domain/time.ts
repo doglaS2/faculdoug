@@ -29,3 +29,9 @@ export function toUnix(d: Date | number): number {
 export function unixToIso(s: number): string {
   return new Date(s * 1000).toISOString();
 }
+
+/** Instante do dia local `date` (`AAAA-MM-DD`) às `minutes` minutos, em São Paulo. */
+export function localTimeToUnix(date: string, minutes: number): number {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new TZDate(y, m - 1, d, Math.floor(minutes / 60), minutes % 60, TZ).getTime() / 1000;
+}

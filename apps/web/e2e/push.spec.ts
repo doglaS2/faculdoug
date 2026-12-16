@@ -120,6 +120,22 @@ describe('Avisos no celular (/app/push)', () => {
   });
 
   it('4. preferências persistem; silêncio desligado por padrão, depois 23:00–06:00', async () => {
+    // Layout: o trecho do Chat fica no cartão do Chat, com a largura das outras linhas, e os menus fechados de horário
+    // não esticam a rolagem além do conteúdo.
+    const layout = await evalJs<{ grouped: boolean; sameWidth: boolean; extra: number }>(`(() => {
+      const excerpt = document.querySelector('[data-push-type="chat_excerpt"]');
+      const group = excerpt.closest('[data-push-group="chat"]');
+      const grade = document.querySelector('[data-push-type="grade"]');
+      const main = document.querySelector('[data-push-page]').getBoundingClientRect();
+      return {
+        grouped: !!group && !!group.querySelector('[data-push-type="chat_dm"]'),
+        sameWidth: Math.abs(group.getBoundingClientRect().width - grade.getBoundingClientRect().width) < 1,
+        extra: document.documentElement.scrollHeight - (main.bottom + scrollY),
+      };
+    })()`);
+    expect(layout.grouped).toBe(true);
+    expect(layout.sameWidth).toBe(true);
+    expect(layout.extra).toBeLessThan(120);
     await click('[data-push-type-switch="grade"]');
     await sleep(500);
     await reload();
@@ -165,6 +181,8 @@ describe('Avisos no celular (/app/push)', () => {
     await stubPush(3, { noPushManager: true });
     await remountPushPage();
     await until('passos da Tela de Início', async () => (await text('[data-push-section="device"]')).includes('Tela de Início'));
+    expect(await count('[data-push-ios-install] li')).toBe(4);
+    expect(await text('[data-push-ios-install]')).toContain('Adicionar à Tela de Início');
     await evalJs('sessionStorage.clear()');
   });
 

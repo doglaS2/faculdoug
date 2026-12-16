@@ -23,6 +23,9 @@ describe('pushSupport', () => {
   it('iPhone fora da Tela de Início, sem PushManager: ios-install', () => {
     expect(pushSupport({ ...SUPPORTED, userAgent: IPHONE_UA, pushManager: false })).toBe('ios-install');
   });
+  it('iPhone fora da Tela de Início, mesmo com PushManager: ios-install', () => {
+    expect(pushSupport({ ...SUPPORTED, userAgent: IPHONE_UA })).toBe('ios-install');
+  });
   it('iPadOS (MacIntel com toque) também', () => {
     expect(pushSupport({ ...SUPPORTED, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15', platform: 'MacIntel', maxTouchPoints: 5, pushManager: false })).toBe('ios-install');
   });

@@ -39,8 +39,9 @@ function isAppleMobile(env: Pick<SupportEnv, 'userAgent' | 'platform' | 'maxTouc
   return /iPhone|iPad|iPod/.test(env.userAgent) || (env.platform === 'MacIntel' && env.maxTouchPoints > 1);
 }
 
+/** iPhone e iPad só recebem push com o app aberto pela Tela de Início: fora dela, sempre os passos de instalação. */
 export function pushSupport(env: SupportEnv = browserSupportEnv()): PushSupport {
-  if (isAppleMobile(env) && !env.standalone && !env.pushManager) return 'ios-install';
+  if (isAppleMobile(env) && !env.standalone) return 'ios-install';
   if (!env.serviceWorker || !env.pushManager || !env.notification) return 'unsupported';
   return 'supported';
 }

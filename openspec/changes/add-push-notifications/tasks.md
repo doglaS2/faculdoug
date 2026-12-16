@@ -216,7 +216,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - com o agent-browser em `set media <tema> reduced-motion`, gravar em `.e2e-screenshots/push1/` a `/app/push` portada (com o mock do E2E, estados `on` e `ios-install`) e o `notificacoes.html` aberto por `file://` com `#ativo` e `#iphone`;
   - comparar cada par visualmente; diferença de marcação no que é `data-push-new` é `PARKED_SPEC_DRIFT`.
   - Verify: lista das diferenças encontradas (vazia) no relatório.
-- [ ] 9.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.
+- [x] 9.4 Push da branch e PR para `dev`, com corpo em português na primeira pessoa, citando o fingerprint.
   - Verify: `gh pr view --json baseRefName` devolve `dev`.
 
 ## 10. Implantação (com o operador presente)

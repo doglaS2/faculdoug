@@ -86,3 +86,4 @@ export * from './push/types';
 export * from './push/webpush';
 export * from './push/endpoint';
 export * from './db/repositories/push';
+export * from './push/messages';

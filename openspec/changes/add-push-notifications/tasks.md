@@ -96,7 +96,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 3. Core: textos e planejamento
 
-- [ ] 3.1 `push/messages.ts` (design §7).
+- [x] 3.1 `push/messages.ts` (design §7).
   - Covers: `push-notifications :: New Activity Notice`, `New Grade Notice Without The Value`, `Direct Message Notice :: Neutral body by default`, `Excerpt turned on`, `Morning Summary :: Light day`, `Busy day`, `Connection Problem Notice :: Google expired`, `Two problems`
   - Touch: `packages/core/src/push/messages.ts`, `push/messages.test.ts`, `packages/core/src/index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/push/messages.test.ts` verde, com uma asserção por variante de §7 usando nomes fictícios e a asserção de que nenhum texto de nota contém o valor.

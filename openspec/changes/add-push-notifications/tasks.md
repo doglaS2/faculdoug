@@ -114,7 +114,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Library Loan Sync`
   - Touch: `packages/core/src/pergamum/account.ts`, `pergamum/account.test.ts`, `packages/core/src/db/migrations.ts`, `db/repositories/library-loans.ts`, `db/repositories/library-loans.test.ts`, `packages/core/src/index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/pergamum packages/core/src/db` verde.
-- [ ] 3B.3 Login no Pergamum no login do app, cofre `pergamum-token`, `PergamumLoans` com `pergamumLock`, limpeza em "Sair" e na exclusão (design §16.2, §16.3).
+- [x] 3B.3 Login no Pergamum no login do app, cofre `pergamum-token`, `PergamumLoans` com `pergamumLock`, limpeza em "Sair" e na exclusão (design §16.2, §16.3).
   - Covers: `push-notifications :: Library Account Without Stored Password`
   - Touch: `apps/server/src/routes/session.ts`, `credentials.ts`, `context.ts`, `students.ts`, `server-context.ts`, `apps/server/src/pergamum-loans.ts`, `pergamum-loans.test.ts`, `routes/session.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/pergamum-loans.test.ts apps/server/src/routes` verde, com gravar-antes-de-usar, 401 virando `reconnect_required`, duas execuções paralelas serializadas, login concorrente com sync sem perder o token novo, "Sair" limpando token e metas, a leitura das 06:30 por carona, nenhuma leitura sem sessões ou com a vaga abortada, exceção dentro de `maybeRun` sem derrubar o agendador, sync segurando a `pergamumLock` com o login do app aceito em até ~5 s, o login aceito com o Pergamum fora do ar e o teto de 5 s.

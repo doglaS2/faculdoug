@@ -2,7 +2,16 @@
 // Web, dados públicos (RU e biblioteca), estado do servidor, vagas de sincronização e os contextos abertos dos alunos.
 import { randomInt } from 'node:crypto';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, MoodleClient, PergamumClient, withThrottle, type RuMenuWeek } from '@faculdoug/core';
+import {
+  createFetchHttpClient,
+  GuriClient,
+  MoodleClient,
+  PergamumAccountClient,
+  PergamumClient,
+  withThrottle,
+  type HttpClient,
+  type RuMenuWeek,
+} from '@faculdoug/core';
 import type { Logger } from 'pino';
 import { userAgent, type Config } from './config';
 import type { NodeDb } from './db-node';
@@ -43,6 +52,8 @@ export interface ServerContext {
   /** Fábricas dos clientes, uma por servidor, usadas pelo login e pelos contextos de aluno. */
   createMoodleClient(): MoodleClient;
   createGuriClient(): GuriClient;
+  /** Cliente do Meu Pergamum (add-push-notifications §16.2), sem cookie e com o throttle de 300 ms do servidor. */
+  createPergamumAccountClient(): PergamumAccountClient;
 }
 
 export interface ServerContextOptions {
@@ -55,6 +66,7 @@ export interface ServerContextOptions {
   createMoodleClient?: () => MoodleClient;
   createGuriClient?: () => GuriClient;
   createPergamumClient?: () => PergamumClient;
+  createPergamumAccountClient?: () => PergamumAccountClient;
   google?: Pick<GoogleAccountOptions, 'http' | 'syncRunner'>;
   serverStatusDeps?: ServerStatusDeps;
 }
@@ -82,6 +94,21 @@ function defaultPergamumClient(config: Config): PergamumClient {
   });
 }
 
+/**
+ * Fábrica do cliente do Meu Pergamum (design §16.2 da change add-push-notifications): um HTTP novo por requisição (sem
+ * pote de cookies compartilhado entre alunos), timeout de 15 s e um throttle de 300 ms comum ao servidor.
+ */
+function defaultPergamumAccountFactory(config: Config): () => PergamumAccountClient {
+  const cookieless: HttpClient = {
+    send: (req) => createFetchHttpClient({ userAgent: userAgent(), timeoutMs: 15000 }).send(req),
+    clearCookies: () => Promise.resolve(),
+    exportCookies: () => Promise.resolve('[]'),
+    importCookies: () => Promise.resolve(),
+  };
+  const http = withThrottle(cookieless, { minIntervalMs: 300 });
+  return () => new PergamumAccountClient({ http, baseUrl: config.pergamumBaseUrl });
+}
+
 export async function createServerContext(opts: ServerContextOptions): Promise<ServerContext> {
   const { config, logger, masterKey } = opts;
   const registry = await openRegistry(config.dataDir);
@@ -104,6 +131,7 @@ export async function createServerContext(opts: ServerContextOptions): Promise<S
     gmailAttachmentSlots: createSemaphore(1),
     createMoodleClient: opts.createMoodleClient ?? defaultMoodleFactory(config),
     createGuriClient: opts.createGuriClient ?? (() => new GuriClient({ baseUrl: config.guriBaseUrl, userAgent: userAgent() })),
+    createPergamumAccountClient: opts.createPergamumAccountClient ?? defaultPergamumAccountFactory(config),
   } as unknown as ServerContext;
   server.ruMenu = createRuMenuScheduler(server);
   // Design §2.4 da change add-server-status: o início do processo é calculado uma vez, e a chave do aviso de reinício não oscila.

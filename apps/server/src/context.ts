@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   capLabel,
+  createLock,
   GuriClient,
   isAuthCode,
   MoodleClient,
@@ -21,13 +22,14 @@ import {
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
 import type { Config } from './config';
-import { SESSIONS_ENTRY, SessionStore } from './credentials';
+import { PERGAMUM_TOKEN_ENTRY, PergamumTokenStore, SESSIONS_ENTRY, SessionStore } from './credentials';
 import { openNodeDb, type NodeDb } from './db-node';
 import { createVault } from './file-vault';
 import { GoogleAccount, type GoogleAccountOptions } from './google/account';
 import { tokenSlot } from './google/credentials';
 import type { LibraryService } from './library';
 import { deriveKey } from './master-key';
+import { PergamumLoans, type Lock } from './pergamum-loans';
 import { Scheduler, type SyncRunner } from './scheduler';
 import type { Semaphore } from './semaphore';
 import type { ServerContext } from './server-context';
@@ -62,6 +64,11 @@ export interface AppContext {
   google: GoogleAccount;
   /** Biblioteca pública do Pergamum, a instância global (design §11.2). */
   library: LibraryService;
+  /** Trava de tudo que lê ou grava o refresh token do Meu Pergamum (add-push-notifications §16.2). */
+  pergamumLock: Lock;
+  pergamumTokens: PergamumTokenStore;
+  /** Empréstimos do Meu Pergamum, lidos na carona da sincronização da Unipampa (§16.3). */
+  pergamumLoans: PergamumLoans;
   createMoodleClient(): MoodleClient;
   createGuriClient(): GuriClient;
 }
@@ -143,6 +150,9 @@ export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSou
   } finally {
     release();
   }
+  // Empréstimos do Meu Pergamum (add-push-notifications §16.3): só no caminho que pegou a vaga, depois de soltá-la,
+  // e não com a execução abortada ("Sair", exclusão). `maybeRun` nunca lança.
+  if (!opts.signal.aborted) await ctx.pergamumLoans.maybeRun(Math.floor(Date.now() / 1000));
 }
 
 async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[]; signal: AbortSignal }): Promise<void> {
@@ -231,9 +241,12 @@ async function buildStudentContext(
     guri: opts.createGuriClient(),
     authProblem: await loadAuthProblem(db),
     library: server.library,
+    pergamumLock: createLock(),
+    pergamumTokens: new PergamumTokenStore(vault(PERGAMUM_TOKEN_ENTRY)),
     createMoodleClient: opts.createMoodleClient,
     createGuriClient: opts.createGuriClient,
   } as AppContext;
+  ctx.pergamumLoans = new PergamumLoans({ db, tokens: ctx.pergamumTokens, lock: ctx.pergamumLock, client: () => server.createPergamumAccountClient(), logger });
   await restoreSessions(ctx);
   ctx.scheduler = new Scheduler({
     runner: opts.syncRunner ?? ((run) => performSync(ctx, run)),
@@ -266,6 +279,8 @@ async function buildStudentContext(
 export async function closeStudentContext(ctx: AppContext): Promise<void> {
   await ctx.scheduler.stop();
   await ctx.google.scheduler.stop();
+  // Leitura ou renovação do Meu Pergamum em curso termina antes de a base fechar (§16.3).
+  await ctx.pergamumLock(() => Promise.resolve());
   await ctx.db.closeQueued();
 }
 
@@ -277,6 +292,7 @@ export async function signOutStudent(ctx: AppContext): Promise<void> {
     ctx.sessions.clear();
     ctx.authProblem = { moodle: 'session_expired', guri: 'session_expired' };
     await saveAuthProblem(ctx);
+    await ctx.pergamumLoans.forget();
   } finally {
     ctx.syncGate.unlock();
   }

@@ -1,7 +1,7 @@
 // Helper dos testes de servidor (design §16.1 da change add-multi-user-sessions): um `ServerContext` sobre um `dataDir`
 // temporário, com um aluno principal de termos aceitos, e o app raiz com um pote de um cookie.
 import { randomBytes } from 'node:crypto';
-import { TERMS_VERSION } from '@faculdoug/core';
+import { HttpTransportError, PergamumAccountClient, TERMS_VERSION } from '@faculdoug/core';
 import type { Logger } from 'pino';
 import { createApp } from '../app';
 import type { AppContext } from '../context';
@@ -33,6 +33,22 @@ export interface TestApp {
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
+/**
+ * Meu Pergamum sem rede: o padrão dos testes de servidor. A configuração de teste aponta o Pergamum para o endereço
+ * real, e nenhum teste pode logar lá (add-push-notifications §16.4). Quem quer o Pergamum passa o cliente do mock.
+ */
+export function offlinePergamumAccount(): PergamumAccountClient {
+  return new PergamumAccountClient({
+    http: {
+      send: () => Promise.reject(new HttpTransportError('network', 'Meu Pergamum desligado nos testes')),
+      clearCookies: () => Promise.resolve(),
+      exportCookies: () => Promise.resolve('[]'),
+      importCookies: () => Promise.resolve(),
+    },
+    baseUrl: 'http://127.0.0.1:9/',
+  });
+}
+
 /** Conta com termos aceitos (reaproveita a linha da matrícula, se houver), contexto aberto e um token de sessão novo. */
 async function studentWithSession(server: ServerContext, matricula: string): Promise<{ ctx: AppContext; cookie: string }> {
   let user = await findUserByMatricula(server.registry, matricula);
@@ -60,7 +76,7 @@ function sessionFromSetCookie(res: Response): string | null | undefined {
 
 export async function createTestApp(opts: TestServerOptions & { matricula?: string }): Promise<TestApp> {
   const { matricula = '0000000000', masterKey = randomBytes(32), logger = createLogger({ write: () => undefined }), ...rest } = opts;
-  const server = await createServerContext({ ...rest, logger, masterKey, startSchedulers: false });
+  const server = await createServerContext({ createPergamumAccountClient: offlinePergamumAccount, ...rest, logger, masterKey, startSchedulers: false });
   const main = await studentWithSession(server, matricula);
   const root = createApp(server);
   let jar: string | null = main.cookie;

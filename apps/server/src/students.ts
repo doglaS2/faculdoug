@@ -154,6 +154,12 @@ export async function deleteStudent(server: ServerContext, userId: string, reaso
         }
         if (ctx.sessions.load() !== null) await Promise.all([ctx.moodle.logout(), ctx.guri.logout()]);
       });
+      // Token do Meu Pergamum e estado de problema, sob a `pergamumLock` (add-push-notifications §16.2).
+      try {
+        await ctx.pergamumLoans.forget();
+      } catch {
+        server.logger.warn({ event: 'student_delete_step_failed', step: 'pergamum' }, 'falha ao apagar o token da biblioteca do aluno');
+      }
       await server.students.closeLocked(userId);
     }
     await deleteUser(server.registry, userId);

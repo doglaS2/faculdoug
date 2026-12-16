@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  CloudOff,
   Copy,
   Link2,
   LogOut,
@@ -19,8 +20,9 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { DeleteAccountDialog } from '@/components/app/DeleteAccountDialog';
 import { GoogleSection } from '@/components/app/settings/GoogleSection';
-import { ApiError, logout, logoutAll, logoutKeep, putLink, startSync } from '@/lib/api';
+import { ApiError, logout, logoutAll, logoutKeep, putLink } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
+import { syncErrorText, type SyncSource } from '@/lib/sync-errors';
 import { queryKeys, useCourses, useLinks, useSession, useSyncStatus } from '@/lib/queries';
 
 // Configurações (design.md §13.4 item 10, emenda F5.7),
@@ -177,32 +179,24 @@ const SYNC_SOURCES = [
   { key: 'google', name: 'Google', what: 'Agenda, e-mail e Chat' },
 ] as const;
 
-function runState(run: SyncRun | undefined) {
+function runState(run: SyncRun | undefined, source: SyncSource) {
   if (!run) return { label: 'Ainda não lido', color: 'var(--text-muted)', Icon: Clock };
-  if (run.ok === false) return { label: 'Com erro', color: 'var(--danger)', Icon: AlertTriangle };
+  if (run.ok === false) {
+    // Nunca o código cru: o rótulo curto e a frase completa vêm de `syncErrorText`.
+    const e = syncErrorText(run.errorCode, source);
+    return e.tone === 'warning'
+      ? { label: e.short, detail: e.detail, color: 'var(--warning)', Icon: CloudOff }
+      : { label: e.short, detail: e.detail, color: 'var(--danger)', Icon: AlertTriangle };
+  }
   if (run.ok === null) return { label: 'Em andamento', color: 'var(--warning)', Icon: RefreshCw };
   return { label: 'Em dia', color: 'var(--success)', Icon: CheckCircle2 };
 }
 
+/** Sincronizar fica na bandeja Mais (celular) e no indicador do topo (desktop); este card só mostra o estado. */
 function SyncSection() {
   const { data: sync } = useSyncStatus();
-  const queryClient = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const spinning = busy || sync?.running === true;
   // O Google só aparece quando já foi lido alguma vez (conta conectada).
   const sources = SYNC_SOURCES.filter((src) => src.key !== 'google' || sync?.lastRun.google);
-  const syncNow = async () => {
-    setBusy(true);
-    try {
-      await startSync();
-      toast('Sincronizando com GURI e Moodle...');
-    } catch {
-      toast('Não foi possível sincronizar agora.');
-    } finally {
-      setBusy(false);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.syncStatus });
-    }
-  };
   return (
     <section
       aria-labelledby="sec-sync"
@@ -222,23 +216,12 @@ function SyncSection() {
             Automática
           </span>
         </div>
-        <button
-          type="button"
-          data-sync-now
-          disabled={busy}
-          onClick={() => void syncNow()}
-          className="focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-opacity hover:opacity-85"
-          style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-        >
-          <RefreshCw className={`h-3.5 w-3.5${spinning ? ' animate-spin' : ''}`} />
-          <span>Sincronizar agora</span>
-        </button>
       </div>
 
       <ul aria-label="Fontes sincronizadas" className="space-y-2">
         {sources.map((src) => {
           const run = sync?.lastRun[src.key];
-          const state = runState(run);
+          const state = runState(run, src.key);
           return (
             <li
               key={src.key}
@@ -255,7 +238,12 @@ function SyncSection() {
               <p className="inline-flex shrink-0 items-center gap-1.5 text-[12px] tabular-nums" style={{ color: 'var(--text-muted)' }}>
                 <state.Icon className="h-3.5 w-3.5" style={{ color: state.color }} aria-hidden />
                 {/* "Em dia" fica só no ícone e no leitor de tela; erro, andamento e "ainda não lido" aparecem escritos. */}
-                <span data-sync-source-state className={state.label === 'Em dia' ? 'sr-only' : 'font-semibold'} style={{ color: state.color }}>
+                <span
+                  data-sync-source-state
+                  title={'detail' in state ? state.detail : undefined}
+                  className={state.label === 'Em dia' ? 'sr-only' : 'font-semibold'}
+                  style={{ color: state.color }}
+                >
                   {state.label}
                 </span>
                 {run ? <span {...(src.key === 'moodle' ? { 'data-last-sync': '' } : {})}>{when(run.finishedAt ?? run.startedAt)}</span> : null}

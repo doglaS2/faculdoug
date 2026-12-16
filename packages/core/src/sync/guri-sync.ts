@@ -21,9 +21,9 @@ import { autoLinks } from '../domain/linking';
 import { attendanceRiskNotification, newAbsenceNotification } from '../domain/notification-rules';
 import { isSameTerm, termKey, toTerm } from '../domain/semester';
 import { displayCourseName } from '../domain/text';
-import { ParseError, SessionExpired } from '../errors';
+import { GuriUnavailable, ParseError, SessionExpired } from '../errors';
 import { HttpTransportError } from '../http/types';
-import type { GuriClient } from '../guri/client';
+import { isGuriUnavailablePage, type GuriClient } from '../guri/client';
 import { parseCurrentTerm } from '../guri/parsers/current-term';
 import { parseDiary } from '../guri/parsers/diary';
 import { parseDiaryList } from '../guri/parsers/diary-list';
@@ -47,7 +47,8 @@ export interface GuriSyncOptions {
 export interface GuriSyncResult {
   /**
    * Primeira falha parcial (o resto da sincronização seguiu), já como `error_code` de §16:
-   * `parse_<página>` para estrutura não reconhecida, `network` para a rede em meusHorarios.
+   * `parse_<página>` para estrutura não reconhecida, `guri_unavailable` para o GURI fora do ar em meusHorarios
+   * e `network` para outra falha de transporte ali.
    */
   partialErrorCode: string | null;
   /** Diários com `count_mismatch`; o resumo usou o cabeçalho (design.md §16). */
@@ -78,22 +79,31 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
   const check = () => {
     if (signal?.aborted) throw new SyncAborted();
   };
+  // Última página lida por `page()`; `null` depois de um relatório, que tem HTML próprio, sem o título do GURI.
+  let lastPage: string | null = null;
   const page = async (path: string): Promise<string> => {
     check();
+    lastPage = null;
     const p = await guri.page(path);
     check();
+    lastPage = p.html;
     return p.html;
   };
   const report = async (n: GuriReportId): Promise<string> => {
     check();
+    lastPage = null;
     const html = await fetchGuriReport(guri, n);
     check();
     return html;
   };
+  // Leitura que falhou numa página que não é do GURI (manutenção, HTML de outro servidor): o GURI está fora do ar.
+  const unavailableOr = (err: unknown): unknown =>
+    err instanceof ParseError && lastPage !== null && isGuriUnavailablePage(lastPage) ? new GuriUnavailable('maintenance') : err;
   let partialErrorCode: string | null = null;
   const partial = (err: unknown) => {
-    if (!(err instanceof ParseError)) throw err;
-    partialErrorCode ??= `parse_${err.page}`;
+    const e = unavailableOr(err);
+    if (!(e instanceof ParseError)) throw e;
+    partialErrorCode ??= `parse_${e.page}`;
   };
 
   // 1. Sessão: sem sessão salva não há o que sincronizar (o login só acontece em POST /api/session).
@@ -109,9 +119,10 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
     horarios = await page('/pta/painel/meusHorarios/');
   } catch (err) {
     if (!(err instanceof HttpTransportError)) throw err;
-    partialErrorCode ??= 'network';
+    partialErrorCode ??= err instanceof GuriUnavailable ? 'guri_unavailable' : 'network';
   }
   if (horarios !== null) term = parseCurrentTerm(horarios);
+  if (horarios !== null && term === null && isGuriUnavailablePage(horarios)) throw new GuriUnavailable('maintenance');
   if (term) {
     await db.transaction(async (tx) => {
       await setMeta(tx, 'current_term', termKey(term));
@@ -130,7 +141,13 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
   }
 
   // 3. Turmas de todos os semestres (upsert que preserva a frequência).
-  const list = parseDiaryList(await page('/pta/diario/'));
+  const listHtml = await page('/pta/diario/');
+  let list: ReturnType<typeof parseDiaryList>;
+  try {
+    list = parseDiaryList(listHtml);
+  } catch (err) {
+    throw unavailableOr(err);
+  }
   await db.transaction(async (tx) => {
     for (const c of list) {
       await upsertGuriClass(tx, {

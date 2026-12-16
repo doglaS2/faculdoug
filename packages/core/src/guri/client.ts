@@ -1,4 +1,4 @@
-import { AuthError, SessionExpired } from '../errors';
+import { AuthError, GuriUnavailable, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { withThrottle } from '../http/throttle';
 import { HttpTransportError, type HttpClient, type HttpRequest } from '../http/types';
@@ -20,6 +20,18 @@ export interface GuriClientOptions {
  */
 export function isGuriSessionExpired(page: GuriPage): boolean {
   return page.url.includes('/ptl/sistema/mensagemNaoLogado') || /name=(['"])senha\1/.test(page.html);
+}
+
+/**
+ * Depois de uma leitura que falhou, diz se a página era o GURI fora do ar e não uma mudança de layout:
+ * corpo vazio, texto de manutenção ou indisponibilidade, ou HTML que não é do GURI (todas as páginas
+ * dele têm "GURI" no `<title>`). Só vale para as páginas de `page()`, não para os relatórios.
+ */
+export function isGuriUnavailablePage(html: string): boolean {
+  if (html.trim() === '') return true;
+  if (/manuten[cç][aã]o|indispon[ií]vel|fora do ar|service unavailable|bad gateway|gateway time-?out/i.test(html)) return true;
+  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '';
+  return !/GURI/i.test(title);
 }
 
 export class GuriClient {
@@ -60,9 +72,18 @@ export class GuriClient {
 
   /** Sessão expirada marca `hasSession = false` e lança `SessionExpired`. Nunca faz login. */
   private async withSessionCheck(request: () => HttpRequest): Promise<GuriPage> {
-    const res = await this.http.send(request());
-    if (res.status >= 500) throw new HttpTransportError('network', `guri_${res.status}`);
+    let res;
+    try {
+      res = await this.http.send(request());
+    } catch (err) {
+      // Timeout e rede ao falar com o GURI: ele está fora do ar (redirect inesperado segue como está).
+      if (err instanceof HttpTransportError && (err.kind === 'timeout' || err.kind === 'network')) throw new GuriUnavailable(err.kind);
+      throw err;
+    }
+    if (res.status >= 500) throw new GuriUnavailable('status');
     const page = { url: res.url, html: res.text('iso-8859-1') };
+    // Nenhuma página do GURI vem vazia: corpo vazio é o GURI caído (visto de madrugada, com 500 e com 200).
+    if (page.html.trim() === '') throw new GuriUnavailable('empty');
     if (isGuriSessionExpired(page)) {
       this.hasSession = false;
       throw new SessionExpired();

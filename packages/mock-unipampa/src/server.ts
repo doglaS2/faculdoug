@@ -361,6 +361,9 @@ export function createMockApp(state: MockState = createState()) {
       s.authenticated = false;
     }
     if (!s.authenticated) return c.redirect(`${guriBase(c)}ptl/sistema/mensagemNaoLogado/normal`, 302);
+    if (state.scenario === 'guri-maintenance') {
+      return latin1(c, '<!DOCTYPE html><html><head><title>Sistema em manutenção</title></head><body><h1>Sistema em manutenção</h1><p>Voltamos em breve.</p></body></html>');
+    }
     await next();
   });
 

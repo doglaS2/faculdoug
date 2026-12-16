@@ -341,6 +341,17 @@ function mediaOnly(m: ChatMessage): boolean {
   return m.text === '' && m.attachments.length === 1 && a !== undefined && isCompactChatMedia(a.mimeType, a.driveUrl, a.kind === 'unavailable');
 }
 
+/**
+ * Bolha de uma mensagem do Chat (variante C do player): só áudio vira a própria cápsula, sem moldura (o player pinta
+ * a pílula); só foto ou vídeo ganha 280 px e 4 px de borda; o resto segue a bolha de texto.
+ */
+function bubbleLayout(m: ChatMessage): { className: string; colored: boolean } {
+  if (!mediaOnly(m)) return { className: 'max-w-[80%] rounded-[14px] px-3 py-2', colored: true };
+  const kind = previewKind(m.attachments[0]?.mimeType ?? '');
+  if (kind === 'audio') return { className: 'w-[300px] max-w-[80%]', colored: false };
+  return { className: 'w-[280px] max-w-[80%] rounded-[14px] p-1', colored: true };
+}
+
 function MessageText({ text }: { text: string }) {
   return (
     <>
@@ -494,8 +505,13 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
                   ) : null}
                   <div
                     data-chat-bubble
-                    className={`max-w-[80%] rounded-[14px] text-[14px] leading-relaxed ${mediaOnly(m) ? 'p-1' : 'px-3 py-2'}`}
-                    style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', ...(m.mine ? { backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' } : { backgroundColor: 'var(--surface-2)', color: 'var(--text)' }) }}
+                    className={`${bubbleLayout(m).className} text-[14px] leading-relaxed`}
+                    style={{
+                      whiteSpace: 'pre-wrap',
+                      wordBreak: 'break-word',
+                      ...(m.mine ? { color: 'var(--primary-fg)' } : { color: 'var(--text)' }),
+                      ...(bubbleLayout(m).colored ? { backgroundColor: m.mine ? 'var(--primary)' : 'var(--surface-2)' } : {}),
+                    }}
                   >
                     {m.text !== '' ? <MessageText text={m.text} /> : null}
                     {m.attachments.length > 0 ? (
@@ -512,13 +528,17 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
                             driveUrl={a.driveUrl}
                             unavailable={a.kind === 'unavailable'}
                             variant="chat"
+                            mine={m.mine}
+                            time={mediaOnly(m) ? chatTime(m.createdAt) : undefined}
                           />
                         ))}
                       </div>
                     ) : null}
-                    <span className={m.attachments.length > 0 ? 'mt-0.5 block px-1.5 text-right text-[11px]' : 'ml-2 align-bottom text-[11px]'}>
-                      {chatTime(m.createdAt)}
-                    </span>
+                    {mediaOnly(m) ? null : (
+                      <span className={m.attachments.length > 0 ? 'mt-0.5 block px-1.5 text-right text-[11px]' : 'ml-2 align-bottom text-[11px]'}>
+                        {chatTime(m.createdAt)}
+                      </span>
+                    )}
                   </div>
                 </div>
               ))}

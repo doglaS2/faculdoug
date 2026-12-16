@@ -69,9 +69,9 @@ export function HtmlDialog({
   /** Quando true (padrão), ancora o diálogo como bottom sheet na thumb zone em telas < 640px. */
   mobileSheet?: boolean;
   /**
-   * Depois da animação de abertura, troca o `backdrop-filter` do fundo por faixas em volta do painel, para o
-   * painel rolar sem o Chromium refazer o desfoque a cada quadro (emenda técnica do Calendário e de Horas; ver
-   * blur-frame.ts). Desligado por padrão.
+   * Troca o `backdrop-filter` do fundo por faixas em volta do painel, ligadas no fim da animação de abertura,
+   * para o painel subir e rolar sem o Chromium refazer o desfoque a cada quadro (emenda técnica do Calendário e
+   * de Horas; ver blur-frame.ts). Desligado por padrão.
    */
   blurFrame?: boolean;
 }) {

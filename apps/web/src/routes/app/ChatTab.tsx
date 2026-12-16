@@ -213,7 +213,7 @@ export default function ChatTab() {
             Nenhuma conversa com esse nome.
           </p>
         ) : (
-          <ul className={query === '' ? 'lg:max-h-[calc(100vh-200px)] lg:min-h-[240px] lg:overflow-y-auto' : 'lg:max-h-[calc(100vh-200px)] lg:overflow-y-auto'}>
+          <ul className={query === '' ? 'lg:max-h-[calc(100vh-260px)] lg:min-h-[240px] lg:overflow-y-auto' : 'lg:max-h-[calc(100vh-260px)] lg:overflow-y-auto'}>
             {filtered.map((s) => (
               <li key={s.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
                 <SpaceItem s={s} selected={s.id === selected} onOpen={() => open(s.id)} />

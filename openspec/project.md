@@ -47,3 +47,4 @@ Uma branch por mudança, PR para `dev`; `dev` vai para `main` por PR, e a `main`
 - GURI: HTML renderizado no servidor, ISO-8859-1, login via POST `ptl/sistema/login`.
 - Google Workspace da Unipampa (Gmail, Chat, Agenda, People) por OAuth, opcional para o aluno.
 - Pergamum (acervo da biblioteca) e cardápio do RU: páginas públicas, sem login.
+- Meu Pergamum (empréstimos e renovação): API do Pergamum com login, pela mesma matrícula e senha do app; só o refresh token fica no cofre do aluno, e a renovação só acontece a pedido do aluno.

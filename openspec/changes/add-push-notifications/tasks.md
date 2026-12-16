@@ -205,7 +205,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 9. Documentação e validação
 
-- [ ] 9.1 `openspec/project.md` (a linha do Pergamum em External Dependencies passa a citar o Meu Pergamum com login), `docs/arquitetura.md` (push, tabelas `push_events`, `push_marks`, `push_subscriptions`, `library_loans`, cofre `pergamum-token`, rotas, CSP), `docs/guia-de-configuracao.md` (design §13, passos 1 a 3) e `deploy/vps/faculdoug.service` (`LoadCredential=vapid-key:/etc/faculdoug/vapid.pem` e `Environment=FACULDOUG_VAPID_KEY_FILE=%d/vapid-key`).
+- [x] 9.1 `openspec/project.md` (a linha do Pergamum em External Dependencies passa a citar o Meu Pergamum com login), `docs/arquitetura.md` (push, tabelas `push_events`, `push_marks`, `push_subscriptions`, `library_loans`, cofre `pergamum-token`, rotas, CSP), `docs/guia-de-configuracao.md` (design §13, passos 1 a 3) e `deploy/vps/faculdoug.service` (`LoadCredential=vapid-key:/etc/faculdoug/vapid.pem` e `Environment=FACULDOUG_VAPID_KEY_FILE=%d/vapid-key`).
   - Verify: `rg -n "push_subscriptions|FACULDOUG_VAPID_KEY_FILE" docs/arquitetura.md docs/guia-de-configuracao.md deploy/vps/faculdoug.service` com pelo menos uma linha em cada arquivo; `pnpm exec vitest run scripts` verde (testes dos scripts de deploy).
 - [ ] 9.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes;

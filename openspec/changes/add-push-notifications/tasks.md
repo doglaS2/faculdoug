@@ -152,7 +152,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Push Subscriptions Per Student And Device :: Another student's device is not reachable`, `Sign out of all devices`, `VAPID Key From The Server Host :: Push disabled without a key`, `Push Preferences And Quiet Hours :: Invalid preferences refused`, `Notification Push Page :: Send test`
   - Touch: `apps/server/src/routes/push.ts`, `routes/push.test.ts`, `student-app.ts`, `routes/session.ts`, `isolation.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/routes/push.test.ts apps/server/src/isolation.test.ts apps/server/src/routes` verde.
-- [ ] 5.3 CSP `worker-src 'self'` e cabeçalhos de `/sw.js` (design §4.3).
+- [x] 5.3 CSP `worker-src 'self'` e cabeçalhos de `/sw.js` (design §4.3).
   - Covers: `push-notifications :: Minimal Service Worker :: Worker allowed by the page policy`
   - Touch: `apps/server/src/public-headers.ts`, `public-headers.test.ts`, `app.ts`, `app.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/public-headers.test.ts apps/server/src/app.test.ts` verde, com `/sw.js` respondendo os quatro cabeçalhos de §4.3.

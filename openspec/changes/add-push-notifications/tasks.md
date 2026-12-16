@@ -170,7 +170,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 7. Web
 
-- [ ] 7.1 `public/sw.js` e `public/badge-96.png` (design §10.3, §10.4); SVG mestre em `docs/brand/faculdoug-notification-badge.svg` e linha nova em `docs/brand/README.md`.
+- [x] 7.1 `public/sw.js` e `public/badge-96.png` (design §10.3, §10.4); SVG mestre em `docs/brand/faculdoug-notification-badge.svg` e linha nova em `docs/brand/README.md`.
   - Covers: `push-notifications :: Minimal Service Worker :: Tap opens the destination`, `Foreign URL refused`, `Invalid payload still shows`, `Direct Message Notice :: Mark as read from the notification`
   - Touch: `apps/web/public/sw.js`, `apps/web/public/badge-96.png`, `apps/web/src/sw.test.ts`, `docs/brand/faculdoug-notification-badge.svg`, `docs/brand/README.md`
   - Verify: `pnpm exec vitest run apps/web/src/sw.test.ts` verde; `cmp docs/designs/inbox/badge-96.png apps/web/public/badge-96.png` e `cmp docs/designs/inbox/badge-96.svg docs/brand/faculdoug-notification-badge.svg` sem saída.

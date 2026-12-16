@@ -490,11 +490,11 @@ function SyncButton({
       style={{ color: 'var(--text)' }}
     >
       <RefreshCw className={`h-4 w-4 ${spinning ? 'animate-spin' : ''}`} />
-      {state === 'error' && (
+      {(state === 'error' || state === 'warning') && (
         <span
           aria-hidden="true"
           className="sm:hidden absolute right-1 top-1 h-2 w-2 rounded-[999px]"
-          style={{ backgroundColor: 'var(--danger)' }}
+          style={{ backgroundColor: SYNC_PILL_COLOR[state] }}
         />
       )}
     </button>
@@ -518,7 +518,7 @@ function MobileHomeSyncTrigger({ screen }: { screen: ScreenId | null }) {
       aria-label={`${compactLabel}. Sincronizar`}
       onClick={() => void trigger()}
       className="focus-ring sm:hidden -ml-2 mt-0.5 inline-flex min-h-[44px] max-w-full items-center gap-1.5 rounded-[999px] px-2 py-2 text-left text-[12px] font-medium transition-transform active:scale-[0.97]"
-      style={{ color: state === 'error' ? 'var(--danger)' : 'var(--text-muted)' }}
+      style={{ color: state === 'error' || state === 'warning' ? SYNC_PILL_COLOR[state] : 'var(--text-muted)' }}
     >
       <span
         aria-hidden="true"
@@ -781,7 +781,7 @@ function MorePanel({
   const overlayRef = useRef<HTMLDivElement>(null);
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
   useSheetDrag({ node: panel, overlayRef, onDismiss: onClose });
-  const { state: syncState, label: syncLabel, errorCode } = useSyncLabel();
+  const { state: syncState, label: syncLabel, detail: syncDetail } = useSyncLabel();
   const { busy: syncBusy, trigger: triggerSync } = useSyncAction(screen);
   const syncSpinning = syncBusy || syncState === 'running';
   const { chats, mails } = useInboxCounts(open);
@@ -834,11 +834,16 @@ function MorePanel({
                 className={`h-2 w-2 shrink-0 rounded-[999px] ${syncSpinning ? 'animate-pulse' : ''}`}
                 style={{ backgroundColor: SYNC_PILL_COLOR[syncState] }}
               />
-              <span className="truncate">{syncLabel}</span>
+              <span
+                className="truncate"
+                style={syncState === 'error' || syncState === 'warning' ? { color: SYNC_PILL_COLOR[syncState], fontWeight: 600 } : undefined}
+              >
+                {syncLabel}
+              </span>
             </p>
-            {syncState === 'error' && errorCode ? (
-              <p className="mt-0.5 truncate pl-3.5 text-[11px]" style={{ color: 'var(--danger)' }}>
-                {errorCode}
+            {(syncState === 'error' || syncState === 'warning') && syncDetail ? (
+              <p data-more-sync-detail className="mt-0.5 pl-3.5 text-[11px] leading-snug" style={{ color: 'var(--text-muted)' }}>
+                {syncDetail}
               </p>
             ) : null}
           </div>

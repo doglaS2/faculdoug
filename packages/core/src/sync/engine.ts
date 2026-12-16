@@ -6,7 +6,7 @@ import { insertNotification } from '../db/repositories/notifications';
 import { finishSyncRun, startSyncRun, type UnipampaSource } from '../db/repositories/sync-runs';
 import { syncErrorNotification } from '../domain/notification-rules';
 import { currentTerm, isSameTerm, type TermValue } from '../domain/semester';
-import { AuthError, MoodleAjaxError, ParseError, SessionExpired, type AuthCode } from '../errors';
+import { AuthError, GuriUnavailable, MoodleAjaxError, ParseError, SessionExpired, type AuthCode } from '../errors';
 import type { GuriClient } from '../guri/client';
 import type { GuriCourseHeader } from '../guri/types';
 import { HttpTransportError } from '../http/types';
@@ -54,6 +54,8 @@ export interface RunSyncResult {
 /** Código de erro gravado em `sync_runs.error_code` (design.md §16). */
 export function errorCodeFor(err: unknown): string {
   if (err instanceof AuthError) return err.code === 'login_unexpected' ? 'login_unexpected' : err.code;
+  // Antes de `HttpTransportError`, da qual é subclasse.
+  if (err instanceof GuriUnavailable) return 'guri_unavailable';
   if (err instanceof HttpTransportError) return 'network';
   if (err instanceof ParseError) return `parse_${err.page}`;
   if (err instanceof SessionExpired) return 'session_expired';

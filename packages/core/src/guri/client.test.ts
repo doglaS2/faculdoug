@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
-import { AuthError, SessionExpired } from '../errors';
+import { AuthError, GuriUnavailable, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { startTestServer } from '../http/test-server';
 import { HttpTransportError } from '../http/types';
-import { GURI_DEFAULT_BASE_URL, GuriClient, isGuriSessionExpired } from './client';
+import { GURI_DEFAULT_BASE_URL, GuriClient, isGuriSessionExpired, isGuriUnavailablePage } from './client';
 
 let mock: RunningMock;
 const control = createFetchHttpClient({ userAgent: 'test' });
@@ -101,6 +101,50 @@ describe('GuriClient (contra o mock)', () => {
     const err = await g.page('/pta/painel').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(HttpTransportError);
     expect((err as HttpTransportError).kind).toBe('network');
+  });
+
+  it('GURI fora do ar: 5xx, corpo vazio, timeout e rede viram GuriUnavailable com o motivo', async () => {
+    const http = (send: (req: { url: string }) => Promise<unknown>) => ({
+      clearCookies: async () => {},
+      exportCookies: async () => '{}',
+      importCookies: async () => {},
+      send,
+    });
+    const res = (status: number, body: string) => async (req: { url: string }) => ({
+      status,
+      url: req.url,
+      headers: {},
+      bytes: new Uint8Array(),
+      text: () => body,
+    });
+    const cases = [
+      [res(500, ''), 'status'],
+      [res(200, '  \n'), 'empty'],
+      [async () => Promise.reject(new HttpTransportError('timeout', 'lento')), 'timeout'],
+      [async () => Promise.reject(new HttpTransportError('network', 'recusado')), 'network'],
+    ] as const;
+    for (const [send, reason] of cases) {
+      const g = new GuriClient({ baseUrl: `${mock.url}/guri`, http: http(send) as never });
+      const err = await g.page('/pta/diario/').catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(GuriUnavailable);
+      expect(err).toBeInstanceOf(HttpTransportError);
+      expect((err as GuriUnavailable).reason).toBe(reason);
+      expect((err as Error).message).toBe('guri_unavailable');
+    }
+    const redirect = new GuriClient({
+      baseUrl: `${mock.url}/guri`,
+      http: http(async () => Promise.reject(new HttpTransportError('unexpected_redirect', 'x'))) as never,
+    });
+    const err = await redirect.page('/pta/diario/').catch((e: unknown) => e);
+    expect(err).not.toBeInstanceOf(GuriUnavailable);
+  });
+
+  it('isGuriUnavailablePage: vazio, manutenção e HTML sem o título do GURI; página do GURI não', () => {
+    expect(isGuriUnavailablePage('')).toBe(true);
+    expect(isGuriUnavailablePage('<html><head><title>GURI - Login</title></head><body>Sistema em manutenção</body></html>')).toBe(true);
+    expect(isGuriUnavailablePage('<html><head><title>502 Bad Gateway</title></head><body>nginx</body></html>')).toBe(true);
+    expect(isGuriUnavailablePage('<html><head><title>Aviso</title></head><body>Volte mais tarde</body></html>')).toBe(true);
+    expect(isGuriUnavailablePage('<html><head><title>GURI - Login</title></head><body><table></table></body></html>')).toBe(false);
   });
 
   it('restore e página funcionam com o jar exportado de outro cliente', async () => {

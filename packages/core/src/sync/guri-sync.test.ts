@@ -159,7 +159,7 @@ describe('syncGuri: primeira sincronização', () => {
   it('termo atual mantém o valor anterior quando meusHorarios não traz seleção reconhecida', async () => {
     await setMeta(db, 'current_term', '2026-2');
     await setMeta(db, 'current_term_source', 'guri');
-    mock.state.guri.currentTermOverride = '<html><body>sem selects</body></html>';
+    mock.state.guri.currentTermOverride = '<html><head><title>GURI - Login</title></head><body>sem selects</body></html>';
     const r = await sync({ sources: ['guri'] });
     expect(await getMeta(db, 'current_term')).toBe('2026-2');
     expect(r.guri.errorCode).toBe('parse_meus_horarios');
@@ -260,7 +260,7 @@ describe('termo atual do GURI e a data do relógio', () => {
 });
 
 describe('syncGuri: falha só em meusHorarios', () => {
-  it('erro de rede em meusHorarios mantém o termo anterior e o resto da sincronização segue', async () => {
+  it('timeout em meusHorarios (GURI fora do ar) mantém o termo anterior e o resto da sincronização segue', async () => {
     await setMeta(db, 'current_term', '2026-2');
     await setMeta(db, 'current_term_source', 'guri');
     const http = countingHttp();
@@ -274,10 +274,33 @@ describe('syncGuri: falha só em meusHorarios', () => {
       },
     });
     const r = await sync({ sources: ['guri'] });
-    expect(r.guri).toMatchObject({ ran: true, errorCode: 'network' });
+    expect(r.guri).toMatchObject({ ran: true, errorCode: 'guri_unavailable' });
     expect(await getMeta(db, 'current_term')).toBe('2026-2');
     expect(await guriClass(100101)).toMatchObject({ faltas: 8 });
     expect(await getMeta(db, 'last_guri_sync_at')).toBe(String(NOW));
+  });
+});
+
+describe('syncGuri: GURI fora do ar (fix-sync-status-guri-offline)', () => {
+  it('guri-maintenance depois de uma sincronização boa: guri_unavailable, ok = 0 e os dados anteriores ficam', async () => {
+    await sync({ sources: ['guri'] });
+    const term = await getMeta(db, 'current_term');
+    await scenario('guri-maintenance');
+    const r = await sync({ sources: ['guri'], now: NOW + 3600 });
+    expect(r.guri).toMatchObject({ ran: true, errorCode: 'guri_unavailable', authCode: null });
+    expect(r.authProblem.guri).toBeNull();
+    expect(await getMeta(db, 'current_term')).toBe(term);
+    expect(await getMeta(db, 'last_guri_sync_at')).toBe(String(NOW));
+    expect(await listScheduleSlots(db)).toHaveLength(7);
+    expect(await guriClass(100101)).toMatchObject({ faltas: 8 });
+    const last = await db.get<{ ok: number; error_code: string }>("SELECT ok, error_code FROM sync_runs WHERE source = 'guri' ORDER BY id DESC LIMIT 1");
+    expect(last).toEqual({ ok: 0, error_code: 'guri_unavailable' });
+  });
+
+  it('página do GURI com estrutura nova continua parse_<página>, não guri_unavailable', async () => {
+    await scenario('guri-schedule-broken');
+    const r = await sync({ sources: ['guri'] });
+    expect(r.guri.errorCode).toBe('parse_meus_horarios_grade');
   });
 });
 
@@ -334,7 +357,7 @@ describe('syncGuri: grade de horários e docentes (add-class-schedule §10)', ()
       },
     });
     const r = await sync({ sources: ['guri'], now: NOW + 3600 });
-    expect(r.guri.errorCode).toBe('network');
+    expect(r.guri.errorCode).toBe('guri_unavailable');
     expect(await listScheduleSlots(db)).toHaveLength(7);
     expect(await getMeta(db, 'guri_schedule_synced_at')).toBe(String(NOW));
     expect(await getMeta(db, 'current_term')).toBe(term);
@@ -582,7 +605,7 @@ describe('runSync: fontes independentes e pausas', () => {
     guri.hasSession = true;
     const r = await sync({}, { login: ['moodle'] });
     expect(r.moodle).toEqual({ ran: true, errorCode: null, authCode: null });
-    expect(r.guri).toMatchObject({ ran: true, errorCode: 'network', authCode: null });
+    expect(r.guri).toMatchObject({ ran: true, errorCode: 'guri_unavailable', authCode: null });
     expect(await db.get('SELECT COUNT(*) AS n FROM courses')).toEqual({ n: 10 });
     const runs = await db.all<{ source: string; ok: number }>('SELECT source, ok FROM sync_runs ORDER BY id');
     expect(runs).toEqual([

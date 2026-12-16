@@ -66,6 +66,8 @@ export const SCENARIOS = [
   'guri-unknown-labels',
   // add-class-schedule (design §9.1): cabeçalho de dia que o parser da grade não reconhece.
   'guri-schedule-broken',
+  // fix-sync-status-guri-offline: o GURI logado responde a página de manutenção (200, HTML sem o título do GURI).
+  'guri-maintenance',
   // add-chat-mail-attachments (design §9): recusas de uma vez só e imagem embutida (cid:) na mensagem 2.
   'google-chat-upload-reject',
   'google-gmail-send-reject',

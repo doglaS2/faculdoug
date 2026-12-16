@@ -478,12 +478,14 @@ html.sc-landing { background: #040B24; }
 @media (max-width: 860px) and (prefers-reduced-motion: no-preference) {
   /* Celular com movimento: cada ato vira uma cortina. O bloco escuro (sem o faculdoug) fica preso na
      tela enquanto as frases entram e a cena toca; depois o bloco claro (com) sobe por cima dele, e o
-     escuro afunda (escala e escurece) conforme é coberto. A margem do bloco claro é o tempo em que o
-     escuro fica sozinho na tela. useScrollStory mede tudo com o bloco solto (.m-measure) e publica
-     --st (onde ele prende), --cv (quanto já foi coberto) e --m (entrada de cada peça). */
-  :is(.split, .close-stage) > .sem { position: sticky; top: var(--st, 0px); z-index: 0; min-height: 100svh; justify-content: center; transform-origin: 50% 0; transform: scale(calc(1 - var(--cv, 0) * 0.07)); will-change: transform; }
-  /* escurece o conteúdo, não o bloco: o fundo escuro continua opaco por baixo */
-  :is(.split, .close-stage) > .sem > * { opacity: calc(1 - var(--cv, 0) * 0.65); }
+     conteúdo do escuro afunda (encolhe e escurece) conforme é coberto. A margem do bloco claro é o tempo
+     em que o escuro fica sozinho na tela. useScrollStory mede tudo com o bloco solto (.m-measure) e
+     publica --st (onde ele prende), --cv (quanto já foi coberto) e --m (entrada de cada peça). */
+  :is(.split, .close-stage) > .sem { position: sticky; top: var(--st, 0px); z-index: 0; min-height: 100svh; justify-content: center; }
+  /* afunda o conteúdo, não o bloco: o fundo escuro fica de borda a borda e até embaixo enquanto o claro
+     sobe. Encolher o bloco abria uma faixa nas laterais e embaixo dele, e ali aparecia o fundo claro do
+     body. A escala vai na propriedade `scale`, que se soma ao transform de entrada das peças (.m-rv). */
+  :is(.split, .close-stage) > .sem > * { opacity: calc(1 - var(--cv, 0) * 0.65); scale: calc(1 - var(--cv, 0) * 0.07); }
   .hero > .sem { min-height: 0; justify-content: flex-start; }
   :is(.split, .close-stage) > .com { z-index: 1; margin-top: 56svh; border-radius: 28px 28px 0 0; box-shadow: 0 -20px 40px -16px rgba(0, 0, 0, 0.55); }
   .hero > .com { margin-top: 0; }
@@ -501,7 +503,8 @@ html.sc-landing { background: #040B24; }
   .m-rv--l.m-rv--l { transform: translate3d(calc((1 - var(--m, 1)) * -32px), calc((1 - var(--m, 1)) * 16px), 0) !important; }
   /* o trecho destacado ganha um sublinhado que corre depois que a frase chega */
   .argument .hl { background: linear-gradient(#B9FC01, #B9FC01) no-repeat 0 100% / calc(clamp(0, var(--m, 1) * 2 - 1, 1) * 100%) 2px; }
-  .m-measure :is(.split, .close-stage) > .sem { position: relative !important; transform: none !important; }
+  .m-measure :is(.split, .close-stage) > .sem { position: relative !important; }
+  .m-measure :is(.split, .close-stage) > .sem > * { scale: none !important; }
   .m-measure .trav > .tabs-layer { position: relative !important; }
   .m-measure .m-rv.m-rv { transform: none !important; }
 }

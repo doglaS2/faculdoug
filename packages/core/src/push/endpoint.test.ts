@@ -33,7 +33,11 @@ describe('isAllowedPushEndpoint', () => {
     const url = 'http://127.0.0.1:4400/push/e2e-1';
     expect(isAllowedPushEndpoint(url, 'http://127.0.0.1:4400')).toBe(true);
     expect(isAllowedPushEndpoint('http://127.0.0.1:4401/push/e2e-1', 'http://127.0.0.1:4400')).toBe(false);
-    expect(isAllowedPushEndpoint('http://u:p@127.0.0.1:4400/push/e2e-1', 'http://127.0.0.1:4400')).toBe(false);
-    expect(isAllowedPushEndpoint('https://fcm.googleapis.com/fcm/send/abc', 'http://127.0.0.1:4400')).toBe(true);
+    expect(isAllowedPushEndpoint('http://u:p@127.0.0.1:4400/push/e2e-1', 'http://127.0.0.1:4400')).toBe(
+      false,
+    );
+    expect(isAllowedPushEndpoint('https://fcm.googleapis.com/fcm/send/abc', 'http://127.0.0.1:4400')).toBe(
+      true,
+    );
   });
 });

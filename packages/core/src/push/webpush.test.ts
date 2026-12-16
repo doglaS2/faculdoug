@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { base64UrlDecode, base64UrlEncode } from '../google/oauth';
-import { buildPushRequest, encodePushMessage, encryptPayload, PUSH_PLAINTEXT_MAX, pushTopic, vapidAuthorization, vapidKeysFromJwk, type VapidJwk, type WebCryptoKeyPair } from './webpush';
+import {
+  buildPushRequest,
+  encodePushMessage,
+  encryptPayload,
+  PUSH_PLAINTEXT_MAX,
+  pushTopic,
+  vapidAuthorization,
+  vapidKeysFromJwk,
+  type VapidJwk,
+  type WebCryptoKeyPair,
+} from './webpush';
 import type { PushMessage } from './types';
 
 // RFC 8291 §5 (exemplo de cifragem).
@@ -11,8 +21,7 @@ const RFC = {
   uaPublic: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
   salt: 'DGv6ra1nlYgDCS1FRnbzlw',
   auth: 'BTBZMqHH6r4Tts7J_aSIgg',
-  body:
-    'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN',
+  body: 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN',
 };
 
 /** Par ECDH P-256 a partir do `d` e do ponto público não comprimido. */
@@ -25,13 +34,24 @@ async function ecdhPair(d: string, pub: string): Promise<WebCryptoKeyPair> {
     x: base64UrlEncode(raw.slice(1, 33)),
     y: base64UrlEncode(raw.slice(33, 65)),
   };
-  const privateKey = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
-  const publicKey = await crypto.subtle.importKey('raw', new Uint8Array(raw), { name: 'ECDH', namedCurve: 'P-256' }, true, []);
+  const privateKey = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDH', namedCurve: 'P-256' }, true, [
+    'deriveBits',
+  ]);
+  const publicKey = await crypto.subtle.importKey(
+    'raw',
+    new Uint8Array(raw),
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    [],
+  );
   return { privateKey, publicKey };
 }
 
 async function testVapidJwk(): Promise<VapidJwk> {
-  const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']));
+  const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, [
+    'sign',
+    'verify',
+  ]);
   return crypto.subtle.exportKey('jwk', pair.privateKey);
 }
 
@@ -72,7 +92,12 @@ describe('vapidKeysFromJwk e vapidAuthorization', () => {
     expect(base64UrlDecode(keys.publicKey)).toHaveLength(65);
     expect(base64UrlDecode(keys.publicKey)[0]).toBe(4);
 
-    const header = await vapidAuthorization('https://fcm.googleapis.com/fcm/send/abc', keys, 'https://faculdoug.exemplo.org', 1_800_000_000);
+    const header = await vapidAuthorization(
+      'https://fcm.googleapis.com/fcm/send/abc',
+      keys,
+      'https://faculdoug.exemplo.org',
+      1_800_000_000,
+    );
     const m = /^vapid t=([^,]+), k=(.+)$/.exec(header);
     expect(m).not.toBeNull();
     const [jwt, k] = [m![1]!, m![2]!];
@@ -80,10 +105,25 @@ describe('vapidKeysFromJwk e vapidAuthorization', () => {
 
     const [h, p, s] = jwt.split('.') as [string, string, string];
     expect(decodeJwtPart(h)).toEqual({ typ: 'JWT', alg: 'ES256' });
-    expect(decodeJwtPart(p)).toEqual({ aud: 'https://fcm.googleapis.com', exp: 1_800_000_000 + 43200, sub: 'https://faculdoug.exemplo.org' });
+    expect(decodeJwtPart(p)).toEqual({
+      aud: 'https://fcm.googleapis.com',
+      exp: 1_800_000_000 + 43200,
+      sub: 'https://faculdoug.exemplo.org',
+    });
 
-    const pub = await crypto.subtle.importKey('raw', new Uint8Array(base64UrlDecode(k)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, new Uint8Array(base64UrlDecode(s)), new TextEncoder().encode(`${h}.${p}`));
+    const pub = await crypto.subtle.importKey(
+      'raw',
+      new Uint8Array(base64UrlDecode(k)),
+      { name: 'ECDSA', namedCurve: 'P-256' },
+      false,
+      ['verify'],
+    );
+    const ok = await crypto.subtle.verify(
+      { name: 'ECDSA', hash: 'SHA-256' },
+      pub,
+      new Uint8Array(base64UrlDecode(s)),
+      new TextEncoder().encode(`${h}.${p}`),
+    );
     expect(ok).toBe(true);
   });
 
@@ -95,12 +135,23 @@ describe('vapidKeysFromJwk e vapidAuthorization', () => {
 });
 
 describe('buildPushRequest', () => {
-  const message: PushMessage = { kind: 'test', title: 'Teste do FaculDoug', body: 'Os avisos chegam neste aparelho.', tag: 'teste', url: '/app/push', actions: [] };
+  const message: PushMessage = {
+    kind: 'test',
+    title: 'Teste do FaculDoug',
+    body: 'Os avisos chegam neste aparelho.',
+    tag: 'teste',
+    url: '/app/push',
+    actions: [],
+  };
 
   it('monta os cabeçalhos de design §5.1', async () => {
     const keys = await vapidKeysFromJwk(await testVapidJwk());
     const req = await buildPushRequest({
-      subscription: { endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/x', p256dh: RFC.uaPublic, auth: RFC.auth },
+      subscription: {
+        endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/x',
+        p256dh: RFC.uaPublic,
+        auth: RFC.auth,
+      },
       payload: message,
       keys,
       subject: 'https://faculdoug.exemplo.org',
@@ -123,7 +174,11 @@ describe('buildPushRequest', () => {
   it('corta o corpo do aviso até o JSON caber em 3000 bytes', async () => {
     const keys = await vapidKeysFromJwk(await testVapidJwk());
     const req = await buildPushRequest({
-      subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/x', p256dh: RFC.uaPublic, auth: RFC.auth },
+      subscription: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/x',
+        p256dh: RFC.uaPublic,
+        auth: RFC.auth,
+      },
       payload: { ...message, body: 'ã'.repeat(4000) },
       keys,
       subject: 'https://faculdoug.exemplo.org',
@@ -148,6 +203,15 @@ describe('pushTopic', () => {
 
 describe('encodePushMessage', () => {
   it('lança quando nem o corpo cortado cabe (título gigante)', () => {
-    expect(() => encodePushMessage({ kind: 'test', title: 'x'.repeat(3100), body: 'b', tag: 't', url: '/app', actions: [] })).toThrow('push_message_too_large');
+    expect(() =>
+      encodePushMessage({
+        kind: 'test',
+        title: 'x'.repeat(3100),
+        body: 'b',
+        tag: 't',
+        url: '/app',
+        actions: [],
+      }),
+    ).toThrow('push_message_too_large');
   });
 });

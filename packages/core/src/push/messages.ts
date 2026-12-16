@@ -426,3 +426,44 @@ export function testMessage(): PushMessage {
     actions: [],
   };
 }
+
+// ---------- §16.5 Livro vence amanhã ----------
+
+/**
+ * Empréstimos que vencem em `dueDate` (`AAAA-MM-DD`, o dia seguinte). Nunca o título do livro. `renewable`: quantos
+ * deles a regra do catálogo deixa renovar.
+ */
+export function libraryMessage({
+  dueDate,
+  count,
+  renewable,
+}: {
+  dueDate: string;
+  count: number;
+  renewable: number;
+}): PushMessage {
+  const [, mm, dd] = dueDate.split('-') as [string, string, string];
+  const when = `${dd}/${mm}`;
+  const list = '/app/biblioteca?emprestimos';
+  const see: PushAction = {
+    action: renewable > 0 ? 'secundaria' : 'abrir',
+    title: 'Ver empréstimos',
+    url: list,
+  };
+  const renew = (title: string) => open(title, '/app/biblioteca?emprestimos=renovar');
+  const base = { kind: 'library' as const, tag: `biblio-${dueDate}`, url: list };
+  if (count === 1) {
+    return message({
+      ...base,
+      title: 'Livro vence amanhã',
+      body: `1 empréstimo da biblioteca vence em ${when}. ${renewable > 0 ? 'Renove para não ficar bloqueado.' : 'Devolva na biblioteca.'}`,
+      actions: renewable > 0 ? [renew('Renovar'), see] : [see],
+    });
+  }
+  return message({
+    ...base,
+    title: `${count} livros vencem amanhã`,
+    body: `Empréstimos da biblioteca vencem em ${when}. ${renewable > 0 ? 'Renove todos de uma vez.' : 'Devolva na biblioteca.'}`,
+    actions: renewable > 0 ? [renew('Renovar todos'), see] : [see],
+  });
+}

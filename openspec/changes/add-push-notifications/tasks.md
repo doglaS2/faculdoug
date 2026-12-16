@@ -118,7 +118,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Library Account Without Stored Password`
   - Touch: `apps/server/src/routes/session.ts`, `credentials.ts`, `context.ts`, `students.ts`, `server-context.ts`, `apps/server/src/pergamum-loans.ts`, `pergamum-loans.test.ts`, `routes/session.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/pergamum-loans.test.ts apps/server/src/routes` verde, com gravar-antes-de-usar, 401 virando `reconnect_required`, duas execuções paralelas serializadas, login concorrente com sync sem perder o token novo, "Sair" limpando token e metas, a leitura das 06:30 por carona, nenhuma leitura sem sessões ou com a vaga abortada, exceção dentro de `maybeRun` sem derrubar o agendador, sync segurando a `pergamumLock` com o login do app aceito em até ~5 s, o login aceito com o Pergamum fora do ar e o teto de 5 s.
-- [ ] 3B.4 Aviso 4 no planner e nos textos, e a fonte `pergamum` na conexão (design §6.7, §7.7, §16.5).
+- [x] 3B.4 Aviso 4 no planner e nos textos, e a fonte `pergamum` na conexão (design §6.7, §7.7, §16.5).
   - Covers: `push-notifications :: Library Loan Notice`, `Connection Problem Notice`
   - Touch: `packages/core/src/push/planner.ts`, `push/messages.ts`, `push/planner.test.ts`, `push/messages.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/push` verde, com item renovável, reservado, vários, snapshot velho e nenhum título de livro no texto.

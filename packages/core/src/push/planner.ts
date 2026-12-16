@@ -2,6 +2,7 @@
 // devolve, por tipo, o aviso a enviar, as marcas a gravar e os eventos a dar como tratados. Sem rede.
 import { TZDate } from '@date-fns/tz';
 import type { DbAdapter, DbTx } from '../db/adapter';
+import { isRenewable, listLibraryLoans } from '../db/repositories/library-loans';
 import { getMeta } from '../db/repositories/meta';
 import { insertPushMark, markPushEventsHandled, pendingPushEvents } from '../db/repositories/push';
 import { TZ, formatTz } from '../domain/time';
@@ -16,6 +17,7 @@ import {
   deadline24hMessage,
   deadline2hMessage,
   gradeMessage,
+  libraryMessage,
   localDate,
   morningMessage,
   newActivityMessage,
@@ -40,6 +42,7 @@ const DM_MAX_AGE_SECONDS = 12 * 3600;
 const CONNECTION_MAX_NOTICES = 3;
 const CREDENTIAL_CODES = ['invalid_credentials', 'captcha_required', 'session_expired'];
 
+/** Entrada de uma rodada. Um objeto novo por rodada: frescor e candidatos a prazo ficam guardados por objeto. */
 export interface PlanInput {
   /** Segundos Unix. */
   now: number;
@@ -184,6 +187,8 @@ async function deadlineState(db: Exec, input: PlanInput): Promise<DeadlineState>
       return { fresh, candidates: fresh ? await deadlineCandidates(db, now) : [] };
     })();
     roundDeadlines.set(input, base);
+    // Falha não fica guardada: o tipo seguinte tenta de novo, e o erro não se repete em cascata.
+    base.catch(() => roundDeadlines.delete(input));
   }
   const { fresh, candidates } = await base;
   if (!fresh) return { fresh, candidates: [], marks: new Set() };
@@ -262,6 +267,28 @@ async function hasMark(db: Exec, key: string): Promise<boolean> {
   return (await db.get('SELECT 1 FROM push_marks WHERE key = ?', [key])) !== undefined;
 }
 
+// ---------- biblioteca (§16.5) ----------
+
+/** Aviso "Livro vence amanhã": uma vez por dia, a partir da hora do resumo, só com o retrato de menos de 24 h. */
+export async function planLibrary(db: Exec, input: PlanInput): Promise<PushPlan | null> {
+  const { now, prefs } = input;
+  const date = localDate(now);
+  const mark = `biblio:${date}`;
+  if ((await hasMark(db, mark)) || now < morningTime(prefs.quiet, date)) return null;
+  const markOnly: PushPlan = { message: null, marks: [mark], eventIds: [] };
+  const syncedAt = Number(await getMeta(db, 'pergamum_loans_synced_at')) || 0;
+  if (syncedAt < now - DAY) return now >= localTimeToUnix(date, MORNING_CUTOFF_MINUTES) ? markOnly : null;
+  const dueDate = addDaysIso(date, 1);
+  const loans = (await listLibraryLoans(db)).filter((l) => l.dueDate === dueDate);
+  if (loans.length === 0) return markOnly;
+  const renewable = loans.filter((l) => isRenewable(l, date)).length;
+  return {
+    message: libraryMessage({ dueDate, count: loans.length, renewable }),
+    marks: [mark],
+    eventIds: [],
+  };
+}
+
 // ---------- conexão (§6.7) ----------
 
 type ProblemKind = ConnectionProblem['problem'];
@@ -332,6 +359,16 @@ async function presentProblems(db: Exec, input: PlanInput): Promise<Present[]> {
   for (const source of ['google', 'moodle', 'guri'] as const) {
     const since = await failingSince(db, source);
     if (since !== null) out.push({ source, problem: 'failing', since });
+  }
+  // Biblioteca (§16.3): só com sessão, como a Unipampa ("Sair" apaga o token e o estado).
+  if (input.hasSession) {
+    const meta = async (key: string) => Number(await getMeta(db, key)) || null;
+    if ((await getMeta(db, 'pergamum_auth_problem')) === 'reconnect_required') {
+      out.push({ source: 'pergamum', problem: 'auth', since: await meta('pergamum_auth_since') });
+    }
+    if ((Number(await getMeta(db, 'pergamum_fail_streak')) || 0) >= 3) {
+      out.push({ source: 'pergamum', problem: 'failing', since: await meta('pergamum_fail_since') });
+    }
   }
   return out;
 }
@@ -551,7 +588,7 @@ export function pushTypeOf(kind: PushMessage['kind']): PushTypeKey | null {
 }
 
 /**
- * Compõe a rodada na ordem de design §8.1 (conexão, resumo, prazo de 2 h, prazo de 24 h, tarefa nova, nota,
+ * Compõe a rodada na ordem de design §8.1 (conexão, resumo, biblioteca, prazo de 2 h, prazo de 24 h, tarefa nova, nota,
  * mensagem direta), gravando as marcas e os eventos tratados de cada aviso antes de compor o seguinte (o resumo
  * absorve os prazos de 24 h em espera). Devolve os avisos a enviar, na ordem, e os erros de cada tipo (o despachante
  * loga). O silêncio é conferido antes.
@@ -578,6 +615,7 @@ export async function planRound(
   };
   await take(() => planConnection(db, input));
   if (prefs.types.morning) await take(() => planMorning(db, input));
+  if (prefs.types.library) await take(() => planLibrary(db, input));
   if (prefs.types.deadline) {
     await take(() => planDeadlines2h(db, input));
     await take(() => planDeadlines24h(db, input));

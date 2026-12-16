@@ -19,7 +19,8 @@ export type PushMessageKind =
   | 'test';
 
 /** Chave do interruptor de cada tipo em `push_prefs.types` (design §8.2). */
-export type PushTypeKey = 'deadline' | 'new_activity' | 'grade' | 'library' | 'chat_dm' | 'morning' | 'connection';
+export type PushTypeKey =
+  'deadline' | 'new_activity' | 'grade' | 'library' | 'chat_dm' | 'morning' | 'connection';
 
 export interface PushAction {
   action: string;

@@ -7,6 +7,7 @@ import {
   deadline2hMessage,
   gradeMessage,
   hourLabel,
+  libraryMessage,
   listPt,
   morningMessage,
   newActivityMessage,
@@ -444,6 +445,43 @@ describe('teste (§7.8)', () => {
       tag: 'teste',
       url: '/app/push',
       actions: [],
+    });
+  });
+});
+
+describe('livro vence amanhã (§16.5)', () => {
+  it('um renovável: Renovar e Ver empréstimos, sem título de livro', () => {
+    expect(libraryMessage({ dueDate: '2026-12-18', count: 1, renewable: 1 })).toEqual({
+      kind: 'library',
+      title: 'Livro vence amanhã',
+      body: '1 empréstimo da biblioteca vence em 18/12. Renove para não ficar bloqueado.',
+      tag: 'biblio-2026-12-18',
+      url: '/app/biblioteca?emprestimos',
+      actions: [
+        { action: 'abrir', title: 'Renovar', url: '/app/biblioteca?emprestimos=renovar' },
+        { action: 'secundaria', title: 'Ver empréstimos', url: '/app/biblioteca?emprestimos' },
+      ],
+    });
+  });
+
+  it('um reservado: devolva, só Ver empréstimos', () => {
+    expect(libraryMessage({ dueDate: '2026-12-18', count: 1, renewable: 0 })).toMatchObject({
+      body: '1 empréstimo da biblioteca vence em 18/12. Devolva na biblioteca.',
+      actions: [{ action: 'abrir', title: 'Ver empréstimos', url: '/app/biblioteca?emprestimos' }],
+    });
+  });
+
+  it('vários, com e sem renovável', () => {
+    expect(libraryMessage({ dueDate: '2026-12-18', count: 2, renewable: 1 })).toMatchObject({
+      title: '2 livros vencem amanhã',
+      body: 'Empréstimos da biblioteca vencem em 18/12. Renove todos de uma vez.',
+    });
+    expect(
+      libraryMessage({ dueDate: '2026-12-18', count: 2, renewable: 1 }).actions.map((a) => a.title),
+    ).toEqual(['Renovar todos', 'Ver empréstimos']);
+    expect(libraryMessage({ dueDate: '2026-12-18', count: 3, renewable: 0 })).toMatchObject({
+      body: 'Empréstimos da biblioteca vencem em 18/12. Devolva na biblioteca.',
+      actions: [{ title: 'Ver empréstimos' }],
     });
   });
 });

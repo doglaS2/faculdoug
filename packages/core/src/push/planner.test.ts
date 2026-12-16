@@ -18,6 +18,7 @@ import {
   planDeadlines24h,
   planDeadlines2h,
   planGrades,
+  planLibrary,
   planMorning,
   planNewActivity,
   planRound,
@@ -507,5 +508,99 @@ describe('eventos (§6.2 a §6.4, §8.4, §8.5)', () => {
     expect(plans.map((p) => p.message!.kind)).toEqual(['connection', 'new_activity', 'grade']);
     expect(await pendingPushEvents(db, 'grade')).toEqual([]);
     expect((await planRound(db, input(now + 60), null)).plans).toEqual([]);
+  });
+});
+
+describe('biblioteca (§16.5) e a fonte pergamum na conexão (§6.7)', () => {
+  const morning = sp('2026-12-16T07:00:00');
+  async function loan(cod: string, due: string, over: { reserved?: number; renewals?: number } = {}) {
+    await db.run(
+      "INSERT INTO library_loans (cod_exemplar, cod_biblioteca_exemplar, title, kind, library, due_date, renewals, renewals_allowed, reserved) VALUES (?, '7', 'Livro Fictício', 'Livros', 'Biblioteca Fictícia', ?, ?, 10, ?)",
+      [cod, due, over.renewals ?? 0, over.reserved ?? 0],
+    );
+  }
+
+  it('um renovável amanhã: aviso às 07:00, sem o título, uma vez por dia', async () => {
+    await setMeta(db, 'pergamum_loans_synced_at', String(morning - 1800));
+    await loan('1', '2026-12-17');
+    await loan('2', '2026-12-26');
+    expect(await planLibrary(db, input(morning - 60))).toBeNull();
+    const plan = await planLibrary(db, input(morning));
+    expect(plan!.marks).toEqual(['biblio:2026-12-16']);
+    expect(plan!.message).toMatchObject({ title: 'Livro vence amanhã', tag: 'biblio-2026-12-17' });
+    expect(plan!.message!.actions.map((a) => a.title)).toEqual(['Renovar', 'Ver empréstimos']);
+    expect(JSON.stringify(plan!.message)).not.toContain('Livro Fictício');
+    await recordPlan(db, plan!, morning);
+    expect(await planLibrary(db, input(morning + 300))).toBeNull();
+  });
+
+  it('reservado: corpo de devolução e só Ver empréstimos; vários', async () => {
+    await setMeta(db, 'pergamum_loans_synced_at', String(morning - 1800));
+    await loan('1', '2026-12-17', { reserved: 1 });
+    expect((await planLibrary(db, input(morning)))!.message).toMatchObject({
+      body: '1 empréstimo da biblioteca vence em 17/12. Devolva na biblioteca.',
+    });
+    await loan('2', '2026-12-17', { renewals: 10 });
+    expect((await planLibrary(db, input(morning)))!.message).toMatchObject({
+      title: '2 livros vencem amanhã',
+      body: 'Empréstimos da biblioteca vencem em 17/12. Devolva na biblioteca.',
+    });
+  });
+
+  it('retrato velho: nada antes das 12:00, só a marca depois; sem empréstimo amanhã: só a marca', async () => {
+    await setMeta(db, 'pergamum_loans_synced_at', String(morning - 2 * 86400));
+    await loan('1', '2026-12-17');
+    expect(await planLibrary(db, input(morning))).toBeNull();
+    expect(await planLibrary(db, input(sp('2026-12-16T12:00:00')))).toEqual({
+      message: null,
+      marks: ['biblio:2026-12-16'],
+      eventIds: [],
+    });
+    await setMeta(db, 'pergamum_loans_synced_at', String(morning));
+    await db.run('DELETE FROM library_loans');
+    expect(await planLibrary(db, input(morning))).toEqual({
+      message: null,
+      marks: ['biblio:2026-12-16'],
+      eventIds: [],
+    });
+  });
+
+  it('refresh recusado lista "Biblioteca: login expirou."; falha só na 3ª; "Sair" não avisa', async () => {
+    const now = sp('2026-12-16T15:00:00');
+    await setMeta(db, 'pergamum_auth_problem', 'reconnect_required');
+    await setMeta(db, 'pergamum_auth_since', String(sp('2026-12-16T10:00:00')));
+    await setMeta(db, 'google_auth_problem', 'reconnect_required');
+    expect((await planConnection(db, input(now)))!.message!.body).toBe(
+      'Google: login expirou. Biblioteca: login expirou.',
+    );
+    expect((await planConnection(db, input(now, { hasSession: false })))!.message!.title).toBe(
+      'Reconecte sua conta Google',
+    );
+    await setMeta(db, 'google_auth_problem', '');
+    await setMeta(db, 'pergamum_auth_problem', '');
+    await setMeta(db, 'pergamum_fail_streak', '2');
+    await setMeta(db, 'pergamum_fail_since', String(sp('2026-12-16T09:00:00')));
+    expect(await planConnection(db, input(now))).toBeNull();
+    await setMeta(db, 'pergamum_fail_streak', '3');
+    expect((await planConnection(db, input(now)))!.message).toMatchObject({
+      title: 'Biblioteca parada',
+      body: 'A sincronização falha desde 9h.',
+    });
+    expect(await planConnection(db, input(now, { hasSession: false }))).toBeNull();
+  });
+
+  it('planRound põe a biblioteca depois do resumo e respeita o tipo desligado', async () => {
+    await setMeta(db, 'pergamum_loans_synced_at', String(morning));
+    await loan('1', '2026-12-17');
+    expect((await planRound(db, input(morning), null)).plans.map((p) => p.message!.kind)).toEqual([
+      'library',
+    ]);
+    await db.run('DELETE FROM push_marks');
+    const prefs: PushPrefs = {
+      ...DEFAULT_PUSH_PREFS,
+      types: { ...DEFAULT_PUSH_PREFS.types, library: false },
+    };
+    expect((await planRound(db, input(morning, { prefs }), null)).plans).toEqual([]);
+    expect(await marks()).not.toContain('biblio:2026-12-16');
   });
 });

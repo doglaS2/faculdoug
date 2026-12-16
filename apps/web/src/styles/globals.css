@@ -409,13 +409,26 @@ html.theme-switching *::after {
   display: none;
 }
 
-/* LinkSelect em Configurações: limita altura com rolagem e evita estourar largura no mobile (<640px). */
-[data-screen="configuracoes"] .glass-select-menu {
+/* GlassSelect em Configurações e em Avisos no celular: limita altura com rolagem e evita estourar largura no mobile
+   (<640px). Sem o limite, o menu fechado (invisível, mas absoluto) estica a rolagem da página. */
+[data-screen="configuracoes"] .glass-select-menu,
+[data-screen="push"] .glass-select-menu {
   max-height: 260px;
   overflow-y: auto;
 }
+/* Horário de silêncio é o último cartão de Avisos no celular: o menu abre para cima. Abrindo para baixo, o menu
+   fechado passava do fim da coluna, a página rolava além do conteúdo e o trilho (sticky) parava no meio da tela. */
+[data-screen="push"] [data-push-section="quiet"] .glass-select-menu {
+  top: auto;
+  bottom: calc(100% + 8px);
+  transform-origin: bottom right;
+}
+[data-screen="push"] [data-push-section="quiet"] .glass-select-menu:not(.open) {
+  transform: translate3d(0, 6px, 0) scale(0.97);
+}
 @media (max-width: 639px) {
-  [data-screen="configuracoes"] .glass-select-menu {
+  [data-screen="configuracoes"] .glass-select-menu,
+  [data-screen="push"] .glass-select-menu {
     left: 0;
     right: 0;
     min-width: 0;

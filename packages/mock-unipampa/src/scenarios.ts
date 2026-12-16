@@ -1,4 +1,15 @@
 import type { MockCalendarEvent } from './google-data';
+import {
+  BOARD_DUE_MOVED_CMID,
+  BOARD_GRADE_CMID,
+  BOARD_HIDE_CMID,
+  BOARD_LATE_SUBMIT_CMID,
+  BOARD_REMOVE_CMID,
+  BOARD_REOPEN_CMID,
+  BOARD_SUBMIT_CMID,
+  createBoardCourse,
+  type BoardCourseState,
+} from './moodle-data';
 import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO, currentTermHtml } from './guri-data';
 
 /** Tarefa da Fase 4 (igual a `SUBMISSION_CMID` de submission-data.ts). */
@@ -72,6 +83,16 @@ export const SCENARIOS = [
   'google-chat-upload-reject',
   'google-gmail-send-reject',
   'google-mail-inline-image',
+  // add-task-board (design §9.1): atividades do quadro na cadeira BOARD_COURSE.
+  'board-remove',
+  'board-hide',
+  'board-restore',
+  'board-empty-state',
+  'board-submit',
+  'board-reopen',
+  'board-due-moved',
+  'board-grade',
+  'board-overview-broken',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -147,6 +168,8 @@ export interface MockState {
     hiddenEvents: Set<number>;
     removedCms: Set<number>;
     bulkAssigns: number;
+    /** Tarefas e questionários fictícios do quadro (add-task-board §9.1), na cadeira `BOARD_COURSE`. */
+    boardCourse: BoardCourseState;
     /** Tarefas que aparecem como "Enviado para avaliação". */
     submittedCms: Set<number>;
   };
@@ -214,6 +237,8 @@ export interface MockState {
     chatUploadChunks: number;
     /** GETs de mídia do Chat (`alt=media`). */
     chatMediaCalls: number;
+    /** Toda requisição (GET e POST) em /moodle/*, inclusive os redirecionamentos (add-task-board §9.1). */
+    moodleRequests: number;
   };
 }
 
@@ -410,7 +435,7 @@ export function createState(): MockState {
     moodle502NextAjax: false,
     guriExpireNextPage: false,
     slow: false,
-    moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set() },
+    moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set(), boardCourse: createBoardCourse() },
     guri: { extraFaltas: new Map(), currentTermOverride: null, reportPosts: [] },
     submission: { files: new Map(), status: new Map(), drafts: new Map() },
     google: createGoogleState(),
@@ -443,6 +468,7 @@ export function createState(): MockState {
       chatUploadStarts: 0,
       chatUploadChunks: 0,
       chatMediaCalls: 0,
+      moodleRequests: 0,
     },
   };
 }
@@ -461,6 +487,10 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
   state.pergamumFailure = null;
   state.pergamumAccount.refreshDenied = false;
   state.push.gone = false;
+  state.moodle.boardCourse.emptyState = false;
+  state.moodle.boardCourse.overviewBroken = false;
+  const board = state.moodle.boardCourse;
+  const assign = (cmid: number) => board.assigns.find((a) => a.cmid === cmid)!;
   switch (name) {
     case 'expired-session':
     case 'invalid-credentials':
@@ -584,6 +614,36 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'google-mail-inline-image':
       state.google.mailInlineImage = true;
+      break;
+    case 'board-remove':
+      board.removed.add(BOARD_REMOVE_CMID);
+      break;
+    case 'board-hide':
+      board.hidden.add(BOARD_HIDE_CMID);
+      break;
+    case 'board-restore':
+      board.removed.clear();
+      board.hidden.clear();
+      break;
+    case 'board-empty-state':
+      board.emptyState = true;
+      break;
+    case 'board-submit':
+      // Uma no prazo e uma vencida (entregue com atraso).
+      Object.assign(assign(BOARD_SUBMIT_CMID), { submitted: true, late: false });
+      Object.assign(assign(BOARD_LATE_SUBMIT_CMID), { submitted: true, late: true });
+      break;
+    case 'board-reopen':
+      Object.assign(assign(BOARD_REOPEN_CMID), { submitted: false, late: false, accepts: true });
+      break;
+    case 'board-due-moved':
+      assign(BOARD_DUE_MOVED_CMID).dueOffset = 7 * 86400;
+      break;
+    case 'board-grade':
+      assign(BOARD_GRADE_CMID).grade = '9,00';
+      break;
+    case 'board-overview-broken':
+      board.overviewBroken = true;
       break;
     case 'guri-schedule-broken':
       state.guri.currentTermOverride = currentTermHtml().replace(

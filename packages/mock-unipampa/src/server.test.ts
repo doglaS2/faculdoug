@@ -201,6 +201,123 @@ describe('mock Moodle', () => {
   });
 });
 
+describe('mock Moodle: quadro de tarefas (add-task-board §9.1)', () => {
+  const get = (path: string) => http.send({ method: 'GET', url: `${mock.url}/moodle${path}` });
+  const ajax = async (methodname: string, args: Record<string, unknown>) => {
+    const dash = await get('/my/');
+    const sesskey = /"sesskey":"([^"]+)"/.exec(dash.text())?.[1] ?? '';
+    const res = await http.send({
+      method: 'POST',
+      url: `${mock.url}/moodle/lib/ajax/service.php?sesskey=${sesskey}&info=${methodname}`,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify([{ index: 0, methodname, args }]),
+    });
+    return (JSON.parse(res.text()) as { data: string }[])[0]!.data;
+  };
+  const boardState = async () =>
+    JSON.parse(await ajax('core_courseformat_get_state', { courseid: 104 })) as { section: unknown[]; cm: { id: string; uservisible: boolean }[] };
+  const counters = async () =>
+    ((JSON.parse((await http.send({ method: 'GET', url: `${mock.url}/__state` })).text()) as { counters: { moodleRequests: number } }).counters);
+  const overviewRow = (html: string, cmid: number) => new RegExp(`view\\.php\\?id=${cmid}">[^<]*</a></td>(.*?)</tr>`).exec(html)?.[1] ?? '';
+
+  it('assign/index.php responde 303 para a visão geral, que lista as tarefas com prazo, status e nota', async () => {
+    const anon = await get('/mod/assign/index.php?id=104');
+    expect(new URL(anon.url).pathname).toBe('/moodle/login/index.php');
+    await moodleLogin('0000000000', 'senha-teste');
+    const res = await get('/mod/assign/index.php?id=104');
+    expect(res.url).toBe(`${mock.url}/moodle/course/overview.php?id=104&expand[]=mod_assign`);
+    const html = res.text();
+    expect(html).toContain('id="page-course-overview"');
+    expect(html).toContain('course-overview-table');
+    expect(html).toMatch(/<th[^>]*>Nota<\/th>/);
+    expect(overviewRow(html, 5102)).toContain('Enviado para avaliação');
+    expect(overviewRow(html, 5108)).toContain('<td class="text-start">-</td>');
+    expect(overviewRow(html, 5107)).toContain('9,50');
+    expect(overviewRow(html, 5101)).toMatch(/\d{1,2} (jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\. \d{4}, \d{2}:\d{2}/);
+    // Cadeira sem tarefa: visão geral sem tabela.
+    expect((await get('/mod/assign/index.php?id=999')).text()).not.toContain('<table');
+  });
+
+  it('quiz/index.php tem links relativos e "Sem data de fechamento"; quiz/view.php tem tentativas em cartões e #feedback', async () => {
+    await moodleLogin('0000000000', 'senha-teste');
+    const index = (await get('/mod/quiz/index.php?id=104')).text();
+    expect(index).toContain('<a href="view.php?id=5112">');
+    expect(index).toContain('8,50/10,00');
+    expect(index).toContain('Sem data de fechamento');
+    expect((await get('/mod/quiz/index.php?id=101')).text()).toContain('Não há Questionários');
+    const finished = (await get('/mod/quiz/view.php?id=5112')).text();
+    expect(finished).toContain('id="page-mod-quiz-view"');
+    expect(finished).toMatch(/<th class="cell" scope="row">Situação<\/th><td class="cell">Finalizada<\/td>/);
+    const never = (await get('/mod/quiz/view.php?id=5114')).text();
+    expect(never).toContain('Nunca enviadas');
+    expect(never).toContain('id="feedback"');
+    expect((await get('/mod/quiz/view.php?id=5115')).text()).toContain('Em progresso');
+    expect((await get('/mod/quiz/view.php?id=5032')).status).toBe(200);
+    expect((await get('/mod/quiz/view.php?id=5101')).status).toBe(404);
+  });
+
+  it('página de tarefa do quadro: texto do professor, anexo, Aberto:, classes e botão conforme o estado', async () => {
+    await moodleLogin('0000000000', 'senha-teste');
+    const open = (await get('/mod/assign/view.php?id=5101')).text();
+    expect(open).toContain('div id="intro"');
+    expect(open).toContain('/mod_assign/introattachment/0/modelo-relatorio.pdf');
+    expect(open).toContain('<strong>Aberto:</strong>');
+    expect(open).toContain('action" value="editsubmission"');
+    expect((await get('/mod/assign/view.php?id=5103')).text()).toContain('latesubmission');
+    expect((await get('/mod/assign/view.php?id=5102')).text()).toContain('earlysubmission');
+    const overdue = (await get('/mod/assign/view.php?id=5104')).text();
+    expect(overdue).toContain('overdue');
+    expect(overdue).toContain('Adicionar envio');
+    expect((await get('/mod/assign/view.php?id=5105')).text()).not.toContain('Adicionar envio');
+    expect((await get('/mod/assign/view.php?id=5106')).text()).toContain('Esta tarefa não requer o envio online');
+  });
+
+  it('cenários board-*: remove, hide, restore, empty-state, submit, reopen, due-moved, grade e overview-broken', async () => {
+    await moodleLogin('0000000000', 'senha-teste');
+    const ids = async () => (await boardState()).cm.map((c) => Number(c.id));
+    expect(await ids()).toEqual(expect.arrayContaining([5101, 5108, 5111, 5115]));
+    await scenario('board-remove');
+    expect(await ids()).not.toContain(5111);
+    expect((await get('/mod/quiz/view.php?id=5111')).status).toBe(404);
+    await scenario('board-hide');
+    expect((await boardState()).cm.find((c) => c.id === '5108')?.uservisible).toBe(false);
+    await scenario('board-restore');
+    expect(await ids()).toContain(5111);
+    expect((await boardState()).cm.find((c) => c.id === '5108')?.uservisible).toBe(true);
+    await scenario('board-empty-state');
+    expect(await boardState()).toMatchObject({ section: [], cm: [] });
+    await scenario('board-submit');
+    expect((await boardState()).section.length).toBeGreaterThan(0);
+    const overview = () => get('/mod/assign/index.php?id=104').then((r) => r.text());
+    expect(overviewRow(await overview(), 5101)).toContain('Enviado para avaliação');
+    expect((await get('/mod/assign/view.php?id=5104')).text()).toContain('latesubmission');
+    await scenario('board-reopen');
+    expect(overviewRow(await overview(), 5102)).toContain('Nenhum envio');
+    await scenario('board-due-moved');
+    expect((await get('/mod/assign/view.php?id=5105')).text()).toMatch(/Vencimento:<\/strong> /);
+    await scenario('board-grade');
+    expect(overviewRow(await overview(), 5106)).toContain('9,00');
+    await scenario('board-overview-broken');
+    const broken = await overview();
+    expect(broken).not.toContain('page-course-overview');
+    expect(broken).not.toContain('<table');
+    await http.send({ method: 'POST', url: `${mock.url}/__reset` });
+    await moodleLogin('0000000000', 'senha-teste');
+    expect(overviewRow(await overview(), 5101)).toContain('Nenhum envio');
+  });
+
+  it('counters.moodleRequests conta todo GET e POST em /moodle/*, inclusive o 303', async () => {
+    const before = (await counters()).moodleRequests;
+    await moodleLogin('0000000000', 'senha-teste'); // GET login + POST login + GET / (redirect)
+    const afterLogin = (await counters()).moodleRequests;
+    expect(afterLogin - before).toBe(3);
+    await get('/mod/assign/index.php?id=104');
+    expect((await counters()).moodleRequests - afterLogin).toBe(2);
+    await http.send({ method: 'GET', url: `${mock.url}/guri/` });
+    expect((await counters()).moodleRequests - afterLogin).toBe(2);
+  });
+});
+
 describe('mock GURI', () => {
   it('login válido responde Location: e o painel abre', async () => {
     const res = await guriLogin('0000000000', 'senha-teste');

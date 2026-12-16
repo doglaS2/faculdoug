@@ -119,7 +119,7 @@ export function Composer({ mode, selfEmail, onClose }: { mode: ComposeMode; self
         panelClassName="modal-panel glass-surface relative flex max-h-[92vh] w-full max-w-[640px] flex-col gap-3 overflow-y-auto rounded-[14px] p-6"
         contentProps={{ 'data-mail-composer': mode.kind, 'aria-describedby': undefined }}
       >
-        <HtmlDialogTitle className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
+        <HtmlDialogTitle data-sheet-drag className="text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
           {mode.kind === 'new' ? 'Escrever e-mail' : mode.kind === 'reply' ? 'Responder' : 'Responder a todos'}
         </HtmlDialogTitle>
         <label className="block space-y-1 text-[13px] font-medium" style={{ color: 'var(--text)' }}>

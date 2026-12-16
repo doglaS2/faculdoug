@@ -567,13 +567,13 @@ export default function CalendarPage() {
         />
         <HtmlDialogClose
           aria-label="Fechar detalhes do dia"
-          className="focus-ring cursor-pointer absolute right-5 top-5 z-30 flex h-9 w-9 items-center justify-center rounded-[999px] transition-transform hover:scale-105 active:scale-95"
+          className="focus-ring cursor-pointer absolute right-5 top-5 max-sm:hidden z-30 flex h-9 w-9 items-center justify-center rounded-[999px] transition-transform hover:scale-105 active:scale-95"
           style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
         >
           <X className="h-4 w-4" />
         </HtmlDialogClose>
 
-        <div className="relative z-10 flex items-center gap-4 pr-10">
+        <div data-sheet-drag className="relative z-10 flex items-center gap-4 sm:pr-10">
           <div
             className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-[14px] text-white shadow-lg"
             style={{

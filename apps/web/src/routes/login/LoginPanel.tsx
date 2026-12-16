@@ -220,7 +220,7 @@ export function LoginPanel({ initialUsername = '', onClose }: { initialUsername?
         panelClassName="modal-panel glass-surface relative w-full max-w-[560px] space-y-5 rounded-[14px] p-6 text-left"
         contentProps={{ 'data-terms-dialog': '', 'aria-describedby': undefined }}
       >
-        <HtmlDialogTitle className="text-[18px] font-semibold">Termos de uso do faculdoug</HtmlDialogTitle>
+        <HtmlDialogTitle data-sheet-drag className="text-[18px] font-semibold">Termos de uso do faculdoug</HtmlDialogTitle>
         <div data-terms-text tabIndex={0} role="region" aria-label="Texto dos termos de uso" className="focus-ring rounded-[8px] max-h-[45vh] space-y-3 overflow-y-auto pr-1" style={{ color: 'var(--text)' }}>
           <TermsText />
         </div>

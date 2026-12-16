@@ -2,6 +2,8 @@ import { load, type CheerioAPI } from 'cheerio';
 import { normalizeName } from '../../domain/text';
 import { ParseError } from '../../errors';
 import type { AssignField, AssignView } from '../types';
+import { parseIntro, safeUrl } from './intro';
+import { activityDate } from './quiz-view';
 import { collapse } from './util';
 
 const STATUS_FIELDS: [AssignField, string[]][] = [
@@ -24,9 +26,11 @@ interface Row {
   value: Sel;
 }
 
+/** Linhas diretas da tabela: `tr` dentro de `td` (tabela escrita pelo aluno no "Texto online") fica de fora (§5.3). */
 function rows($: CheerioAPI, selector: string): Row[] {
   return $(selector)
     .toArray()
+    .filter((tr) => $(tr).parents('td').length === 0)
     .map((tr) => {
       const th = $(tr).children('th').first();
       const tds = $(tr).children('td');
@@ -40,8 +44,11 @@ async function sha256Hex(text: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Status e feedback de `/mod/assign/view.php?id=<cmid>` (design.md §6.5). */
-export async function parseAssignView(html: string): Promise<AssignView> {
+/**
+ * Status e feedback de `/mod/assign/view.php?id=<cmid>` (design.md §6.5), mais os campos do quadro
+ * (add-task-board §5.3). `pageUrl` resolve links relativos do texto do professor e dos anexos.
+ */
+export async function parseAssignView(html: string, pageUrl?: string): Promise<AssignView> {
   const $ = load(html);
   const statusRows = rows($, '.submissionstatustable tr');
   if (statusRows.length === 0) throw new ParseError('assign_view');
@@ -91,7 +98,23 @@ export async function parseAssignView(html: string): Promise<AssignView> {
   const grade = text('grade');
   const feedbackText = text('feedbackText');
   const normStatus = normalizeName(submissionStatus ?? '');
+  const introEl = $('div#intro.activity-description').first();
+  const origin = pageUrl ? new URL(pageUrl).origin : null;
+  const attachments = $('a[href*="/mod_assign/introattachment/"]')
+    .toArray()
+    .flatMap((a) => {
+      const url = safeUrl($(a).attr('href'), pageUrl);
+      const name = collapse($(a).text());
+      return url && name !== '' && (origin === null || new URL(url).origin === origin) ? [{ name, url }] : [];
+    });
   return {
+    openedText: activityDate($, ['ABERTO', 'ABRE', 'OPENED', 'OPENS']),
+    offline: normStatus.includes('NAO REQUER O ENVIO ONLINE') || normStatus.includes('DOES NOT REQUIRE ONLINE SUBMISSION'),
+    late: found.get('timeRemainingText')?.hasClass('latesubmission') ?? false,
+    acceptsSubmission:
+      $('form input[name="action"][value="editsubmission"]').length > 0 || $('a[href*="action=editsubmission"]').length > 0,
+    intro: introEl.length > 0 ? parseIntro($, introEl, pageUrl) : null,
+    attachments,
     submissionStatus,
     gradingStatus: text('gradingStatus'),
     dueText: dueFromDates ?? text('dueText'),

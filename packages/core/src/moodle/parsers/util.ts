@@ -32,3 +32,8 @@ export const str = (v: unknown): string =>
 export const optStr = (v: unknown): string | null => (typeof v === 'string' && v !== '' ? v : null);
 
 export const collapse = (s: string): string => s.replace(/\s+/g, ' ').trim();
+
+/** Nó do DOM do cheerio (o tipo vem do `domhandler`, que não é dependência direta). */
+export type DomNode = Exclude<Parameters<typeof import('cheerio').load>[0], string | Buffer | unknown[]>;
+/** Elemento do DOM do cheerio. */
+export type DomElement = Extract<DomNode, { attribs: Record<string, string> }>;

@@ -5,14 +5,23 @@ import {
   assignViewHtml,
   ASSIGN_VIEW_DATES_FIXTURE,
   ASSIGN_VIEW_EN_FIXTURE,
+  ASSIGN_VIEW_NESTED_FIXTURE,
+  courseOverviewHtml,
   courseStateData,
   coursesData,
   popupNotificationsData,
+  quizIndexHtml,
+  quizViewHtml,
   updatesSinceData,
 } from '../../../../mock-unipampa/src/moodle-data';
 import { createState } from '../../../../mock-unipampa/src/scenarios';
 import { ParseError } from '../../errors';
+import { load } from 'cheerio';
+import { parseAssignOverview } from './assign-overview';
 import { parseAssignView } from './assign-view';
+import { parseIntro } from './intro';
+import { isQuizGrade, parseQuizIndex } from './quiz-index';
+import { parseQuizView } from './quiz-view';
 import { parseActionEvents } from './action-events';
 import { parseCourseState } from './course-state';
 import { parseCourses } from './courses';
@@ -298,5 +307,184 @@ describe('parseAssignView', () => {
 
   it('página sem a tabela de status lança ParseError(assign_view)', async () => {
     await expect(parseAssignView('<h1>Sem estrutura</h1>')).rejects.toThrow(ParseError);
+  });
+});
+
+describe('parseAssignOverview (add-task-board §5.1)', () => {
+  const url = `${WWW}/course/overview.php?id=104&expand[]=mod_assign`;
+  it('lê prazo, status e nota de cada tarefa da visão geral do mock', () => {
+    const rows = parseAssignOverview(courseOverviewHtml(createState(), 104, WWW), url);
+    const by = new Map(rows.map((r) => [r.cmid, r]));
+    expect(rows.map((r) => r.cmid)).toEqual([5101, 5102, 5103, 5104, 5105, 5106, 5107, 5108]);
+    expect(by.get(5102)).toMatchObject({ statusText: 'Enviado para avaliação', submitted: true, gradeText: null });
+    expect(by.get(5101)).toMatchObject({ statusText: 'Nenhum envio', submitted: false });
+    expect(by.get(5101)!.dueText).toMatch(/\d{4}, \d{2}:\d{2}$/);
+    expect(by.get(5108)!.dueText).toBeNull();
+    expect(by.get(5107)!.gradeText).toBe('9,50');
+  });
+
+  it('sem a coluna NOTA nenhuma linha tem nota; "-" na nota e no prazo vira null', () => {
+    const table = (head: string, cells: string) =>
+      `<body id="page-course-overview"><table class="course-overview-table"><thead><tr>${head}</tr></thead><tbody><tr>${cells}</tr></tbody></table></body>`;
+    const noGrade = table('<th>Nome</th><th>Data de entrega</th><th>Status de envio</th>', '<td><a href="/moodle/mod/assign/view.php?id=7">A</a></td><td>-</td><td>Nenhum envio</td>');
+    expect(parseAssignOverview(noGrade, url)).toEqual([{ cmid: 7, dueText: null, statusText: 'Nenhum envio', submitted: false, gradeText: null }]);
+    const dash = table(
+      '<th>Nome</th><th>Data de entrega</th><th>Status de envio</th><th>Nota</th>',
+      '<td><a href="https://outro.invalid/mod/assign/view.php?id=8">A</a></td><td> </td><td>Submitted for grading</td><td>-</td>',
+    );
+    expect(parseAssignOverview(dash, url)).toEqual([{ cmid: 8, dueText: null, statusText: 'Submitted for grading', submitted: true, gradeText: null }]);
+  });
+
+  it('sem course-overview-table usa a tabela com NOME e STATUS DE ENVIO; linha sem link de tarefa é ignorada', () => {
+    const html =
+      '<table><tr><th>X</th></tr></table><table><tr><th>Nome</th><th>Status de envio</th></tr><tr><td><a href="view.php?id=9">A</a></td><td>Nenhum envio</td></tr><tr><td><a href="/moodle/mod/quiz/view.php?id=3">Q</a></td><td>-</td></tr></table>';
+    expect(parseAssignOverview(html, `${WWW}/mod/assign/index.php?id=1`)).toEqual([{ cmid: 9, dueText: null, statusText: 'Nenhum envio', submitted: false, gradeText: null }]);
+  });
+
+  it('visão geral sem tabela = lista vazia; página sem tabela e sem page-course-overview = ParseError', () => {
+    expect(parseAssignOverview(courseOverviewHtml(createState(), 999, WWW), url)).toEqual([]);
+    const state = createState();
+    state.moodle.boardCourse.overviewBroken = true;
+    expect(() => parseAssignOverview(courseOverviewHtml(state, 104, WWW), url)).toThrow(ParseError);
+  });
+});
+
+describe('parseQuizIndex (add-task-board §5.2)', () => {
+  const url = `${WWW}/mod/quiz/index.php?id=104`;
+  it('resolve o link relativo e lê encerramento e nota', () => {
+    const rows = parseQuizIndex(quizIndexHtml(createState(), 104), url);
+    const by = new Map(rows.map((r) => [r.cmid, r]));
+    expect([...by.keys()]).toEqual([5111, 5112, 5113, 5114, 5115]);
+    expect(by.get(5112)!.gradeText).toBe('8,50/10,00');
+    expect(by.get(5113)!.gradeText).toBe('Ainda não avaliado');
+    expect(by.get(5111)!.gradeText).toBeNull();
+    expect(by.get(5111)!.closeText).toMatch(/\d{4}, \d{2}:\d{2}$/);
+    expect(by.get(5115)!.closeText).toBe('Sem data de fechamento');
+  });
+
+  it('isQuizGrade: só conta quando a parte antes da primeira "/" começa com dígito', () => {
+    expect(isQuizGrade('8,50')).toBe(true);
+    expect(isQuizGrade(' 8,50/10,00 ')).toBe(true);
+    expect(isQuizGrade('Ainda não avaliado')).toBe(false);
+    expect(isQuizGrade('Ainda não avaliado/10,00')).toBe(false);
+    expect(isQuizGrade(null)).toBe(false);
+    expect(isQuizGrade('')).toBe(false);
+  });
+
+  it('lista vazia do Moodle = []; sem tabela e sem a mensagem = ParseError', () => {
+    expect(parseQuizIndex(quizIndexHtml(createState(), 101), url)).toEqual([]);
+    expect(() => parseQuizIndex('<body id="page-mod-quiz-index"><p>Outra coisa</p></body>', url)).toThrow(ParseError);
+  });
+});
+
+describe('parseQuizView (add-task-board §5.4)', () => {
+  const view = (cmid: number) => quizViewHtml(createState(), cmid, WWW)!;
+  it('tentativa "Finalizada" = finished; datas de activity-dates', () => {
+    const v = parseQuizView(view(5112));
+    expect(v.finished).toBe(true);
+    expect(v.openedText).toMatch(/\d{4}/);
+    expect(v.closeText).toMatch(/\d{4}/);
+  });
+
+  it('sem tentativa, só "Nunca enviadas" com #feedback e "Em progresso" não são entrega', () => {
+    expect(parseQuizView(view(5111))).toMatchObject({ finished: false });
+    expect(parseQuizView(view(5111)).closeText).not.toBeNull();
+    expect(parseQuizView(view(5114)).finished).toBe(false);
+    expect(view(5114)).toContain('id="feedback"');
+    expect(parseQuizView(view(5115))).toMatchObject({ finished: false, openedText: null, closeText: null, intro: null });
+  });
+
+  it('rótulos em inglês e página de outra coisa', () => {
+    const en = '<body id="page-mod-quiz-view"><div id="region-main"><ul class="list-unstyled"><li><div class="card"><table><tr><th>State</th><td>Finished</td></tr></table></div></li></ul></div></body>';
+    expect(parseQuizView(en).finished).toBe(true);
+    expect(() => parseQuizView('<body id="page-mod-assign-view"></body>')).toThrow(ParseError);
+  });
+});
+
+describe('parseIntro (add-task-board §5.5)', () => {
+  const intro = (html: string) => {
+    const $ = load(`<div id="intro" class="activity-description">${html}</div>`);
+    return parseIntro($, $('#intro'), `${WWW}/mod/assign/view.php?id=1`);
+  };
+
+  it('blocos por tipo, links só http/https, imagem e conteúdo viram links', () => {
+    const r = intro(
+      '<h4>Título</h4><p>Leia <a href="https://exemplo.invalid/a">o guia</a> e <a href="javascript:alert(1)">isto</a>, <strong>forte</strong> <em>leve</em>.</p>' +
+        '<ul><li>um</li><li>dois</li></ul><blockquote>citação</blockquote><pre>code   x</pre>' +
+        '<p><img src="/moodle/pluginfile.php/1/i.png"></p><iframe src="https://video.invalid/v"></iframe>' +
+        '<table><tr><td>Item</td><td>Peso</td></tr></table><p>   </p><div>folha</div><script>alert(1)</script>',
+    );
+    expect(r.truncated).toBe(false);
+    expect(r.blocks.map((b) => b.kind)).toEqual(['heading', 'paragraph', 'item', 'item', 'quote', 'code', 'paragraph', 'paragraph', 'paragraph', 'paragraph']);
+    expect(r.blocks[1]!.runs).toEqual([
+      { text: 'Leia ' },
+      { text: 'o guia', href: 'https://exemplo.invalid/a' },
+      { text: ' e isto, ' },
+      { text: 'forte', strong: true },
+      { text: ' ' },
+      { text: 'leve', em: true },
+      { text: '.' },
+    ]);
+    expect(r.blocks[6]!.runs).toEqual([{ text: 'Imagem no Moodle', href: `http://mock.test/moodle/pluginfile.php/1/i.png` }]);
+    expect(r.blocks[7]!.runs).toEqual([{ text: 'Conteúdo no Moodle', href: 'https://video.invalid/v' }]);
+    expect(r.blocks[8]!.runs).toEqual([{ text: 'Item · Peso' }]);
+    expect(r.blocks[5]!.runs).toEqual([{ text: 'code x' }]);
+    expect(JSON.stringify(r)).not.toContain('javascript');
+    expect(JSON.stringify(r)).not.toContain('alert');
+  });
+
+  it('limite de 300 blocos e de 20.000 caracteres', () => {
+    const many = intro(Array.from({ length: 320 }, (_, i) => `<p>p${i}</p>`).join(''));
+    expect(many.blocks).toHaveLength(300);
+    expect(many.truncated).toBe(true);
+    const long = intro(`<p>${'a'.repeat(15000)}</p><p>${'b'.repeat(15000)}</p>`);
+    expect(long.blocks.reduce((n, b) => n + b.runs.reduce((m, r) => m + r.text.length, 0), 0)).toBe(20000);
+    expect(long.truncated).toBe(true);
+  });
+});
+
+describe('parseAssignView: campos do quadro (add-task-board §5.3)', () => {
+  const url = (cmid: number) => `${WWW}/mod/assign/view.php?id=${cmid}`;
+  const view = (cmid: number, state = createState()) => parseAssignView(assignViewHtml(state, cmid, WWW)!, url(cmid));
+
+  it('Aberto:, texto do professor, anexo e botão de envio', async () => {
+    const v = await view(5101);
+    expect(v.openedText).toMatch(/\d{4}, \d{2}:\d{2}$/);
+    expect(v.dueText).toMatch(/\d{4}, \d{2}:\d{2}$/);
+    expect(v.acceptsSubmission).toBe(true);
+    expect(v.offline).toBe(false);
+    expect(v.late).toBe(false);
+    expect(v.attachments).toEqual([{ name: 'modelo-relatorio.pdf', url: `${WWW}/pluginfile.php/1/mod_assign/introattachment/0/modelo-relatorio.pdf?forcedownload=1` }]);
+    expect(v.intro!.blocks[0]).toEqual({ kind: 'heading', runs: [{ text: 'Orientações' }] });
+    expect(JSON.stringify(v.intro)).not.toContain('javascript:');
+    expect(v.intro!.blocks.some((b) => b.runs.some((r) => r.text === 'Imagem no Moodle'))).toBe(true);
+  });
+
+  it('latesubmission, offline, vencida sem botão e sem texto do professor', async () => {
+    expect((await view(5103)).late).toBe(true);
+    expect((await view(5102)).late).toBe(false);
+    expect(await view(5106)).toMatchObject({ offline: true, acceptsSubmission: false, openedText: null, intro: null, attachments: [] });
+    expect((await view(5105)).acceptsSubmission).toBe(false);
+    expect((await view(5104)).acceptsSubmission).toBe(true);
+  });
+
+  it('anexo de outra origem é descartado; link editsubmission também conta como botão', async () => {
+    const html =
+      '<div class="submissionstatustable"><table><tr><th>Status de envio</th><td>Nenhum envio</td></tr></table></div>' +
+      '<div id="intro" class="activity-description"><a href="https://outro.invalid/pluginfile.php/1/mod_assign/introattachment/0/x.pdf">x.pdf</a><a href="/moodle/pluginfile.php/1/mod_assign/introattachment/0/y.pdf">y.pdf</a></div>' +
+      '<a href="/moodle/mod/assign/view.php?id=1&action=editsubmission">Adicionar envio</a>';
+    const v = await parseAssignView(html, url(1));
+    expect(v.attachments).toEqual([{ name: 'y.pdf', url: `${WWW}/pluginfile.php/1/mod_assign/introattachment/0/y.pdf` }]);
+    expect(v.acceptsSubmission).toBe(true);
+  });
+
+  it('tabela escrita pelo aluno no "Texto online" não entra como linha de status', async () => {
+    const v = await parseAssignView(readFileSync(ASSIGN_VIEW_NESTED_FIXTURE, 'utf8'), url(1));
+    expect(v.submissionStatus).toBe('Enviado para avaliação');
+    expect(v.submitted).toBe(true);
+    expect(v.grade).toBeNull();
+    expect(v.timeRemainingText).toBe('A tarefa foi enviada 2 dias 3 horas adiantado');
+    expect(v.files).toEqual([]);
+    expect(v.dueText).toBeNull();
   });
 });

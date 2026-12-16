@@ -11,6 +11,7 @@ import {
   withThrottle,
   type HttpClient,
   type RuMenuWeek,
+  type VapidKeys,
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
 import { userAgent, type Config } from './config';
@@ -52,6 +53,11 @@ export interface ServerContext {
   /** Fábricas dos clientes, uma por servidor, usadas pelo login e pelos contextos de aluno. */
   createMoodleClient(): MoodleClient;
   createGuriClient(): GuriClient;
+  /**
+   * Chave VAPID (add-push-notifications §4.2): o push só fica ligado com ela e `publicOrigin`. A chave privada nunca
+   * sai do processo.
+   */
+  vapid: VapidKeys | null;
   /** Cliente do Meu Pergamum (add-push-notifications §16.2), sem cookie e com o throttle de 300 ms do servidor. */
   createPergamumAccountClient(): PergamumAccountClient;
 }
@@ -67,6 +73,8 @@ export interface ServerContextOptions {
   createGuriClient?: () => GuriClient;
   createPergamumClient?: () => PergamumClient;
   createPergamumAccountClient?: () => PergamumAccountClient;
+  /** Chave VAPID carregada por `startServer` (ou pelos testes); ausente, o push fica desligado. */
+  vapid?: VapidKeys | null;
   google?: Pick<GoogleAccountOptions, 'http' | 'syncRunner'>;
   serverStatusDeps?: ServerStatusDeps;
 }
@@ -124,6 +132,7 @@ export async function createServerContext(opts: ServerContextOptions): Promise<S
     registry,
     library,
     ruWeek: null,
+    vapid: config.publicOrigin === null ? null : (opts.vapid ?? null),
     googleClient,
     unipampaSlots: createSemaphore(2),
     googleSlots: createSemaphore(2),

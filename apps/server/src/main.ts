@@ -9,6 +9,7 @@ import { createApp } from './app';
 import { loadConfig, type Config } from './config';
 import { migrateLegacy } from './legacy';
 import { loadMasterKey } from './master-key';
+import { loadVapidKey } from './push/vapid';
 import { startDailyJob } from './registry/daily';
 import { createLogger } from './security';
 import { closeServerContext, createServerContext, type ServerContext } from './server-context';
@@ -101,8 +102,10 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
     if (config.masterKeyFile === null) throw new Error('FACULDOUG_MASTER_KEY_FILE ausente');
     masterKey = loadMasterKey(config.masterKeyFile);
   }
+  // Chave VAPID junto da chave mestra (add-push-notifications §4.2): arquivo ilegível derruba a subida com mensagem fixa.
+  const vapid = config.vapidKeyFile === null ? null : await loadVapidKey(config.vapidKeyFile);
   await migrateLegacy(config, masterKey, logger);
-  const serverCtx = await createServerContext({ config, logger, masterKey, startSchedulers: true });
+  const serverCtx = await createServerContext({ config, logger, masterKey, startSchedulers: true, vapid });
   const app = createApp(serverCtx, { bodyDeadlineMs: opts.bodyDeadlineMs });
   let server: Server;
   try {

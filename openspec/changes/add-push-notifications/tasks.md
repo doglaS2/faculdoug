@@ -129,7 +129,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 4. Servidor: chave, registro e envio
 
-- [ ] 4.1 `FACULDOUG_VAPID_KEY_FILE`, `FACULDOUG_PUSH_TEST_ORIGIN` e `push/vapid.ts` (design §4.2).
+- [x] 4.1 `FACULDOUG_VAPID_KEY_FILE`, `FACULDOUG_PUSH_TEST_ORIGIN` e `push/vapid.ts` (design §4.2).
   - Covers: `push-notifications :: VAPID Key From The Server Host`, `Closed List Of Push Endpoints :: Test origin only on loopback`
   - Touch: `apps/server/src/config.ts`, `config.test.ts`, `apps/server/src/push/vapid.ts`, `push/vapid.test.ts`, `main.ts`, `server-context.ts`
   - Verify: `pnpm exec vitest run apps/server/src/config.test.ts apps/server/src/push/vapid.test.ts` verde; o teste do erro confere que a mensagem não tem o caminho.

@@ -33,15 +33,22 @@ describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)',
   it('FACULDOUG_MASTER_KEY_FILE vira masterKeyFile; vazio vira null', () => {
     expect(loadConfig({}).masterKeyFile).toBeNull();
     expect(loadConfig({ FACULDOUG_MASTER_KEY_FILE: '' }).masterKeyFile).toBeNull();
-    expect(loadConfig({ FACULDOUG_MASTER_KEY_FILE: '/run/credentials/faculdoug.service/master-key' }).masterKeyFile).toBe(
-      '/run/credentials/faculdoug.service/master-key',
-    );
+    expect(
+      loadConfig({ FACULDOUG_MASTER_KEY_FILE: '/run/credentials/faculdoug.service/master-key' })
+        .masterKeyFile,
+    ).toBe('/run/credentials/faculdoug.service/master-key');
   });
 
   it('publicOrigin aceita porta e é guardada normalizada por new URL(v).origin', () => {
-    expect(loadConfig({ FACULDOUG_PUBLIC_ORIGIN: 'https://FaculDoug.Exemplo.ts.net' }).publicOrigin).toBe('https://faculdoug.exemplo.ts.net');
-    expect(loadConfig({ FACULDOUG_PUBLIC_ORIGIN: 'https://faculdoug.exemplo.ts.net:8443' }).publicOrigin).toBe('https://faculdoug.exemplo.ts.net:8443');
-    expect(loadConfig({ FACULDOUG_PUBLIC_ORIGIN: 'https://faculdoug.exemplo.ts.net/' }).publicOrigin).toBe('https://faculdoug.exemplo.ts.net');
+    expect(loadConfig({ FACULDOUG_PUBLIC_ORIGIN: 'https://FaculDoug.Exemplo.ts.net' }).publicOrigin).toBe(
+      'https://faculdoug.exemplo.ts.net',
+    );
+    expect(
+      loadConfig({ FACULDOUG_PUBLIC_ORIGIN: 'https://faculdoug.exemplo.ts.net:8443' }).publicOrigin,
+    ).toBe('https://faculdoug.exemplo.ts.net:8443');
+    expect(loadConfig({ FACULDOUG_PUBLIC_ORIGIN: 'https://faculdoug.exemplo.ts.net/' }).publicOrigin).toBe(
+      'https://faculdoug.exemplo.ts.net',
+    );
   });
 
   it.each([
@@ -82,8 +89,12 @@ describe('loadConfig: variáveis da VPS (design §2 da change add-vps-hosting)',
   });
 
   it('MOODLE_PROXY_URL aceita barra final e porta explícita', () => {
-    expect(loadConfig({ MOODLE_PROXY_URL: 'http://127.0.0.1:1056/' }).moodleProxyUrl).toBe('http://127.0.0.1:1056');
-    expect(loadConfig({ MOODLE_PROXY_URL: 'http://localhost:80' }).moodleProxyUrl).toBe('http://localhost:80');
+    expect(loadConfig({ MOODLE_PROXY_URL: 'http://127.0.0.1:1056/' }).moodleProxyUrl).toBe(
+      'http://127.0.0.1:1056',
+    );
+    expect(loadConfig({ MOODLE_PROXY_URL: 'http://localhost:80' }).moodleProxyUrl).toBe(
+      'http://localhost:80',
+    );
   });
 
   it('variável vazia vale como ausente', () => {
@@ -131,7 +142,9 @@ describe('loadConfig: estado do servidor (design §1 da change add-server-status
   });
 
   it('FACULDOUG_SYSTEMD_UNIT aceita os caracteres de nome de unidade', () => {
-    expect(loadConfig({ FACULDOUG_SYSTEMD_UNIT: 'faculdoug@1.service' }).systemdUnit).toBe('faculdoug@1.service');
+    expect(loadConfig({ FACULDOUG_SYSTEMD_UNIT: 'faculdoug@1.service' }).systemdUnit).toBe(
+      'faculdoug@1.service',
+    );
     expect(loadConfig({ FACULDOUG_SYSTEMD_UNIT: 'Faculdoug_app-2' }).systemdUnit).toBe('Faculdoug_app-2');
   });
 
@@ -174,6 +187,43 @@ describe('loadConfig: Pergamum (design §4.1 e §8 da change add-library)', () =
     );
     expect(loadConfig({ PERGAMUM_BASE_URL: 'http://127.0.0.1:4400/pergamum/' }).pergamumBaseUrl).toBe(
       'http://127.0.0.1:4400/pergamum/',
+    );
+  });
+});
+
+describe('loadConfig: Web Push (design §4.2 e §5.2 da change add-push-notifications)', () => {
+  const ORIGIN = 'https://faculdoug.exemplo.ts.net';
+
+  it('sem as variáveis, o push fica desligado', () => {
+    expect(loadConfig({})).toMatchObject({ vapidKeyFile: null, pushTestOrigin: null });
+  });
+
+  it('a chave exige a origem pública', () => {
+    expect(() =>
+      loadConfig({ FACULDOUG_VAPID_KEY_FILE: '/run/credentials/faculdoug.service/vapid-key' }),
+    ).toThrow('FACULDOUG_VAPID_KEY_FILE exige FACULDOUG_PUBLIC_ORIGIN');
+    expect(
+      loadConfig({ FACULDOUG_VAPID_KEY_FILE: '/x/vapid-key', FACULDOUG_PUBLIC_ORIGIN: ORIGIN }).vapidKeyFile,
+    ).toBe('/x/vapid-key');
+  });
+
+  it('origem de teste só em http://127.0.0.1:<porta>', () => {
+    expect(loadConfig({ FACULDOUG_PUSH_TEST_ORIGIN: 'http://127.0.0.1:4400' }).pushTestOrigin).toBe(
+      'http://127.0.0.1:4400',
+    );
+  });
+
+  it.each([
+    'http://exemplo.org:4400',
+    'https://127.0.0.1:4400',
+    'http://127.0.0.1',
+    'http://127.0.0.1:4400/',
+    'http://localhost:4400',
+    'http://127.0.0.1:0',
+    'http://127.0.0.1:70000',
+  ])('FACULDOUG_PUSH_TEST_ORIGIN=%j derruba a subida', (value) => {
+    expect(() => loadConfig({ FACULDOUG_PUSH_TEST_ORIGIN: value })).toThrow(
+      'FACULDOUG_PUSH_TEST_ORIGIN inválida',
     );
   });
 });

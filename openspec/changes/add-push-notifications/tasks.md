@@ -89,7 +89,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Push Event Detection Without Duplicates :: GURI grade appears`
   - Touch: `packages/core/src/sync/guri-sync.ts`, `sync/guri-sync.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/sync/guri-sync.test.ts` verde, com primeira leitura do Histórico sem evento, Histórico vazio já lido gerando evento na primeira nota, nota nova com evento sem o valor (nem na chave), nota igual sem evento; sem `meta.push_active = '1'`, nenhum evento.
-- [ ] 2.4 Eventos de mensagem direta (design §6.4).
+- [x] 2.4 Eventos de mensagem direta (design §6.4).
   - Covers: `push-notifications :: Push Event Detection Without Duplicates :: Group messages are ignored`
   - Touch: `packages/core/src/google/chat.ts`, `google/chat.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/google` verde, com DM gerando um evento por conversa e por execução, sem o texto; grupo, `SPACE` e primeira busca sem evento; sem `meta.push_active = '1'`, nenhum evento.

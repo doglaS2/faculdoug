@@ -40,7 +40,8 @@ export async function runDailyJob(server: ServerContext, nowMs: number): Promise
   await deleteOldServerAlerts(registry, t - 30 * DAY_SECONDS);
   // Inscrições de push sem envio bem-sucedido há 90 dias (add-push-notifications §17); quem perdeu a última sai do
   // conjunto ativo.
-  for (const userId of await deleteStaleSubscriptions(registry, t)) await server.push?.refreshActive(userId);
+  // Uma reavaliação que falha só vai para o log: o resto do job diário segue.
+  for (const userId of await deleteStaleSubscriptions(registry, t)) server.push?.refreshLater(userId);
 
   const usersDir = join(server.config.dataDir, 'users');
   const dirs = subdirectories(usersDir);

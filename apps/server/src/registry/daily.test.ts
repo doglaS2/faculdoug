@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { base64UrlEncode, createFetchHttpClient, getMeta, GuriClient, MoodleClient, vapidKeysFromJwk, type VapidJwk } from '@faculdoug/core';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT } from '../config';
 import { listSubscriptions, markSubscriptionSuccess, upsertSubscription } from '../push/subscriptions';
@@ -137,7 +137,8 @@ describe('runDailyJob: inscrições de push paradas (add-push-notifications §17
     expect(t.server.push!.active.has(t.ctx.userId)).toBe(true);
     await runDailyJob(t.server, now);
     expect(await listSubscriptions(t.server.registry, t.ctx.userId)).toEqual([]);
+    // A reavaliação sai desacoplada (refreshLater): o job não espera nem propaga erro dela.
+    await vi.waitFor(async () => expect(await getMeta(t.ctx.db, 'push_active')).toBe('0'));
     expect(t.server.push!.active.has(t.ctx.userId)).toBe(false);
-    expect(await getMeta(t.ctx.db, 'push_active')).toBe('0');
   });
 });

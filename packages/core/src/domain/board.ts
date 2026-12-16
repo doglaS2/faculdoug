@@ -1,8 +1,8 @@
 // Máquina de estados do quadro de tarefas (add-task-board design §3): funções puras, sem I/O.
 import { TZDate } from '@date-fns/tz';
+import type { BoardColumn } from '../api-types';
 import { TZ } from './time';
 
-export type BoardColumn = 'todo' | 'doing' | 'blocked' | 'ready' | 'delivered' | 'expired';
 export const BOARD_COLUMNS: readonly BoardColumn[] = ['todo', 'doing', 'blocked', 'ready', 'delivered', 'expired'];
 export const WORK_COLUMNS = ['todo', 'doing', 'blocked', 'ready'] as const;
 export type WorkColumn = (typeof WORK_COLUMNS)[number];

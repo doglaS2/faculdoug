@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { allowedMoves, badges, manualMove, reconcile, type BoardColumn, type CardState, type MoodleFacts } from './board';
+import type { BoardColumn } from '../api-types';
+import { allowedMoves, badges, manualMove, reconcile, type CardState, type MoodleFacts } from './board';
 
 const NOW = 1_797_000_000; // 2026-12-11 (quinta) 11:40 em São Paulo
 const H = 3600;

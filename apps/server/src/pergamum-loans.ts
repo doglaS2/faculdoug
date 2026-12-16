@@ -184,7 +184,8 @@ export class PergamumLoans {
 
   /**
    * Renovação a pedido do aluno (design §16.4), toda sob a `pergamumLock`: refresh com o token gravado antes de tudo,
-   * uma chamada de renovação com os itens e, depois, a releitura do retrato. Nada aqui mexe em `pergamum_fail_streak`.
+   * uma chamada de renovação com os itens e, depois, a releitura do retrato. Erros da renovação não mexem em
+   * `pergamum_fail_streak` (só a releitura bem-sucedida o zera, como na sincronização).
    */
   renew(items: PergamumLoanKey[], now: number): Promise<RenewOutcome> {
     return this.o.lock(async () => {

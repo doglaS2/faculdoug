@@ -232,8 +232,10 @@ export function sessionRoutes(server: ServerContext) {
           const pergamum = await pergamumLogin;
           if (!('refresh' in pergamum)) {
             logger.warn({ event: 'pergamum_login_failed', status: pergamum.failure }, 'login da biblioteca falhou');
-          } else if (!(await ctx.pergamumLoans.storeLoginToken(pergamum.refresh, nowSeconds()))) {
-            logger.warn({ event: 'pergamum_login_failed', status: 'timeout' }, 'login da biblioteca falhou');
+          } else {
+            // Nunca muda o aceite do login: falha ao gravar no cofre só vira log.
+            const stored = await ctx.pergamumLoans.storeLoginToken(pergamum.refresh, nowSeconds()).catch(() => 'error' as const);
+            if (stored !== true) logger.warn({ event: 'pergamum_login_failed', status: stored === false ? 'timeout' : 'error' }, 'login da biblioteca falhou');
           }
           const previousToken = readCookie(c, STUDENT_COOKIE);
           if (previousToken) await deleteAppSession(registry, previousToken);

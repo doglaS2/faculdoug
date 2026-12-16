@@ -179,3 +179,14 @@ describe('POST /api/library/loans/renew', () => {
     expect(mock.state.pergamumAccount.renewCalls).toBe(1);
   });
 });
+
+describe('POST /api/library/loans/renew com itens repetidos', () => {
+  it('o mesmo exemplar duas vezes: 400 invalid_body sem chamar o Pergamum', async () => {
+    const [first] = await connect();
+    const item = { codExemplar: first!.codExemplar, codBibliotecaExemplar: first!.codBibliotecaExemplar };
+    const res = await renew([item, item]);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'invalid_body' });
+    expect(mock.state.pergamumAccount.renewCalls).toBe(0);
+  });
+});

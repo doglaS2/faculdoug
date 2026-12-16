@@ -292,7 +292,11 @@ export async function signOutStudent(ctx: AppContext): Promise<void> {
     ctx.sessions.clear();
     ctx.authProblem = { moodle: 'session_expired', guri: 'session_expired' };
     await saveAuthProblem(ctx);
-    await ctx.pergamumLoans.forget();
+    try {
+      await ctx.pergamumLoans.forget();
+    } catch {
+      ctx.logger.warn({ event: 'pergamum_forget_failed' }, 'falha ao apagar o token da biblioteca');
+    }
   } finally {
     ctx.syncGate.unlock();
   }

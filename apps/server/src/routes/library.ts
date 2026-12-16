@@ -45,7 +45,14 @@ const EmptyQuery = z.object({}).strict();
 const LoanKey = z
   .object({ codExemplar: z.string().min(1).max(40), codBibliotecaExemplar: z.string().min(1).max(40) })
   .strict();
-const RenewBody = z.object({ items: z.array(LoanKey).min(1).max(20) }).strict();
+const RenewBody = z
+  .object({ items: z.array(LoanKey).min(1).max(20) })
+  .strict()
+  // O mesmo exemplar duas vezes renovaria duas vezes.
+  .refine(
+    (b) =>
+      new Set(b.items.map((i) => `${i.codExemplar}\u0000${i.codBibliotecaExemplar}`)).size === b.items.length,
+  );
 const renewError = (error: LibraryRenewError) => ({ error });
 const TITLE_ID = /^\d{1,10}$/;
 

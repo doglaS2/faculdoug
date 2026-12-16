@@ -195,3 +195,12 @@ describe('carona na sincronização da Unipampa', () => {
     expect(await getMeta(t.ctx.db, 'pergamum_loans_synced_at')).not.toBeNull();
   });
 });
+
+describe('falha ao gravar o token da biblioteca', () => {
+  it('não muda o aceite do login', async () => {
+    await build();
+    t.ctx.pergamumLoans.storeLoginToken = () => Promise.reject(new Error('cofre'));
+    expect((await login()).status).toBe(200);
+    expect(logs.find((l) => l.event === 'pergamum_login_failed')).toMatchObject({ status: 'error' });
+  });
+});

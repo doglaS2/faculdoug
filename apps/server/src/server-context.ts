@@ -107,6 +107,7 @@ function defaultPergamumClient(config: Config): PergamumClient {
  * pote de cookies compartilhado entre alunos), timeout de 15 s e um throttle de 300 ms comum ao servidor.
  */
 function defaultPergamumAccountFactory(config: Config): () => PergamumAccountClient {
+  // Um cliente por requisição é a garantia de que nenhum cookie passa de um aluno para outro; criar é barato (pote vazio).
   const cookieless: HttpClient = {
     send: (req) => createFetchHttpClient({ userAgent: userAgent(), timeoutMs: 15000 }).send(req),
     clearCookies: () => Promise.resolve(),

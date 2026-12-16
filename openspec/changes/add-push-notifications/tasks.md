@@ -198,7 +198,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 8. E2E
 
-- [ ] 8.1 `apps/web/e2e/push.spec.ts` e o `global-setup.ts` com a chave temporária e `FACULDOUG_PUSH_TEST_ORIGIN` (design §12.3, jornadas 1 a 8, e a jornada 9 de design §16.7, depois da 7.6).
+- [x] 8.1 `apps/web/e2e/push.spec.ts` e o `global-setup.ts` com a chave temporária e `FACULDOUG_PUSH_TEST_ORIGIN` (design §12.3, jornadas 1 a 8, e a jornada 9 de design §16.7, depois da 7.6).
   - Covers: cenários de interface de `Notification Push Page`, `Expired Subscription Cleanup :: Gone subscription removed` e `Deep Links For Notice Destinations`
   - Touch: `apps/web/e2e/push.spec.ts`, `apps/web/e2e/support/global-setup.ts`
   - Verify: na task 9.2.

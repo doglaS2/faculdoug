@@ -82,3 +82,5 @@ export * from './queries/links';
 export * from './queries/notes';
 export * from './queries/assignments';
 export * from './queries/mail';
+export * from './push/types';
+export * from './push/webpush';

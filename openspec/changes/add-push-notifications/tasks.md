@@ -47,9 +47,9 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter aprovação explícita do operador para proposal, design, spec, `docs/designs/inbox/notificacoes.html`, `docs/designs/biblioteca/emprestimos.html` e o selo.
+- [x] 0.1 Obter aprovação explícita do operador para proposal, design, spec, `docs/designs/inbox/notificacoes.html`, `docs/designs/biblioteca/emprestimos.html` e o selo.
   - Verify: a mensagem de aprovação cita o fingerprint `sha256:` desta change.
-- [ ] 0.2 Clonar a `dev` atualizada num diretório novo em `C:\faculdoug-clones\`, criar a branch `feat-push-notifications` e conferir as âncoras.
+- [x] 0.2 Clonar a `dev` atualizada num diretório novo em `C:\faculdoug-clones\`, criar a branch `feat-push-notifications` e conferir as âncoras.
   - Verify: o comando de fingerprint acima imprime o fingerprint aprovado.
   - Verify: `for f in docs/designs/inbox/notificacoes.html docs/designs/biblioteca/emprestimos.html docs/designs/inbox/push-*.html docs/designs/inbox/badge-96.svg; do printf '%s  %s\n' "$(tr -d '\r' < "$f" | sha256sum | cut -c1-64)" "$f"; done; printf '%s  %s\n' "$(sha256sum < docs/designs/inbox/badge-96.png | cut -c1-64)" docs/designs/inbox/badge-96.png` imprime:
     - `fac481e2c9b67bfb9cae9bf3ae4939417e598513c36f04c12ce695ec837d4e1c  docs/designs/inbox/notificacoes.html`
@@ -67,7 +67,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 1. Core: protocolo
 
-- [ ] 1.1 `push/webpush.ts` e `push/types.ts` (design §4.1, §5.1).
+- [x] 1.1 `push/webpush.ts` e `push/types.ts` (design §4.1, §5.1).
   - Covers: `push-notifications :: Web Push Message Encryption`
   - Touch: `packages/core/src/push/webpush.ts`, `push/types.ts`, `push/webpush.test.ts`, `packages/core/src/index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/push/webpush.test.ts` verde, com o vetor da RFC 8291 §5 byte a byte, a verificação do JWT e os cabeçalhos de §5.1 (`TTL`, `Urgency`, `Topic` de 32 caracteres).

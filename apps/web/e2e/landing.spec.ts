@@ -151,6 +151,24 @@ describe('landing', () => {
     expect(await pathname()).toBe('/login');
   });
 
+  it('no celular, a camada das abas da travessia prende junto com o bloco escuro em toda a rolagem', { timeout: 120000 }, async () => {
+    await viewport(390, 844);
+    await theme('light');
+    await openLanding('/');
+    // a medida tardia do useScrollStory roda 1,2 s depois das fontes
+    await sleep(1500);
+    const y0 = await evalJs<number>('document.getElementById(\'travessia\').offsetTop');
+    const gaps: { off: number; gap: number }[] = [];
+    for (const off of [-400, -100, 0, 200, 400, 600, 800, 1000, 1400]) {
+      await jump(y0 + off);
+      const gap = await evalJs<number>(
+        "(() => { const t = document.getElementById('travessia'); return Math.abs(t.querySelector('.tabs-layer').getBoundingClientRect().top - t.querySelector('.trav > .sem').getBoundingClientRect().top); })()",
+      );
+      gaps.push({ off, gap: Math.round(gap) });
+    }
+    expect(gaps.filter((g) => g.gap > 1)).toEqual([]);
+  });
+
   it('a marca é texto "FaculDoug" em Syne, sem imagem, e o rodapé leva ao GitHub do autor', async () => {
     await viewport(1440, 900);
     await openLanding('/');

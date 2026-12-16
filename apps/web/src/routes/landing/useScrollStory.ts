@@ -122,6 +122,7 @@ export function useScrollStory() {
     const stage = q('.trav', trav)
     const pile = q('.pile', trav)
     const tabs = qa('.tab', trav)
+    const tabsLayer = q('.tabs-layer', trav)
     const openEl = q('[data-open]', trav)
     const logEl = q('[data-log]', trav)
     const dst: Record<string, HTMLElement> = {}
@@ -224,6 +225,8 @@ export function useScrollStory() {
           const H = sem.offsetHeight, semY = docY(sem), comY = docY(com)
           const st = Math.min(0, vh - H)
           sem.style.setProperty('--st', st + 'px')
+          // a camada das abas prende junto com o bloco escuro da travessia (ver landing.css)
+          if (a === trav) { tabsLayer.style.setProperty('--st', st + 'px'); tabsLayer.style.setProperty('--sh', H + 'px') }
           const stickAt = semY - st
           return { sem, com, stickAt, end: stickAt + Math.max(0, comY - (semY + H)), maxOff: comY + com.offsetHeight - (semY + H), comY }
         })
@@ -315,10 +318,16 @@ export function useScrollStory() {
       raf = requestAnimationFrame(frame)
       // no celular a pilha está no bloco escuro preso (sticky) e encolhe com ele: a leitura vem antes
       // de qualquer escrita deste quadro, então custa um layout só
-      let tOff = 0
+      let tOff = 0, dOff = 0
       if (mobile.matches && geo.length) {
         const r = trav.getBoundingClientRect()
-        if (r.bottom > 0 && r.top < innerHeight) tOff = pile.getBoundingClientRect().top - stage.getBoundingClientRect().top - pileY0
+        if (r.bottom > 0 && r.top < innerHeight) {
+          // a camada prende com a pilha: tOff fica só com a escala do bloco escuro; dOff leva o menu,
+          // que rola, para o sistema da camada
+          const lt = tabsLayer.getBoundingClientRect().top
+          tOff = pile.getBoundingClientRect().top - lt - pileY0
+          dOff = stage.getBoundingClientRect().top - lt
+        }
       }
       const s = now / 1000
       const dt = prev ? Math.min(0.064, (now - prev) / 1000) : 0
@@ -439,7 +448,7 @@ export function useScrollStory() {
           const pop = mob && !reduce ? smooth((openP - i * 0.08) / 0.18) : 1
           if (pop > 0.5) opened++
           const sy0 = g!.sy + tOff
-          const y = sy0 + (g!.dy - sy0) * t - Math.sin(Math.PI * t) * 48 + fy * rest - (1 - pop) * 72
+          const y = sy0 + (g!.dy + dOff - sy0) * t - Math.sin(Math.PI * t) * 48 + fy * rest - (1 - pop) * 72
           const sc = (k!.d + (1 - k!.d) * t) * (0.7 + 0.3 * pop)
           tf(el, `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${((k!.r + fr) * rest).toFixed(2)}deg) scale(${sc.toFixed(3)})`)
           css(el, '--t', t.toFixed(2))

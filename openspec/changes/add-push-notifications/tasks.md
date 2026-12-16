@@ -133,7 +133,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: VAPID Key From The Server Host`, `Closed List Of Push Endpoints :: Test origin only on loopback`
   - Touch: `apps/server/src/config.ts`, `config.test.ts`, `apps/server/src/push/vapid.ts`, `push/vapid.test.ts`, `main.ts`, `server-context.ts`
   - Verify: `pnpm exec vitest run apps/server/src/config.test.ts apps/server/src/push/vapid.test.ts` verde; o teste do erro confere que a mensagem não tem o caminho.
-- [ ] 4.2 Migração R2 e `push/subscriptions.ts` (design §9.1, §9.2).
+- [x] 4.2 Migração R2 e `push/subscriptions.ts` (design §9.1, §9.2).
   - Covers: `push-notifications :: Push Subscriptions Per Student And Device :: Shared device changes owner`, `Eleventh device`
   - Touch: `apps/server/src/registry/migrations.ts`, `registry/migrations.test.ts`, `apps/server/src/push/subscriptions.ts`, `push/subscriptions.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/registry apps/server/src/push/subscriptions.test.ts` verde, com cascata ao apagar o aluno.

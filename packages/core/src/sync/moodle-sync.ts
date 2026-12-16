@@ -17,6 +17,7 @@ import {
   type AssignmentStatusRow,
 } from '../db/repositories/assignment-status';
 import { insertNotification } from '../db/repositories/notifications';
+import { getPushActive, insertPushEvent } from '../db/repositories/push';
 import {
   deadlineNotification,
   deadlineReminderKind,
@@ -160,7 +161,7 @@ export async function syncMoodle(opts: MoodleSyncOptions): Promise<MoodleSyncRes
   );
   const current = (await listCourses(db)).filter((c) => isSameTerm(toTerm(c.term_year, c.term_period), term));
   const names = await courseNameMap(db);
-  const ctx: StepContext = { db, moodle, now, call, check, names };
+  const ctx: StepContext = { db, moodle, now, call, check, names, pushActive: await getPushActive(db) };
   const removedCmids = await syncContents(ctx, current);
 
   // 7. Novidades desde a última sincronização.
@@ -212,7 +213,7 @@ export async function resyncMoodleContents(opts: Omit<MoodleSyncOptions, 'creden
     return result;
   };
   const courses = (await listCourses(db)).filter((c) => isSameTerm(toTerm(c.term_year, c.term_period), term));
-  const ctx: StepContext = { db, moodle, now, call, check, names: await courseNameMap(db) };
+  const ctx: StepContext = { db, moodle, now, call, check, names: await courseNameMap(db), pushActive: await getPushActive(db) };
   const removedCmids = await syncContents(ctx, courses);
   const ids = new Set(courses.map((c) => c.id));
   const deadlines = (await listDeadlines(db)).filter((d) => ids.has(d.course_id));
@@ -235,11 +236,13 @@ interface StepContext {
   /** Lança `SyncAborted` se o sinal foi abortado. */
   check: () => void;
   names: Map<number, string>;
+  /** `meta.push_active = '1'`, lida uma vez por execução: sem ela, nenhum evento de push é gravado (add-push-notifications §6.1). */
+  pushActive: boolean;
 }
 
 /** Passo 6 de §6.11 para as cadeiras dadas. Devolve os `cmid` apagados. */
 async function syncContents(ctx: StepContext, courses: CourseRow[]): Promise<Set<number>> {
-  const { db, moodle, now, call, names } = ctx;
+  const { db, moodle, now, call, names, pushActive } = ctx;
   const removedCmids = new Set<number>();
   for (const course of courses) {
     const state = parseCourseState(await call(() => moodle.ajax<string>('core_courseformat_get_state', { courseid: course.id })));
@@ -261,6 +264,14 @@ async function syncContents(ctx: StepContext, courses: CourseRow[]): Promise<Set
         await upsertActivity(tx, row);
         if (wasSynced && !known.has(a.cmid)) {
           await insertNotification(tx, newActivityNotification(row, names.get(course.id) ?? '', now));
+          if (pushActive && (a.modname === 'assign' || a.modname === 'quiz')) {
+            await insertPushEvent(tx, {
+              kind: 'new_activity',
+              dedupe_key: `new:${a.cmid}`,
+              data_json: JSON.stringify({ cmid: a.cmid, courseId: course.id, name: a.name, modname: a.modname }),
+              created_at: now,
+            });
+          }
         }
       }
       const removed = await deleteContentsNotIn(
@@ -281,7 +292,7 @@ async function readAssignments(
   ctx: StepContext,
   input: { deadlines: DeadlineRow[]; assigns: ActivityRow[]; updatedAssigns: Set<number>; removedCmids: Set<number> },
 ): Promise<string | null> {
-  const { db, moodle, now, call, check, names } = ctx;
+  const { db, moodle, now, call, check, names, pushActive } = ctx;
   const { deadlines, assigns, updatedAssigns, removedCmids } = input;
   const statusByCmid = new Map((await listAssignmentStatus(db)).map((s) => [s.cmid, s]));
   const fromDeadlines = deadlines
@@ -337,6 +348,15 @@ async function readAssignments(
         checked_at: now,
       };
       await upsertAssignmentStatus(tx, row);
+      // Nota nova (add-push-notifications §6.3): o valor nunca entra no evento nem na chave.
+      if (pushActive && previous && view.grade !== null && view.grade.trim() !== '' && view.grade !== previous.grade) {
+        await insertPushEvent(tx, {
+          kind: 'grade',
+          dedupe_key: `grade:m:${cmid}:${now}`,
+          data_json: JSON.stringify({ source: 'moodle', cmid, courseId, name: activity?.name ?? deadline?.name ?? '' }),
+          created_at: now,
+        });
+      }
       if (previous && view.feedbackHash !== null && view.feedbackHash !== previous.feedback_hash) {
         await insertNotification(
           tx,

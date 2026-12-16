@@ -81,7 +81,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 - [x] 2.1 M14, repositório de push, preferências e `classesByDay` exportada (design §4.1, §6.1, §8.2).
   - Touch: `packages/core/src/db/migrations.ts`, `migrations.test.ts`, `db/repositories/push.ts`, `db/repositories/push.test.ts`, `queries/calendar.ts`, `packages/core/src/index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db packages/core/src/queries/calendar.test.ts` verde; o teste do repositório cobre deduplicação, `insertPushMark` devolvendo `false` na repetição, `prunePushTables`, `setPushActive(false)` apagando eventos pendentes e marcas `cx:`/`cxs:`, e preferências inválidas voltando ao padrão.
-- [ ] 2.2 Eventos de tarefa nova e de nota do Moodle (design §6.2, §6.3).
+- [x] 2.2 Eventos de tarefa nova e de nota do Moodle (design §6.2, §6.3).
   - Covers: `push-notifications :: Push Event Detection Without Duplicates :: First sync creates no event`, `Same grade read again`
   - Touch: `packages/core/src/sync/moodle-sync.ts`, `sync/moodle-sync.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/sync` verde, com evento para `assign` e `quiz` novos, nenhum para outro `modname`, nenhum no primeiro sync, nota nova gera e nota igual não gera; os testes ligam `meta.push_active = '1'` antes, e sem a meta nenhum evento é gravado.

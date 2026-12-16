@@ -1,6 +1,7 @@
 // DTOs da API local, compartilhados com o front (design.md §7.4).
 import type { AuthCode } from './errors';
 import type { GoogleFeature } from './google/oauth';
+import type { PushPrefs } from './push/types';
 
 export type ISO = string;
 
@@ -546,3 +547,19 @@ export interface LibraryRenewResponse {
   results: { codExemplar: string; ok: boolean; message: string }[];
 }
 export type LibraryRenewError = 'invalid_body' | 'not_renewable' | 'pergamum_reconnect' | 'pergamum_unavailable' | 'pergamum_renew_unknown';
+
+// Push (design §9.3 da change add-push-notifications).
+export interface PushConfigResponse {
+  enabled: boolean;
+  publicKey: string | null;
+}
+export interface PushDevice {
+  id: string;
+  label: string;
+  createdAt: number;
+  lastSuccessAt: number | null;
+}
+export interface PushSettingsResponse {
+  prefs: PushPrefs;
+  devices: PushDevice[];
+}

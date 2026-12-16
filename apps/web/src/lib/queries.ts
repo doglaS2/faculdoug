@@ -20,6 +20,9 @@ import {
   getNotes,
   type MailListFilters,
   getNotifications,
+  getPushConfig,
+  getPushSettings,
+  getLibraryLoans,
   getSession,
   getSyncStatus,
   searchLibrary,
@@ -47,6 +50,9 @@ export const queryKeys = {
   librarySearch: (q: string) => ['library', 'search', q] as const,
   libraryCopies: (id: string) => ['library', 'copies', id] as const,
   libraryBibliography: ['library', 'bibliography'] as const,
+  libraryLoans: ['library', 'loans'] as const,
+  pushConfig: ['push', 'config'] as const,
+  pushSettings: ['push', 'settings'] as const,
 };
 
 /**
@@ -57,6 +63,13 @@ export const queryKeys = {
 export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links'], ['notes'], ['mail'], ['academic']] as const;
 
 export const useSession = () => useQuery({ queryKey: queryKeys.session, queryFn: getSession });
+
+/** Push (add-push-notifications §10): a config muda só com o servidor; a lista de aparelhos, nas ações da página. */
+export const usePushConfig = () => useQuery({ queryKey: queryKeys.pushConfig, queryFn: getPushConfig, staleTime: Infinity });
+export const usePushSettings = (enabled = true) => useQuery({ queryKey: queryKeys.pushSettings, queryFn: getPushSettings, enabled });
+
+/** Empréstimos do Meu Pergamum (add-push-notifications §16.6). */
+export const useLibraryLoans = () => useQuery({ queryKey: queryKeys.libraryLoans, queryFn: getLibraryLoans });
 
 /** Status a cada 60 s; enquanto há sincronização em curso, a cada 1 s, para a pill e os dados acompanharem. */
 export const useSyncStatus = () =>

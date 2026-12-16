@@ -174,7 +174,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Minimal Service Worker :: Tap opens the destination`, `Foreign URL refused`, `Invalid payload still shows`, `Direct Message Notice :: Mark as read from the notification`
   - Touch: `apps/web/public/sw.js`, `apps/web/public/badge-96.png`, `apps/web/src/sw.test.ts`, `docs/brand/faculdoug-notification-badge.svg`, `docs/brand/README.md`
   - Verify: `pnpm exec vitest run apps/web/src/sw.test.ts` verde; `cmp docs/designs/inbox/badge-96.png apps/web/public/badge-96.png` e `cmp docs/designs/inbox/badge-96.svg docs/brand/faculdoug-notification-badge.svg` sem saída.
-- [ ] 7.2 `lib/push.ts`, `lib/api.ts` e `lib/queries.ts` (design §10.2).
+- [x] 7.2 `lib/push.ts`, `lib/api.ts` e `lib/queries.ts` (design §10.2).
   - Covers: `push-notifications :: Device Ownership On The Browser`
   - Touch: `apps/web/src/lib/push.ts`, `lib/push.test.ts`, `lib/api.ts`, `lib/queries.ts`
   - Verify: `pnpm exec vitest run apps/web/src/lib/push.test.ts` verde, com `pushSupport` (iPhone fora da Tela de Início, iPadOS, sem suporte, suportado), `deviceLabel` e a ordem de estados.

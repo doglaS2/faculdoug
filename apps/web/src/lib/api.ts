@@ -18,6 +18,8 @@ import type {
   LibraryCopiesResponse,
   LibrarySearchResponse,
   LinksResponse,
+  LibraryLoansResponse,
+  LibraryRenewResponse,
   MailCategory,
   MailDetail,
   MailListResponse,
@@ -26,6 +28,9 @@ import type {
   Note,
   NoteInput,
   Notification,
+  PushConfigResponse,
+  PushPrefs,
+  PushSettingsResponse,
   SessionCreated,
   SessionResponse,
   SubmissionFormResponse,
@@ -367,3 +372,27 @@ export const getLibraryCopies = (id: string) =>
 
 export const getLibraryBibliography = () =>
   request<LibraryBibliographyResponse>('GET', '/api/library/bibliography');
+
+// ---------- Push (design §9.3 da change add-push-notifications) ----------
+
+export const getPushConfig = () => request<PushConfigResponse>('GET', '/api/push/config');
+
+export const getPushSettings = () => request<PushSettingsResponse>('GET', '/api/push/settings');
+
+export const putPushSettings = (prefs: PushPrefs) => request<{ prefs: PushPrefs }>('PUT', '/api/push/settings', prefs);
+
+export const subscribePush = (body: { endpoint: string; keys: { p256dh: string; auth: string }; label: string }) =>
+  request<{ id: string }>('POST', '/api/push/subscriptions', body);
+
+export const deletePushDevice = (id: string) => request<void>('DELETE', `/api/push/subscriptions/${encodeURIComponent(id)}`);
+
+export const sendPushTest = (id: string) => request<{ delivered: boolean }>('POST', '/api/push/test', { id });
+
+export const sendPushPresence = () => request<void>('POST', '/api/push/presence');
+
+// ---------- Empréstimos do Meu Pergamum (design §16.6 da change add-push-notifications) ----------
+
+export const getLibraryLoans = () => request<LibraryLoansResponse>('GET', '/api/library/loans');
+
+export const renewLibraryLoans = (items: { codExemplar: string; codBibliotecaExemplar: string }[]) =>
+  request<LibraryRenewResponse>('POST', '/api/library/loans/renew', { items });

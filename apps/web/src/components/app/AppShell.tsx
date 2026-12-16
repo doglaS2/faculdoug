@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Bell,
+  BellRing,
   Calendar,
   ChevronRight,
   Clock,
@@ -79,7 +80,9 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
 const NOTIFICATIONS_ITEM: SidebarItem = { to: '/app/notificacoes', label: 'Notificações', Icon: Bell };
 // Configurações logo abaixo de Notificações, no trilho e na sidebar aberta (emenda F5.9, §13.4 item 12).
 const SETTINGS_ITEM: SidebarItem = { to: '/app/configuracoes', label: 'Configurações', Icon: Settings };
-const RAIL_ITEMS: SidebarItem[] = [...SIDEBAR_ITEMS, NOTIFICATIONS_ITEM, SETTINGS_ITEM];
+// Avisos no celular logo abaixo de Configurações (change add-push-notifications, design §4.4).
+const PUSH_ITEM: SidebarItem = { to: '/app/push', label: 'Avisos no celular', Icon: BellRing };
+const RAIL_ITEMS: SidebarItem[] = [...SIDEBAR_ITEMS, NOTIFICATIONS_ITEM, SETTINGS_ITEM, PUSH_ITEM];
 
 const BOTTOM_ITEMS: SidebarItem[] = [
   { to: '/app', label: 'Início', Icon: Home, end: true },
@@ -703,6 +706,7 @@ const MORE_ITEMS = [
   { to: '/app/biblioteca', label: 'Biblioteca', Icon: LibraryBig, id: 'biblioteca' },
   { to: '/app/notificacoes', label: 'Notificações', Icon: Bell, id: 'notificacoes' },
   { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes' },
+  { to: '/app/push', label: 'Avisos no celular', Icon: BellRing, id: 'push' },
 ] as const;
 
 function BottomNav({ unread, path, screen }: { unread: number; path: string; screen: ScreenId | null }) {

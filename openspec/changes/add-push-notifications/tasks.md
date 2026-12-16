@@ -178,7 +178,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Device Ownership On The Browser`
   - Touch: `apps/web/src/lib/push.ts`, `lib/push.test.ts`, `lib/api.ts`, `lib/queries.ts`
   - Verify: `pnpm exec vitest run apps/web/src/lib/push.test.ts` verde, com `pushSupport` (iPhone fora da Tela de Início, iPadOS, sem suporte, suportado), `deviceLabel` e a ordem de estados.
-- [ ] 7.3 Página `/app/push`, menu e rota (design §4.4, §10.1), porte literal de `notificacoes.html`.
+- [x] 7.3 Página `/app/push`, menu e rota (design §4.4, §10.1), porte literal de `notificacoes.html`.
   - Covers: `push-notifications :: Notification Push Page`
   - Touch: `apps/web/src/routes/app/PushPage.tsx`, `components/app/AppShell.tsx`, `components/app/nav.ts`, `components/app/screen.ts`, `router.tsx`
   - Verify: `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes, e `node apps/web/scripts/check-chunks.mjs` verde.

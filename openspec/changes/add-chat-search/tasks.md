@@ -47,20 +47,20 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter do operador aprovação explícita para proposal, design, spec e `docs/designs/inbox/chat-busca.html`.
+- [x] 0.1 Obter do operador aprovação explícita para proposal, design, spec e `docs/designs/inbox/chat-busca.html`.
   - Verify: a mensagem de aprovação cita o fingerprint `sha256:` desta change.
-- [ ] 0.2 Clonar a `dev` atualizada num diretório novo em `C:\faculdoug-clones\`, criar a branch `feat-chat-search` e conferir as duas âncoras.
+- [x] 0.2 Clonar a `dev` atualizada num diretório novo em `C:\faculdoug-clones\`, criar a branch `feat-chat-search` e conferir as duas âncoras.
   - Verify: o comando de fingerprint acima imprime o fingerprint aprovado.
   - Verify: `tr -d '\r' < docs/designs/inbox/chat-busca.html | sha256sum` imprime `2445d9eb0ed673f2b4cf7f5bee40792844c105ab9219ce168d99cddc2a126862`.
   - Se qualquer uma das duas divergir: `PARKED_SPEC_DRIFT`.
 
 ## 1. Mock
 
-- [ ] 1.1 Diretório com `resourceName`, busca por prefixo e `CONVERSAS_SCOPES` (design §7.1).
+- [x] 1.1 Diretório com `resourceName`, busca por prefixo e `CONVERSAS_SCOPES` (design §7.1).
   - Covers: `chat-search :: Unipampa Directory People Search`
   - Touch: `packages/mock-unipampa/src/google-data.ts`, `src/google-mock.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa/src/google-mock.test.ts packages/core/src/google/people.test.ts` verde. Os casos do diretório de `add-class-schedule` passam sem mudar asserção, e há casos novos para "col", "colega novo" e "COLEGA.NOVO".
-- [ ] 1.2 `spaces:findDirectMessage`, `spaces:setup`, `dm-remota`, espaços criados, `chatSetupCalls` e os quatro cenários (design §7.2 e §7.3).
+- [x] 1.2 `spaces:findDirectMessage`, `spaces:setup`, `dm-remota`, espaços criados, `chatSetupCalls` e os quatro cenários (design §7.2 e §7.3).
   - Covers: `chat-search :: Open Existing Direct Message`, `Start Direct Message On First Send`, `New Conversations Permission`
   - Touch: `packages/mock-unipampa/src/chat-data.ts`, `src/server.ts`, `src/scenarios.ts`, `src/google-mock.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa` verde, com os casos de design §8.1 para o mock.

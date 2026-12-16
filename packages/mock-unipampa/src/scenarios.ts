@@ -40,6 +40,10 @@ export const SCENARIOS = [
   'google-people-disabled',
   'google-chat-empty',
   'google-no-people-scope',
+  'google-remote-dm',
+  'google-chat-setup-reject',
+  'google-chat-find-down',
+  'google-no-conversas-scope',
   // add-academic-record (design §11): Integralização sem #data_table2 e redirect para outro host.
   'guri-report-broken',
   'guri-report-bad-redirect',
@@ -190,6 +194,8 @@ export interface MockState {
     gmailSendCalls: number;
     gmailAttachmentCalls: number;
     chatCreateCalls: number;
+    /** Toda chamada a `spaces:setup` (add-chat-search §7.2). */
+    chatSetupCalls: number;
     /** Todo GET em /google/photos/* (G5). */
     photoCalls: number;
     /** Inícios de upload retomável do Chat (add-chat-mail-attachments §9.1). */
@@ -252,6 +258,18 @@ export interface MockGoogleState {
   chatEmpty: boolean;
   /** `google-no-people-scope` (G5): só a próxima troca de código devolve os escopos sem os de `pessoas`. */
   noPeopleScopeNext: boolean;
+  /** `google-remote-dm` (add-chat-search §7.3): instante (ms) da mensagem da DM `dm-remota`; `null` sem o cenário. */
+  remoteDmAt: number | null;
+  /** `google-chat-setup-reject`: `spaces:setup` responde 403. */
+  chatSetupReject: boolean;
+  /** `google-chat-find-down`: `spaces:findDirectMessage` responde 500. */
+  chatFindDown: boolean;
+  /** `google-no-conversas-scope`: só a próxima troca de código devolve os escopos sem os de `conversas`. */
+  noConversasScopeNext: boolean;
+  /** DMs criadas por `spaces:setup`, na ordem. */
+  chatSetupSpaces: import('./chat-data').MockSpace[];
+  /** `requestId` já usado em `spaces:setup` e o nome do espaço devolvido (idempotência). */
+  chatSetupRequests: Map<string, string>;
   /** Cabeçalho `authorization` de cada GET em /google/photos/*, ou `null` sem ele (G5). */
   photoAuth: (string | null)[];
   /** Sessões de upload retomável do Chat, por `up-<n>` (add-chat-mail-attachments §9.1). */
@@ -296,6 +314,12 @@ function createGoogleState(): MockGoogleState {
     peopleDisabled: false,
     chatEmpty: false,
     noPeopleScopeNext: false,
+    remoteDmAt: null,
+    chatSetupReject: false,
+    chatFindDown: false,
+    noConversasScopeNext: false,
+    chatSetupSpaces: [],
+    chatSetupRequests: new Map(),
     photoAuth: [],
     chatUploadSessions: new Map(),
     chatUploads: new Map(),
@@ -346,6 +370,7 @@ export function createState(): MockState {
       gmailSendCalls: 0,
       gmailAttachmentCalls: 0,
       chatCreateCalls: 0,
+      chatSetupCalls: 0,
       photoCalls: 0,
       chatUploadStarts: 0,
       chatUploadChunks: 0,
@@ -444,6 +469,18 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'google-no-people-scope':
       state.google.noPeopleScopeNext = true;
+      break;
+    case 'google-remote-dm':
+      state.google.remoteDmAt = state.clockNow ?? Date.now();
+      break;
+    case 'google-chat-setup-reject':
+      state.google.chatSetupReject = true;
+      break;
+    case 'google-chat-find-down':
+      state.google.chatFindDown = true;
+      break;
+    case 'google-no-conversas-scope':
+      state.google.noConversasScopeNext = true;
       break;
     case 'pergamum-down':
       state.pergamumFailure = 'down';

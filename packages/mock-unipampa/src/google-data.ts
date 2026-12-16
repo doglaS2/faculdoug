@@ -364,6 +364,11 @@ export function directoryResource(query: string): DirectoryPerson[] {
   });
 }
 
+/** Pessoa do diretório pelo `resourceName` (`people/<id>`), ou `undefined`. */
+export function directoryPerson(resourceName: string): DirectoryPerson | undefined {
+  return DIRECTORY.find((p) => p.resourceName === resourceName);
+}
+
 /** Escopo da funcionalidade `conversas` (add-chat-search §7.1), que o cenário `google-no-conversas-scope` tira da troca. */
 export const CONVERSAS_SCOPES = ['https://www.googleapis.com/auth/chat.spaces.create'] as const;
 

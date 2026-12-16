@@ -42,6 +42,10 @@ export interface MockSpace {
   spaceType: MockSpaceType;
   displayName: string;
   messages: MockChatMessage[];
+  /** Participantes explícitos (DMs de `dm-remota` e de `spaces:setup`, add-chat-search §7.2). */
+  members?: MockMember[];
+  /** `lastActiveTime` de um espaço sem mensagem. */
+  createdAtMs?: number;
 }
 
 export const DM_SPACE = 'spaces/dm-colega';
@@ -126,6 +130,25 @@ export const MOCK_CHAT_MEDIA: Record<string, Uint8Array> = {
   'mock-media-g4-png': new Uint8Array(Buffer.from(MOCK_PIXEL_PNG_BASE64, 'base64')),
 };
 
+/** DM que só existe no Google (cenário `google-remote-dm`, add-chat-search §7.2). */
+export const REMOTE_DM_SPACE = 'spaces/dm-remota';
+export const COLEGA_CONVERSA = { name: 'users/200000000000000000007', displayName: 'Colega Com Conversa' };
+
+/** A DM `dm-remota`, montada de novo a cada chamada; `null` sem o cenário. */
+function remoteDmSpace(state: MockState): MockSpace | null {
+  if (state.google.remoteDmAt === null) return null;
+  return {
+    name: REMOTE_DM_SPACE,
+    spaceType: 'DIRECT_MESSAGE',
+    displayName: '',
+    members: [
+      { name: SELF_USER, displayName: 'Aluno Teste', type: 'HUMAN' },
+      { ...COLEGA_CONVERSA, type: 'HUMAN' },
+    ],
+    messages: [{ ...msg(REMOTE_DM_SPACE, 'r1', human(COLEGA_CONVERSA), 'Oi, achei você pelo diretório.', 0), ageMs: undefined, createdAtMs: state.google.remoteDmAt }],
+  };
+}
+
 /** Mensagem do colega do cenário `google-new-chat`. */
 export const NEW_CHAT_ID = 'dm-nova';
 
@@ -142,6 +165,9 @@ export function currentSpaces(state: MockState): MockSpace[] {
   if (state.google.newChatAt !== null) {
     dm.messages.push({ ...msg(DM_SPACE, NEW_CHAT_ID, human(COLEGA), 'Chegou a nota da prova!', 0), ageMs: undefined, createdAtMs: state.google.newChatAt });
   }
+  const remote = remoteDmSpace(state);
+  if (remote) spaces.push(remote);
+  for (const s of state.google.chatSetupSpaces) spaces.push({ ...s, members: [...s.members!], messages: [...s.messages] });
   for (const c of state.google.chatCreated) spaces.find((s) => s.name === c.space)?.messages.push(c.message);
   return spaces.filter((s) => !state.google.chatHidden.has(s.name));
 }
@@ -158,6 +184,7 @@ export interface MockMember {
  * com nome e espaços respondem com o aluno e os remetentes que têm `displayName` (o app não deve chamá-los).
  */
 export function spaceMembers(s: MockSpace): MockMember[] {
+  if (s.members) return s.members;
   const selfMember: MockMember = { name: SELF_USER, displayName: 'Aluno Teste', type: 'HUMAN' };
   if (s.name === DM_SPACE) return [selfMember, { ...COLEGA, type: 'HUMAN' }];
   if (s.name === OLD_DM_SPACE) return [selfMember, { ...COLEGA_DOIS, type: 'HUMAN' }, { ...BOT_MEMBER }];
@@ -188,7 +215,7 @@ export function messageResource(state: MockState, m: MockChatMessage) {
 
 /** Recurso `Space` da API, com `lastActiveTime` = a mensagem mais nova. */
 export function spaceResource(state: MockState, s: MockSpace) {
-  const last = Math.max(...s.messages.map((m) => messageMs(state, m)));
+  const last = s.messages.length > 0 ? Math.max(...s.messages.map((m) => messageMs(state, m))) : (s.createdAtMs ?? clock(state));
   return { name: s.name, spaceType: s.spaceType, displayName: s.displayName, lastActiveTime: new Date(last).toISOString() };
 }
 

@@ -961,7 +961,8 @@ function usePushShell(matricula: string | null): void {
         () => 'none' as const,
       );
       if (cancelled) return;
-      if (outcome !== 'none') {
+      // `resent` e `none` não mudam o id nem a lista: nada a reler.
+      if (outcome !== 'none' && outcome !== 'resent') {
         await qc.invalidateQueries({ queryKey: queryKeys.pushDevice });
         if (outcome !== 'unsubscribed') await qc.invalidateQueries({ queryKey: queryKeys.pushSettings });
       }

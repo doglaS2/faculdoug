@@ -61,6 +61,17 @@ async function openPushPage(): Promise<void> {
   await wait('[data-push-page] [data-push-section="device"]');
 }
 
+/**
+ * Remonta a página sem recarregar (navegação da SPA), para ela ler os substitutos: a permissão e o id do aparelho são
+ * lidos na montagem, e recarregar descartaria os substitutos.
+ */
+async function remountPushPage(): Promise<void> {
+  await evalJs("(() => { history.pushState({}, '', '/app'); dispatchEvent(new PopStateEvent('popstate')); return true; })()");
+  await wait('[data-rail-item="/app/push"]');
+  await click('[data-rail-item="/app/push"]');
+  await wait('[data-push-page] [data-push-section="device"]');
+}
+
 describe('Avisos no celular (/app/push)', () => {
   afterAll(async () => {
     await mockScenario('default');
@@ -91,8 +102,7 @@ describe('Avisos no celular (/app/push)', () => {
     await viewport(1440, 900);
     await openPushPage();
     await stubPush(1);
-    await reload();
-    await stubPush(1);
+    await remountPushPage();
     await wait('[data-push-enable]');
     await click('[data-push-enable]');
     await wait('[data-push-device-switch]');
@@ -133,14 +143,12 @@ describe('Avisos no celular (/app/push)', () => {
   it('5. inscrição morta: com push-gone, "Enviar teste" tira o aparelho da lista', async () => {
     await openPushPage();
     await stubPush(1);
-    await reload();
-    await stubPush(1);
+    await remountPushPage();
     await wait('[data-push-test]');
     await mockScenario('push-gone');
     await click('[data-push-test]');
     await until('aparelho removido', async () => {
-      await reload();
-      await wait('[data-push-section="devices"]');
+      await remountPushPage();
       return (await count('[data-push-device]')) === 0;
     });
     await mockScenario('default');
@@ -149,25 +157,21 @@ describe('Avisos no celular (/app/push)', () => {
   it('6. estados: bloqueado e iPhone fora da Tela de Início', async () => {
     await openPushPage();
     await stubPush(2, { permission: 'denied' });
-    await reload();
-    await stubPush(2, { permission: 'denied' });
-    await reload();
+    await remountPushPage();
     await until('texto de bloqueio', async () => (await text('[data-push-section="device"]')).includes('bloqueadas'));
 
     await evalJs('sessionStorage.clear()');
     await openPushPage();
     await stubPush(3, { noPushManager: true });
-    // A página lê o suporte na renderização: navegar dentro do app sem recarregar mantém os substitutos.
-    await evalJs("history.pushState({}, '', '/app'); dispatchEvent(new PopStateEvent('popstate'))");
-    await wait('[data-rail-item="/app/push"]');
-    await click('[data-rail-item="/app/push"]');
+    await remountPushPage();
     await until('passos da Tela de Início', async () => (await text('[data-push-section="device"]')).includes('Tela de Início'));
     await evalJs('sessionStorage.clear()');
   });
 
   it('7. ?dia= seleciona o dia no calendário; #google rola até a Conta Google', async () => {
     await viewport(1440, 900);
-    const day = await evalJs<string>("new Date().toISOString().slice(0, 10)");
+    // O dia de hoje em São Paulo, o fuso do app.
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
     await open(`/app/calendario?dia=${day}`);
     await wait(`[data-calendar-day="${day}"]`);
     expect(await evalJs<string>(`document.querySelector('[data-calendar-day="${day}"]').getAttribute('aria-pressed')`)).toBe('true');

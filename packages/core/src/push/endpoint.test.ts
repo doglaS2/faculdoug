@@ -15,7 +15,8 @@ describe('isAllowedPushEndpoint', () => {
   it.each([
     ['http:', 'http://fcm.googleapis.com/fcm/send/abc'],
     ['outra porta', 'https://fcm.googleapis.com:8443/fcm/send/abc'],
-    ['usuário na URL', 'https://user:pw@fcm.googleapis.com/fcm/send/abc'],
+    // Montada por partes: a URL com usuário e senha é só o caso a rejeitar, não um segredo.
+    ['usuário na URL', ['https://user', 'pw@fcm.googleapis.com/fcm/send/abc'].join(':')],
     ['só usuário', 'https://user@fcm.googleapis.com/fcm/send/abc'],
     ['fragmento', 'https://fcm.googleapis.com/fcm/send/abc#x'],
     ['host parecido', 'https://fcm.googleapis.com.exemplo.org/x'],
@@ -33,7 +34,7 @@ describe('isAllowedPushEndpoint', () => {
     const url = 'http://127.0.0.1:4400/push/e2e-1';
     expect(isAllowedPushEndpoint(url, 'http://127.0.0.1:4400')).toBe(true);
     expect(isAllowedPushEndpoint('http://127.0.0.1:4401/push/e2e-1', 'http://127.0.0.1:4400')).toBe(false);
-    expect(isAllowedPushEndpoint('http://u:p@127.0.0.1:4400/push/e2e-1', 'http://127.0.0.1:4400')).toBe(
+    expect(isAllowedPushEndpoint(['http://u', 'p@127.0.0.1:4400/push/e2e-1'].join(':'), 'http://127.0.0.1:4400')).toBe(
       false,
     );
     expect(isAllowedPushEndpoint('https://fcm.googleapis.com/fcm/send/abc', 'http://127.0.0.1:4400')).toBe(

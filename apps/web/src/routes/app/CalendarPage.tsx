@@ -101,13 +101,13 @@ export default function CalendarPage() {
   const [panelDate, setPanelDate] = useState(linkedDay !== null && isDesktop ? linkedDay : todayKey);
   const { data, isError } = useCalendar(month);
   // Abaixo de 1024 px, o dia do aviso abre o pop-up quando os dados do mês chegam, se tiver conteúdo.
-  const pendingLinkedDay = useRef<string | null>(null);
+  const [pendingLinkedDay, setPendingLinkedDay] = useState<string | null>(null);
   useEffect(() => {
     if (searchParams.get('dia') === null) return;
     if (linkedDay !== null) {
       setMonth(linkedDay.slice(0, 7));
       if (isDesktop) setPanelDate(linkedDay);
-      else pendingLinkedDay.current = linkedDay;
+      else setPendingLinkedDay(linkedDay);
     }
     // O parâmetro sai da URL: recarregar não reabre o dia, e o mesmo aviso tocado de novo volta a funcionar.
     setSearchParams(
@@ -120,13 +120,12 @@ export default function CalendarPage() {
     );
   }, [searchParams, linkedDay, isDesktop, setSearchParams]);
   useEffect(() => {
-    const target = pendingLinkedDay.current;
-    const day = target === null ? undefined : data?.days.find((d) => d.date === target);
+    const day = pendingLinkedDay === null ? undefined : data?.days.find((d) => d.date === pendingLinkedDay);
     // Dados de outro mês (o novo ainda carregando): espera.
     if (!day) return;
-    pendingLinkedDay.current = null;
+    setPendingLinkedDay(null);
     if ((day.deadlines.length > 0 || day.notes.length > 0 || day.events.length > 0 || day.meals.length > 0 || day.classes.length > 0)) setSelected(day.date);
-  }, [data]);
+  }, [data, pendingLinkedDay]);
   const googleStatus = useGoogleStatus().data;
   // Agenda sem escopo com a conta conectada (design §5.3 da change add-google-workspace-integration).
   const agendaWarning = featureScopeWarning(googleStatus, 'agenda');
@@ -144,6 +143,7 @@ export default function CalendarPage() {
 
   const goMonth = (delta: number) => {
     const next = shiftMonth(month, delta);
+    setPendingLinkedDay(null);
     setMonth(next);
     setPanelDate(next === currentMonth ? todayKey : `${next}-01`);
   };

@@ -870,6 +870,14 @@ describe('mock Google: DMs pelo diretório (add-chat-search §7.2 e §7.3)', () 
     expect(mock.state.google.chatSetupSpaces).toHaveLength(1);
   });
 
+  it('spaces:setup com requestId já visto devolve o mesmo espaço, mesmo com outro membro', async () => {
+    const t = await connect();
+    expect(((await (await setup(t.access_token, dmBody(NOVO, 'req-7'))).json()) as Space).name).toBe('spaces/dm-criada-1');
+    const again = await setup(t.access_token, dmBody('users/200000000000000000007', 'req-7'));
+    expect(((await again.json()) as Space).name).toBe('spaces/dm-criada-1');
+    expect(mock.state.google.chatSetupSpaces).toHaveLength(1);
+  });
+
   it('spaces:setup com DM existente devolve ela', async () => {
     const t = await connect();
     const res = await setup(t.access_token, dmBody('users/200000000000000000001', 'req-x'));
@@ -910,11 +918,12 @@ describe('mock Google: DMs pelo diretório (add-chat-search §7.2 e §7.3)', () 
     expect(await exchange()).not.toContain('https://www.googleapis.com/auth/chat.spaces.create');
     expect(await exchange()).toContain('https://www.googleapis.com/auth/chat.spaces.create');
     const t = await connect();
+    await setup(t.access_token, dmBody(NOVO));
+    expect([mock.state.google.chatSetupSpaces.length, mock.state.google.chatSetupRequests.size, mock.state.counters.chatSetupCalls]).toEqual([1, 1, 1]);
     await scenario('google-remote-dm');
     await scenario('google-chat-setup-reject');
     await scenario('google-chat-find-down');
     await scenario('google-no-conversas-scope');
-    await setup(t.access_token, dmBody(NOVO));
     await fetch(`${mock.url}/__reset`, { method: 'POST' });
     const g = mock.state.google;
     expect([g.remoteDmAt, g.chatSetupReject, g.chatFindDown, g.noConversasScopeNext, g.chatSetupSpaces.length, g.chatSetupRequests.size, mock.state.counters.chatSetupCalls]).toEqual([

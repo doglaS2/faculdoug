@@ -96,7 +96,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: os cenários de interface de `chat-search`, verificados pela task 4.3
   - Touch: `apps/web/src/routes/app/ChatTab.tsx`, `ChatSearch.tsx` (novo), `ChatDraft.tsx` (novo)
   - Verify: `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes.
-- [ ] 4.3 E2E (design §8.2).
+- [x] 4.3 E2E (design §8.2).
   - Covers: todos os cenários de `chat-search`, exceto estes, que ficam só no teste de rota da task 3.1: `Start Direct Message On First Send :: Idempotent retry`, `Expired search result`; `Per-Student People Search Isolation :: Person issued to another student`, `Nothing personal in logs`.
   - Touch: `apps/web/e2e/chat-search.spec.ts` (novo), `apps/web/e2e/mail.spec.ts:345`, `apps/web/e2e/google-account.spec.ts:63` e `:163` (design §8.2)
   - Verify: na task 5.2.

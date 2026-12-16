@@ -226,10 +226,19 @@ describe('pessoas emitidas (§4.1)', () => {
     await scenario('google-remote-dm');
     await people('colega');
     await lookup(CONVERSA);
-    await sendDm({ userId: NOVO, text: 'Mensagem secreta de teste', clientId: randomUUID() });
+    // recusa do Google para uma pessoa emitida e sem DM: o log do 422 também passa pela checagem
     await scenario('google-chat-setup-reject');
+    expect((await sendDm({ userId: NOVO, text: 'Outra mensagem', clientId: randomUUID() })).status).toBe(422);
+    mock.state.google.chatSetupReject = false;
+    expect((await sendDm({ userId: NOVO, text: 'Mensagem secreta de teste', clientId: randomUUID() })).status).toBe(201);
+    // falha do Google na busca e na abertura
+    await scenario('google-chat-find-down');
     await people('col');
-    await sendDm({ userId: '200000000000000000008', text: 'Outra mensagem', clientId: randomUUID() });
+    await lookup('200000000000000000002');
+    await scenario('google-people-disabled');
+    await people('colega novo');
+    expect(logs.some((l) => l.includes('chat_dm_refused'))).toBe(true);
+    expect(logs.some((l) => l.includes('chat_people_failed'))).toBe(true);
     const all = logs.join('\n');
     for (const bad of ['Colega', '@unipampa', 'colega', 'Mensagem secreta', 'Outra mensagem']) expect(all).not.toContain(bad);
   });

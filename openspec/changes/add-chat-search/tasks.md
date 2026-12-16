@@ -71,7 +71,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `chat-search :: New Conversations Permission`
   - Touch: `packages/core/src/google/oauth.ts`, `oauth.test.ts`, `apps/server/src/routes/google-routes.test.ts`. O `CHAT_SCOPES` de `packages/core/src/google/chat.test.ts:36` não muda (é só o token do teste).
   - Verify: `pnpm exec vitest run packages/core/src/google/oauth.test.ts packages/core/src/google/chat.test.ts apps/server/src/routes/google-routes.test.ts` verde.
-- [ ] 2.2 `insertChatSpace`, `findLocalDirectMessage` e `cachedPhotos` (design §3.2).
+- [x] 2.2 `insertChatSpace`, `findLocalDirectMessage` e `cachedPhotos` (design §3.2).
   - Touch: `packages/core/src/db/repositories/chat-spaces.ts`, `chat-spaces.test.ts` (novo), `chat-people.ts`, `chat-people.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db/repositories/chat-spaces.test.ts packages/core/src/db/repositories/chat-people.test.ts` verde.
 - [ ] 2.3 Tipos e `chat-directory.ts` (design §3.1 e §3.3), exportados em `packages/core/src/index.ts`.

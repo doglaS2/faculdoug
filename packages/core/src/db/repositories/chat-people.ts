@@ -75,3 +75,31 @@ export async function upsertGooglePerson(db: Exec, p: { userId: string; status: 
 export function googlePerson(db: Exec, userId: string): Promise<GooglePersonRow | undefined> {
   return db.get<GooglePersonRow>('SELECT * FROM google_people WHERE user_id = ?', [userId]);
 }
+
+/**
+ * DM guardada cujo único participante além de `selfId` é `userId` (`users/<id>`), add-chat-search §3.2. Com mais
+ * de uma, a de menor `name`.
+ */
+export async function findLocalDirectMessage(db: Exec, userId: string, selfId: string): Promise<string | null> {
+  const row = await db.get<{ name: string }>(
+    `SELECT s.name FROM chat_spaces s
+     WHERE s.space_type = 'DIRECT_MESSAGE'
+       AND EXISTS (SELECT 1 FROM chat_space_members m WHERE m.space_name = s.name AND m.user_id = ?)
+       AND (SELECT COUNT(*) FROM chat_space_members o WHERE o.space_name = s.name AND o.user_id <> ?) = 1
+     ORDER BY s.name LIMIT 1`,
+    [userId, selfId],
+  );
+  return row?.name ?? null;
+}
+
+/** Foto guardada de cada `user_id` pedido, só com `photo_status = 'photo'` (add-chat-search §3.2). */
+export async function cachedPhotos(db: Exec, userIds: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (userIds.length === 0) return out;
+  const rows = await db.all<{ user_id: string; photo_data_url: string | null }>(
+    `SELECT user_id, photo_data_url FROM google_people WHERE photo_status = 'photo' AND user_id IN (${userIds.map(() => '?').join(', ')})`,
+    [...userIds],
+  );
+  for (const r of rows) if (r.photo_data_url !== null) out.set(r.user_id, r.photo_data_url);
+  return out;
+}

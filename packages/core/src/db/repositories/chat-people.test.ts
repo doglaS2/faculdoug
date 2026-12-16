@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { openNodeDb, type NodeDb } from '../../../../../apps/server/src/db-node';
 import { runMigrations } from '../migrations';
 import {
+  cachedPhotos,
+  findLocalDirectMessage,
   googlePerson,
   listChatSpaceMembers,
   photoCandidates,
@@ -124,5 +126,63 @@ describe('participantes e pessoas (improve-chat-people §3 e §6)', () => {
     expect(await db.all('SELECT * FROM google_people')).toEqual([]);
     expect(await db.all('SELECT * FROM chat_space_members')).toEqual([]);
     expect(await db.all('SELECT * FROM chat_spaces')).toEqual([]);
+  });
+});
+
+describe('findLocalDirectMessage e cachedPhotos (add-chat-search §3.2)', () => {
+  const SELF = 'users/1';
+  beforeEach(async () => {
+    await upsertChatSpaces(
+      db,
+      [
+        { name: 'spaces/b-dm', type: 'DIRECT_MESSAGE', displayName: '' },
+        { name: 'spaces/a-dm', type: 'DIRECT_MESSAGE', displayName: '' },
+        { name: 'spaces/grupo', type: 'GROUP_CHAT', displayName: '' },
+        { name: 'spaces/dm-tres', type: 'DIRECT_MESSAGE', displayName: '' },
+      ],
+      1,
+    );
+    await replaceChatSpaceMembers(db, 'spaces/b-dm', [
+      { user_id: SELF, display_name: 'Aluno' },
+      { user_id: 'users/7', display_name: 'Sete' },
+    ]);
+    await replaceChatSpaceMembers(db, 'spaces/a-dm', [{ user_id: 'users/7', display_name: 'Sete' }]);
+    await replaceChatSpaceMembers(db, 'spaces/grupo', [
+      { user_id: SELF, display_name: 'Aluno' },
+      { user_id: 'users/8', display_name: 'Oito' },
+    ]);
+    await replaceChatSpaceMembers(db, 'spaces/dm-tres', [
+      { user_id: SELF, display_name: 'Aluno' },
+      { user_id: 'users/9', display_name: 'Nove' },
+      { user_id: 'users/10', display_name: 'Dez' },
+    ]);
+  });
+
+  it('acha a DM com 1 outro participante e, com mais de uma, a de menor name', async () => {
+    expect(await findLocalDirectMessage(db, 'users/7', SELF)).toBe('spaces/a-dm');
+  });
+
+  it('ignora grupo, DM com 2 outros participantes e o próprio aluno', async () => {
+    expect(await findLocalDirectMessage(db, 'users/8', SELF)).toBeNull();
+    expect(await findLocalDirectMessage(db, 'users/9', SELF)).toBeNull();
+    // o próprio aluno não conta como participante: a DM aluno + 7 tem 1 outro
+    await db.run('DELETE FROM chat_space_members WHERE space_name = ?', ['spaces/a-dm']);
+    expect(await findLocalDirectMessage(db, 'users/7', SELF)).toBe('spaces/b-dm');
+    expect(await findLocalDirectMessage(db, 'users/404', SELF)).toBeNull();
+  });
+
+  it('cachedPhotos devolve só photo_status = photo dos ids pedidos', async () => {
+    await upsertGooglePerson(db, { userId: 'users/7', status: 'photo', dataUrl: 'data:image/png;base64,AAAA', fetchedAt: 1 });
+    await upsertGooglePerson(db, { userId: 'users/8', status: 'default', dataUrl: null, fetchedAt: 1 });
+    await upsertGooglePerson(db, { userId: 'users/9', status: 'photo', dataUrl: 'data:image/png;base64,BBBB', fetchedAt: 1 });
+    const map = await cachedPhotos(db, ['users/7', 'users/8', 'users/404']);
+    expect([...map.entries()]).toEqual([['users/7', 'data:image/png;base64,AAAA']]);
+  });
+
+  it('cachedPhotos com lista vazia não consulta o banco', async () => {
+    const calls: string[] = [];
+    const spy = { all: async (sql: string) => (calls.push(sql), []), get: async () => undefined, run: async () => ({ changes: 0 }) };
+    expect((await cachedPhotos(spy as never, [])).size).toBe(0);
+    expect(calls).toEqual([]);
   });
 });

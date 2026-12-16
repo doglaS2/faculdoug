@@ -159,8 +159,8 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 - [ ] 5.4 Conjunto ativo, `meta.push_active`, `pushSlots`, relógio único de 5 min, limpeza diária de inscrições e o teste de custo (design §17).
   - Covers: `push-notifications :: Lightweight Operation`
-  - Touch: `apps/server/src/push/active.ts`, `push/dispatcher.ts`, `push/budget.test.ts`, `server-context.ts`, `main.ts`, `registry/daily.ts`, `registry/daily.test.ts`, `vitest.config.ts`
-  - Verify: `pnpm exec vitest run apps/server/src/push apps/server/src/registry` verde, com o `budget.test.ts` dentro dos tetos de design §17 (o teste imprime a mediana de CPU e o crescimento do heap), o guarda de §8.1 antes de `prunePushTables` e o `daily.test.ts` tirando do conjunto ativo o aluno que perdeu a última inscrição, e exclusão ou fechamento do aluno durante uma rodada com 410 terminando sem travar.
+  - Touch: `apps/server/src/push/active.ts`, `push/dispatcher.ts`, `push/budget.test.ts`, `server-context.ts`, `students.ts` (`withLockIfOpen`), `context.ts` (reconciliação na abertura), `main.ts`, `registry/daily.ts`, `registry/daily.test.ts`, `vitest.config.ts`
+  - Verify: `pnpm exec vitest run apps/server/src/push apps/server/src/registry` verde, com o `budget.test.ts` dentro dos tetos de design §17 (o teste imprime a mediana de CPU e o crescimento do heap), o guarda de §8.1 antes de `prunePushTables` e o `daily.test.ts` tirando do conjunto ativo o aluno que perdeu a última inscrição, exclusão ou fechamento do aluno durante uma rodada com 410 terminando sem travar, `close()` sem aguardar a reavaliação pós-rodada, `refreshActive` pendente durante `closeLocked` sem reabrir o contexto (o mapa continua sem a entrada) e sem gravar na base fechada, e a reabertura reconciliando `meta.push_active` com o calculado (com `'0'`, eventos pendentes e marcas `cx:`/`cxs:` apagados).
 
 ## 6. Mock
 

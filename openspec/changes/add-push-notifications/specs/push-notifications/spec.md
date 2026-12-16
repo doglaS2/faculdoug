@@ -549,6 +549,12 @@ The push feature SHALL ride on the existing Moodle/GURI and Google syncs and SHA
 - **WHEN** the dispatcher runs 20 times after 3 warm-up runs, with a fake push sender
 - **THEN** the median CPU time per run is at most 50 ms
 
+#### Scenario: Pending reevaluation during close
+
+- **GIVEN** a dispatcher run that saw a 410 for the student's last subscription and left a reevaluation pending
+- **WHEN** the student's context is closed while that reevaluation waits for the student's lock
+- **THEN** the close finishes without waiting for the reevaluation, the reevaluation neither reopens the student's context nor writes to the closed database, and the next opening of the context sets the student's push state to inactive and deletes pending events and connection marks
+
 #### Scenario: Old subscription removed
 
 - **GIVEN** a subscription whose last successful delivery was 91 days ago

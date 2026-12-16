@@ -159,7 +159,10 @@ Estados da pill:
 
 - "Atualizado há {x}";
 - spinner e "Sincronizando…";
-- ícone de alerta e "Erro ao sincronizar", com o erro em tooltip.
+- ícone de alerta em `--danger` e "Erro ao sincronizar", com a frase do erro em tooltip;
+- nuvem cortada em `--warning` e "GURI fora do ar" (código `guri_unavailable`), com a frase de que o GURI costuma cair de madrugada e em alguns fins de semana.
+
+O código do erro nunca aparece na tela: `apps/web/src/lib/sync-errors.ts` traduz cada `error_code` numa frase, e código desconhecido vira texto genérico. A bandeja Mais mostra o mesmo rótulo e a mesma frase. O card Sincronização das Configurações só mostra o estado de cada fonte; sincronizar fica na bandeja Mais e no topo.
 
 ### 5.4 Navegação móvel (abaixo de 1024 px)
 

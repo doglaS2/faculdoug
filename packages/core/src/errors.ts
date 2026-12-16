@@ -1,3 +1,5 @@
+import { HttpTransportError } from './http/types';
+
 /** Códigos que pausam uma fonte de sincronização (design.md §6.11). */
 export type AuthCode = 'invalid_credentials' | 'captcha_required' | 'session_expired';
 
@@ -84,5 +86,20 @@ export class AttachmentLengthMismatch extends Error {
   constructor() {
     super('attachment_length_mismatch');
     this.name = 'AttachmentLengthMismatch';
+  }
+}
+
+/** Por que o GURI foi dado como fora do ar. Nunca carrega HTML, URL nem dado do aluno. */
+export type GuriUnavailableReason = 'status' | 'empty' | 'maintenance' | 'timeout' | 'network';
+
+/**
+ * O GURI está fora do ar (ele cai de madrugada e em alguns fins de semana): 5xx, corpo vazio, página de
+ * manutenção ou HTML que não é do GURI, timeout ou rede. Estende `HttpTransportError` para quem já trata
+ * falha de transporte continuar tratando; na sincronização vira `error_code='guri_unavailable'`.
+ */
+export class GuriUnavailable extends HttpTransportError {
+  constructor(readonly reason: GuriUnavailableReason) {
+    super('network', 'guri_unavailable');
+    this.name = 'GuriUnavailable';
   }
 }

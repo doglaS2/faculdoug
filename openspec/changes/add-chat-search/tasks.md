@@ -67,7 +67,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 2. Core
 
-- [ ] 2.1 Bloco `conversas` (design §2).
+- [x] 2.1 Bloco `conversas` (design §2).
   - Covers: `chat-search :: New Conversations Permission`
   - Touch: `packages/core/src/google/oauth.ts`, `oauth.test.ts`, `apps/server/src/routes/google-routes.test.ts`. O `CHAT_SCOPES` de `packages/core/src/google/chat.test.ts:36` não muda (é só o token do teste).
   - Verify: `pnpm exec vitest run packages/core/src/google/oauth.test.ts packages/core/src/google/chat.test.ts apps/server/src/routes/google-routes.test.ts` verde.

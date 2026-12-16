@@ -396,6 +396,9 @@ html.sc-landing { background: #040B24; }
   [data-sc-act] { height: auto !important; }
   [data-sc-stage] { height: auto !important; overflow: visible; }
   [data-sc-cue], [data-sc-reveal] { opacity: 1 !important; transform: none !important; }
+  /* o motor tira o clique de um cue que saiu de cena (pointer-events inline); aqui todo cue fica visível,
+     então continua clicável, senão o Entrar da abertura morre depois de rolar um pouco */
+  [data-sc-cue] { pointer-events: auto !important; }
   .mrail { display: block; position: fixed; top: 0; left: 0; right: 0; z-index: 50; pointer-events: none; }
   .mrail::before, .mrail__fill { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 4px; }
   .mrail::before { background: #1E3580; }

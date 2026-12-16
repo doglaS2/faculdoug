@@ -18,7 +18,7 @@ O brief do usuário (2026-12-16) e as respostas às perguntas da sondagem fechar
   | Expiradas | Entregue só se o cartão aceita Entregue manual |
   | Entregue | Pronto só se o cartão está em Entregue por movimento manual (desfazer) |
 
-  "Aceita Entregue manual" = tarefa própria, ou tarefa do Moodle sem envio online ainda sem nota. Reordenar dentro da própria coluna é sempre permitido.
+  "Aceita Entregue manual" = tarefa própria, ou tarefa do Moodle sem envio online ainda sem nota. Reordenar dentro da própria coluna é permitido para todo cartão sem `frozen`; cartão congelado (D10) não reordena (409, §6).
 - **D5 Entregue manual da tarefa sem envio online:** decisão do usuário, inclusive a origem Expiradas (aprovada em 2026-12-16). Quando a nota sai, o cartão vai sozinho para Entregue com o selo "Nota saiu". Antes, o aluno pode movê-lo para Entregue, de Pronto ou de Expiradas, como a tarefa própria.
 - **D6 Desfazer Entregue manual (aprovada pelo usuário em 2026-12-16):** Entregue → Pronto só para cartão que entrou em Entregue por movimento manual. Sem isso, um arrasto errado não teria volta. Cartão que o Moodle pôs em Entregue nunca sai por movimento manual.
 - **D7 "Ainda aceita envios" sem data:** decisão do usuário. O selo aparece em Expiradas enquanto a página da tarefa tiver o botão de envio, e some quando o botão sumir. No detalhe: "Envio atrasado: o Moodle ainda aceita" ou "Envio atrasado: encerrado no Moodle", só depois do prazo. A data limite não existe para o aluno (sondagem §5 e §6.1).

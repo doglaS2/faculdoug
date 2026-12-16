@@ -81,7 +81,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 3. Servidor
 
-- [ ] 3.1 As três rotas e `issuedPeople` (design §4).
+- [x] 3.1 As três rotas e `issuedPeople` (design §4).
   - Covers: `chat-search :: Open Existing Direct Message`, `Start Direct Message On First Send :: Idempotent retry`, `Google refuses the conversation`, `Expired search result`, `Unipampa Directory People Search :: Search failure`, `New Conversations Permission`, `Per-Student People Search Isolation`
   - Touch: `apps/server/src/routes/chat.ts`, `apps/server/src/routes/chat-people-routes.test.ts` (novo)
   - Verify: `pnpm exec vitest run apps/server/src/routes/chat-people-routes.test.ts apps/server/src/routes/chat-routes.test.ts apps/server/src/isolation.test.ts` verde.

@@ -62,7 +62,9 @@ export interface PushPlan {
 // ---------- horário local ----------
 
 function minutesOf(at: number): number {
-  const [h, m] = formatTz(at * 1000, 'HH:mm').split(':').map(Number) as [number, number];
+  const [h, m] = formatTz(at * 1000, 'HH:mm')
+    .split(':')
+    .map(Number) as [number, number];
   return h * 60 + m;
 }
 
@@ -91,7 +93,10 @@ export function localTimeToUnix(date: string, minutes: number): number {
 
 /** Hora do resumo `S` de `date`: 07:00, ou o fim do silêncio quando ele está ligado e contém 07:00 (§6.6). */
 export function morningTime(quiet: PushQuietHours, date: string): number {
-  return localTimeToUnix(date, minutesInQuiet(quiet, MORNING_MINUTES) ? parseClock(quiet.end) : MORNING_MINUTES);
+  return localTimeToUnix(
+    date,
+    minutesInQuiet(quiet, MORNING_MINUTES) ? parseClock(quiet.end) : MORNING_MINUTES,
+  );
 }
 
 /** Dia local em que termina a janela de silêncio que contém `at`. */
@@ -108,13 +113,21 @@ interface Candidate extends DeadlineItem {
 
 /** Último sync bem-sucedido do Moodle nas últimas 24 h. */
 async function moodleFresh(db: Exec, now: number): Promise<boolean> {
-  const row = await db.get<{ finished_at: number | null }>("SELECT finished_at FROM sync_runs WHERE source = 'moodle' AND ok = 1 ORDER BY id DESC LIMIT 1");
+  const row = await db.get<{ finished_at: number | null }>(
+    "SELECT finished_at FROM sync_runs WHERE source = 'moodle' AND ok = 1 ORDER BY id DESC LIMIT 1",
+  );
   return row?.finished_at != null && row.finished_at >= now - DAY;
 }
 
 /** `assign` futuros e não entregues, por prazo. */
 async function deadlineCandidates(db: Exec, now: number): Promise<Candidate[]> {
-  const rows = await db.all<{ event_id: number; course_id: number; name: string; due_at: number; activity_name: string | null }>(
+  const rows = await db.all<{
+    event_id: number;
+    course_id: number;
+    name: string;
+    due_at: number;
+    activity_name: string | null;
+  }>(
     `SELECT d.event_id, d.course_id, d.name, d.due_at, a.name AS activity_name
        FROM deadlines d LEFT JOIN activities a ON a.cmid = d.cmid
       WHERE d.modname = 'assign' AND d.due_at > ?
@@ -134,8 +147,13 @@ async function deadlineCandidates(db: Exec, now: number): Promise<Candidate[]> {
   }));
 }
 
+/** Marcas que começam com algum dos prefixos, por faixa da chave primária (`LIKE` não usaria o índice). */
 async function marksWithPrefix(db: Exec, ...prefixes: string[]): Promise<Set<string>> {
-  const rows = await db.all<{ key: string }>(`SELECT key FROM push_marks WHERE ${prefixes.map(() => 'key LIKE ?').join(' OR ')}`, prefixes.map((p) => `${p}%`));
+  const upper = (p: string) => p.slice(0, -1) + String.fromCharCode(p.charCodeAt(p.length - 1) + 1);
+  const rows = await db.all<{ key: string }>(
+    `SELECT key FROM push_marks WHERE ${prefixes.map(() => '(key >= ? AND key < ?)').join(' OR ')}`,
+    prefixes.flatMap((p) => [p, upper(p)]),
+  );
   return new Set(rows.map((r) => r.key));
 }
 
@@ -154,25 +172,43 @@ interface DeadlineState {
   marks: Set<string>;
 }
 
-async function deadlineState(db: Exec, now: number): Promise<DeadlineState> {
-  const fresh = await moodleFresh(db, now);
+/** Frescor e candidatos valem a rodada inteira (o `PlanInput` da rodada); as marcas são relidas a cada chamada. */
+const roundDeadlines = new WeakMap<PlanInput, Promise<{ fresh: boolean; candidates: Candidate[] }>>();
+
+async function deadlineState(db: Exec, input: PlanInput): Promise<DeadlineState> {
+  const { now } = input;
+  let base = roundDeadlines.get(input);
+  if (!base) {
+    base = (async () => {
+      const fresh = await moodleFresh(db, now);
+      return { fresh, candidates: fresh ? await deadlineCandidates(db, now) : [] };
+    })();
+    roundDeadlines.set(input, base);
+  }
+  const { fresh, candidates } = await base;
   if (!fresh) return { fresh, candidates: [], marks: new Set() };
-  const candidates = await deadlineCandidates(db, now);
-  const marks = candidates.some((c) => c.dueAt - now <= DAY) ? await marksWithPrefix(db, 'p24:', 'p2:') : new Set<string>();
+  const marks = candidates.some((c) => c.dueAt - now <= DAY)
+    ? await marksWithPrefix(db, 'p24:', 'p2:')
+    : new Set<string>();
   return { fresh, candidates, marks };
 }
 
 export async function planDeadlines2h(db: Exec, input: PlanInput): Promise<PushPlan[]> {
   const { now } = input;
-  const { candidates, marks } = await deadlineState(db, now);
+  const { candidates, marks } = await deadlineState(db, input);
   return candidates
     .filter((c) => c.dueAt - now <= 7200 && !marks.has(p2Key(c)))
-    .map((c) => ({ message: deadline2hMessage({ ...c, now }), marks: [p2Key(c), p24Key(c)], eventIds: [], ttl: Math.max(60, c.dueAt - now) }));
+    .map((c) => ({
+      message: deadline2hMessage({ ...c, now }),
+      marks: [p2Key(c), p24Key(c)],
+      eventIds: [],
+      ttl: Math.max(60, c.dueAt - now),
+    }));
 }
 
 export async function planDeadlines24h(db: Exec, input: PlanInput): Promise<PushPlan[]> {
   const { now, prefs } = input;
-  const { candidates, marks } = await deadlineState(db, now);
+  const { candidates, marks } = await deadlineState(db, input);
   const within = candidates.filter((c) => c.dueAt - now <= DAY);
   const due = new Set<string>();
   for (const c of within) {
@@ -195,15 +231,28 @@ export async function planMorning(db: Exec, input: PlanInput): Promise<PushPlan 
   const mark = `resumo:${date}`;
   if (await hasMark(db, mark)) return null;
   if (now < morningTime(prefs.quiet, date)) return null;
-  if (now >= localTimeToUnix(date, MORNING_CUTOFF_MINUTES)) return { message: null, marks: [mark], eventIds: [] };
+  if (now >= localTimeToUnix(date, MORNING_CUTOFF_MINUTES))
+    return { message: null, marks: [mark], eventIds: [] };
 
-  const classes = [...((await classesByDay(db, [date])).get(date) ?? [])].sort((a, b) => a.start.localeCompare(b.start));
-  const { fresh, candidates, marks } = await deadlineState(db, now);
+  const classes = [...((await classesByDay(db, [date])).get(date) ?? [])].sort((a, b) =>
+    a.start.localeCompare(b.start),
+  );
+  const { fresh, candidates, marks } = await deadlineState(db, input);
   const week = fresh ? candidates.filter((c) => c.dueAt <= now + WEEK) : null;
-  if (classes.length === 0 && (week === null || week.length === 0)) return { message: null, marks: [mark], eventIds: [] };
-  const held = fresh ? candidates.filter((c) => c.dueAt - now <= DAY && !marks.has(p24Key(c)) && heldMorning(prefs, c) === date) : [];
+  if (classes.length === 0 && (week === null || week.length === 0))
+    return { message: null, marks: [mark], eventIds: [] };
+  const held = fresh
+    ? candidates.filter(
+        (c) => c.dueAt - now <= DAY && !marks.has(p24Key(c)) && heldMorning(prefs, c) === date,
+      )
+    : [];
   return {
-    message: morningMessage({ date, classes: classes.map((c) => ({ name: c.name, start: c.start })), deadlines: week && week.map((c) => c.dueAt), now }),
+    message: morningMessage({
+      date,
+      classes: classes.map((c) => ({ name: c.name, start: c.start })),
+      deadlines: week && week.map((c) => c.dueAt),
+      now,
+    }),
     marks: [mark, ...held.map(p24Key)],
     eventIds: [],
   };
@@ -218,7 +267,10 @@ async function hasMark(db: Exec, key: string): Promise<boolean> {
 type ProblemKind = ConnectionProblem['problem'];
 
 async function markCreatedAt(db: Exec, key: string): Promise<number | null> {
-  return (await db.get<{ created_at: number }>('SELECT created_at FROM push_marks WHERE key = ?', [key]))?.created_at ?? null;
+  return (
+    (await db.get<{ created_at: number }>('SELECT created_at FROM push_marks WHERE key = ?', [key]))
+      ?.created_at ?? null
+  );
 }
 
 /** As 3 últimas linhas terminadas falharam sem credencial; `since` = início do trecho contínuo de falhas. */
@@ -228,18 +280,28 @@ async function failingSince(db: Exec, source: 'moodle' | 'guri' | 'google'): Pro
     [source],
   );
   const credential = source === 'google' ? [...CREDENTIAL_CODES, 'reconnect_required'] : CREDENTIAL_CODES;
-  if (last.length < 3 || last.some((r) => r.ok !== 0 || (r.error_code !== null && credential.includes(r.error_code)))) return null;
+  if (
+    last.length < 3 ||
+    last.some((r) => r.ok !== 0 || (r.error_code !== null && credential.includes(r.error_code)))
+  )
+    return null;
+  // Do fim para trás até a última linha que não falhou; o trecho contínuo começa logo depois dela.
+  const lastGood = await db.get<{ id: number }>(
+    'SELECT id FROM sync_runs WHERE source = ? AND finished_at IS NOT NULL AND ok <> 0 ORDER BY id DESC LIMIT 1',
+    [source],
+  );
   const row = await db.get<{ started_at: number }>(
-    `SELECT started_at FROM sync_runs
-      WHERE source = ? AND finished_at IS NOT NULL
-        AND id > COALESCE((SELECT MAX(id) FROM sync_runs WHERE source = ? AND finished_at IS NOT NULL AND ok <> 0), 0)
-      ORDER BY id LIMIT 1`,
-    [source, source],
+    'SELECT started_at FROM sync_runs WHERE source = ? AND finished_at IS NOT NULL AND id > ? ORDER BY id LIMIT 1',
+    [source, lastGood?.id ?? 0],
   );
   return row?.started_at ?? null;
 }
 
-async function lastErrorAt(db: Exec, source: 'moodle' | 'guri' | 'google', codes: string[]): Promise<number | null> {
+async function lastErrorAt(
+  db: Exec,
+  source: 'moodle' | 'guri' | 'google',
+  codes: string[],
+): Promise<number | null> {
   const row = await db.get<{ finished_at: number }>(
     `SELECT finished_at FROM sync_runs WHERE source = ? AND finished_at IS NOT NULL AND error_code IN (${codes.map(() => '?').join(',')}) ORDER BY id DESC LIMIT 1`,
     [source, ...codes],
@@ -257,10 +319,15 @@ interface Present {
 async function presentProblems(db: Exec, input: PlanInput): Promise<Present[]> {
   const out: Present[] = [];
   if ((await getMeta(db, 'google_auth_problem')) === 'reconnect_required') {
-    out.push({ source: 'google', problem: 'auth', since: await lastErrorAt(db, 'google', ['reconnect_required']) });
+    out.push({
+      source: 'google',
+      problem: 'auth',
+      since: await lastErrorAt(db, 'google', ['reconnect_required']),
+    });
   }
   for (const source of ['moodle', 'guri'] as const) {
-    if (input.authProblem[source] !== null && input.hasSession) out.push({ source, problem: 'auth', since: await lastErrorAt(db, source, CREDENTIAL_CODES) });
+    if (input.authProblem[source] !== null && input.hasSession)
+      out.push({ source, problem: 'auth', since: await lastErrorAt(db, source, CREDENTIAL_CODES) });
   }
   for (const source of ['google', 'moodle', 'guri'] as const) {
     const since = await failingSince(db, source);
@@ -284,7 +351,10 @@ export async function planConnection(db: Exec, input: PlanInput): Promise<PushPl
   for (const key of await marksWithPrefix(db, 'cxs:')) {
     if (presentKeys.has(key)) continue;
     const [, source, problem] = key.split(':') as [string, string, string];
-    await db.run('DELETE FROM push_marks WHERE key = ? OR key LIKE ?', [key, `${cxPrefix({ source, problem })}%`]);
+    await db.run('DELETE FROM push_marks WHERE key = ? OR key LIKE ?', [
+      key,
+      `${cxPrefix({ source, problem })}%`,
+    ]);
   }
   if (!input.prefs.types.connection || present.length === 0) return null;
 
@@ -298,7 +368,11 @@ export async function planConnection(db: Exec, input: PlanInput): Promise<PushPl
     if (days.size >= CONNECTION_MAX_NOTICES) continue;
     const todayKey = `${cxPrefix(p)}${today}`;
     if (!days.has(todayKey)) anyNew = true;
-    listed.push({ source: p.source, problem: p.problem, since: p.since ?? (await markCreatedAt(db, cxsKey(p))) ?? now });
+    listed.push({
+      source: p.source,
+      problem: p.problem,
+      since: p.since ?? (await markCreatedAt(db, cxsKey(p))) ?? now,
+    });
     marks.push(todayKey);
   }
   if (!anyNew) return null;
@@ -313,7 +387,10 @@ interface ParsedEvent<T> {
   data: T;
 }
 
-async function pending<T>(db: Exec, kind: PushEventKind): Promise<{ ids: number[]; events: ParsedEvent<T>[] }> {
+async function pending<T>(
+  db: Exec,
+  kind: PushEventKind,
+): Promise<{ ids: number[]; events: ParsedEvent<T>[] }> {
   const rows = await pendingPushEvents(db, kind);
   const events: ParsedEvent<T>[] = [];
   for (const r of rows) {
@@ -331,13 +408,22 @@ function placeholders(n: number): string {
 }
 
 export async function planNewActivity(db: Exec, input: PlanInput): Promise<PushPlan | null> {
-  const { ids, events } = await pending<{ cmid: number; courseId: number; name: string; modname: string }>(db, 'new_activity');
+  const { ids, events } = await pending<{ cmid: number; courseId: number; name: string; modname: string }>(
+    db,
+    'new_activity',
+  );
   if (ids.length === 0) return null;
   const valid = events.filter((e) => e.data.modname === 'assign' || e.data.modname === 'quiz');
-  if (!input.prefs.types.new_activity || valid.length === 0) return { message: null, marks: [], eventIds: ids };
+  if (!input.prefs.types.new_activity || valid.length === 0)
+    return { message: null, marks: [], eventIds: ids };
   const cmids = valid.map((e) => e.data.cmid);
   const names = new Map(
-    (await db.all<{ cmid: number; name: string }>(`SELECT cmid, name FROM activities WHERE cmid IN (${placeholders(cmids.length)})`, cmids)).map((r) => [r.cmid, r.name]),
+    (
+      await db.all<{ cmid: number; name: string }>(
+        `SELECT cmid, name FROM activities WHERE cmid IN (${placeholders(cmids.length)})`,
+        cmids,
+      )
+    ).map((r) => [r.cmid, r.name]),
   );
   const dues = new Map(
     (
@@ -359,7 +445,9 @@ export async function planNewActivity(db: Exec, input: PlanInput): Promise<PushP
   return { message: newActivityMessage(items), marks: [], eventIds: ids };
 }
 
-type GradeEventData = { source: 'moodle'; cmid: number; courseId: number; name: string } | { source: 'guri'; code: string; name: string };
+type GradeEventData =
+  | { source: 'moodle'; cmid: number; courseId: number; name: string }
+  | { source: 'guri'; code: string; name: string };
 
 export async function planGrades(db: Exec, input: PlanInput): Promise<PushPlan | null> {
   const { ids, events } = await pending<GradeEventData>(db, 'grade');
@@ -368,7 +456,13 @@ export async function planGrades(db: Exec, input: PlanInput): Promise<PushPlan |
   const courses = await courseNameMap(db);
   const items: GradeItem[] = events.map(({ data }) =>
     data.source === 'moodle'
-      ? { source: 'moodle', cmid: data.cmid, courseId: data.courseId, course: courses.get(data.courseId) ?? '', name: data.name }
+      ? {
+          source: 'moodle',
+          cmid: data.cmid,
+          courseId: data.courseId,
+          course: courses.get(data.courseId) ?? '',
+          name: data.name,
+        }
       : { source: 'guri', code: data.code, name: data.name },
   );
   return { message: gradeMessage(items), marks: [], eventIds: ids };
@@ -383,18 +477,25 @@ interface DmEventData {
 }
 
 /** `presenceAt`: último sinal de presença do app do aluno (segundos), ou `null`. */
-export async function planChatDm(db: Exec, input: PlanInput, presenceAt: number | null): Promise<PushPlan | null> {
+export async function planChatDm(
+  db: Exec,
+  input: PlanInput,
+  presenceAt: number | null,
+): Promise<PushPlan | null> {
   const { now, prefs } = input;
   const { ids, events } = await pending<DmEventData>(db, 'chat_dm');
   if (ids.length === 0) return null;
   const handledOnly: PushPlan = { message: null, marks: [], eventIds: ids };
-  if (!prefs.types.chat_dm || (presenceAt !== null && now - presenceAt < PRESENCE_WINDOW_SECONDS)) return handledOnly;
+  if (!prefs.types.chat_dm || (presenceAt !== null && now - presenceAt < PRESENCE_WINDOW_SECONDS))
+    return handledOnly;
   const spaces = [...new Set(events.map((e) => `spaces/${e.data.space}`))];
   const seen = new Map(
-    (await db.all<{ name: string; seen_at: number | null }>(`SELECT name, seen_at FROM chat_spaces WHERE name IN (${placeholders(spaces.length)})`, spaces)).map((r) => [
-      r.name,
-      r.seen_at,
-    ]),
+    (
+      await db.all<{ name: string; seen_at: number | null }>(
+        `SELECT name, seen_at FROM chat_spaces WHERE name IN (${placeholders(spaces.length)})`,
+        spaces,
+      )
+    ).map((r) => [r.name, r.seen_at]),
   );
   const groups = new Map<string, { item: ChatDmItem; lastMessage: string }>();
   for (const { data, created_at } of events) {
@@ -406,14 +507,20 @@ export async function planChatDm(db: Exec, input: PlanInput, presenceAt: number 
       g.item.sender = data.sender;
       g.lastMessage = data.lastMessage;
     } else {
-      groups.set(data.space, { item: { space: data.space, sender: data.sender, count: data.count, excerpt: null }, lastMessage: data.lastMessage });
+      groups.set(data.space, {
+        item: { space: data.space, sender: data.sender, count: data.count, excerpt: null },
+        lastMessage: data.lastMessage,
+      });
     }
   }
   if (groups.size === 0) return handledOnly;
   const list = [...groups.values()];
   const only = list[0]!;
   if (prefs.chatExcerpt && list.length === 1 && only.item.count === 1) {
-    const m = await db.get<{ text: string; attachments_json: string }>('SELECT text, attachments_json FROM chat_messages WHERE name = ?', [only.lastMessage]);
+    const m = await db.get<{ text: string; attachments_json: string }>(
+      'SELECT text, attachments_json FROM chat_messages WHERE name = ?',
+      [only.lastMessage],
+    );
     if (m) only.item.excerpt = chatPreviewText(m.text, m.attachments_json);
   }
   return { message: chatDmMessage(list.map((g) => g.item)), marks: [], eventIds: ids };
@@ -446,25 +553,37 @@ export function pushTypeOf(kind: PushMessage['kind']): PushTypeKey | null {
 /**
  * Compõe a rodada na ordem de design §8.1 (conexão, resumo, prazo de 2 h, prazo de 24 h, tarefa nova, nota,
  * mensagem direta), gravando as marcas e os eventos tratados de cada aviso antes de compor o seguinte (o resumo
- * absorve os prazos de 24 h em espera). Devolve os avisos a enviar, na ordem. O silêncio é conferido antes.
+ * absorve os prazos de 24 h em espera). Devolve os avisos a enviar, na ordem, e os erros de cada tipo (o despachante
+ * loga). O silêncio é conferido antes.
  */
-export async function planRound(db: DbAdapter, input: PlanInput, presenceAt: number | null): Promise<PushPlan[]> {
+export async function planRound(
+  db: DbAdapter,
+  input: PlanInput,
+  presenceAt: number | null,
+): Promise<{ plans: PushPlan[]; errors: unknown[] }> {
   const { prefs, now } = input;
-  const out: PushPlan[] = [];
-  const take = async (plans: PushPlan | PushPlan[] | null) => {
-    for (const p of plans === null ? [] : Array.isArray(plans) ? plans : [plans]) {
-      await recordPlan(db, p, now);
-      if (p.message) out.push(p);
+  const plans: PushPlan[] = [];
+  const errors: unknown[] = [];
+  // Cada tipo isolado: o erro de um não perde os avisos já gravados dos anteriores nem impede os seguintes.
+  const take = async (compose: () => Promise<PushPlan | PushPlan[] | null>) => {
+    try {
+      const result = await compose();
+      for (const p of result === null ? [] : Array.isArray(result) ? result : [result]) {
+        await recordPlan(db, p, now);
+        if (p.message) plans.push(p);
+      }
+    } catch (err) {
+      errors.push(err);
     }
   };
-  await take(await planConnection(db, input));
-  if (prefs.types.morning) await take(await planMorning(db, input));
+  await take(() => planConnection(db, input));
+  if (prefs.types.morning) await take(() => planMorning(db, input));
   if (prefs.types.deadline) {
-    await take(await planDeadlines2h(db, input));
-    await take(await planDeadlines24h(db, input));
+    await take(() => planDeadlines2h(db, input));
+    await take(() => planDeadlines24h(db, input));
   }
-  await take(await planNewActivity(db, input));
-  await take(await planGrades(db, input));
-  await take(await planChatDm(db, input, presenceAt));
-  return out;
+  await take(() => planNewActivity(db, input));
+  await take(() => planGrades(db, input));
+  await take(() => planChatDm(db, input, presenceAt));
+  return { plans, errors };
 }

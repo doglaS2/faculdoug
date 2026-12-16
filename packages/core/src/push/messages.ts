@@ -284,17 +284,18 @@ export interface ChatDmItem {
 export function chatDmMessage(items: ChatDmItem[]): PushMessage {
   if (items.length === 1) {
     const c = items[0]!;
-    const url = `/app/caixa/chat?space=${c.space}`;
+    const space = encodeURIComponent(c.space);
+    const url = `/app/caixa/chat?space=${space}`;
     const neutral = c.count === 1 ? 'Mensagem nova no Chat.' : `${c.count} mensagens novas no Chat.`;
     return message({
       kind: 'chat_dm',
       title: c.sender,
       body: c.excerpt !== null && c.count === 1 ? truncateText(c.excerpt, EXCERPT_MAX) : neutral,
-      tag: `dm-${c.space}`,
+      tag: `dm-${space}`,
       url,
       actions: [
         open('Abrir conversa', url),
-        { action: 'secundaria', title: 'Marcar como lida', post: `/api/chat/spaces/${c.space}/seen` },
+        { action: 'secundaria', title: 'Marcar como lida', post: `/api/chat/spaces/${space}/seen` },
       ],
     });
   }

@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   CalendarCheck2,
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -17,12 +18,21 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { usePauseCloud } from '@/components/app/CloudBackdrop';
 import { HtmlDialog, HtmlDialogClose, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { useCourseNames } from '@/components/app/useNoteActions';
 import { CLASSES_PANEL_TEXT, classesPanelState, monthHasTeachers } from '@/lib/classes';
+import {
+  classesSummary,
+  DAY_SECTIONS_STORAGE_KEY,
+  eventsSummary,
+  mealsSummary,
+  readDaySections,
+  type DaySectionKey,
+  type DaySectionsOpen,
+} from '@/lib/day-sections';
 import { dateKey, timeLabel } from '@/lib/format';
 import { featureScopeWarning } from '@/lib/google';
 import { eventTimeLabel, firstEvent, sortEvents } from '@/lib/home';
@@ -81,6 +91,108 @@ const useDesktop = () => useSyncExternalStore(subscribeDesktop, () => window.mat
 
 type CalendarDay = CalendarResponse['days'][number];
 
+/** Aberto/fechado das gavetas do dia, lido e salvo em localStorage (o mesmo para o pop-up e o painel lateral). */
+function useDaySections(): [DaySectionsOpen, (key: DaySectionKey) => void] {
+  const [open, setOpen] = useState<DaySectionsOpen>(() => {
+    try {
+      return readDaySections(localStorage.getItem(DAY_SECTIONS_STORAGE_KEY));
+    } catch {
+      return readDaySections(null);
+    }
+  });
+  const toggle = (key: DaySectionKey) =>
+    setOpen((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(DAY_SECTIONS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // navegador sem armazenamento: o estado vale só nesta visita
+      }
+      return next;
+    });
+  return [open, toggle];
+}
+
+/**
+ * Gaveta de uma seção do dia: o cabeçalho é um botão com título, ícone, resumo e seta;
+ * o corpo abre e fecha animando grid-template-rows (sem animação com movimento reduzido).
+ */
+function DayDrawer({
+  section,
+  sectionAttrs,
+  icon,
+  title,
+  color,
+  summary,
+  open,
+  onToggle,
+  collapsible,
+  staticClassName,
+  children,
+}: {
+  section: DaySectionKey;
+  sectionAttrs: Record<string, true>;
+  icon: ReactNode;
+  title: string;
+  color: string;
+  summary: string;
+  open: boolean;
+  onToggle: () => void;
+  /** Só no celular; no desktop a seção fica sempre aberta, com o cabeçalho de antes. */
+  collapsible: boolean;
+  staticClassName: string;
+  children: ReactNode;
+}) {
+  const bodyId = useId();
+  if (!collapsible) {
+    return (
+      <div {...sectionAttrs} data-day-section={section} className={staticClassName}>
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color }}>
+          <span aria-hidden="true" className="contents [&>svg]:h-3.5 [&>svg]:w-3.5">
+            {icon}
+          </span>
+          {title}
+        </span>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div {...sectionAttrs} data-day-section={section} data-drawer-open={open} className="day-drawer">
+      <button
+        type="button"
+        data-drawer-toggle={section}
+        aria-expanded={open}
+        aria-controls={bodyId}
+        onClick={onToggle}
+        className="day-drawer-head focus-ring flex cursor-pointer items-center gap-3 rounded-[14px] px-3 py-2.5 text-left"
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
+          style={{ backgroundColor: 'var(--surface-2)', color }}
+        >
+          {icon}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[12px] font-semibold uppercase tracking-wider" style={{ color }}>
+            {title}
+          </span>
+          <span data-drawer-summary className="block truncate text-[13px] font-medium tabular-nums" style={{ color: 'var(--text-muted)' }}>
+            {summary}
+          </span>
+        </span>
+        <ChevronDown aria-hidden="true" className="day-drawer-chevron h-4 w-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
+      </button>
+      <div id={bodyId} className="day-drawer-body" inert={!open} style={{ '--drawer-rows': open ? '1fr' : '0fr' } as CSSProperties}>
+        <div className="day-drawer-clip">
+          <div className="space-y-3 pt-2">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** Calendário mensal, semana começando no domingo (design.md §8.5 e §13.4). */
 export default function CalendarPage() {
   const todayKey = dateKey(new Date());
@@ -97,6 +209,8 @@ export default function CalendarPage() {
   const pessoasWarning =
     (featureScopeWarning(googleStatus, 'pessoas') !== null || featureScopeWarning(googleStatus, 'chat') !== null) && monthHasTeachers(data);
   const courseNames = useCourseNames();
+  const [sections, toggleSection] = useDaySections();
+  const nowLabel = timeLabel(new Date());
   const [year, monthNum] = month.split('-').map(Number) as [number, number];
   const selectedDay = data?.days.find((d) => d.date === selected) ?? null;
   const panelDay = data?.days.find((d) => d.date === panelDate) ?? null;
@@ -139,12 +253,19 @@ export default function CalendarPage() {
   let stagger = 0;
 
   /** Seção Aulas (design §8.4): cartões e legenda; no painel, também os estados sem cartões. */
-  const classesSection = (classes: ClassSession[], body?: ReactNode) => (
-    <div data-day-classes data-day-section="classes" className="space-y-3">
-      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent-2)' }}>
-        <GraduationCap className="h-3.5 w-3.5" />
-        Aulas
-      </span>
+  const classesSection = (classes: ClassSession[], summary: string, body?: ReactNode) => (
+    <DayDrawer
+      section="classes"
+      sectionAttrs={{ 'data-day-classes': true }}
+      icon={<GraduationCap className="h-4 w-4" />}
+      title="Aulas"
+      color="var(--accent-2)"
+      summary={summary}
+      open={sections.classes}
+      onToggle={() => toggleSection('classes')}
+      collapsible={!isDesktop}
+      staticClassName="space-y-3"
+    >
       {body ??
         classes.map((c) => {
           const [kindLabel, color] = CLASS_KIND[c.kind];
@@ -208,7 +329,7 @@ export default function CalendarPage() {
       <p data-classes-legend className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
         {CLASSES_PANEL_TEXT.legend}
       </p>
-    </div>
+    </DayDrawer>
   );
 
   /** Parágrafo de vazio do painel (design §8.1 A6), com o atributo de teste de cada estado. */
@@ -220,11 +341,18 @@ export default function CalendarPage() {
 
   /** Seção Restaurante Universitário do dia (a marcação atual do pop-up). */
   const mealsSection = (day: CalendarDay) => (
-    <div data-day-meals data-day-section="meals" className="space-y-3 pt-1">
-      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--success)' }}>
-        <Utensils className="h-3.5 w-3.5" aria-hidden="true" />
-        Restaurante Universitário
-      </span>
+    <DayDrawer
+      section="meals"
+      sectionAttrs={{ 'data-day-meals': true }}
+      icon={<Utensils className="h-4 w-4" />}
+      title="Restaurante Universitário"
+      color="var(--success)"
+      summary={mealsSummary(day)}
+      open={sections.meals}
+      onToggle={() => toggleSection('meals')}
+      collapsible={!isDesktop}
+      staticClassName="space-y-3 pt-1"
+    >
       {[...day.meals]
         .sort((a, b) => (a.meal === b.meal ? 0 : a.meal === 'lunch' ? -1 : 1))
         .map((meal) => {
@@ -261,7 +389,7 @@ export default function CalendarPage() {
             </div>
           );
         })}
-    </div>
+    </DayDrawer>
   );
 
   // Painel lateral do dia (design §8.4 e §8.4.2), só a partir de lg; o pop-up recomeça o contador do stagger.
@@ -293,6 +421,7 @@ export default function CalendarPage() {
         >
           {classesSection(
             panelDay?.classes ?? [],
+            classesSummary(panelDay, panelState, panelDate === todayKey, nowLabel),
             panelState === 'list' ? undefined : panelState === 'loading' ? (
               <div aria-busy="true" className="glass-surface h-[120px] animate-pulse rounded-[16px]" />
             ) : panelState === 'error' ? (
@@ -597,10 +726,10 @@ export default function CalendarPage() {
         </div>
 
         <div className="relative z-10 space-y-4">
-          {/* Ordem fixa do dia (design §8.4): Aulas, Restaurante Universitário, Prazos, Agenda, Anotações; Aulas e RU só no celular. */}
-          {!isDesktop && selectedDay && selectedDay.classes.length > 0 ? classesSection(selectedDay.classes) : null}
-
-          {!isDesktop && selectedDay && selectedDay.meals.length > 0 ? mealsSection(selectedDay) : null}
+          {/* Ordem fixa do dia: Aulas, Prazos, Agenda, Restaurante Universitário, Anotações; Aulas e RU só no celular. */}
+          {!isDesktop && selectedDay && selectedDay.classes.length > 0
+            ? classesSection(selectedDay.classes, classesSummary(selectedDay, 'list', selectedDay.date === todayKey, nowLabel))
+            : null}
 
           {selectedDay && selectedDay.deadlines.length > 0 ? (
             <div data-day-deadlines data-day-section="deadlines" className="space-y-3">
@@ -671,11 +800,18 @@ export default function CalendarPage() {
           ) : null}
 
           {selectedDay && selectedDay.events.length > 0 ? (
-            <div data-day-events data-day-section="events" className="space-y-3">
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent-2)' }}>
-                <CalendarDays className="h-3.5 w-3.5" />
-                Agenda
-              </span>
+            <DayDrawer
+              section="events"
+              sectionAttrs={{ 'data-day-events': true }}
+              icon={<CalendarDays className="h-4 w-4" />}
+              title="Agenda"
+              color="var(--accent-2)"
+              summary={eventsSummary(selectedDay)}
+              open={sections.events}
+              onToggle={() => toggleSection('events')}
+              collapsible={!isDesktop}
+              staticClassName="space-y-3"
+            >
               {sortEvents(selectedDay.events).map((ev) => {
                 const meet = safeHttpUrl(ev.meetUrl);
                 const link = safeHttpUrl(ev.htmlLink);
@@ -740,8 +876,10 @@ export default function CalendarPage() {
                   </div>
                 );
               })}
-            </div>
+            </DayDrawer>
           ) : null}
+
+          {!isDesktop && selectedDay && selectedDay.meals.length > 0 ? mealsSection(selectedDay) : null}
 
           {selectedDay && selectedDay.notes.length > 0 ? (
             <div data-day-notes data-day-section="notes" className="space-y-2.5 pt-1">

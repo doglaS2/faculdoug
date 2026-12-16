@@ -82,7 +82,7 @@ describe('Calendário: painel lateral do dia (add-class-schedule)', () => {
     expect(await count('[data-day-panel]')).toBe(0);
   });
 
-  it('390 px: o pop-up segue a ordem Aulas, RU, Prazos, Agenda, Anotações', async () => {
+  it('390 px: o pop-up segue a ordem Aulas, Prazos, Agenda, RU, Anotações, com Aulas, Agenda e RU em gavetas', async () => {
     await viewport(390, 844);
     await theme('light');
     const month = currentMonthKey();
@@ -91,10 +91,11 @@ describe('Calendário: painel lateral do dia (add-class-schedule)', () => {
     expect(day).toBeDefined();
     await createNote({ text: 'anotação fictícia', x: 0, y: 0, dueDate: day.date });
     const after = (await calendarMonth(month)).days.find((d) => d.date === day.date)!;
-    const expected = (['classes', 'meals', 'deadlines', 'events', 'notes'] as const).filter((k) => after[k].length > 0);
+    const expected = (['classes', 'deadlines', 'events', 'meals', 'notes'] as const).filter((k) => after[k].length > 0);
     expect(expected.length).toBeGreaterThanOrEqual(3);
 
     await open('/app/calendario');
+    await evalJs("localStorage.removeItem('faculdoug-day-sections')");
     await reload();
     await wait(`[data-calendar-day="${day.date}"]`);
     await click(`[data-calendar-day="${day.date}"]`);
@@ -102,6 +103,26 @@ describe('Calendário: painel lateral do dia (add-class-schedule)', () => {
     const sections = await evalJs<string[]>("[...document.querySelectorAll('[data-day-panel] [data-day-section]')].map((e) => e.getAttribute('data-day-section'))");
     expect(sections).toEqual(expected);
     expect(await count('[data-side-panel]')).toBe(0);
+
+    // Gavetas: Aulas aberta por padrão, Agenda e RU fechadas; o toque alterna e o estado volta depois do reload.
+    const toggle = '[data-day-panel] [data-drawer-toggle="classes"]';
+    expect(await attr(toggle, 'aria-expanded')).toBe('true');
+    const bodyId = await attr(toggle, 'aria-controls');
+    expect(await evalJs<boolean>(`document.getElementById(${JSON.stringify(bodyId)}).hasAttribute('inert')`)).toBe(false);
+    for (const k of ['events', 'meals'] as const) {
+      if (after[k].length > 0) expect(await attr(`[data-day-panel] [data-drawer-toggle="${k}"]`, 'aria-expanded')).toBe('false');
+    }
+    expect((await text('[data-day-panel] [data-day-classes] [data-drawer-summary]')).trim()).toMatch(/^\d+ aulas? /);
+    await click(toggle);
+    expect(await attr(toggle, 'aria-expanded')).toBe('false');
+    expect(await evalJs<boolean>(`document.getElementById(${JSON.stringify(bodyId)}).hasAttribute('inert')`)).toBe(true);
+    await reload();
+    await wait(`[data-calendar-day="${day.date}"]`);
+    await click(`[data-calendar-day="${day.date}"]`);
+    await wait(toggle);
+    expect(await attr(toggle, 'aria-expanded')).toBe('false');
+    await click(toggle);
+    expect(await attr(toggle, 'aria-expanded')).toBe('true');
   });
 
   it('com a conta Google: e-mail único vira mailto, ambíguo fica sem e-mail e o aviso de pessoas não aparece', async () => {

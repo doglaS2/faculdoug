@@ -326,6 +326,34 @@ fim e só feche depois de terminar o passo 2.
    `read -rs K && printf '%s\n' "$K" | sha256sum && unset K`, colando a cópia guardada quando o terminal parar. Os dois
    hashes precisam ser iguais.
 
+### Avisos no celular (push)
+
+Os avisos no celular precisam de uma chave VAPID, criada uma vez na VPS. Ela nunca sai da VPS e nunca entra no
+repositório. Sem a chave, o app funciona normalmente e a página "Avisos no celular" diz que o servidor não foi
+configurado.
+
+1. Crie a chave antes de instalar a unidade nova (sem o arquivo, o systemd não sobe o serviço):
+
+   ```bash
+   sudo openssl ecparam -name prime256v1 -genkey -noout -out /etc/faculdoug/vapid.pem
+   sudo chmod 600 /etc/faculdoug/vapid.pem
+   ```
+
+2. Instale a unidade atualizada, que traz `LoadCredential=vapid-key:/etc/faculdoug/vapid.pem` e
+   `FACULDOUG_VAPID_KEY_FILE=%d/vapid-key`:
+
+   ```bash
+   sudo cp /opt/faculdoug/deploy/vps/faculdoug.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl restart faculdoug
+   ```
+
+3. Confira: `curl -s -H 'x-faculdoug: 1' https://<sua-origem>/api/health` responde `ok: true`, e a página
+   `/app/push` mostra "Ativar neste aparelho".
+
+Trocar a chave invalida todas as inscrições; os aparelhos com permissão se inscrevem de novo na próxima vez que o
+app abrir. Só troque em caso de vazamento. Para desligar, volte a unidade anterior e reinicie.
+
 ### Atualização automática
 
 A cada 5 minutos, a VM confere a `main`. Quando há um commit novo, ela só o implanta com a CI verde no GitHub,

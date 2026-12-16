@@ -475,6 +475,64 @@ describe('syncGuri: histórico acadêmico (add-academic-record §10)', () => {
   });
 });
 
+describe('syncGuri: eventos de nota do push (add-push-notifications §6.3)', () => {
+  const pushEvents = () => db.all<{ kind: string; dedupe_key: string; data_json: string }>('SELECT kind, dedupe_key, data_json FROM push_events ORDER BY id');
+  const graded = async () => (await listAcademicAttempts(db)).filter((a) => a.grade !== null);
+
+  it('a primeira leitura do Histórico não grava evento', async () => {
+    await setMeta(db, 'push_active', '1');
+    await sync({ sources: ['guri'] });
+    expect((await graded()).length).toBeGreaterThan(0);
+    expect(await pushEvents()).toEqual([]);
+  });
+
+  it('nota que aparece grava um evento source guri, sem o valor nem na chave; a mesma nota não gera outro', async () => {
+    await setMeta(db, 'push_active', '1');
+    await sync({ sources: ['guri'] });
+    const target = (await graded()).find((a) => a.grade !== 0)!;
+    await db.run('UPDATE academic_attempts SET grade = NULL WHERE code = ? AND term_year = ? AND term_period = ?', [target.code, target.term_year, target.term_period]);
+    await sync({ sources: ['guri'], now: NOW + 1800 });
+    const events = await pushEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]!.kind).toBe('grade');
+    expect(events[0]!.dedupe_key).toBe(`grade:g:${target.code}:${target.term_year}:${target.term_period}:${NOW + 1800}`);
+    expect(JSON.parse(events[0]!.data_json)).toEqual({ source: 'guri', code: target.code, name: target.name });
+    expect(events[0]!.data_json).not.toContain(String(target.grade));
+    await sync({ sources: ['guri'], now: NOW + 3600 });
+    expect(await pushEvents()).toHaveLength(1);
+  });
+
+  it('nota trocada também gera evento', async () => {
+    await setMeta(db, 'push_active', '1');
+    await sync({ sources: ['guri'] });
+    const target = (await graded())[0]!;
+    await db.run('UPDATE academic_attempts SET grade = ? WHERE code = ? AND term_year = ? AND term_period = ?', [
+      (target.grade ?? 0) + 1,
+      target.code,
+      target.term_year,
+      target.term_period,
+    ]);
+    await sync({ sources: ['guri'], now: NOW + 1800 });
+    expect((await pushEvents()).map((e) => e.dedupe_key)).toEqual([`grade:g:${target.code}:${target.term_year}:${target.term_period}:${NOW + 1800}`]);
+  });
+
+  it('Histórico vazio já lido gera evento na primeira nota (aluno do primeiro semestre)', async () => {
+    await setMeta(db, 'push_active', '1');
+    await sync({ sources: ['guri'] });
+    const count = (await graded()).length;
+    await db.run('DELETE FROM academic_attempts'); // lido antes e vazio; o carimbo continua
+    await sync({ sources: ['guri'], now: NOW + 1800 });
+    expect(await pushEvents()).toHaveLength(count);
+  });
+
+  it("sem meta.push_active = '1', nenhum evento", async () => {
+    await sync({ sources: ['guri'] });
+    await db.run('DELETE FROM academic_attempts');
+    await sync({ sources: ['guri'], now: NOW + 1800 });
+    expect(await pushEvents()).toEqual([]);
+  });
+});
+
 describe('syncGuri: notificações de frequência', () => {
   it('cenário new-absence gera new_absence com o texto exato, uma vez só', async () => {
     await sync();

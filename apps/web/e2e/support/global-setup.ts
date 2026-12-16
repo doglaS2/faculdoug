@@ -1,6 +1,6 @@
 // globalSetup do Vitest E2E: sobe o mock e o servidor em modo mock (design.md §10 e §10.1).
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -101,6 +101,11 @@ export default async function setup() {
   const masterKey = randomBytes(32);
   const masterKeyFile = join(serverDir, 'master.key');
   writeFileSync(masterKeyFile, masterKey.toString('hex'), { mode: 0o600 });
+  // Chave VAPID temporária do E2E (design §12.3 da change add-push-notifications): só existe nesta pasta e some no
+  // teardown; o push vai para o serviço fictício do mock.
+  const vapidKeyFile = join(serverDir, 'vapid.pem');
+  const vapid = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  writeFileSync(vapidKeyFile, vapid.privateKey.export({ format: 'pem', type: 'sec1' }), { mode: 0o600 });
   const webDist = webDistForE2E();
   // Cópia do dist com o axe na mesma origem do app: a CSP da página só libera script de 'self' (change
   // harden-public-surface, design §3.9).
@@ -152,6 +157,8 @@ export default async function setup() {
           FACULDOUG_DEPLOY_STATE: serverStatus.deployState,
           FACULDOUG_SERVER_WATCH: 'off',
           FACULDOUG_RU_MENU_SYNC_INTERVAL_MS: '5000',
+          FACULDOUG_VAPID_KEY_FILE: vapidKeyFile,
+          FACULDOUG_PUSH_TEST_ORIGIN: MOCK_URL,
           NODE_ENV: 'production',
         },
       }),

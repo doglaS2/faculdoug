@@ -924,6 +924,83 @@ export function createMockApp(state: MockState = createState()) {
     return c.json({ data: { copies } });
   });
 
+  // ---------- Serviço de push fictício (design §12.2 da change add-push-notifications) ----------
+  app.post('/push/:id', async (c) => {
+    const length = (await c.req.arrayBuffer()).byteLength;
+    const id = c.req.param('id');
+    state.push.received.push({
+      id,
+      ttl: c.req.header('ttl') ?? null,
+      urgency: c.req.header('urgency') ?? null,
+      topic: c.req.header('topic') ?? null,
+      encoding: c.req.header('content-encoding') ?? null,
+      length,
+    });
+    return c.body(null, state.push.gone ? 410 : 201);
+  });
+  app.get('/__push', (c) => c.json(state.push.received));
+  app.delete('/__push', (c) => {
+    state.push.received = [];
+    return c.body(null, 204);
+  });
+
+  // ---------- Meu Pergamum (design §16.7 da change add-push-notifications) ----------
+  const account = () => state.pergamumAccount;
+  const issueTokens = () => {
+    const a = account();
+    a.seq += 1;
+    const access = `mock-pergamum-access-${a.seq}-${randomBytes(6).toString('hex')}`;
+    a.refreshToken = `mock-pergamum-refresh-${a.seq}-${randomBytes(6).toString('hex')}`;
+    a.accessTokens.add(access);
+    return { token_type: 'Bearer', expires_in: 7200, access_token: access, refresh_token: a.refreshToken };
+  };
+  const bearer = (c: Context) => /^Bearer (.+)$/.exec(c.req.header('authorization') ?? '')?.[1] ?? null;
+  const authorized = (c: Context) => {
+    const token = bearer(c);
+    return token !== null && account().accessTokens.has(token);
+  };
+  /** `dd/MM/yyyy` do dia `days` a partir de hoje em São Paulo (UTC-3), pelo relógio do mock. */
+  const dueDate = (days: number) => {
+    const d = new Date((state.clockNow ?? Date.now()) - 3 * 3600_000 + days * 86400_000);
+    return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+  };
+
+  app.post('/pergamum/api/login', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (body?.grant_type === 'refresh_token') {
+      const a = account();
+      if (a.refreshDenied || a.refreshToken === null || body.refresh_token !== a.refreshToken) return c.json({ message: 'Unauthorized' }, 401);
+      return c.json(issueTokens());
+    }
+    if (body?.username !== TEST_STUDENT.username || body.password !== TEST_STUDENT.password) return c.json({ message: 'Usuário ou senha inválidos' }, 401);
+    return c.json(issueTokens());
+  });
+
+  app.get('/pergamum/api/emprestimo/titulos-pendentes', (c) => {
+    if (!authorized(c)) return c.json({ message: 'Unauthorized' }, 401);
+    return c.json({
+      titulos: account().loans.map(({ dueInDays, ...l }) => ({ ...l, dataDevolucaoPrevista: dueDate(dueInDays) })),
+      numRenovacoesPermitidas: 10,
+    });
+  });
+
+  app.post('/pergamum/api/emprestimo/renovacao', async (c) => {
+    if (!authorized(c)) return c.json({ message: 'Unauthorized' }, 401);
+    const a = account();
+    a.renewCalls += 1;
+    const items = (await c.req.json().catch(() => [])) as { codExemplar?: unknown; codBibliotecaExemplar?: unknown }[];
+    return c.json(
+      (Array.isArray(items) ? items : []).map((item) => {
+        const loan = a.loans.find((l) => l.codExemplar === item.codExemplar && l.codBibliotecaExemplar === item.codBibliotecaExemplar);
+        if (!loan) return { sucesso: false, exemplar: String(item.codExemplar), mensagem: 'Exemplar não encontrado.' };
+        if (loan.reservado) return { sucesso: false, exemplar: loan.codExemplar, mensagem: 'Exemplar reservado.' };
+        loan.dueInDays += 7;
+        loan.qtdeRenovacoes += 1;
+        return { sucesso: true, exemplar: loan.codExemplar, mensagem: 'Renovação efetuada.' };
+      }),
+    );
+  });
+
   app.get('/pergamum/api/v2/consulta/plano_ensino/:sid', async (c) => {
     if (state.pergamumSlow) await new Promise((r) => setTimeout(r, 500));
     if (c.req.query('coluna_um') !== 'DISCIPLINA') return c.json({ message: PERGAMUM_NOT_FOUND_MESSAGE }, 409);

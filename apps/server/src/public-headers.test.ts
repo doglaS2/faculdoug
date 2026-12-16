@@ -45,13 +45,13 @@ describe('inlineScriptHashes', () => {
 describe('appPageCsp', () => {
   it('lista os dois hashes em script-src', () => {
     expect(appPageCsp('<head><script>a()</script><script data-x>\n  b();\n</script></head>')).toBe(
-      "default-src 'self'; script-src 'self' 'sha256-qVpDBgj7bpq5hMAcGp3AOc79J3Y1Z4HvySTwKrWDoy4=' 'sha256-vJZYjneEF8LRio5tFk2+HT+ejJJK2TwIJsCCMksNLhE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: cid: https:; media-src blob:; font-src 'self' data:; connect-src 'self'; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'none'",
+      "default-src 'self'; script-src 'self' 'sha256-qVpDBgj7bpq5hMAcGp3AOc79J3Y1Z4HvySTwKrWDoy4=' 'sha256-vJZYjneEF8LRio5tFk2+HT+ejJJK2TwIJsCCMksNLhE='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: cid: https:; media-src blob:; font-src 'self' data:; connect-src 'self'; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'",
     );
   });
 
   it("sem script inline, script-src é só 'self'", () => {
     expect(appPageCsp('<head></head>')).toBe(
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: cid: https:; media-src blob:; font-src 'self' data:; connect-src 'self'; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'none'",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: cid: https:; media-src blob:; font-src 'self' data:; connect-src 'self'; frame-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'; worker-src 'self'",
     );
   });
 });

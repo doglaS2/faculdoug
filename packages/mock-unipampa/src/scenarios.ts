@@ -53,6 +53,10 @@ export const SCENARIOS = [
   // fix-pergamum-unavailable-message: página de manutenção (200 HTML) e resposta JSON quebrada.
   'pergamum-maintenance',
   'pergamum-broken',
+  // add-push-notifications (design §16.7): o refresh do Meu Pergamum é recusado com 401.
+  'pergamum-refresh-denied',
+  // add-push-notifications (design §12.2): o serviço de push fictício responde 410 (inscrição morta).
+  'push-gone',
   // add-session-only-auth (design §8): fontes fora do ar e falhas pontuais de AJAX.
   'guri-down',
   'moodle-down',
@@ -173,6 +177,10 @@ export interface MockState {
   pergamumFailure: 'down' | 'maintenance' | 'broken' | null;
   pergamumSlow: boolean;
   pergamumRequests: MockPergamumRequest[];
+  /** Meu Pergamum fictício (add-push-notifications §16.7): tokens emitidos, empréstimos e renovações. */
+  pergamumAccount: MockPergamumAccount;
+  /** Serviço de push fictício (add-push-notifications §12.2): o que chegou, sem o corpo, e o cenário de 410. */
+  push: { received: MockPushDelivery[]; gone: boolean };
   /** Contadores para os testes conferirem logins e cada requisição de escrita da Fase 4. */
   counters: {
     moodleLoginPosts: number;
@@ -331,6 +339,62 @@ function createGoogleState(): MockGoogleState {
   };
 }
 
+/** Um push recebido pelo serviço fictício: só os cabeçalhos e o tamanho, nunca o corpo cifrado. */
+export interface MockPushDelivery {
+  id: string;
+  ttl: string | null;
+  urgency: string | null;
+  topic: string | null;
+  encoding: string | null;
+  length: number;
+}
+
+/** Empréstimo do Meu Pergamum fictício; a devolução é relativa ao dia do relógio do mock. */
+export interface MockPergamumLoan {
+  codExemplar: string;
+  codBibliotecaExemplar: string;
+  descricao: string;
+  tipoObra: string;
+  descBiblioteca: string;
+  /** Dias a partir de hoje (São Paulo, pelo relógio do mock). */
+  dueInDays: number;
+  qtdeRenovacoes: number;
+  reservado: boolean;
+}
+
+export interface MockPergamumAccount {
+  /** Refresh token válido agora (roda a cada uso; o anterior passa a dar 401). */
+  refreshToken: string | null;
+  accessTokens: Set<string>;
+  seq: number;
+  refreshDenied: boolean;
+  /** Toda chamada a /pergamum/api/emprestimo/renovacao. */
+  renewCalls: number;
+  loans: MockPergamumLoan[];
+}
+
+/** Um amanhã renovável, um amanhã reservado e um daqui a 10 dias (design §16.7). Títulos fictícios. */
+export function createPergamumAccount(): MockPergamumAccount {
+  const loan = (cod: string, descricao: string, dueInDays: number, reservado: boolean): MockPergamumLoan => ({
+    codExemplar: cod,
+    codBibliotecaExemplar: '7',
+    descricao,
+    tipoObra: 'Livros',
+    descBiblioteca: 'Biblioteca Fictícia do Campus',
+    dueInDays,
+    qtdeRenovacoes: 0,
+    reservado,
+  });
+  return {
+    refreshToken: null,
+    accessTokens: new Set(),
+    seq: 0,
+    refreshDenied: false,
+    renewCalls: 0,
+    loans: [loan('900001', 'Livro Fictício de Algoritmos', 1, false), loan('900002', 'Livro Fictício de Redes', 1, true), loan('900003', 'Livro Fictício de Cálculo', 10, false)],
+  };
+}
+
 export function isSubmissionScenario(name: ScenarioName): boolean {
   return name.startsWith('submission');
 }
@@ -353,6 +417,8 @@ export function createState(): MockState {
     pergamumFailure: null,
     pergamumSlow: false,
     pergamumRequests: [],
+    pergamumAccount: createPergamumAccount(),
+    push: { received: [], gone: false },
     counters: {
       moodleLoginPosts: 0,
       guriLoginPosts: 0,
@@ -393,6 +459,8 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
   state.moodle502NextAjax = false;
   state.guriExpireNextPage = false;
   state.pergamumFailure = null;
+  state.pergamumAccount.refreshDenied = false;
+  state.push.gone = false;
   switch (name) {
     case 'expired-session':
     case 'invalid-credentials':
@@ -492,6 +560,12 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'pergamum-broken':
       state.pergamumFailure = 'broken';
+      break;
+    case 'push-gone':
+      state.push.gone = true;
+      break;
+    case 'pergamum-refresh-denied':
+      state.pergamumAccount.refreshDenied = true;
       break;
     case 'pergamum-slow':
       state.pergamumSlow = true;

@@ -1,7 +1,7 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { studentDispatch } from './dispatch';
-import { appPageHandler, publicHeaders } from './public-headers';
+import { appPageHandler, publicHeaders, serviceWorkerHandler } from './public-headers';
 import { adminRoutes } from './routes/admin';
 import { googleCallbackRoute } from './routes/google-callback';
 import { healthRoutes } from './routes/health';
@@ -37,6 +37,8 @@ export function createApp(server: ServerContext, opts: { bodyDeadlineMs?: number
   const appPage = appPageHandler(server.config);
   app.get('/', appPage);
   app.get('/index.html', appPage);
+  // Service worker do push (add-push-notifications §4.3): cabeçalhos próprios, antes do serveStatic.
+  app.get('/sw.js', serviceWorkerHandler(server.config));
   // Nada de arquivos e pastas com ponto, como `.vite/manifest.json` (design §6.1 da change harden-pentest-findings).
   const dotSegment = (path: string) => path.split('/').some((s) => s.startsWith('.'));
   app.get('*', async (c, next) => {

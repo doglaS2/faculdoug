@@ -4,6 +4,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { secureDeleteTree } from '../file-vault';
 import type { ServerContext } from '../server-context';
+import { deleteStaleSubscriptions } from '../push/subscriptions';
 import { deleteStudent } from '../students';
 import { deleteExpiredAppSessions } from './app-sessions';
 import { deleteOldAttempts } from './login-attempts';
@@ -37,6 +38,10 @@ export async function runDailyJob(server: ServerContext, nowMs: number): Promise
   await deleteExpiredAppSessions(registry, t);
   await deleteOldAttempts(registry, t - DAY_SECONDS);
   await deleteOldServerAlerts(registry, t - 30 * DAY_SECONDS);
+  // Inscrições de push sem envio bem-sucedido há 90 dias (add-push-notifications §17); quem perdeu a última sai do
+  // conjunto ativo.
+  // Uma reavaliação que falha só vai para o log: o resto do job diário segue.
+  for (const userId of await deleteStaleSubscriptions(registry, t)) server.push?.refreshLater(userId);
 
   const usersDir = join(server.config.dataDir, 'users');
   const dirs = subdirectories(usersDir);

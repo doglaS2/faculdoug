@@ -55,3 +55,45 @@ function parseSessions(raw: string): UnipampaSessions | null {
     return null;
   }
 }
+
+/** Refresh token do Meu Pergamum (design §16.2 da change add-push-notifications). Nunca a senha nem o access token. */
+export interface PergamumToken {
+  refresh: string;
+  /** Segundos Unix. */
+  savedAt: number;
+}
+
+export const PERGAMUM_TOKEN_ENTRY = 'pergamum-token';
+
+/** Mesmo molde do `SessionStore`: cópia em memória, cofre ilegível vira `null`, gravar e apagar deixam o erro subir. */
+export class PergamumTokenStore {
+  private memory: PergamumToken | null = null;
+  constructor(private readonly entry: KeyringEntry) {
+    try {
+      const raw = entry.getPassword();
+      this.memory = raw ? parsePergamumToken(raw) : null;
+    } catch {
+      this.memory = null;
+    }
+  }
+  load(): PergamumToken | null {
+    return this.memory;
+  }
+  save(t: PergamumToken): void {
+    this.entry.setPassword(JSON.stringify({ refresh: t.refresh, savedAt: t.savedAt }));
+    this.memory = { refresh: t.refresh, savedAt: t.savedAt };
+  }
+  clear(): void {
+    this.memory = null;
+    this.entry.deletePassword();
+  }
+}
+
+function parsePergamumToken(raw: string): PergamumToken | null {
+  try {
+    const v = JSON.parse(raw) as Partial<PergamumToken> | null;
+    return v && typeof v === 'object' && typeof v.refresh === 'string' && v.refresh !== '' && typeof v.savedAt === 'number' ? { refresh: v.refresh, savedAt: v.savedAt } : null;
+  } catch {
+    return null;
+  }
+}

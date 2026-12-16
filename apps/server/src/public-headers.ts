@@ -34,7 +34,7 @@ export function appPageCsp(html: string): string {
     `form-action 'self'`,
     `frame-ancestors 'none'`,
     `manifest-src 'self'`,
-    `worker-src 'none'`,
+    `worker-src 'self'`,
   ].join('; ');
 }
 
@@ -88,5 +88,26 @@ export function appPageHandler(config: Pick<Config, 'webDist' | 'publicOrigin'>)
   return (c) => {
     const html = injectOriginTags(readFileSync(join(config.webDist, 'index.html'), 'utf8'), config.publicOrigin);
     return c.html(html, 200, { 'content-security-policy': appPageCsp(html) });
+  };
+}
+
+/** CSP do service worker (design §4.3 da change add-push-notifications): só "Marcar como lida" e o ícone e o selo. */
+export const SERVICE_WORKER_CSP = "default-src 'none'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'";
+
+/** `GET /sw.js` antes do `serveStatic`, com os quatro cabeçalhos de §4.3; ausente no build, 404 (nunca a SPA). */
+export function serviceWorkerHandler(config: Pick<Config, 'webDist'>): (c: Context) => Response {
+  return (c) => {
+    let source: string;
+    try {
+      source = readFileSync(join(config.webDist, 'sw.js'), 'utf8');
+    } catch {
+      return c.text('Not Found', 404);
+    }
+    return c.body(source, 200, {
+      'content-type': 'text/javascript; charset=utf-8',
+      'cache-control': 'no-cache',
+      'service-worker-allowed': '/',
+      'content-security-policy': SERVICE_WORKER_CSP,
+    });
   };
 }

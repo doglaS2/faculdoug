@@ -218,6 +218,56 @@ describe('syncChat', () => {
     expect(n).toEqual({ title: 'Colega Fictício no Chat', body: 'Anexo: foto.png' });
   });
 
+  describe('eventos de push chat_dm (add-push-notifications §6.4)', () => {
+    const pushEvents = () => db.all<{ kind: string; dedupe_key: string; data_json: string }>('SELECT kind, dedupe_key, data_json FROM push_events ORDER BY id');
+
+    it('DM nova grava um evento por conversa e por execução, sem o texto; nunca na primeira busca', async () => {
+      await setMeta(db, 'push_active', '1');
+      await syncChat(db, client, NOW);
+      expect(await pushEvents()).toEqual([]);
+      await scenario('google-new-chat');
+      await syncChat(db, client, NOW + 300);
+      addDmMessages(2);
+      await syncChat(db, client, NOW + 600);
+      await syncChat(db, client, NOW + 900);
+      const events = await pushEvents();
+      expect(events).toHaveLength(2);
+      expect(events[0]!.kind).toBe('chat_dm');
+      expect(events[0]!.dedupe_key).toBe(`dm:${DM_SPACE}/messages/dm-nova`);
+      const first = JSON.parse(events[0]!.data_json) as Record<string, unknown>;
+      expect(first).toEqual({
+        space: 'dm-colega',
+        sender: 'Colega Fictício',
+        count: 1,
+        lastCreateTime: expect.any(Number) as unknown,
+        lastMessage: `${DM_SPACE}/messages/dm-nova`,
+      });
+      expect(events[0]!.data_json).not.toContain('Chegou a nota');
+      expect(events[1]!.dedupe_key).toBe(`dm:${DM_SPACE}/messages/extra-1`);
+      expect(JSON.parse(events[1]!.data_json)).toMatchObject({ count: 2, lastMessage: `${DM_SPACE}/messages/extra-1` });
+      expect(events[1]!.data_json).not.toContain('extra 1');
+    });
+
+    it('grupo, SPACE e mensagem do próprio aluno não geram chat_dm', async () => {
+      await setMeta(db, 'push_active', '1');
+      await syncChat(db, client, NOW);
+      const msg = (space: string, name: string, sender: { name: string; displayName?: string }) =>
+        mock.state.google.chatCreated.push({ space, message: { name: `${space}/messages/${name}`, sender: { ...sender, type: 'HUMAN' }, text: 'oi', createdAtMs: Date.now() + 1000, thread: { name: 't' } } });
+      msg(GROUP_SPACE, 'g1', COLEGA);
+      msg(SPACE_SPACE, 's1', COLEGA);
+      msg(DM_SPACE, 'minha', { name: SELF_USER });
+      await syncChat(db, client, NOW + 300);
+      expect(await pushEvents()).toEqual([]);
+    });
+
+    it("sem meta.push_active = '1', nenhum evento", async () => {
+      await syncChat(db, client, NOW);
+      await scenario('google-new-chat');
+      await syncChat(db, client, NOW + 300);
+      expect(await pushEvents()).toEqual([]);
+    });
+  });
+
   it('mensagem nova do próprio aluno ou num SPACE não notifica', async () => {
     await syncChat(db, client, NOW);
     mock.state.google.chatCreated.push({ space: DM_SPACE, message: { name: `${DM_SPACE}/messages/minha`, sender: { name: SELF_USER, type: 'HUMAN' }, text: 'minha', createdAtMs: Date.now() + 1000, thread: { name: 't' } } });

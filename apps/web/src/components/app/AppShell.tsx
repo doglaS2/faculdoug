@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Bell,
+  BellRing,
   Calendar,
   Clock,
   FileText,
@@ -28,9 +29,10 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { startSync } from '@/lib/api';
+import { deletePushDevice, getPushSettings, sendPushPresence, startSync, subscribePush } from '@/lib/api';
 import { greetingLabel } from '@/lib/format';
 import { matchCurriculum } from '@/routes/app/grade/grid';
+import { browserPushDeps, pushSupport, resyncThisDevice } from '@/lib/push';
 import {
   queryKeys,
   useAcademic,
@@ -39,6 +41,9 @@ import {
   useGoogleStatus,
   useMailMessages,
   useNotifications,
+  usePushConfig,
+  usePushDeviceId,
+  usePushSettings,
   useRefreshAfterSync,
   useSession,
 } from '@/lib/queries';
@@ -88,7 +93,9 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
 const NOTIFICATIONS_ITEM: SidebarItem = { to: '/app/notificacoes', label: 'Notificações', Icon: Bell };
 // Configurações logo abaixo de Notificações, no trilho e na sidebar aberta (emenda F5.9, §13.4 item 12).
 const SETTINGS_ITEM: SidebarItem = { to: '/app/configuracoes', label: 'Configurações', Icon: Settings };
-const RAIL_ITEMS: SidebarItem[] = [...SIDEBAR_ITEMS, NOTIFICATIONS_ITEM, SETTINGS_ITEM];
+// Avisos no celular logo abaixo de Configurações (change add-push-notifications, design §4.4).
+const PUSH_ITEM: SidebarItem = { to: '/app/push', label: 'Avisos no celular', Icon: BellRing };
+const RAIL_ITEMS: SidebarItem[] = [...SIDEBAR_ITEMS, NOTIFICATIONS_ITEM, SETTINGS_ITEM, PUSH_ITEM];
 
 const BOTTOM_ITEMS: SidebarItem[] = [
   { to: '/app', label: 'Início', Icon: Home, end: true },
@@ -673,6 +680,8 @@ const MORE_ITEMS: { to: string; label: string; Icon: LucideIcon; id: string; spa
   { to: '/app/horas', label: 'Horas', Icon: Clock, id: 'horas', span: 1 },
   { to: '/app/biblioteca', label: 'Biblioteca', Icon: LibraryBig, id: 'biblioteca', span: 1 },
   { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes', span: 3, row: true },
+  // Avisos no celular logo abaixo de Configurações (change add-push-notifications, design §4.4).
+  { to: '/app/push', label: 'Avisos no celular', Icon: BellRing, id: 'push', span: 3, row: true },
 ];
 
 const SPAN_CLASS = { 1: '', 2: 'col-span-2', 3: 'col-span-3' } as const;
@@ -1033,12 +1042,88 @@ function BottomNav({ unread, path, screen }: { unread: number; path: string; scr
   );
 }
 
+/** Presença do app visível a cada 60 s (add-push-notifications §8.6). */
+const PRESENCE_MS = 60_000;
+
+/** Caminho que o service worker pode pedir: da própria origem e começando com /app ou /login (§10.3). */
+function isAppPath(url: unknown): url is string {
+  return typeof url === 'string' && /^\/(?:app|login)(?:[/?#]|$)/.test(url);
+}
+
+/**
+ * Push no shell (add-push-notifications §4.4, §8.6 e §10.2): ressincroniza o aparelho uma vez por carga, envia a
+ * presença só com este aparelho inscrito e mensagens diretas ligadas, e navega quando o service worker pede.
+ */
+function usePushShell(matricula: string | null): void {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const config = usePushConfig();
+  const enabled = config.data?.enabled === true && pushSupport() === 'supported';
+  const publicKey = config.data?.publicKey ?? null;
+  // Ressincroniza antes de ler o id: a query do id só liga depois, e as preferências só com o aparelho inscrito.
+  const [resynced, setResynced] = useState(false);
+  const deviceId = usePushDeviceId(enabled && resynced).data ?? null;
+  const settings = usePushSettings(enabled && deviceId !== null);
+
+  useEffect(() => {
+    if (!enabled || publicKey === null || matricula === null) return;
+    let cancelled = false;
+    const cachedSettings = () => qc.fetchQuery({ queryKey: queryKeys.pushSettings, queryFn: getPushSettings, staleTime: 30_000 });
+    void (async () => {
+      const outcome = await resyncThisDevice(publicKey, matricula, { ...browserPushDeps(), api: { subscribe: subscribePush, remove: deletePushDevice, settings: cachedSettings } }).catch(
+        () => 'none' as const,
+      );
+      if (cancelled) return;
+      // `resent` e `none` não mudam o id nem a lista: nada a reler.
+      if (outcome !== 'none' && outcome !== 'resent') {
+        await qc.invalidateQueries({ queryKey: queryKeys.pushDevice });
+        if (outcome !== 'unsubscribed') await qc.invalidateQueries({ queryKey: queryKeys.pushSettings });
+      }
+      setResynced(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, publicKey, matricula, qc]);
+
+  const present = enabled && deviceId !== null && settings.data?.devices.some((d) => d.id === deviceId) === true && settings.data.prefs.types.chat_dm;
+  useEffect(() => {
+    if (!present) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const ping = () => void sendPushPresence().catch(() => undefined);
+    const sync = () => {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      if (document.visibilityState !== 'visible') return;
+      ping();
+      timer = setInterval(ping, PRESENCE_MS);
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+      if (timer !== null) clearInterval(timer);
+    };
+  }, [present]);
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (e: MessageEvent<unknown>) => {
+      const data = e.data as { type?: unknown; url?: unknown } | null;
+      if (data?.type === 'faculdoug:navigate' && isAppPath(data.url)) void navigate(data.url);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [navigate]);
+}
+
 /** Shell de `/app/*`. */
 export function AppShell() {
   const { pathname } = useLocation();
   useRefreshAfterSync();
   const { data: unreadList } = useNotifications(true);
   const { data: session } = useSession();
+  usePushShell(session?.authenticated ? (session.username ?? null) : null);
   const { label: lastSyncedLabel } = useSyncLabel();
   const path = pathname.replace(/\/+$/, '') || '/app';
   const screen = screenOf(path);

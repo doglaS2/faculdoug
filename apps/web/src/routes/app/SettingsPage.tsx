@@ -16,13 +16,14 @@ import {
   Unlink,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { DeleteAccountDialog } from '@/components/app/DeleteAccountDialog';
 import { GoogleSection } from '@/components/app/settings/GoogleSection';
 import { ApiError, logout, logoutAll, logoutKeep, putLink } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
 import { syncErrorText, type SyncSource } from '@/lib/sync-errors';
+import { forgetThisDevice } from '@/lib/push';
 import { queryKeys, useCourses, useLinks, useSession, useSyncStatus } from '@/lib/queries';
 
 // Configurações (design.md §13.4 item 10, emenda F5.7),
@@ -43,6 +44,7 @@ function AccountSection() {
     setBusy(true);
     setFailed(null);
     try {
+      await forgetThisDevice();
       await logoutKeep();
       queryClient.clear();
       await navigate('/login', { replace: true });
@@ -56,6 +58,7 @@ function AccountSection() {
     setBusy(true);
     setFailed(null);
     try {
+      await forgetThisDevice();
       await logoutAll();
       queryClient.clear();
       await navigate('/login', { replace: true });
@@ -69,6 +72,7 @@ function AccountSection() {
     setBusy(true);
     setFailed(null);
     try {
+      await forgetThisDevice();
       await logout();
       queryClient.clear();
       await navigate('/login', { replace: true });
@@ -519,6 +523,11 @@ function LinksSection() {
  * GURI↔Moodle (design.md §8.5 e §13.4 item 10).
  */
 export default function SettingsPage() {
+  // `/app/configuracoes#google`, destino do aviso de reconexão (add-push-notifications §4.4): rola até a Conta Google.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#google') document.getElementById('google')?.scrollIntoView({ block: 'start' });
+  }, [hash]);
   return (
     <main className="enter-fade mx-auto w-full max-w-[980px] flex-1 space-y-6 px-4 py-4 lg:px-8">
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">

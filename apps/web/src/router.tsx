@@ -21,6 +21,8 @@ const LandingPage = lazy(() => import('@/routes/landing/LandingPage'));
 const LoginPage = lazy(() => import('@/routes/login/LoginPage'));
 const TermsPage = lazy(() => import('@/routes/terms/TermsPage'));
 const AdminPage = lazy(() => import('@/routes/admin/AdminPage'));
+// Avisos no celular (change add-push-notifications, design §4.4).
+const PushPage = lazy(() => import('@/routes/app/PushPage'));
 
 const fallback = <div className="min-h-svh bg-bg" aria-busy="true" />;
 
@@ -93,6 +95,14 @@ export const router = createBrowserRouter([
           { path: 'biblioteca', element: <LibraryPage /> },
           { path: 'notificacoes', element: <NotificationsPage /> },
           { path: 'configuracoes', element: <SettingsPage /> },
+          {
+            path: 'push',
+            element: (
+              <Suspense fallback={fallback}>
+                <PushPage />
+              </Suspense>
+            ),
+          },
         ],
       },
     ],

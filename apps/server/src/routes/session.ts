@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto';
 import {
   AuthError,
   HttpTransportError,
+  PergamumApiError,
+  PergamumAuthError,
   getMeta,
   setMeta,
   TERMS_VERSION,
@@ -23,6 +25,7 @@ import { clearAttempts, releaseAttempts, reserveAttempts, TERMS_IP_ATTEMPT_LIMIT
 import { acceptTerms, findUserByMatricula, insertUser, touchUser } from '../registry/users';
 import type { ServerContext } from '../server-context';
 import { deleteStudent } from '../students';
+import { removeAllSubscriptions } from '../push/subscriptions';
 
 const SessionBody = z.object({
   username: z.string().regex(/^\d{6,12}$/),
@@ -53,6 +56,29 @@ function problemFor(result: SourceLogin): AuthCode | null {
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** Teto do login no Meu Pergamum durante o login do app (design §16.2 da change add-push-notifications). */
+export const PERGAMUM_LOGIN_TIMEOUT_MS = 5000;
+
+type PergamumSignIn = { refresh: string } | { failure: number | string };
+
+/** Login no Meu Pergamum com a mesma matrícula e senha, com teto de 5 s; nunca lança. Só o refresh token volta. */
+function pergamumSignIn(server: ServerContext, username: string, password: string): Promise<PergamumSignIn> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<PergamumSignIn>((resolve) => {
+    timer = setTimeout(() => resolve({ failure: 'timeout' }), PERGAMUM_LOGIN_TIMEOUT_MS);
+  });
+  const attempt = server
+    .createPergamumAccountClient()
+    .login(username, password)
+    .then(
+      (t): PergamumSignIn => ({ refresh: t.refreshToken }),
+      (err: unknown): PergamumSignIn => ({
+        failure: err instanceof PergamumAuthError || err instanceof PergamumApiError ? err.status : err instanceof HttpTransportError ? err.kind : 'error',
+      }),
+    );
+  return Promise.race([attempt, timeout]).finally(() => clearTimeout(timer));
+}
 
 const isUniqueViolation = (err: unknown) => err instanceof Error && /UNIQUE/.test(err.message);
 
@@ -158,6 +184,10 @@ export function sessionRoutes(server: ServerContext) {
           return reject('unipampa_unreachable');
         }
 
+        // Login aceito: o Meu Pergamum entra com a mesma matrícula e senha (add-push-notifications §16.2), em paralelo ao
+        // resto. O resultado nunca muda o aceite, e a senha não é usada depois disso.
+        const pergamumLogin = pergamumSignIn(server, username, password);
+
         // Conta, nesta ordem fixa (design §8.5 passo 5.1).
         const now = nowSeconds();
         let user = existing;
@@ -198,6 +228,15 @@ export function sessionRoutes(server: ServerContext) {
           } finally {
             ctx.syncGate.unlock();
             ctx.google.scheduler.unlock();
+          }
+          // Só o refresh token vai para o cofre; a trava espera no máximo 5 s (leitura ou renovação em curso).
+          const pergamum = await pergamumLogin;
+          if (!('refresh' in pergamum)) {
+            logger.warn({ event: 'pergamum_login_failed', status: pergamum.failure }, 'login da biblioteca falhou');
+          } else {
+            // Nunca muda o aceite do login: falha ao gravar no cofre só vira log.
+            const stored = await ctx.pergamumLoans.storeLoginToken(pergamum.refresh, nowSeconds()).catch(() => 'error' as const);
+            if (stored !== true) logger.warn({ event: 'pergamum_login_failed', status: stored === false ? 'timeout' : 'error' }, 'login da biblioteca falhou');
           }
           const previousToken = readCookie(c, STUDENT_COOKIE);
           if (previousToken) await deleteAppSession(registry, previousToken);
@@ -246,6 +285,9 @@ export function sessionRoutes(server: ServerContext) {
         if (ctx) await signOutStudent(ctx);
       });
       await deleteUserAppSessions(registry, auth.user.id);
+      // Todos os aparelhos param de receber push (add-push-notifications §4.2), antes de responder.
+      await removeAllSubscriptions(registry, auth.user.id);
+      await server.push?.refreshActive(auth.user.id);
       logger.info({ event: 'sessions_ended_all' }, 'todas as sessões do app encerradas');
       c.header('set-cookie', expiredCookie(c));
       return c.body(null, 204);

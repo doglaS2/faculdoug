@@ -27,6 +27,7 @@ import {
   type AlegreteTone,
 } from '@/lib/library';
 import { useLibraryBibliography, useLibraryCopies, useLibrarySearch } from '@/lib/queries';
+import { LoansSection } from '@/components/app/library/LoansSection';
 import { safeHttpUrl } from '@/lib/url';
 import { useDebounced } from '@/lib/use-debounced';
 
@@ -1137,6 +1138,9 @@ export default function LibraryPage() {
       data-library
       className="enter-fade mx-auto w-full max-w-[1240px] flex-1 space-y-5 px-4 pt-2 pb-4 sm:space-y-6 sm:py-5 lg:px-8"
     >
+      {/* Empréstimos no topo, antes do conteúdo atual (change add-push-notifications, design §16.6). */}
+      <LoansSection />
+
       <ReadingRoomHero
         data={bibliography.data}
         isPending={bibliography.isPending}

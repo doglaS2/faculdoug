@@ -182,7 +182,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Notification Push Page`
   - Touch: `apps/web/src/routes/app/PushPage.tsx`, `components/app/AppShell.tsx`, `components/app/nav.ts`, `components/app/screen.ts`, `router.tsx`
   - Verify: `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes, e `node apps/web/scripts/check-chunks.mjs` verde.
-- [ ] 7.4 Presença, ressincronização e navegação pelo service worker no shell; `forgetThisDevice` nas saídas de Configurações (design §4.4, §8.6, §10.2).
+- [x] 7.4 Presença, ressincronização e navegação pelo service worker no shell; `forgetThisDevice` nas saídas de Configurações (design §4.4, §8.6, §10.2).
   - Covers: `push-notifications :: Device Ownership On The Browser :: Sign out`, `Another student signs in on the same browser`, `Device removed elsewhere stays removed`
   - Touch: `apps/web/src/components/app/AppShell.tsx`, `routes/app/SettingsPage.tsx`, `routes/terms/TermsPage.tsx`, `lib/push.ts`, `lib/push.test.ts`
   - Verify: `pnpm exec vitest run apps/web/src/lib/push.test.ts` verde, com a regra de `resyncThisDevice` (outro dono, chave nova, aparelho listado, endpoint trocado, aparelho removido em outro lugar).

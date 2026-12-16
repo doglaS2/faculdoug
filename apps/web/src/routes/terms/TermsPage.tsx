@@ -6,6 +6,7 @@ import { DeleteAccountDialog } from '@/components/app/DeleteAccountDialog';
 import { TermsText } from '@/components/app/TermsText';
 import { acceptTerms, logout } from '@/lib/api';
 import { queryKeys, useSession } from '@/lib/queries';
+import { forgetThisDevice } from '@/lib/push';
 
 /**
  * `/termos` (design §12.2 da change add-multi-user-sessions), fora do `RequireSession`: o texto dos termos para
@@ -38,6 +39,7 @@ export default function TermsPage() {
     setBusy(true);
     setFailed(null);
     try {
+      await forgetThisDevice();
       await logout();
       queryClient.clear();
       await navigate('/login', { replace: true });

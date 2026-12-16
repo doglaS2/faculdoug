@@ -21,6 +21,7 @@ import { DeleteAccountDialog } from '@/components/app/DeleteAccountDialog';
 import { GoogleSection } from '@/components/app/settings/GoogleSection';
 import { ApiError, logout, logoutAll, logoutKeep, putLink, startSync } from '@/lib/api';
 import { shortDateTime } from '@/lib/format';
+import { forgetThisDevice } from '@/lib/push';
 import { queryKeys, useCourses, useLinks, useSession, useSyncStatus } from '@/lib/queries';
 
 // Configurações (design.md §13.4 item 10, emenda F5.7),
@@ -41,6 +42,7 @@ function AccountSection() {
     setBusy(true);
     setFailed(null);
     try {
+      await forgetThisDevice();
       await logoutKeep();
       queryClient.clear();
       await navigate('/login', { replace: true });
@@ -54,6 +56,7 @@ function AccountSection() {
     setBusy(true);
     setFailed(null);
     try {
+      await forgetThisDevice();
       await logoutAll();
       queryClient.clear();
       await navigate('/login', { replace: true });
@@ -67,6 +70,7 @@ function AccountSection() {
     setBusy(true);
     setFailed(null);
     try {
+      await forgetThisDevice();
       await logout();
       queryClient.clear();
       await navigate('/login', { replace: true });

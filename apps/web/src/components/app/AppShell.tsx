@@ -31,10 +31,11 @@ import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { startSync } from '@/lib/api';
+import { sendPushPresence, startSync } from '@/lib/api';
 import { greetingLabel } from '@/lib/format';
 import { matchCurriculum } from '@/routes/app/grade/grid';
-import { queryKeys, useAcademic, useDashboard, useNotifications, useRefreshAfterSync, useSession } from '@/lib/queries';
+import { browserDeviceId, pushSupport, resyncThisDevice } from '@/lib/push';
+import { queryKeys, useAcademic, useDashboard, useNotifications, usePushConfig, usePushSettings, useRefreshAfterSync, useSession } from '@/lib/queries';
 import { useTheme, type ThemeChoice } from '@/lib/theme';
 import { triggerWaveThemeChange } from '@/lib/theme-wave';
 import { CloudBackdrop, pauseCloudSync, resumeCloudSync } from './CloudBackdrop';
@@ -919,11 +920,79 @@ function BottomNav({ unread, path, screen }: { unread: number; path: string; scr
 }
 
 /** Shell de `/app/*`. */
+/** Presença do app visível a cada 60 s (add-push-notifications §8.6). */
+const PRESENCE_MS = 60_000;
+
+/** Caminho que o service worker pode pedir: da própria origem e começando com /app ou /login (§10.3). */
+function isAppPath(url: unknown): url is string {
+  return typeof url === 'string' && /^\/(?:app|login)(?:[/?#]|$)/.test(url);
+}
+
+/**
+ * Push no shell (add-push-notifications §4.4, §8.6 e §10.2): ressincroniza o aparelho uma vez por carga, envia a
+ * presença só com este aparelho inscrito e mensagens diretas ligadas, e navega quando o service worker pede.
+ */
+function usePushShell(matricula: string | null): void {
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const config = usePushConfig();
+  const enabled = config.data?.enabled === true && pushSupport() === 'supported';
+  const settings = usePushSettings(enabled);
+  const [deviceId, setDeviceId] = useState<string | null>(null);
+  const publicKey = config.data?.publicKey ?? null;
+
+  useEffect(() => {
+    if (!enabled || publicKey === null || matricula === null) return;
+    let cancelled = false;
+    void (async () => {
+      await resyncThisDevice(publicKey, matricula).catch(() => 'none');
+      const id = await browserDeviceId().catch(() => null);
+      if (cancelled) return;
+      setDeviceId(id);
+      await qc.invalidateQueries({ queryKey: queryKeys.pushSettings });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, publicKey, matricula, qc]);
+
+  const present = enabled && deviceId !== null && settings.data?.devices.some((d) => d.id === deviceId) === true && settings.data.prefs.types.chat_dm;
+  useEffect(() => {
+    if (!present) return;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const ping = () => void sendPushPresence().catch(() => undefined);
+    const sync = () => {
+      if (timer !== null) clearInterval(timer);
+      timer = null;
+      if (document.visibilityState !== 'visible') return;
+      ping();
+      timer = setInterval(ping, PRESENCE_MS);
+    };
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => {
+      document.removeEventListener('visibilitychange', sync);
+      if (timer !== null) clearInterval(timer);
+    };
+  }, [present]);
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onMessage = (e: MessageEvent<unknown>) => {
+      const data = e.data as { type?: unknown; url?: unknown } | null;
+      if (data?.type === 'faculdoug:navigate' && isAppPath(data.url)) void navigate(data.url);
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, [navigate]);
+}
+
 export function AppShell() {
   const { pathname } = useLocation();
   useRefreshAfterSync();
   const { data: unreadList } = useNotifications(true);
   const { data: session } = useSession();
+  usePushShell(session?.authenticated ? (session.username ?? null) : null);
   const { label: lastSyncedLabel } = useSyncLabel();
   const path = pathname.replace(/\/+$/, '') || '/app';
   const screen = screenOf(path);

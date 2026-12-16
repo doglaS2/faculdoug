@@ -41,7 +41,7 @@ afterEach(() => {
 describe('inscrições', () => {
   it('id é o SHA-256 hex do endpoint; a reinscrição do mesmo aluno troca só as chaves', async () => {
     const first = await upsertSubscription(db, 'a', sub(1), 10);
-    expect(first).toEqual({ id: subscriptionId(sub(1).endpoint), created: true });
+    expect(first).toEqual({ id: subscriptionId(sub(1).endpoint), created: true, previousOwner: null });
     expect(first.id).toMatch(/^[0-9a-f]{64}$/);
     const again = await upsertSubscription(db, 'a', { ...sub(1), auth: base64UrlEncode(new Uint8Array(16).fill(9)) }, 20);
     expect(again.created).toBe(false);

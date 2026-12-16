@@ -25,6 +25,7 @@ import { clearAttempts, releaseAttempts, reserveAttempts, TERMS_IP_ATTEMPT_LIMIT
 import { acceptTerms, findUserByMatricula, insertUser, touchUser } from '../registry/users';
 import type { ServerContext } from '../server-context';
 import { deleteStudent } from '../students';
+import { removeAllSubscriptions } from '../push/subscriptions';
 
 const SessionBody = z.object({
   username: z.string().regex(/^\d{6,12}$/),
@@ -284,6 +285,9 @@ export function sessionRoutes(server: ServerContext) {
         if (ctx) await signOutStudent(ctx);
       });
       await deleteUserAppSessions(registry, auth.user.id);
+      // Todos os aparelhos param de receber push (add-push-notifications §4.2), antes de responder.
+      await removeAllSubscriptions(registry, auth.user.id);
+      await server.push?.refreshActive(auth.user.id);
       logger.info({ event: 'sessions_ended_all' }, 'todas as sessões do app encerradas');
       c.header('set-cookie', expiredCookie(c));
       return c.body(null, 204);

@@ -32,6 +32,7 @@ import { tokenSlot } from './google/credentials';
 import type { LibraryService } from './library';
 import { deriveKey } from './master-key';
 import { PergamumLoans, type Lock } from './pergamum-loans';
+import { studentPush, type StudentPush } from './push/active';
 import type { PushDispatcher } from './push/dispatcher';
 import { studentSubscriptions, type StudentSubscriptions } from './push/subscriptions';
 import { Scheduler, type SyncRunner } from './scheduler';
@@ -77,6 +78,8 @@ export interface AppContext {
   push: PushDispatcher | null;
   /** Inscrições de push só deste aluno (§9.2): o app dele não tem acesso ao registro. */
   pushSubscriptions: StudentSubscriptions;
+  /** O push do servidor preso a este aluno (config, teste, presença), ou `null` com o push desligado. */
+  pushStudent: StudentPush | null;
   createMoodleClient(): MoodleClient;
   createGuriClient(): GuriClient;
 }
@@ -254,7 +257,8 @@ async function buildStudentContext(
     pergamumLock: createLock(),
     pergamumTokens: new PergamumTokenStore(vault(PERGAMUM_TOKEN_ENTRY)),
     push: null,
-    pushSubscriptions: studentSubscriptions(server.registry, user.id),
+    pushSubscriptions: studentSubscriptions(server.registry, user.id, (previous) => server.push?.refreshActive(previous) ?? Promise.resolve()),
+    pushStudent: server.push === null ? null : studentPush(server.push, user.id),
     createMoodleClient: opts.createMoodleClient,
     createGuriClient: opts.createGuriClient,
   } as AppContext;

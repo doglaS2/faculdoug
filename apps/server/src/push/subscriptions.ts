@@ -61,14 +61,19 @@ export function listSubscriptions(db: Pick<NodeDb, 'all'>, userId: string): Prom
  * Inscreve (ou reinscreve com chaves novas) o endpoint para o aluno. `created` é `false` só quando o endpoint já era
  * dele. Endpoint de outro aluno troca de dono, com data nova. Passou de 10, sai a mais antiga.
  */
-export async function upsertSubscription(db: NodeDb, userId: string, sub: NewSubscription, now: number): Promise<{ id: string; created: boolean }> {
+export async function upsertSubscription(
+  db: NodeDb,
+  userId: string,
+  sub: NewSubscription,
+  now: number,
+): Promise<{ id: string; created: boolean; previousOwner: string | null }> {
   const id = subscriptionId(sub.endpoint);
   const label = cleanLabel(sub.label);
   return db.transaction(async (tx) => {
     const existing = await tx.get<{ user_id: string }>('SELECT user_id FROM push_subscriptions WHERE id = ?', [id]);
     if (existing?.user_id === userId) {
       await tx.run('UPDATE push_subscriptions SET p256dh = ?, auth = ?, label = ? WHERE id = ?', [sub.p256dh, sub.auth, label, id]);
-      return { id, created: false };
+      return { id, created: false, previousOwner: null };
     }
     await tx.run('DELETE FROM push_subscriptions WHERE id = ?', [id]);
     await tx.run('INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [
@@ -85,7 +90,7 @@ export async function upsertSubscription(db: NodeDb, userId: string, sub: NewSub
          SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY created_at DESC, id = ? DESC, id DESC LIMIT ?)`,
       [userId, userId, id, MAX_SUBSCRIPTIONS_PER_STUDENT],
     );
-    return { id, created: true };
+    return { id, created: true, previousOwner: existing?.user_id ?? null };
   });
 }
 
@@ -133,10 +138,15 @@ export interface StudentSubscriptions {
   removeAll(): Promise<number>;
 }
 
-export function studentSubscriptions(db: NodeDb, userId: string): StudentSubscriptions {
+/** `onOwnerChange`: o aparelho era de outro aluno, que precisa ser reavaliado (sem expor quem era ao app do aluno). */
+export function studentSubscriptions(db: NodeDb, userId: string, onOwnerChange: (previousOwner: string) => Promise<void> = () => Promise.resolve()): StudentSubscriptions {
   return {
     list: () => listSubscriptions(db, userId),
-    upsert: (sub, now) => upsertSubscription(db, userId, sub, now),
+    upsert: async (sub, now) => {
+      const { id, created, previousOwner } = await upsertSubscription(db, userId, sub, now);
+      if (previousOwner !== null) await onOwnerChange(previousOwner);
+      return { id, created };
+    },
     remove: (id) => removeSubscription(db, userId, id),
     removeAll: () => removeAllSubscriptions(db, userId),
   };

@@ -1,6 +1,6 @@
 // Sincronização do GURI, na ordem exata de design.md §6.11 (Fase 2).
-import type { DbAdapter } from '../db/adapter';
-import { replaceAcademicAttempts, replaceAcademicComponents } from '../db/repositories/academic';
+import type { DbAdapter, DbTx } from '../db/adapter';
+import { ACADEMIC_ATTEMPTS_SYNCED_AT, listAcademicAttempts, replaceAcademicAttempts, replaceAcademicComponents } from '../db/repositories/academic';
 import { listCourses } from '../db/repositories/courses';
 import {
   listCourseLinks,
@@ -11,7 +11,8 @@ import {
   upsertGuriClass,
   type GuriClassRow,
 } from '../db/repositories/guri';
-import { setMeta } from '../db/repositories/meta';
+import { getMeta, setMeta } from '../db/repositories/meta';
+import { getPushActive, insertPushEvent } from '../db/repositories/push';
 import { replaceScheduleSlots } from '../db/repositories/schedule';
 import { findCurriculum, gradeCodes } from '../curricula/index';
 import { insertNotification } from '../db/repositories/notifications';
@@ -32,7 +33,7 @@ import { parseHours } from '../guri/parsers/hours';
 import { capLabels, parseIntegralizacao } from '../guri/parsers/integralizacao';
 import { parseSchedule } from '../guri/parsers/schedule';
 import { fetchGuriReport, type GuriReportId } from '../guri/reports';
-import type { GuriCourseHeader, GuriDiary } from '../guri/types';
+import type { GuriAcademicAttempt, GuriCourseHeader, GuriDiary } from '../guri/types';
 import { loadCurrentTerm } from '../queries/common';
 import { SyncAborted } from './moodle-sync';
 
@@ -224,7 +225,11 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
   }
   try {
     const hist = parseHistorico(await report(4));
-    await db.transaction((tx) => replaceAcademicAttempts(tx, hist, now));
+    const pushActive = await getPushActive(db);
+    await db.transaction(async (tx) => {
+      if (pushActive) await recordGuriGradeEvents(tx, hist, now);
+      await replaceAcademicAttempts(tx, hist, now);
+    });
   } catch (err) {
     partial(err);
   }
@@ -243,4 +248,27 @@ export async function syncGuri(opts: GuriSyncOptions): Promise<GuriSyncResult> {
   });
 
   return { partialErrorCode, countMismatches, course, curriculum, unknownLabels };
+}
+
+/**
+ * Eventos de nota do GURI (add-push-notifications §6.3), antes de o Histórico ser substituído: só com o
+ * Histórico já lido antes (mesmo vazio), para cada tentativa com nota que é nova ou mudou. O valor da nota
+ * nunca entra no evento nem na chave.
+ */
+async function recordGuriGradeEvents(tx: DbTx, attempts: GuriAcademicAttempt[], now: number): Promise<void> {
+  if ((await getMeta(tx, ACADEMIC_ATTEMPTS_SYNCED_AT)) === null) return;
+  const key = (code: string, year: number, period: number) => `${code}:${year}:${period}`;
+  const previous = new Map((await listAcademicAttempts(tx)).map((a) => [key(a.code, a.term_year, a.term_period), a.grade]));
+  for (const a of attempts) {
+    if (a.grade === null) continue;
+    const k = key(a.code, a.termYear, a.termPeriod);
+    const before = previous.get(k);
+    if (before !== undefined && before !== null && before === a.grade) continue;
+    await insertPushEvent(tx, {
+      kind: 'grade',
+      dedupe_key: `grade:g:${k}:${now}`,
+      data_json: JSON.stringify({ source: 'guri', code: a.code, name: a.name }),
+      created_at: now,
+    });
+  }
 }

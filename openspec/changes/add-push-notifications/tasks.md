@@ -85,7 +85,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Push Event Detection Without Duplicates :: First sync creates no event`, `Same grade read again`
   - Touch: `packages/core/src/sync/moodle-sync.ts`, `sync/moodle-sync.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/sync` verde, com evento para `assign` e `quiz` novos, nenhum para outro `modname`, nenhum no primeiro sync, nota nova gera e nota igual não gera; os testes ligam `meta.push_active = '1'` antes, e sem a meta nenhum evento é gravado.
-- [ ] 2.3 Eventos de nota do GURI (design §6.3).
+- [x] 2.3 Eventos de nota do GURI (design §6.3).
   - Covers: `push-notifications :: Push Event Detection Without Duplicates :: GURI grade appears`
   - Touch: `packages/core/src/sync/guri-sync.ts`, `sync/guri-sync.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/sync/guri-sync.test.ts` verde, com primeira leitura do Histórico sem evento, Histórico vazio já lido gerando evento na primeira nota, nota nova com evento sem o valor (nem na chave), nota igual sem evento; sem `meta.push_active = '1'`, nenhum evento.

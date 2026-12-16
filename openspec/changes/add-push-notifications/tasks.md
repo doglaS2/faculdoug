@@ -137,7 +137,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Push Subscriptions Per Student And Device :: Shared device changes owner`, `Eleventh device`
   - Touch: `apps/server/src/registry/migrations.ts`, `registry/migrations.test.ts`, `apps/server/src/push/subscriptions.ts`, `push/subscriptions.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/registry apps/server/src/push/subscriptions.test.ts` verde, com cascata ao apagar o aluno.
-- [ ] 4.3 `push/sender.ts` (design §5).
+- [x] 4.3 `push/sender.ts` (design §5).
   - Covers: `push-notifications :: Expired Subscription Cleanup`
   - Touch: `apps/server/src/push/sender.ts`, `push/sender.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/push/sender.test.ts` verde contra o servidor HTTP local: 201, 410, 404, 503, timeout, 302 sem seguir, log sem endpoint.

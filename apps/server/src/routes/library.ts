@@ -1,6 +1,11 @@
-// Rotas da Biblioteca / Pergamum (design §4.3 da change add-library).
+// Rotas da Biblioteca / Pergamum (design §4.3 da change add-library) e empréstimos do Meu Pergamum (design §16.4 e
+// §16.6 da change add-push-notifications).
 import {
   displayCourseName,
+  getMeta,
+  isRenewable,
+  listLibraryLoans,
+  localDate,
   HttpTransportError,
   isSameTerm,
   listGuriClasses,
@@ -11,11 +16,15 @@ import {
   type LibraryBibliographyResponse,
   type LibraryCopiesResponse,
   type LibraryError,
+  type LibraryLoansResponse,
+  type LibraryRenewError,
+  type LibraryRenewResponse,
   type LibrarySearchResponse,
 } from '@faculdoug/core';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context';
+import { smallBody } from './small-body';
 
 const SearchQuery = z
   .object({
@@ -33,6 +42,19 @@ const SearchQuery = z
   .strict();
 
 const EmptyQuery = z.object({}).strict();
+
+const LoanKey = z
+  .object({ codExemplar: z.string().min(1).max(40), codBibliotecaExemplar: z.string().min(1).max(40) })
+  .strict();
+const RenewBody = z
+  .object({ items: z.array(LoanKey).min(1).max(20) })
+  .strict()
+  // O mesmo exemplar duas vezes renovaria duas vezes.
+  .refine(
+    (b) =>
+      new Set(b.items.map((i) => `${i.codExemplar}\u0000${i.codBibliotecaExemplar}`)).size === b.items.length,
+  );
+const renewError = (error: LibraryRenewError) => ({ error });
 const TITLE_ID = /^\d{1,10}$/;
 
 type LibraryRouteName = 'search' | 'copies' | 'bibliography';
@@ -64,6 +86,76 @@ function handleLibraryError(ctx: AppContext, c: Context, route: LibraryRouteName
 
 export function libraryRoutes(ctx: AppContext) {
   return new Hono()
+    .get('/api/library/loans', async (c) => {
+      if (!EmptyQuery.safeParse(c.req.query()).success)
+        return c.json<{ error: LibraryError }>({ error: 'invalid_query' }, 400);
+      if (ctx.pergamumTokens.load() === null) {
+        const reconnect = (await getMeta(ctx.db, 'pergamum_auth_problem')) === 'reconnect_required';
+        return c.json<LibraryLoansResponse>({
+          status: reconnect ? 'reconnect_required' : 'not_connected',
+          syncedAt: null,
+          loans: [],
+        });
+      }
+      const today = localDate(Math.floor(Date.now() / 1000));
+      const syncedAt = Number(await getMeta(ctx.db, 'pergamum_loans_synced_at')) || null;
+      const loans = (await listLibraryLoans(ctx.db)).map((l) => ({
+        codExemplar: l.codExemplar,
+        codBibliotecaExemplar: l.codBibliotecaExemplar,
+        title: l.title,
+        library: l.library,
+        dueDate: l.dueDate,
+        renewals: l.renewals,
+        renewalsAllowed: l.renewalsAllowed,
+        reserved: l.reserved,
+        renewable: isRenewable(l, today),
+      }));
+      return c.json<LibraryLoansResponse>({ status: 'ok', syncedAt, loans });
+    })
+    .post('/api/library/loans/renew', smallBody(), async (c) => {
+      const parsed = RenewBody.safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) return c.json(renewError('invalid_body'), 400);
+      const now = Math.floor(Date.now() / 1000);
+      // Só o que está no retrato e é renovável, sem chamar o Pergamum (design §16.4).
+      const today = localDate(now);
+      const snapshot = await listLibraryLoans(ctx.db);
+      const allowed = parsed.data.items.every((item) =>
+        snapshot.some(
+          (l) =>
+            l.codExemplar === item.codExemplar &&
+            l.codBibliotecaExemplar === item.codBibliotecaExemplar &&
+            isRenewable(l, today),
+        ),
+      );
+      if (!allowed) return c.json(renewError('not_renewable'), 400);
+      const outcome = await ctx.pergamumLoans.renew(parsed.data.items, now);
+      switch (outcome.kind) {
+        case 'reconnect':
+          return c.json(renewError('pergamum_reconnect'), 409);
+        case 'unavailable':
+          ctx.logger.warn(
+            { event: 'pergamum_renew', items: parsed.data.items.length, ok: 0, outcome: 'unavailable' },
+            'renovação não feita',
+          );
+          return c.json(renewError('pergamum_unavailable'), 502);
+        case 'unknown':
+          ctx.logger.warn(
+            { event: 'pergamum_renew', items: parsed.data.items.length, ok: null, outcome: 'unknown' },
+            'renovação sem confirmação',
+          );
+          return c.json(renewError('pergamum_renew_unknown'), 502);
+        case 'ok':
+          ctx.logger.info(
+            {
+              event: 'pergamum_renew',
+              items: parsed.data.items.length,
+              ok: outcome.results.filter((r) => r.ok).length,
+            },
+            'renovação',
+          );
+          return c.json<LibraryRenewResponse>({ results: outcome.results });
+      }
+    })
     .get('/api/library/search', async (c) => {
       const parsed = SearchQuery.safeParse(c.req.query());
       if (!parsed.success) return c.json<{ error: LibraryError }>({ error: 'invalid_query' }, 400);

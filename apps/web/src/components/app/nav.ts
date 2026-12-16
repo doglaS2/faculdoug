@@ -11,6 +11,7 @@ export const PAGE_TITLES: Record<string, string> = {
   '/app/biblioteca': 'Biblioteca',
   '/app/notificacoes': 'Notificações',
   '/app/configuracoes': 'Configurações',
+  '/app/push': 'Avisos no celular',
 };
 
 export const BOTTOM_NAV_PATHS = ['/app', '/app/cadeiras', '/app/calendario', '/app/anotacoes'] as const;
@@ -22,6 +23,7 @@ export const MORE_NAV_PATHS = [
   '/app/biblioteca',
   '/app/notificacoes',
   '/app/configuracoes',
+  '/app/push',
 ] as const;
 
 /** Verifica se o caminho atual corresponde exatamente à rota ou a uma subrota dela. */

@@ -1,6 +1,7 @@
 // DTOs da API local, compartilhados com o front (design.md §7.4).
 import type { AuthCode } from './errors';
 import type { GoogleFeature } from './google/oauth';
+import type { PushPrefs } from './push/types';
 
 export type ISO = string;
 
@@ -521,3 +522,44 @@ export interface LibraryBibliographyResponse {
   missing: { code: string; name: string }[];
 }
 export type LibraryError = 'invalid_query' | 'not_found' | 'pergamum_unreachable' | 'pergamum_unexpected';
+
+// Empréstimos do Meu Pergamum (design §16.4 e §16.6 da change add-push-notifications).
+export interface LibraryLoan {
+  codExemplar: string;
+  codBibliotecaExemplar: string;
+  title: string;
+  library: string;
+  /** `AAAA-MM-DD`. */
+  dueDate: string;
+  renewals: number;
+  renewalsAllowed: number;
+  reserved: boolean;
+  /** Sem reserva, não vencido e com renovações sobrando (a regra do catálogo). */
+  renewable: boolean;
+}
+export interface LibraryLoansResponse {
+  status: 'ok' | 'not_connected' | 'reconnect_required';
+  /** Segundos Unix da última leitura, ou `null`. */
+  syncedAt: number | null;
+  loans: LibraryLoan[];
+}
+export interface LibraryRenewResponse {
+  results: { codExemplar: string; ok: boolean; message: string }[];
+}
+export type LibraryRenewError = 'invalid_body' | 'not_renewable' | 'pergamum_reconnect' | 'pergamum_unavailable' | 'pergamum_renew_unknown';
+
+// Push (design §9.3 da change add-push-notifications).
+export interface PushConfigResponse {
+  enabled: boolean;
+  publicKey: string | null;
+}
+export interface PushDevice {
+  id: string;
+  label: string;
+  createdAt: number;
+  lastSuccessAt: number | null;
+}
+export interface PushSettingsResponse {
+  prefs: PushPrefs;
+  devices: PushDevice[];
+}

@@ -2,7 +2,17 @@
 // Web, dados públicos (RU e biblioteca), estado do servidor, vagas de sincronização e os contextos abertos dos alunos.
 import { randomInt } from 'node:crypto';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, MoodleClient, PergamumClient, withThrottle, type RuMenuWeek } from '@faculdoug/core';
+import {
+  createFetchHttpClient,
+  GuriClient,
+  MoodleClient,
+  PergamumAccountClient,
+  PergamumClient,
+  withThrottle,
+  type HttpClient,
+  type RuMenuWeek,
+  type VapidKeys,
+} from '@faculdoug/core';
 import type { Logger } from 'pino';
 import { userAgent, type Config } from './config';
 import type { NodeDb } from './db-node';
@@ -16,6 +26,7 @@ import { openRegistry } from './registry/db';
 import { createRuMenuScheduler } from './ru-menu';
 import type { Scheduler, SyncRunner } from './scheduler';
 import { createSemaphore, type Semaphore } from './semaphore';
+import { ServerPush } from './push/active';
 import { checkServerAlerts, createServerWatch, nodeServerStatusDeps, readServerStatus, serverWatchActive, type ServerStatusDeps, type ServerWatch } from './server-status';
 import { Students } from './students';
 
@@ -43,6 +54,15 @@ export interface ServerContext {
   /** Fábricas dos clientes, uma por servidor, usadas pelo login e pelos contextos de aluno. */
   createMoodleClient(): MoodleClient;
   createGuriClient(): GuriClient;
+  /**
+   * Chave VAPID (add-push-notifications §4.2): o push só fica ligado com ela e `publicOrigin`. A chave privada nunca
+   * sai do processo.
+   */
+  vapid: VapidKeys | null;
+  /** Push do servidor (envio, presença, conjunto ativo, relógio); `null` sem chave VAPID ou sem origem pública. */
+  push: ServerPush | null;
+  /** Cliente do Meu Pergamum (add-push-notifications §16.2), sem cookie e com o throttle de 300 ms do servidor. */
+  createPergamumAccountClient(): PergamumAccountClient;
 }
 
 export interface ServerContextOptions {
@@ -55,6 +75,9 @@ export interface ServerContextOptions {
   createMoodleClient?: () => MoodleClient;
   createGuriClient?: () => GuriClient;
   createPergamumClient?: () => PergamumClient;
+  createPergamumAccountClient?: () => PergamumAccountClient;
+  /** Chave VAPID carregada por `startServer` (ou pelos testes); ausente, o push fica desligado. */
+  vapid?: VapidKeys | null;
   google?: Pick<GoogleAccountOptions, 'http' | 'syncRunner'>;
   serverStatusDeps?: ServerStatusDeps;
 }
@@ -82,6 +105,22 @@ function defaultPergamumClient(config: Config): PergamumClient {
   });
 }
 
+/**
+ * Fábrica do cliente do Meu Pergamum (design §16.2 da change add-push-notifications): um HTTP novo por requisição (sem
+ * pote de cookies compartilhado entre alunos), timeout de 15 s e um throttle de 300 ms comum ao servidor.
+ */
+function defaultPergamumAccountFactory(config: Config): () => PergamumAccountClient {
+  // Um cliente por requisição é a garantia de que nenhum cookie passa de um aluno para outro; criar é barato (pote vazio).
+  const cookieless: HttpClient = {
+    send: (req) => createFetchHttpClient({ userAgent: userAgent(), timeoutMs: 15000 }).send(req),
+    clearCookies: () => Promise.resolve(),
+    exportCookies: () => Promise.resolve('[]'),
+    importCookies: () => Promise.resolve(),
+  };
+  const http = withThrottle(cookieless, { minIntervalMs: 300 });
+  return () => new PergamumAccountClient({ http, baseUrl: config.pergamumBaseUrl });
+}
+
 export async function createServerContext(opts: ServerContextOptions): Promise<ServerContext> {
   const { config, logger, masterKey } = opts;
   const registry = await openRegistry(config.dataDir);
@@ -97,6 +136,7 @@ export async function createServerContext(opts: ServerContextOptions): Promise<S
     registry,
     library,
     ruWeek: null,
+    vapid: config.publicOrigin === null ? null : (opts.vapid ?? null),
     googleClient,
     unipampaSlots: createSemaphore(2),
     googleSlots: createSemaphore(2),
@@ -104,6 +144,7 @@ export async function createServerContext(opts: ServerContextOptions): Promise<S
     gmailAttachmentSlots: createSemaphore(1),
     createMoodleClient: opts.createMoodleClient ?? defaultMoodleFactory(config),
     createGuriClient: opts.createGuriClient ?? (() => new GuriClient({ baseUrl: config.guriBaseUrl, userAgent: userAgent() })),
+    createPergamumAccountClient: opts.createPergamumAccountClient ?? defaultPergamumAccountFactory(config),
   } as unknown as ServerContext;
   server.ruMenu = createRuMenuScheduler(server);
   // Design §2.4 da change add-server-status: o início do processo é calculado uma vez, e a chave do aviso de reinício não oscila.
@@ -116,10 +157,15 @@ export async function createServerContext(opts: ServerContextOptions): Promise<S
     logger,
   });
   server.students = new Students(server, opts);
+  server.push =
+    server.vapid === null || config.publicOrigin === null
+      ? null
+      : new ServerPush({ registry, keys: server.vapid, subject: config.publicOrigin, testOrigin: config.pushTestOrigin, logger, contexts: () => server.students });
   return server;
 }
 
 export async function closeServerContext(server: ServerContext): Promise<void> {
+  server.push?.stopClock();
   await server.students.closeAll();
   await server.ruMenu.stop();
   await server.serverWatch.stop();

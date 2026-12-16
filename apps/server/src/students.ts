@@ -75,6 +75,19 @@ export class Students {
     return (await this.lockFor(userId)(() => this.openLocked(userId))).app;
   }
 
+  /** O contexto aberto do aluno, sem abrir nem tomar o lock (o relógio do push, §17). */
+  peek(userId: string): AppContext | null {
+    return this.entries.get(userId)?.ctx ?? null;
+  }
+
+  /**
+   * Toma o lock do aluno e passa só o contexto que já está no mapa, ou `null`, sem abrir (add-push-notifications §17):
+   * depois de um `closeLocked`, nada reabre o contexto nem grava numa base fechada.
+   */
+  withLockIfOpen<T>(userId: string, fn: (ctx: AppContext | null) => Promise<T>): Promise<T> {
+    return this.lockFor(userId)(() => fn(this.entries.get(userId)?.ctx ?? null));
+  }
+
   /** Cópia da lista de contextos abertos. */
   open(): AppContext[] {
     return [...this.entries.values()].map((e) => e.ctx);
@@ -154,10 +167,18 @@ export async function deleteStudent(server: ServerContext, userId: string, reaso
         }
         if (ctx.sessions.load() !== null) await Promise.all([ctx.moodle.logout(), ctx.guri.logout()]);
       });
+      // Token do Meu Pergamum e estado de problema, sob a `pergamumLock` (add-push-notifications §16.2).
+      try {
+        await ctx.pergamumLoans.forget();
+      } catch {
+        server.logger.warn({ event: 'student_delete_step_failed', step: 'pergamum' }, 'falha ao apagar o token da biblioteca do aluno');
+      }
       await server.students.closeLocked(userId);
     }
     await deleteUser(server.registry, userId);
     secureDeleteTree(join(server.config.dataDir, 'users', userId));
+    // Sai do conjunto ativo e da memória do push (add-push-notifications §17).
+    server.push?.forget(userId);
   }, () => {
     // Base ou cofre ilegível: a conta ainda é apagada, sem as etapas que dependem do contexto.
     server.logger.warn({ event: 'student_delete_step_failed', step: 'open' }, 'falha ao abrir o aluno para apagar');

@@ -9,9 +9,11 @@ Wants=network-online.target
 User=faculdoug-app
 WorkingDirectory=/opt/faculdoug/apps/server
 ExecStart=/usr/bin/node --import tsx src/main.ts
-Environment=NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_MASTER_KEY_FILE=%d/master-key FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json FACULDOUG_SYSTEMD_UNIT=faculdoug
+Environment=NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_MASTER_KEY_FILE=%d/master-key FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json FACULDOUG_SYSTEMD_UNIT=faculdoug FACULDOUG_VAPID_KEY_FILE=%d/vapid-key
 EnvironmentFile=-/etc/faculdoug/env
 LoadCredential=master-key:/etc/faculdoug/master.key
+# Chave VAPID dos avisos no celular (change add-push-notifications, design §13): crie antes de instalar a unidade.
+LoadCredential=vapid-key:/etc/faculdoug/vapid.pem
 TimeoutStopSec=30
 StateDirectory=faculdoug
 StateDirectoryMode=0700

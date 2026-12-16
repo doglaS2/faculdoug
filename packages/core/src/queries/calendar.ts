@@ -63,7 +63,7 @@ export function eventsByDay(rows: GoogleEventRow[], days: { date: string; from: 
  * Aulas de cada dia pela grade semanal (design §7.2 de add-class-schedule): o slot vale no dia da semana dele,
  * entre De e Até (texto `yyyy-MM-dd`). Feriados e recessos não são considerados.
  */
-async function classesByDay(db: Reader, dates: string[]): Promise<Map<string, ClassSession[]>> {
+export async function classesByDay(db: Reader, dates: string[]): Promise<Map<string, ClassSession[]>> {
   const slots = await listScheduleSlots(db);
   const out = new Map<string, ClassSession[]>();
   if (slots.length === 0) return out;

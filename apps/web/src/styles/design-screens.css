@@ -1058,62 +1058,78 @@ html.svg-glass-ok [data-screen="notificacoes"] .meta-glass-control {
 }
 
 /* Configurações */
-[data-screen="configuracoes"] {
+[data-screen="configuracoes"],
+[data-screen="push"] {
 }
 
-.dark [data-screen="configuracoes"] {
+.dark [data-screen="configuracoes"],
+.dark [data-screen="push"] {
 }
 
 html.theme-switching [data-screen="configuracoes"] *,
+html.theme-switching [data-screen="push"] *,
 html.theme-switching [data-screen="configuracoes"] *::before,
-html.theme-switching [data-screen="configuracoes"] *::after {
+html.theme-switching [data-screen="push"] *::before,
+html.theme-switching [data-screen="configuracoes"] *::after,
+html.theme-switching [data-screen="push"] *::after {
   transition: none !important;
   animation-play-state: paused !important;
 }
 
 html.theme-switching [data-screen="configuracoes"] .glass-sidebar,
+html.theme-switching [data-screen="push"] .glass-sidebar,
 html.theme-switching [data-screen="configuracoes"] .glass-surface,
+html.theme-switching [data-screen="push"] .glass-surface,
 html.theme-switching [data-screen="configuracoes"] .meta-glass-control,
-html.theme-switching [data-screen="configuracoes"] .meta-glass-pill {
+html.theme-switching [data-screen="push"] .meta-glass-control,
+html.theme-switching [data-screen="configuracoes"] .meta-glass-pill,
+html.theme-switching [data-screen="push"] .meta-glass-pill {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
 
-[data-screen="configuracoes"] .glass-sidebar {
+[data-screen="configuracoes"] .glass-sidebar,
+[data-screen="push"] .glass-sidebar {
   background: var(--surface);
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45), 6px 0 28px -14px rgba(15, 16, 28, 0.06);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
-.dark [data-screen="configuracoes"] .glass-sidebar {
+.dark [data-screen="configuracoes"] .glass-sidebar,
+.dark [data-screen="push"] .glass-sidebar {
   box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 28px -14px rgba(0, 0, 0, 0.45);
 }
 
-[data-screen="configuracoes"] .glass-surface {
+[data-screen="configuracoes"] .glass-surface,
+[data-screen="push"] .glass-surface {
   background: var(--glass-bg);
   box-shadow: var(--glass-card-shadow);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
 
-[data-screen="configuracoes"] .sidebar-nav-item {
+[data-screen="configuracoes"] .sidebar-nav-item,
+[data-screen="push"] .sidebar-nav-item {
   transition: background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
 }
 
-[data-screen="configuracoes"] .sidebar-nav-item:hover:not(.sidebar-nav-active) {
+[data-screen="configuracoes"] .sidebar-nav-item:hover:not(.sidebar-nav-active),
+[data-screen="push"] .sidebar-nav-item:hover:not(.sidebar-nav-active) {
   background: var(--glass-nav-hover);
   box-shadow: var(--glass-btn-shadow);
   color: var(--text) !important;
 }
 
-[data-screen="configuracoes"] .sidebar-nav-active {
+[data-screen="configuracoes"] .sidebar-nav-active,
+[data-screen="push"] .sidebar-nav-active {
   background: var(--glass-nav-active) !important;
   box-shadow: var(--glass-nav-active-shadow) !important;
   color: var(--accent-2) !important;
 }
 
-[data-screen="configuracoes"] .theme-slider-dot {
+[data-screen="configuracoes"] .theme-slider-dot,
+[data-screen="push"] .theme-slider-dot {
   position: absolute;
   top: 4px;
   left: 4px;
@@ -1126,7 +1142,8 @@ html.theme-switching [data-screen="configuracoes"] .meta-glass-pill {
   will-change: transform;
 }
 
-[data-screen="configuracoes"] .meta-glass-pill {
+[data-screen="configuracoes"] .meta-glass-pill,
+[data-screen="push"] .meta-glass-pill {
   position: relative;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.12);
@@ -1134,54 +1151,65 @@ html.theme-switching [data-screen="configuracoes"] .meta-glass-pill {
   backdrop-filter: blur(16px) saturate(170%);
 }
 
-html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-pill {
+html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-pill,
+html.svg-glass-ok [data-screen="push"] .meta-glass-pill {
   backdrop-filter: url(#meta-glass-dock) saturate(1.35);
 }
 
-.dark [data-screen="configuracoes"] .meta-glass-pill {
+.dark [data-screen="configuracoes"] .meta-glass-pill,
+.dark [data-screen="push"] .meta-glass-pill {
   background: rgba(10, 22, 66, 0.42);
   box-shadow: 0 18px 42px -10px rgba(4, 8, 18, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.32);
 }
 
-[data-screen="configuracoes"] .meta-glass-control {
+[data-screen="configuracoes"] .meta-glass-control,
+[data-screen="push"] .meta-glass-control {
   background: rgba(255, 255, 255, 0.26);
   box-shadow: 0 6px 18px -6px rgba(15, 16, 28, 0.14), inset 0 1px 0 0 rgba(255, 255, 255, 0.85);
   backdrop-filter: blur(14px) saturate(170%);
 }
 
-html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
+html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control,
+html.svg-glass-ok [data-screen="push"] .meta-glass-control {
   backdrop-filter: url(#meta-glass-btn) saturate(1.3);
 }
 
-.dark [data-screen="configuracoes"] .meta-glass-control {
+.dark [data-screen="configuracoes"] .meta-glass-control,
+.dark [data-screen="push"] .meta-glass-control {
   background: rgba(10, 22, 66, 0.36);
   box-shadow: 0 8px 22px -6px rgba(4, 8, 18, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.24);
 }
 
-[data-screen="configuracoes"] .glass-select-trigger {
+[data-screen="configuracoes"] .glass-select-trigger,
+[data-screen="push"] .glass-select-trigger {
   background-color: var(--surface);
   color: var(--text);
   box-shadow: var(--glass-btn-shadow);
   transition: box-shadow 0.2s ease, background-color 0.2s ease, transform 0.18s ease;
 }
 
-[data-screen="configuracoes"] .glass-select-trigger:hover {
+[data-screen="configuracoes"] .glass-select-trigger:hover,
+[data-screen="push"] .glass-select-trigger:hover {
   box-shadow: 0 8px 20px -8px rgba(1, 49, 205, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
-[data-screen="configuracoes"] .glass-select-trigger[aria-expanded="true"] {
+[data-screen="configuracoes"] .glass-select-trigger[aria-expanded="true"],
+[data-screen="push"] .glass-select-trigger[aria-expanded="true"] {
   box-shadow: 0 0 0 2px var(--ring), 0 10px 24px -8px rgba(1, 49, 205, 0.32);
 }
 
-[data-screen="configuracoes"] .glass-select-trigger .select-chevron {
+[data-screen="configuracoes"] .glass-select-trigger .select-chevron,
+[data-screen="push"] .glass-select-trigger .select-chevron {
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-[data-screen="configuracoes"] .glass-select-trigger[aria-expanded="true"] .select-chevron {
+[data-screen="configuracoes"] .glass-select-trigger[aria-expanded="true"] .select-chevron,
+[data-screen="push"] .glass-select-trigger[aria-expanded="true"] .select-chevron {
   transform: rotate(180deg);
 }
 
-[data-screen="configuracoes"] .glass-select-menu {
+[data-screen="configuracoes"] .glass-select-menu,
+[data-screen="push"] .glass-select-menu {
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
@@ -1200,18 +1228,21 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
   will-change: transform, opacity;
 }
 
-.dark [data-screen="configuracoes"] .glass-select-menu {
+.dark [data-screen="configuracoes"] .glass-select-menu,
+.dark [data-screen="push"] .glass-select-menu {
   background: var(--surface-2);
   box-shadow: 0 24px 52px -12px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-[data-screen="configuracoes"] .glass-select-menu.open {
+[data-screen="configuracoes"] .glass-select-menu.open,
+[data-screen="push"] .glass-select-menu.open {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
   pointer-events: auto;
 }
 
-[data-screen="configuracoes"] .glass-select-opt {
+[data-screen="configuracoes"] .glass-select-opt,
+[data-screen="push"] .glass-select-opt {
   display: flex;
   width: 100%;
   align-items: center;
@@ -1227,27 +1258,34 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
 }
 
 [data-screen="configuracoes"] .glass-select-opt:hover,
-[data-screen="configuracoes"] .glass-select-opt:focus-visible {
+[data-screen="push"] .glass-select-opt:hover,
+[data-screen="configuracoes"] .glass-select-opt:focus-visible,
+[data-screen="push"] .glass-select-opt:focus-visible {
   background-color: var(--surface-2);
   outline: none;
 }
 
-[data-screen="configuracoes"] .glass-select-opt.is-selected {
+[data-screen="configuracoes"] .glass-select-opt.is-selected,
+[data-screen="push"] .glass-select-opt.is-selected {
   background: var(--glass-nav-active);
   color: var(--accent-2);
   font-weight: 600;
 }
 
-[data-screen="configuracoes"] .glass-select-opt.is-unlink {
+[data-screen="configuracoes"] .glass-select-opt.is-unlink,
+[data-screen="push"] .glass-select-opt.is-unlink {
   color: var(--text-muted);
 }
 
 [data-screen="configuracoes"] .glass-select-opt.is-unlink:hover,
-[data-screen="configuracoes"] .glass-select-opt.is-unlink:focus-visible {
+[data-screen="push"] .glass-select-opt.is-unlink:hover,
+[data-screen="configuracoes"] .glass-select-opt.is-unlink:focus-visible,
+[data-screen="push"] .glass-select-opt.is-unlink:focus-visible {
   color: var(--warning);
 }
 
-[data-screen="configuracoes"] .glass-select-sep {
+[data-screen="configuracoes"] .glass-select-sep,
+[data-screen="push"] .glass-select-sep {
   height: 1px;
   margin: 5px 6px;
   background-color: var(--border);
@@ -1255,38 +1293,46 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
 }
 
 [data-screen="configuracoes"] .goal-input::-webkit-outer-spin-button,
-[data-screen="configuracoes"] .goal-input::-webkit-inner-spin-button {
+[data-screen="push"] .goal-input::-webkit-outer-spin-button,
+[data-screen="configuracoes"] .goal-input::-webkit-inner-spin-button,
+[data-screen="push"] .goal-input::-webkit-inner-spin-button {
   -webkit-appearance: none; margin: 0;
 }
 
-[data-screen="configuracoes"] .goal-input[type=number] {
+[data-screen="configuracoes"] .goal-input[type=number],
+[data-screen="push"] .goal-input[type=number] {
   -moz-appearance: textfield;
 }
 
-[data-screen="configuracoes"] .modal-backdrop {
+[data-screen="configuracoes"] .modal-backdrop,
+[data-screen="push"] .modal-backdrop {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.22s ease;
 }
 
-[data-screen="configuracoes"] .modal-backdrop.open {
+[data-screen="configuracoes"] .modal-backdrop.open,
+[data-screen="push"] .modal-backdrop.open {
   opacity: 1;
   pointer-events: auto;
 }
 
-[data-screen="configuracoes"] .modal-panel {
+[data-screen="configuracoes"] .modal-panel,
+[data-screen="push"] .modal-panel {
   transform: translate3d(0, 10px, 0) scale(0.97);
   opacity: 0;
   transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
   will-change: transform, opacity;
 }
 
-[data-screen="configuracoes"] .modal-backdrop.open .modal-panel {
+[data-screen="configuracoes"] .modal-backdrop.open .modal-panel,
+[data-screen="push"] .modal-backdrop.open .modal-panel {
   transform: translate3d(0, 0, 0) scale(1);
   opacity: 1;
 }
 
-[data-screen="configuracoes"] .enter-fade {
+[data-screen="configuracoes"] .enter-fade,
+[data-screen="push"] .enter-fade {
   animation: fadeUp8 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -1295,19 +1341,25 @@ html.svg-glass-ok [data-screen="configuracoes"] .meta-glass-control {
   50% { opacity: 0.45; transform: scale(0.86); }
 }
 
-[data-screen="configuracoes"] .sync-pulse {
+[data-screen="configuracoes"] .sync-pulse,
+[data-screen="push"] .sync-pulse {
   animation: softPulse 2.4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   [data-screen="configuracoes"] .enter-fade,
-  [data-screen="configuracoes"] .sync-pulse {
+  [data-screen="push"] .enter-fade,
+  [data-screen="configuracoes"] .sync-pulse,
+  [data-screen="push"] .sync-pulse {
     animation: none !important;
   }
   
   [data-screen="configuracoes"] .theme-slider-dot,
+  [data-screen="push"] .theme-slider-dot,
   [data-screen="configuracoes"] .modal-panel,
-  [data-screen="configuracoes"] .modal-backdrop {
+  [data-screen="push"] .modal-panel,
+  [data-screen="configuracoes"] .modal-backdrop,
+  [data-screen="push"] .modal-backdrop {
     transition: none !important;
   }
   

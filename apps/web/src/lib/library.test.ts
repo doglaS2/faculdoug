@@ -2,6 +2,10 @@ import type { LibraryCopies, LibraryTitle } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
 import {
   countTitleKinds,
+  dayMonthIso,
+  loansDueTomorrow,
+  loanTag,
+  renewResultLine,
   deriveSearchSuggestions,
   formatAlegrete,
   libraryCopiesErrorText,
@@ -225,5 +229,34 @@ describe('summarizeBibliography, countTitleKinds e deriveSearchSuggestions', () 
         missing: [{ code: 'AL3', name: 'Resolução de Problemas VI' }],
       }),
     ).toEqual(['Processamento de Imagens', 'Engenharia de Software', 'Resolução de Problemas']);
+  });
+});
+
+describe('empréstimos (add-push-notifications §16.6)', () => {
+  const base = { codExemplar: '1', codBibliotecaExemplar: '9', title: 'Livro Fictício', library: 'Biblioteca Fictícia', dueDate: '2026-12-17', renewals: 0, renewalsAllowed: 10, reserved: false, renewable: true };
+
+  it('etiqueta: atrasado, depois reservado, depois vence amanhã', () => {
+    expect(loanTag({ dueDate: '2026-12-15', reserved: true }, '2026-12-16')).toBe('Atrasado');
+    expect(loanTag({ dueDate: '2026-12-17', reserved: true }, '2026-12-16')).toBe('Reservado');
+    expect(loanTag({ dueDate: '2026-12-17', reserved: false }, '2026-12-16')).toBe('Vence amanhã');
+    expect(loanTag({ dueDate: '2026-12-16', reserved: false }, '2026-12-16')).toBeNull();
+    expect(loanTag({ dueDate: '2027-01-01', reserved: false }, '2026-12-31')).toBe('Vence amanhã');
+  });
+
+  it('dd/MM', () => {
+    expect(dayMonthIso('2026-12-07')).toBe('07/12');
+  });
+
+  it('?emprestimos=renovar pega só os renováveis que vencem amanhã', () => {
+    const loans = [base, { ...base, codExemplar: '2', renewable: false }, { ...base, codExemplar: '3', dueDate: '2026-12-26' }];
+    expect(loansDueTomorrow(loans, '2026-12-16').map((l) => l.codExemplar)).toEqual(['1']);
+  });
+
+  it('linha do resultado usa a data relida ou a mensagem do Pergamum', () => {
+    const after = [{ ...base, dueDate: '2026-12-31' }];
+    expect(renewResultLine({ codExemplar: '1', ok: true, message: 'ok' }, [base], after)).toBe('Livro Fictício: Renovado até 31/12');
+    expect(renewResultLine({ codExemplar: '1', ok: true, message: '' }, [base], [])).toBe('Livro Fictício: Renovado');
+    expect(renewResultLine({ codExemplar: '1', ok: false, message: 'Exemplar com reserva.' }, [base], after)).toBe('Livro Fictício: Exemplar com reserva.');
+    expect(renewResultLine({ codExemplar: '7', ok: false, message: '' }, [base], after)).toBe('7: Não renovado.');
   });
 });

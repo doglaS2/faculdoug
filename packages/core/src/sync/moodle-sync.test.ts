@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
 import { runMigrations } from '../db/migrations';
-import { getMeta } from '../db/repositories/meta';
+import { getMeta, setMeta } from '../db/repositories/meta';
 import type { NotificationRow } from '../db/repositories/notifications';
 import { createFetchHttpClient } from '../http/fetch-client';
 import type { HttpClient } from '../http/types';
@@ -224,6 +224,61 @@ describe('syncMoodle: idempotência e mudanças', () => {
     expect(acts.filter((a) => a.isNew).map((a) => a.cmid)).toEqual([5029]);
     // passados 7 dias, deixa de ser nova
     expect((await activitiesWithIsNew(db, 102, NOW + 3600 + 8 * 86400)).some((a) => a.isNew)).toBe(false);
+  });
+});
+
+describe('syncMoodle: eventos de push (add-push-notifications §6.2, §6.3)', () => {
+  const pushEvents = () => db.all<{ kind: string; dedupe_key: string; data_json: string }>('SELECT kind, dedupe_key, data_json FROM push_events ORDER BY id');
+  const activate = () => setMeta(db, 'push_active', '1');
+
+  it('primeiro sync não grava evento, mesmo com o push ativo', async () => {
+    await activate();
+    await sync();
+    expect(await pushEvents()).toEqual([]);
+  });
+
+  it('assign e quiz novos geram new_activity; outro modname não', async () => {
+    await activate();
+    await sync();
+    await db.run('DELETE FROM activities WHERE cmid IN (5022, 5032)'); // url e quiz voltam como novos
+    await scenario('new-activity'); // assign 5029
+    await sync({ now: NOW + 1800 });
+    const events = await pushEvents();
+    expect(events.map((e) => [e.kind, e.dedupe_key]).sort()).toEqual([
+      ['new_activity', 'new:5029'],
+      ['new_activity', 'new:5032'],
+    ]);
+    const quiz = events.find((e) => e.dedupe_key === 'new:5032')!;
+    expect(JSON.parse(quiz.data_json)).toEqual({ cmid: 5032, courseId: expect.any(Number) as unknown, name: 'Questionário de revisão', modname: 'quiz' });
+    await sync({ now: NOW + 3600 });
+    expect(await pushEvents()).toHaveLength(2);
+  });
+
+  it('nota nova gera grade sem o valor; a mesma nota lida de novo não gera', async () => {
+    await activate();
+    await sync();
+    await scenario('feedback');
+    await sync({ now: NOW + 1800 });
+    const events = await pushEvents();
+    expect(events).toHaveLength(1);
+    expect(events[0]!.kind).toBe('grade');
+    expect(events[0]!.dedupe_key).toBe(`grade:m:5013:${NOW + 1800}`);
+    expect(JSON.parse(events[0]!.data_json)).toEqual({ source: 'moodle', cmid: 5013, courseId: 101, name: 'Relatório de Laboratório' });
+    expect(events[0]!.data_json).not.toMatch(/9,0/);
+    expect(events[0]!.dedupe_key).not.toMatch(/9,0/);
+    await sync({ now: NOW + 2 * 86400 }); // tudo vencido: relê todas as tarefas
+    expect(await pushEvents()).toHaveLength(1);
+  });
+
+  it('sem meta.push_active = 1, nenhum evento é gravado', async () => {
+    await sync();
+    await db.run('DELETE FROM activities WHERE cmid = 5032');
+    await scenario('feedback');
+    await sync({ now: NOW + 1800 });
+    await setMeta(db, 'push_active', '0');
+    await db.run('DELETE FROM activities WHERE cmid = 5022');
+    await sync({ now: NOW + 3600 });
+    expect(await pushEvents()).toEqual([]);
   });
 });
 

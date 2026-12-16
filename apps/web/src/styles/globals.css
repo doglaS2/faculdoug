@@ -149,6 +149,19 @@
   z-index: 9999;
 }
 
+/* O ponto do alternador de tema tem grupo próprio na View Transition: a onda congela as transições
+   (html.theme-switching), e o grupo desliza o ponto da opção antiga para a nova, só com transform, na mesma duração
+   e curva do .theme-slider-dot. Os botões também têm grupo próprio (AppShell.tsx), depois do ponto na ordem do
+   documento, para o ícone ativo ficar por cima dele. Com movimento reduzido não há View Transition (theme-wave.ts). */
+.theme-slider-dot {
+  view-transition-name: theme-slider-dot;
+}
+
+::view-transition-group(theme-slider-dot) {
+  animation-duration: 0.34s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {

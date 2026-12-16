@@ -438,7 +438,8 @@ function ThemeToggle({ screen }: { screen: ScreenId | null }) {
             data-theme-option={opt.id}
             onClick={(e) => triggerWaveThemeChange(e, () => setChoice(opt.id), reduced, waveDuration(screen))}
             className="focus-ring relative z-10 flex h-8 w-8 items-center justify-center rounded-[999px]"
-            style={{ color: active ? 'var(--accent-2)' : 'var(--text-muted)' }}
+            // grupo próprio na onda do tema, acima do ponto que desliza (globals.css, .theme-slider-dot)
+            style={{ color: active ? 'var(--accent-2)' : 'var(--text-muted)', viewTransitionName: `theme-option-${opt.id}` }}
           >
             <opt.Icon className="h-4 w-4" />
           </button>

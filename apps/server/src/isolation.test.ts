@@ -20,7 +20,7 @@ const MUT = { ...API, Origin: ORIGIN, 'content-type': 'application/json' };
 const NOTE_A = 'NOTA-DO-ALUNO-A';
 const RULE_A = 'regra-do-aluno-a@exemplo.org';
 /** Rotas de leitura do aluno; o calendário usa o mês das fixtures, como em queries.test.ts. */
-const READ_ROUTES = ['/api/dashboard', '/api/courses', '/api/calendar?month=2026-12', '/api/notifications', '/api/hours', '/api/academic', '/api/links', '/api/notes', '/api/mail/rules'];
+const READ_ROUTES = ['/api/dashboard', '/api/courses', '/api/calendar?month=2026-12', '/api/notifications', '/api/hours', '/api/academic', '/api/links', '/api/notes', '/api/mail/rules', '/api/push/settings', '/api/library/loans'];
 
 let mock: RunningMock;
 let dataDir: string;

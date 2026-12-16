@@ -43,4 +43,16 @@ CREATE TABLE server_alerts (
   body TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );`,
+  // R2 (change add-push-notifications, design §9.1)
+  `CREATE TABLE push_subscriptions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  label TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_success_at INTEGER
+);
+CREATE INDEX push_subscriptions_user ON push_subscriptions(user_id);`,
 ];

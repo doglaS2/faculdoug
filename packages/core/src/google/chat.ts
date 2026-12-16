@@ -10,6 +10,7 @@ import { listChatSpaceMembers } from '../db/repositories/chat-people';
 import { getChatSpace, setChatSpaceCursor, setChatSpaceName, upsertChatSpaces, type ChatSpaceType } from '../db/repositories/chat-spaces';
 import { getMeta } from '../db/repositories/meta';
 import { insertNotification } from '../db/repositories/notifications';
+import { getPushActive, insertPushEvent } from '../db/repositories/push';
 import { chatMessageNotification } from '../domain/notification-rules';
 import { unixToIso } from '../domain/time';
 import { CHAT_CHUNK_BYTES, cleanFilename, cleanMimeType } from './attachments';
@@ -247,6 +248,7 @@ export async function syncChat(db: DbAdapter, client: GoogleClient, now: number,
     ),
   );
   await db.transaction((tx) => upsertChatSpaces(tx, spaces, now));
+  const pushActive = await getPushActive(db);
   let created = 0;
   for (const s of spaces) {
     const stored = before.get(s.name);
@@ -255,8 +257,19 @@ export async function syncChat(db: DbAdapter, client: GoogleClient, now: number,
     const r = await fetchSpace(db, client, { name: s.name, lastActiveAt: s.lastActiveAt }, signal);
     if (!r || r.first || r.fresh.length === 0 || r.type === 'SPACE') continue;
     const last = r.fresh.reduce((a, b) => (b.create_time > a.create_time || (b.create_time === a.create_time && b.name > a.name) ? b : a));
+    const spaceId = s.name.slice('spaces/'.length);
     const preview = { ...last, text: chatPreviewText(last.text, last.attachments_json) };
-    if (await insertNotification(db, chatMessageNotification({ last: preview, count: r.fresh.length, displayName: r.displayName, spaceId: s.name.slice('spaces/'.length) }, now))) created++;
+    if (await insertNotification(db, chatMessageNotification({ last: preview, count: r.fresh.length, displayName: r.displayName, spaceId }, now))) created++;
+    // Push de mensagem direta (add-push-notifications §6.4), logo depois da transação que guardou as mensagens.
+    // O texto não entra no evento: o trecho, quando ligado, é lido de chat_messages na hora do envio.
+    if (pushActive && r.type === 'DIRECT_MESSAGE') {
+      await insertPushEvent(db, {
+        kind: 'chat_dm',
+        dedupe_key: `dm:${last.name}`,
+        data_json: JSON.stringify({ space: spaceId, sender: last.sender_name, count: r.fresh.length, lastCreateTime: last.create_time, lastMessage: last.name }),
+        created_at: now,
+      });
+    }
   }
   return created;
 }

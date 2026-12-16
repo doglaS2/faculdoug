@@ -1,11 +1,13 @@
 // Trabalho diário do registro com relógio injetado (design §8.7 e §16.3 da change add-multi-user-sessions).
+import { generateKeyPairSync } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, MoodleClient } from '@faculdoug/core';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { base64UrlEncode, createFetchHttpClient, getMeta, GuriClient, MoodleClient, vapidKeysFromJwk, type VapidJwk } from '@faculdoug/core';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT } from '../config';
+import { listSubscriptions, markSubscriptionSuccess, upsertSubscription } from '../push/subscriptions';
 import { createLogger } from '../security';
 import { createTestApp, type TestApp } from '../test-support/context';
 import { createAppSession } from './app-sessions';
@@ -115,5 +117,28 @@ describe('runDailyJob', () => {
     expect(sessions).toHaveLength(1); // a do helper
     expect((await registry.all<{ key: string }>('SELECT key FROM login_attempts')).map((r) => r.key)).toEqual(['nova']);
     expect((await listServerAlerts(registry, 50)).map((a) => a.title)).toEqual(['novo']);
+  });
+});
+
+describe('runDailyJob: inscrições de push paradas (add-push-notifications §17)', () => {
+  it('apaga a inscrição sem envio há 91 dias e tira o aluno que perdeu a última do conjunto ativo', async () => {
+    await t.close();
+    const jwk = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey.export({ format: 'jwk' }) as VapidJwk;
+    t = await createTestApp({
+      config: { ...loadConfig({}), dataDir, webDist: join(REPO_ROOT, 'apps/web/e2e/fixtures/blank'), publicOrigin: 'https://faculdoug.exemplo.ts.net' },
+      syncRunner: () => Promise.resolve(),
+      vapid: await vapidKeysFromJwk(jwk),
+    });
+    const now = Date.now();
+    const keys = { p256dh: base64UrlEncode(new Uint8Array([4, ...new Array<number>(64).fill(1)])), auth: base64UrlEncode(new Uint8Array(16)) };
+    const old = await upsertSubscription(t.server.registry, t.ctx.userId, { endpoint: 'https://fcm.googleapis.com/fcm/send/velho', ...keys, label: 'N' }, seconds(now - 120 * DAY));
+    await markSubscriptionSuccess(t.server.registry, old.id, seconds(now - 91 * DAY));
+    await t.server.push!.refreshActive(t.ctx.userId);
+    expect(t.server.push!.active.has(t.ctx.userId)).toBe(true);
+    await runDailyJob(t.server, now);
+    expect(await listSubscriptions(t.server.registry, t.ctx.userId)).toEqual([]);
+    // A reavaliação sai desacoplada (refreshLater): o job não espera nem propaga erro dela.
+    await vi.waitFor(async () => expect(await getMeta(t.ctx.db, 'push_active')).toBe('0'));
+    expect(t.server.push!.active.has(t.ctx.userId)).toBe(false);
   });
 });

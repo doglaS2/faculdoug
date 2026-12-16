@@ -100,7 +100,7 @@ export function GoogleSection() {
   const revoked = connected && s?.problem === 'reconnect_required';
 
   return (
-    <section aria-labelledby="sec-google" data-settings-section="google" className="glass-surface space-y-5 rounded-[14px] p-6">
+    <section id="google" aria-labelledby="sec-google" data-settings-section="google" className="glass-surface space-y-5 rounded-[14px] p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="flex h-9 w-9 items-center justify-center rounded-[10px]" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>

@@ -279,6 +279,29 @@ describe('health e estático', () => {
     }
   });
 
+  it('/sw.js com os cabeçalhos do service worker; ausente no build dá 404, nunca a SPA (add-push-notifications §4.3)', async () => {
+    const webDist = mkdtempSync(join(tmpdir(), 'faculdoug-webdist-'));
+    try {
+      writeFileSync(join(webDist, 'index.html'), '<!doctype html><title>t</title>');
+      await restart({ webDist });
+      const missing = await req('/sw.js', { headers: API });
+      expect(missing.status).toBe(404);
+      expect(await missing.text()).not.toContain('<title>');
+      writeFileSync(join(webDist, 'sw.js'), 'self.addEventListener(\'push\', () => {});');
+      const res = await req('/sw.js', { headers: API });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+      expect(res.headers.get('cache-control')).toBe('no-cache');
+      expect(res.headers.get('service-worker-allowed')).toBe('/');
+      expect(res.headers.get('content-security-policy')).toBe("default-src 'none'; connect-src 'self'; img-src 'self'; frame-ancestors 'none'");
+      expect(await res.text()).toContain('push');
+      const page = await req('/app', { headers: API });
+      expect(page.headers.get('content-security-policy')).toContain("worker-src 'self'");
+    } finally {
+      rmSync(webDist, { recursive: true, force: true });
+    }
+  });
+
   it('serve a fixture blank em / e /app/qualquer; /api/inexistente dá 404', async () => {
     const index = readFileSync(join(BLANK, 'index.html'), 'utf8');
     const root = await req('/', { headers: API });

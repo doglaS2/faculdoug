@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from 'lucide-react';
-import { useEffect, useRef, useState, type HTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes } from 'react';
 
 // Seletor com o visual do "Vínculos GURI↔Moodle" de Configurações (glass-select-*),
 // no lugar do <select> nativo, cujo menu o navegador desenha sem os tokens do app. Rotas sem design próprio
@@ -26,7 +26,7 @@ export function GlassSelect<V extends string | number>({
   /** Nome acessível do campo; o texto visível (a opção escolhida) vem antes. */
   label: string;
   className?: string;
-  triggerProps?: DataAttrs & Pick<HTMLAttributes<HTMLButtonElement>, 'id'>;
+  triggerProps?: DataAttrs & Pick<ButtonHTMLAttributes<HTMLButtonElement>, 'id' | 'disabled'>;
 }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);

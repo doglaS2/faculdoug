@@ -10,7 +10,8 @@ export type ScreenId =
   | 'horas'
   | 'anotacoes'
   | 'notificacoes'
-  | 'configuracoes';
+  | 'configuracoes'
+  | 'push';
 
 const BY_PATH: Record<string, ScreenId> = {
   '/app': 'inicio',
@@ -21,6 +22,7 @@ const BY_PATH: Record<string, ScreenId> = {
   '/app/anotacoes': 'anotacoes',
   '/app/notificacoes': 'notificacoes',
   '/app/configuracoes': 'configuracoes',
+  '/app/push': 'push',
 };
 
 /** Tela da rota; `null` numa rota sem design (fica com os valores globais do Início). */
@@ -34,7 +36,7 @@ export function screenOf(pathname: string): ScreenId | null {
 export function waveDuration(screen: ScreenId | null): number {
   // Início (emenda F5.9): 480 ms
   if (screen === 'inicio') return 480;
-  if (screen === 'notificacoes' || screen === 'configuracoes') return 460;
+  if (screen === 'notificacoes' || screen === 'configuracoes' || screen === 'push') return 460;
   return 420;
 }
 
@@ -43,7 +45,7 @@ const MOBILE_BOTTOM_PAD = 'pb-[calc(6.5rem+env(safe-area-inset-bottom))]';
 
 export function mainColumnClass(screen: ScreenId | null): string {
   if (screen === 'cadeiras' || screen === 'calendario') return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-0`;
-  if (screen === 'inicio' || screen === 'configuracoes') return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-10`;
+  if (screen === 'inicio' || screen === 'configuracoes' || screen === 'push') return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-10`;
   if (screen === 'cadeira-detalhe') return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-12`;
   if (screen === 'grade') return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-6`;
   return `flex min-w-0 flex-1 flex-col ${MOBILE_BOTTOM_PAD} lg:pb-0`;
@@ -79,10 +81,10 @@ export function syncToast(screen: ScreenId | null): string {
 }
 
 /** Telas cujo .html monta os mapas do vidro líquido com 366 px no dock e desfoque de 8 px no botão. */
-export const WIDE_DOCK_SCREENS: ReadonlySet<ScreenId> = new Set(['inicio', 'configuracoes', 'cadeira-detalhe', 'grade']);
+export const WIDE_DOCK_SCREENS: ReadonlySet<ScreenId> = new Set(['inicio', 'configuracoes', 'cadeira-detalhe', 'grade', 'push']);
 
 /**
  * Telas cujo contêiner usa overflow-x-clip; nas outras, o overflow-hidden do .html vira overflow-clip (o mesmo
  * recorte, sem criar contêiner de rolagem), para o trilho sticky da sidebar (§13.4 item 12) funcionar.
  */
-export const CLIP_X_SCREENS: ReadonlySet<ScreenId> = new Set(['inicio', 'configuracoes', 'cadeira-detalhe', 'grade']);
+export const CLIP_X_SCREENS: ReadonlySet<ScreenId> = new Set(['inicio', 'configuracoes', 'cadeira-detalhe', 'grade', 'push']);

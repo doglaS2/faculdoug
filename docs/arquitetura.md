@@ -97,6 +97,7 @@ O GURI devolve HTML renderizado no servidor em ISO-8859-1.
 
 - `pergamum/client.ts`: cliente da biblioteca pública, com busca, exemplares e bibliografia de uma cadeira. Não usa credencial.
 - `pergamum/library.ts`: converte registros em títulos de biblioteca e resume exemplares do campus Alegrete (`LIBRARY_CAMPUS`).
+- `pergamum/account.ts`: `PergamumAccountClient` do Meu Pergamum (login, refresh rotativo, empréstimos pendentes e renovação), com `PergamumAuthError` e `PergamumApiError`.
 - `ru/menu-parser.ts`: `parseRuMenu` lê a tabela pública de cardápio do GURI (`run/publico/`) e devolve a semana do campus, com almoço e jantar. Sem login.
 
 ### 4.5 Google (`google/`)
@@ -279,7 +280,18 @@ Ativo só quando ao menos uma das variáveis `FACULDOUG_DEPLOY_STATE` ou `FACULD
 
 O vigia (`createServerWatch`) roda em intervalo, sem sobreposição, e grava avisos em `server_alerts` do registro, com chave de deduplicação: falha de deploy, disco com 90% ou mais (um aviso por dia) e reinício do app. As leituras são injetáveis, e nenhum caminho nem mensagem de erro do sistema chega ao cliente.
 
-### 5.9 Proxy do Moodle (`moodle-proxy.ts`)
+### 5.9 Avisos no celular (`push/`, change add-push-notifications)
+
+Web Push (RFC 8291 e RFC 8292) feito com WebCrypto no core (`packages/core/src/push/`), sem dependência nova. Ligado só com `FACULDOUG_VAPID_KEY_FILE` (PEM EC P-256 lido uma vez na subida, exige `FACULDOUG_PUBLIC_ORIGIN`); sem a chave, `GET /api/push/config` responde `enabled: false` e nada roda.
+
+- Eventos nascem nas sincronizações que já existem (Moodle, GURI, Chat) e vão para `push_events`; avisos por horário (prazos de 24 h e 2 h, resumo da manhã, biblioteca, conexão parada) saem do `planner`. `push_marks` guarda o que já foi avisado.
+- `PushDispatcher`: uma rodada por aluno de cada vez e no máximo 2 rodadas no servidor (`pushSlots`). `PushSender` envia para até 4 aparelhos por vez, timeout de 5 s, uma tentativa; 404 e 410 apagam a inscrição. O destino só aceita a lista fechada de serviços de push (FCM, Mozilla, Apple, Windows) em https.
+- `ServerPush`: conjunto ativo (alunos com inscrição e algum tipo ligado), reconciliado ao abrir o contexto, e um único relógio de 5 min para o servidor inteiro. Fora do conjunto não há evento, rodada nem timer.
+- Rotas: `GET /api/push/config`, `GET` e `PUT /api/push/settings`, `POST /api/push/subscriptions`, `DELETE /api/push/subscriptions/:id`, `POST /api/push/test` (no máximo a cada 30 s) e `POST /api/push/presence` (o app aberto, a cada 60 s, segura o aviso de mensagem direta).
+- `/sw.js` sai com CSP própria (`default-src 'none'`) e a página do app ganha `worker-src 'self'`. O service worker só mostra o aviso e trata o toque; não tem handler de `fetch` nem cache.
+- Meu Pergamum (`pergamum-loans.ts`): o login no app guarda o refresh token no cofre (`pergamum-token`); a leitura de empréstimos pega carona no fim da sincronização da Unipampa (no máximo a cada 6 h) e grava `library_loans`. `GET /api/library/loans` e `POST /api/library/loans/renew` (só itens renováveis do retrato, sempre a pedido do aluno).
+
+### 5.10 Proxy do Moodle (`moodle-proxy.ts`)
 
 Com `MOODLE_PROXY_URL`, o cliente Moodle usa um `fetch` do pacote `undici` com `ProxyAgent`. Só o Moodle usa o proxy. O corpo `FormData` do upload é serializado antes, porque o `fetch` do undici não reconhece o `FormData` global do Node. GURI, Pergamum e Google saem direto.
 
@@ -320,6 +332,10 @@ Tabelas principais:
 | `ru_meals` | refeições da semana publicada |
 | `guri_schedule_slots` | grade semanal de Meus Horários (retrato substituído a cada leitura boa; carimbo `guri_schedule_synced_at` em `meta`) |
 | `google_directory_emails` | e-mail dos docentes pelo diretório Google, por nome normalizado, com status `found`, `not_found` ou `ambiguous` |
+| `push_events`, `push_marks` | eventos do push a avisar e marcas do que já foi avisado (apagados com 30 dias) |
+| `library_loans` | retrato dos empréstimos do Meu Pergamum |
+
+No registro do servidor, `push_subscriptions` guarda as inscrições de push de cada aparelho (endpoint único, até 10 por aluno, apagadas junto com o aluno e depois de 90 dias sem envio bem-sucedido).
 
 `academic_attempts.teachers_json` guarda os docentes de cada tentativa do histórico.
 

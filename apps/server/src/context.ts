@@ -4,15 +4,18 @@ import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   capLabel,
+  createLock,
   GuriClient,
   isAuthCode,
   MoodleClient,
   getMeta,
+  getPushActive,
   reclassifyAllMail,
   replaceRuWeek,
   runMigrations,
   runSync,
   setMeta,
+  setPushActive,
   type AuthCode,
   type HttpClient,
   type RunSyncResult,
@@ -21,13 +24,17 @@ import {
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
 import type { Config } from './config';
-import { SESSIONS_ENTRY, SessionStore } from './credentials';
+import { PERGAMUM_TOKEN_ENTRY, PergamumTokenStore, SESSIONS_ENTRY, SessionStore } from './credentials';
 import { openNodeDb, type NodeDb } from './db-node';
 import { createVault } from './file-vault';
 import { GoogleAccount, type GoogleAccountOptions } from './google/account';
 import { tokenSlot } from './google/credentials';
 import type { LibraryService } from './library';
 import { deriveKey } from './master-key';
+import { PergamumLoans, type Lock } from './pergamum-loans';
+import { studentPush, type StudentPush } from './push/active';
+import type { PushDispatcher } from './push/dispatcher';
+import { studentSubscriptions, type StudentSubscriptions } from './push/subscriptions';
 import { Scheduler, type SyncRunner } from './scheduler';
 import type { Semaphore } from './semaphore';
 import type { ServerContext } from './server-context';
@@ -62,6 +69,17 @@ export interface AppContext {
   google: GoogleAccount;
   /** Biblioteca pública do Pergamum, a instância global (design §11.2). */
   library: LibraryService;
+  /** Trava de tudo que lê ou grava o refresh token do Meu Pergamum (add-push-notifications §16.2). */
+  pergamumLock: Lock;
+  pergamumTokens: PergamumTokenStore;
+  /** Empréstimos do Meu Pergamum, lidos na carona da sincronização da Unipampa (§16.3). */
+  pergamumLoans: PergamumLoans;
+  /** Despachante de push do aluno (add-push-notifications §8), ou `null` com o push desligado no servidor. */
+  push: PushDispatcher | null;
+  /** Inscrições de push só deste aluno (§9.2): o app dele não tem acesso ao registro. */
+  pushSubscriptions: StudentSubscriptions;
+  /** O push do servidor preso a este aluno (config, teste, presença), ou `null` com o push desligado. */
+  pushStudent: StudentPush | null;
   createMoodleClient(): MoodleClient;
   createGuriClient(): GuriClient;
 }
@@ -143,6 +161,9 @@ export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSou
   } finally {
     release();
   }
+  // Empréstimos do Meu Pergamum (add-push-notifications §16.3): só no caminho que pegou a vaga, depois de soltá-la,
+  // e não com a execução abortada ("Sair", exclusão). `maybeRun` nunca lança.
+  if (!opts.signal.aborted) await ctx.pergamumLoans.maybeRun(Math.floor(Date.now() / 1000));
 }
 
 async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[]; signal: AbortSignal }): Promise<void> {
@@ -192,6 +213,8 @@ async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[];
   }
   const outcome = (r: { ran: boolean; errorCode: string | null }) => (r.ran ? (r.errorCode ?? 'ok') : 'skipped');
   ctx.logger.info({ event: 'sync_finished', moodle: outcome(result.moodle), guri: outcome(result.guri) }, 'sincronização terminada');
+  // Push (add-push-notifications §4.2): depois de atualizar `ctx.authProblem`, sem esperar a rede de push dentro da vaga.
+  void ctx.push?.dispatch();
 }
 
 /** Abre o contexto do aluno: base em `users/<id>/faculdoug.db`, cofre em `users/<id>/vault/`, sessões restauradas. Não inicia agendadores. */
@@ -231,9 +254,15 @@ async function buildStudentContext(
     guri: opts.createGuriClient(),
     authProblem: await loadAuthProblem(db),
     library: server.library,
+    pergamumLock: createLock(),
+    pergamumTokens: new PergamumTokenStore(vault(PERGAMUM_TOKEN_ENTRY)),
+    push: null,
+    pushSubscriptions: studentSubscriptions(server.registry, user.id, (previous) => server.push?.refreshActive(previous) ?? Promise.resolve()),
+    pushStudent: server.push === null ? null : studentPush(server.push, user.id),
     createMoodleClient: opts.createMoodleClient,
     createGuriClient: opts.createGuriClient,
   } as AppContext;
+  ctx.pergamumLoans = new PergamumLoans({ db, tokens: ctx.pergamumTokens, lock: ctx.pergamumLock, client: () => server.createPergamumAccountClient(), logger });
   await restoreSessions(ctx);
   ctx.scheduler = new Scheduler({
     runner: opts.syncRunner ?? ((run) => performSync(ctx, run)),
@@ -252,6 +281,13 @@ async function buildStudentContext(
     ...opts.google,
   });
   await ctx.google.loadProblem();
+  // Conjunto ativo (§17): a abertura reconcilia `meta.push_active` com o calculado; sem push no servidor, fica desligado.
+  if (server.push !== null) {
+    ctx.push = server.push.dispatcherFor(ctx);
+    await server.push.reconcile(ctx);
+  } else if (await getPushActive(db)) {
+    await setPushActive(db, false);
+  }
   if (server.ruWeek !== null) {
     try {
       await replaceRuWeek(db, server.ruWeek, Math.floor(Date.now() / 1000));
@@ -266,6 +302,10 @@ async function buildStudentContext(
 export async function closeStudentContext(ctx: AppContext): Promise<void> {
   await ctx.scheduler.stop();
   await ctx.google.scheduler.stop();
+  // Rodada de push em curso termina antes; a reavaliação pós-rodada não é esperada (§8.1).
+  await ctx.push?.close();
+  // Leitura ou renovação do Meu Pergamum em curso termina antes de a base fechar (§16.3).
+  await ctx.pergamumLock(() => Promise.resolve());
   await ctx.db.closeQueued();
 }
 
@@ -277,6 +317,11 @@ export async function signOutStudent(ctx: AppContext): Promise<void> {
     ctx.sessions.clear();
     ctx.authProblem = { moodle: 'session_expired', guri: 'session_expired' };
     await saveAuthProblem(ctx);
+    try {
+      await ctx.pergamumLoans.forget();
+    } catch {
+      ctx.logger.warn({ event: 'pergamum_forget_failed' }, 'falha ao apagar o token da biblioteca');
+    }
   } finally {
     ctx.syncGate.unlock();
   }

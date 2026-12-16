@@ -35,9 +35,10 @@ describe('deploy/vps: unidades systemd', () => {
       WorkingDirectory: '/opt/faculdoug/apps/server',
       Environment:
         'NODE_ENV=production FACULDOUG_PORT=4317 FACULDOUG_DATA_DIR=/var/lib/faculdoug FACULDOUG_MASTER_KEY_FILE=%d/master-key' +
-        ' FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json FACULDOUG_SYSTEMD_UNIT=faculdoug',
+        ' FACULDOUG_DEPLOY_STATE=/var/lib/faculdoug-deploy/state.json FACULDOUG_SYSTEMD_UNIT=faculdoug FACULDOUG_VAPID_KEY_FILE=%d/vapid-key',
       EnvironmentFile: '-/etc/faculdoug/env',
-      LoadCredential: 'master-key:/etc/faculdoug/master.key',
+      // add-push-notifications (design §13): a chave VAPID vem por credencial, como a chave mestra.
+      LoadCredential: 'master-key:/etc/faculdoug/master.key\nvapid-key:/etc/faculdoug/vapid.pem',
       TimeoutStopSec: '30',
       StateDirectory: 'faculdoug',
       Restart: 'on-failure',

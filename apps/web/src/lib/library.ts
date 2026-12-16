@@ -1,5 +1,5 @@
 // Formatação pura dos exemplares em Alegrete e mensagens de erro da Biblioteca (design §6.5).
-import type { LibraryBibliographyResponse, LibraryCopies, LibraryTitle } from '@faculdoug/core';
+import { addDaysIso, type LibraryBibliographyResponse, type LibraryCopies, type LibraryLoan, type LibraryTitle } from '@faculdoug/core';
 
 export type AlegreteTone = 'available' | 'loan' | 'none';
 
@@ -136,4 +136,44 @@ export function libraryCopiesErrorText(code: string | null | undefined): string 
     return 'O Pergamum está fora do ar agora. Não consegui consultar os exemplares.';
   }
   return 'Não consegui consultar os exemplares.';
+}
+
+// ---------- Empréstimos do Meu Pergamum (design §16.6 da change add-push-notifications) ----------
+
+export type LoanTag = 'Atrasado' | 'Reservado' | 'Vence amanhã';
+
+/** Etiqueta do empréstimo: atrasado vence reservado, que vence "amanhã" (como no protótipo). */
+export function loanTag(loan: Pick<LibraryLoan, 'dueDate' | 'reserved'>, today: string): LoanTag | null {
+  if (loan.dueDate < today) return 'Atrasado';
+  if (loan.reserved) return 'Reservado';
+  if (loan.dueDate === addDaysIso(today, 1)) return 'Vence amanhã';
+  return null;
+}
+
+/** `AAAA-MM-DD` → `dd/MM`. */
+export function dayMonthIso(date: string): string {
+  return `${date.slice(8, 10)}/${date.slice(5, 7)}`;
+}
+
+/** Renováveis que vencem amanhã: o que `?emprestimos=renovar` (destino do aviso da biblioteca) põe no diálogo. */
+export function loansDueTomorrow(loans: readonly LibraryLoan[], today: string): LibraryLoan[] {
+  const tomorrow = addDaysIso(today, 1);
+  return loans.filter((l) => l.renewable && l.dueDate === tomorrow);
+}
+
+/**
+ * Linha de cada item do resultado (§16.6): renovado mostra a data nova do retrato relido; recusado, a mensagem do
+ * Pergamum. Sem título conhecido, usa o código do exemplar.
+ */
+export function renewResultLine(
+  result: { codExemplar: string; ok: boolean; message: string },
+  before: readonly LibraryLoan[],
+  after: readonly LibraryLoan[],
+): string {
+  const title = before.find((l) => l.codExemplar === result.codExemplar)?.title ?? result.codExemplar;
+  if (result.ok) {
+    const due = after.find((l) => l.codExemplar === result.codExemplar)?.dueDate;
+    return `${title}: ${due ? `Renovado até ${dayMonthIso(due)}` : 'Renovado'}`;
+  }
+  return `${title}: ${result.message || 'Não renovado.'}`;
 }

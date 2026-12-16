@@ -133,6 +133,42 @@ describe('landing', () => {
     expect(await pathname()).toBe('/login');
   });
 
+  it('no celular, depois de rolar 300 px, um clique de mouse no Entrar da abertura abre o login', async () => {
+    await viewport(390, 844);
+    await theme('light');
+    await openLanding('/');
+    await jump(300);
+    // Clique de verdade no centro do botão: um .click() por JS passaria mesmo com o botão sem pointer-events.
+    const c = await evalJs<{ x: number; y: number }>(
+      "(() => { const r = document.querySelector('[data-open-login=\"hero\"]').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()",
+    );
+    expect(c.y).toBeGreaterThan(0);
+    expect(c.y).toBeLessThan(844);
+    await ab(['mouse', 'move', String(c.x), String(c.y)]);
+    await ab(['mouse', 'down']);
+    await ab(['mouse', 'up']);
+    await wait('#login-matricula');
+    expect(await pathname()).toBe('/login');
+  });
+
+  it('no celular, a camada das abas da travessia prende junto com o bloco escuro em toda a rolagem', { timeout: 120000 }, async () => {
+    await viewport(390, 844);
+    await theme('light');
+    await openLanding('/');
+    // a medida tardia do useScrollStory roda 1,2 s depois das fontes
+    await sleep(1500);
+    const y0 = await evalJs<number>('document.getElementById(\'travessia\').offsetTop');
+    const gaps: { off: number; gap: number }[] = [];
+    for (const off of [-400, -100, 0, 200, 400, 600, 800, 1000, 1400]) {
+      await jump(y0 + off);
+      const gap = await evalJs<number>(
+        "(() => { const t = document.getElementById('travessia'); return Math.abs(t.querySelector('.tabs-layer').getBoundingClientRect().top - t.querySelector('.trav > .sem').getBoundingClientRect().top); })()",
+      );
+      gaps.push({ off, gap: Math.round(gap) });
+    }
+    expect(gaps.filter((g) => g.gap > 1)).toEqual([]);
+  });
+
   it('a marca é texto "FaculDoug" em Syne, sem imagem, e o rodapé leva ao GitHub do autor', async () => {
     await viewport(1440, 900);
     await openLanding('/');

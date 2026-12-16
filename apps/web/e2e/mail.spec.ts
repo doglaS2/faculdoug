@@ -342,7 +342,7 @@ describe('Caixa de entrada: aba E-mail', () => {
     await open('/app/configuracoes');
     await wait('[data-google-missing]');
     // com a G5 implementada, o cenário (só a Agenda concedida) deixa faltando o E-mail, o Chat e os nomes e fotos
-    expect(await text('[data-google-missing]')).toContain('Há funcionalidades novas. Reconecte para liberar: E-mail, Chat, Nomes e fotos no Chat.');
+    expect(await text('[data-google-missing]')).toContain('Há funcionalidades novas. Reconecte para liberar: E-mail, Chat, Nomes e fotos no Chat, Conversas novas no Chat.');
     expect(await text('[data-google-missing] [data-google-reconnect]')).toBe('Reconectar');
     await openInboxScope();
     expect(await text('[data-mail-scope]')).toContain('Reconecte sua conta Google em Configurações para liberar o E-mail.');

@@ -364,6 +364,30 @@ export interface ChatSpace {
   avatar: string | null;
 }
 
+/** Pessoa do diretório da Unipampa na busca do Chat (change add-chat-search). */
+export interface ChatPerson {
+  /** Só dígitos: o `{id}` de `people/{id}`, igual ao de `users/{id}` no Chat. */
+  userId: string;
+  displayName: string;
+  /** Minúsculo, sempre terminado em `@unipampa.edu.br`. */
+  email: string;
+  /** Data URL de `google_people` com `photo_status = 'photo'`, ou `null`. */
+  avatar: string | null;
+  /** `ChatSpace.id` da DM guardada no banco com essa pessoa, ou `null`. */
+  spaceId: string | null;
+}
+
+/** Resposta de `POST /api/chat/direct-messages/lookup`. */
+export interface DirectMessageLookup {
+  spaceId: string | null;
+}
+
+/** Resposta de `POST /api/chat/direct-messages`. */
+export interface DirectMessageSent {
+  spaceId: string;
+  message: ChatMessage;
+}
+
 export interface ChatMessage {
   name: string;
   senderName: string;

@@ -522,7 +522,13 @@ describe('mock Google: diretório de docentes (add-class-schedule §9.3)', () =>
     const res = await search(t.access_token, 'DOCENTE FICTÍCIA DOIS');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      people: [{ names: [{ displayName: 'Docente Fictícia Dois' }], emailAddresses: [{ value: 'docente.ficticia.dois@unipampa.edu.br' }] }],
+      people: [
+        {
+          resourceName: 'people/200000000000000000011',
+          names: [{ displayName: 'Docente Fictícia Dois' }],
+          emailAddresses: [{ value: 'docente.ficticia.dois@unipampa.edu.br' }],
+        },
+      ],
     });
   });
 
@@ -569,6 +575,36 @@ describe('mock Google: diretório de docentes (add-class-schedule §9.3)', () =>
   it('a rota de people.get continua respondendo', async () => {
     const t = await connect();
     expect((await api('/people/v1/people/200000000000000000001?personFields=photos', t.access_token)).status).toBe(200);
+  });
+
+  // add-chat-search §7.1: busca por prefixo, como o Google.
+  const ids = async (token: string, query: string) =>
+    (((await (await search(token, query, { pageSize: '10' })).json()) as { people?: { resourceName: string }[] }).people ?? []).map((p) => p.resourceName);
+
+  it('"col" casa pelo começo do nome, na ordem do diretório', async () => {
+    const t = await connect();
+    expect(await ids(t.access_token, 'col')).toEqual([
+      'people/200000000000000000001',
+      'people/200000000000000000002',
+      'people/200000000000000000006',
+      'people/200000000000000000007',
+      'people/200000000000000000008',
+    ]);
+  });
+
+  it('"colega novo" exige o começo de cada palavra', async () => {
+    const t = await connect();
+    expect(await ids(t.access_token, 'colega novo')).toEqual(['people/200000000000000000006']);
+  });
+
+  it('"COLEGA.NOVO" casa pela parte local do e-mail', async () => {
+    const t = await connect();
+    expect(await ids(t.access_token, 'COLEGA.NOVO')).toEqual(['people/200000000000000000006']);
+  });
+
+  it('consulta sem palavras não devolve ninguém', async () => {
+    const t = await connect();
+    expect(await (await search(t.access_token, ' .. ')).json()).toEqual({});
   });
 });
 
@@ -774,5 +810,130 @@ describe('anexos do Chat: contas separadas', () => {
     expect(mock.state.counters.chatCreateCalls).toBe(before + 1);
     expect(mock.state.google.chatCreated).toEqual([]);
     expect(OTHER_ACCOUNT.sub).not.toBe(MOCK_ACCOUNT.sub);
+  });
+});
+
+describe('mock Google: DMs pelo diretório (add-chat-search §7.2 e §7.3)', () => {
+  type Space = { name: string; spaceType: string; displayName: string; lastActiveTime: string };
+  const find = (token: string, name: string) => api(`/chat/v1/spaces:findDirectMessage?name=${encodeURIComponent(name)}`, token);
+  const setup = (token: string, body: unknown) =>
+    fetch(`${G}/chat/v1/spaces:setup`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const dmBody = (user: string, requestId = 'req-1') => ({
+    space: { spaceType: 'DIRECT_MESSAGE' },
+    requestId,
+    memberships: [{ member: { name: user, type: 'HUMAN' } }],
+  });
+  const NOVO = 'users/200000000000000000006';
+
+  it('findDirectMessage devolve a DM que existe, 404 sem DM e 400 com nome inválido', async () => {
+    const t = await connect();
+    const ok = await find(t.access_token, 'users/200000000000000000001');
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as Space).name).toBe('spaces/dm-colega');
+    const none = await find(t.access_token, NOVO);
+    expect(none.status).toBe(404);
+    expect(((await none.json()) as { error: { status: string } }).error.status).toBe('NOT_FOUND');
+    expect((await find(t.access_token, 'people/1')).status).toBe(400);
+  });
+
+  it('google-chat-find-down responde 500 INTERNAL', async () => {
+    const t = await connect();
+    await scenario('google-chat-find-down');
+    const res = await find(t.access_token, 'users/200000000000000000001');
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ error: { code: 500, message: 'Internal error', status: 'INTERNAL' } });
+  });
+
+  it('google-remote-dm cria dm-remota com Colega Com Conversa e a mensagem dele', async () => {
+    const t = await connect();
+    await scenario('google-remote-dm');
+    const res = await find(t.access_token, 'users/200000000000000000007');
+    expect(((await res.json()) as Space).name).toBe('spaces/dm-remota');
+    const msgs = (await (await api('/chat/v1/spaces/dm-remota/messages', t.access_token)).json()) as { messages: { text: string; sender: { name: string } }[] };
+    expect(msgs.messages.map((m) => [m.sender.name, m.text])).toEqual([['users/200000000000000000007', 'Oi, achei você pelo diretório.']]);
+    const members = (await (await api('/chat/v1/spaces/dm-remota/members', t.access_token)).json()) as { memberships: { member: { name: string } }[] };
+    expect(members.memberships.map((m) => m.member.name)).toEqual([`users/${MOCK_ACCOUNT.sub}`, 'users/200000000000000000007']);
+  });
+
+  it('spaces:setup cria dm-criada-1, é idempotente por requestId e aparece em findDirectMessage', async () => {
+    const t = await connect();
+    const first = await setup(t.access_token, dmBody(NOVO));
+    expect(first.status).toBe(200);
+    const space = (await first.json()) as Space;
+    expect(space).toMatchObject({ name: 'spaces/dm-criada-1', spaceType: 'DIRECT_MESSAGE', displayName: '' });
+    expect(Number.isNaN(Date.parse(space.lastActiveTime))).toBe(false);
+    expect(((await (await setup(t.access_token, dmBody(NOVO))).json()) as Space).name).toBe('spaces/dm-criada-1');
+    expect(((await (await find(t.access_token, NOVO)).json()) as Space).name).toBe('spaces/dm-criada-1');
+    const members = (await (await api('/chat/v1/spaces/dm-criada-1/members', t.access_token)).json()) as { memberships: { member: { displayName: string } }[] };
+    expect(members.memberships.map((m) => m.member.displayName)).toEqual(['Aluno Teste', 'Colega Novo Exemplo']);
+    expect(mock.state.counters.chatSetupCalls).toBe(2);
+    expect(mock.state.google.chatSetupSpaces).toHaveLength(1);
+  });
+
+  it('spaces:setup com requestId já visto devolve o mesmo espaço, mesmo com outro membro', async () => {
+    const t = await connect();
+    expect(((await (await setup(t.access_token, dmBody(NOVO, 'req-7'))).json()) as Space).name).toBe('spaces/dm-criada-1');
+    const again = await setup(t.access_token, dmBody('users/200000000000000000007', 'req-7'));
+    expect(((await again.json()) as Space).name).toBe('spaces/dm-criada-1');
+    expect(mock.state.google.chatSetupSpaces).toHaveLength(1);
+  });
+
+  it('spaces:setup com DM existente devolve ela', async () => {
+    const t = await connect();
+    const res = await setup(t.access_token, dmBody('users/200000000000000000001', 'req-x'));
+    expect(((await res.json()) as Space).name).toBe('spaces/dm-colega');
+    expect(mock.state.google.chatSetupSpaces).toHaveLength(0);
+  });
+
+  it('spaces:setup responde 400 com 2 memberships e 404 com pessoa fora do diretório', async () => {
+    const t = await connect();
+    const two = { ...dmBody(NOVO), memberships: [{ member: { name: NOVO, type: 'HUMAN' } }, { member: { name: 'users/200000000000000000007', type: 'HUMAN' } }] };
+    const bad = await setup(t.access_token, two);
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { error: { status: string } }).error.status).toBe('INVALID_ARGUMENT');
+    expect((await setup(t.access_token, dmBody('users/999'))).status).toBe(404);
+  });
+
+  it('google-chat-setup-reject responde 403 sem details e conta a chamada', async () => {
+    const t = await connect();
+    await scenario('google-chat-setup-reject');
+    const res = await setup(t.access_token, dmBody(NOVO));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: { code: 403, message: 'The caller does not have permission', status: 'PERMISSION_DENIED' } });
+    const state = (await (await fetch(`${mock.url}/__state`)).json()) as { counters: { chatSetupCalls: number } };
+    expect(state.counters.chatSetupCalls).toBe(1);
+  });
+
+  it('google-no-conversas-scope tira chat.spaces.create só da próxima troca, e o reset zera tudo', async () => {
+    const asked = 'openid email https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.spaces.create';
+    const exchange = async () => {
+      const { verifier, challenge } = pkce();
+      const q = new URLSearchParams({ client_id: CLIENT, redirect_uri: REDIRECT, response_type: 'code', scope: asked, code_challenge: challenge, code_challenge_method: 'S256', state: 's' });
+      const auth = await fetch(`${G}/oauth/auth?${q.toString()}`, { redirect: 'manual' });
+      const code = new URL(auth.headers.get('location')!).searchParams.get('code')!;
+      const res = await tokenCall({ grant_type: 'authorization_code', code, client_id: CLIENT, code_verifier: verifier, redirect_uri: REDIRECT });
+      return ((await res.json()) as { scope: string }).scope.split(' ');
+    };
+    await scenario('google-no-conversas-scope');
+    expect(await exchange()).not.toContain('https://www.googleapis.com/auth/chat.spaces.create');
+    expect(await exchange()).toContain('https://www.googleapis.com/auth/chat.spaces.create');
+    const t = await connect();
+    await setup(t.access_token, dmBody(NOVO));
+    expect([mock.state.google.chatSetupSpaces.length, mock.state.google.chatSetupRequests.size, mock.state.counters.chatSetupCalls]).toEqual([1, 1, 1]);
+    await scenario('google-remote-dm');
+    await scenario('google-chat-setup-reject');
+    await scenario('google-chat-find-down');
+    await scenario('google-no-conversas-scope');
+    await fetch(`${mock.url}/__reset`, { method: 'POST' });
+    const g = mock.state.google;
+    expect([g.remoteDmAt, g.chatSetupReject, g.chatFindDown, g.noConversasScopeNext, g.chatSetupSpaces.length, g.chatSetupRequests.size, mock.state.counters.chatSetupCalls]).toEqual([
+      null,
+      false,
+      false,
+      false,
+      0,
+      0,
+      0,
+    ]);
   });
 });

@@ -5,10 +5,13 @@ import type {
   CalendarResponse,
   ChatAttachmentRef,
   ChatMessage,
+  ChatPerson,
   ChatSpace,
   CourseCard,
   CourseDetail,
   DashboardResponse,
+  DirectMessageLookup,
+  DirectMessageSent,
   GoogleStatus,
   HoursResponse,
   LibraryBibliographyResponse,
@@ -295,6 +298,12 @@ export function fetchChatAttachment(spaceId: string, messageName: string, index:
     return new Blob([await res.blob()], { type: mimeType });
   });
 }
+
+/** Busca de pessoas da Unipampa e DMs (change add-chat-search, design §5.1). */
+export const searchChatPeople = (q: string) => request<ChatPerson[]>('GET', `/api/chat/people?q=${encodeURIComponent(q)}`);
+export const lookupDirectMessage = (userId: string) => request<DirectMessageLookup>('POST', '/api/chat/direct-messages/lookup', { userId });
+export const sendDirectMessage = (input: { userId: string; text: string; clientId: string }) =>
+  request<DirectMessageSent>('POST', '/api/chat/direct-messages', input);
 
 export const markChatSeen = (id: string) => request<void>('POST', `/api/chat/spaces/${encodeURIComponent(id)}/seen`);
 

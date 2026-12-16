@@ -1,6 +1,19 @@
-import type { ChatMessage } from '@faculdoug/core';
+import type { ChatMessage, ChatPerson, ChatSpace } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { chatDayLabel, composerRows, groupChatByDay, linkifyChat } from './chat';
+import {
+  CHAT_PEOPLE_MIN_QUERY,
+  CHAT_SEARCH_DEBOUNCE_MS,
+  chatDayLabel,
+  composerRows,
+  draftFailure,
+  filterChatSpaces,
+  groupChatByDay,
+  initialOf,
+  linkifyChat,
+  normalizeSearch,
+  peopleSectionState,
+  visiblePeople,
+} from './chat';
 
 const now = new Date('2026-10-15T15:00:00-03:00');
 const m = (name: string, senderName: string, createdAt: string, mine = false): ChatMessage => ({ name, senderName, mine, text: name, createdAt, threadName: null, attachments: [] });
@@ -50,5 +63,75 @@ describe('composerRows', () => {
     expect(composerRows('')).toBe(1);
     expect(composerRows('a\nb')).toBe(2);
     expect(composerRows('1\n2\n3\n4\n5\n6\n7\n8')).toBe(6);
+  });
+});
+
+// ---------- Busca (add-chat-search §5.2) ----------
+
+const space = (id: string, displayName: string): ChatSpace => ({ id, type: 'DIRECT_MESSAGE', displayName, lastActiveAt: null, lastMessage: null, unseenCount: 0, avatar: null });
+const SPACES = [space('dm-colega', 'Colega Fictício'), space('grupo-es', 'Trabalho de ES'), space('monitoria-calc', 'Monitoria de Cálculo'), space('dm-antiga', 'Colega Dois')];
+const person = (userId: string, spaceId: string | null = null): ChatPerson => ({ userId, displayName: `P${userId}`, email: `p${userId}@unipampa.edu.br`, avatar: null, spaceId });
+
+describe('normalizeSearch', () => {
+  it('sem acento, minúsculo e com espaços colapsados', () => {
+    expect(normalizeSearch('  Monitoria   de CÁLCULO ')).toBe('monitoria de calculo');
+    expect(normalizeSearch('Fictício')).toBe('ficticio');
+    expect(normalizeSearch('')).toBe('');
+  });
+});
+
+describe('filterChatSpaces', () => {
+  it('"dois" dá dm-antiga e "FICTICIO" dá dm-colega', () => {
+    expect(filterChatSpaces(SPACES, 'dois').map((s) => s.id)).toEqual(['dm-antiga']);
+    expect(filterChatSpaces(SPACES, 'FICTICIO').map((s) => s.id)).toEqual(['dm-colega']);
+    expect(filterChatSpaces(SPACES, 'de  cálculo').map((s) => s.id)).toEqual(['monitoria-calc']);
+    expect(filterChatSpaces(SPACES, 'zzz')).toEqual([]);
+  });
+
+  it('busca vazia devolve todas, na mesma ordem', () => {
+    expect(filterChatSpaces(SPACES, '').map((s) => s.id)).toEqual(['dm-colega', 'grupo-es', 'monitoria-calc', 'dm-antiga']);
+    expect(filterChatSpaces(SPACES, '   ').map((s) => s.id)).toEqual(['dm-colega', 'grupo-es', 'monitoria-calc', 'dm-antiga']);
+  });
+});
+
+describe('visiblePeople', () => {
+  it('tira quem tem DM entre as conversas mostradas', () => {
+    const people = [person('1', 'dm-colega'), person('2', 'dm-antiga'), person('6'), person('7')];
+    expect(visiblePeople(people, new Set(['dm-colega', 'grupo-es'])).map((p) => p.userId)).toEqual(['2', '6', '7']);
+    expect(visiblePeople(people, new Set()).map((p) => p.userId)).toEqual(['1', '2', '6', '7']);
+  });
+});
+
+describe('peopleSectionState', () => {
+  const base = { query: 'col', debounced: 'col', peopleAllowed: true, isPending: false, isError: false, visibleCount: 2 };
+  it('um caso por saída, na ordem do design', () => {
+    expect(CHAT_SEARCH_DEBOUNCE_MS).toBe(300);
+    expect(CHAT_PEOPLE_MIN_QUERY).toBe(3);
+    expect(peopleSectionState({ ...base, query: '', debounced: '' })).toBe('none');
+    expect(peopleSectionState({ ...base, query: 'c', debounced: 'c', peopleAllowed: false })).toBe('scope');
+    expect(peopleSectionState({ ...base, query: 'co', debounced: 'co' })).toBe('hint');
+    expect(peopleSectionState({ ...base, debounced: 'co' })).toBe('loading');
+    expect(peopleSectionState({ ...base, isPending: true })).toBe('loading');
+    expect(peopleSectionState({ ...base, isError: true })).toBe('error');
+    expect(peopleSectionState({ ...base, visibleCount: 0 })).toBe('empty');
+    expect(peopleSectionState(base)).toBe('list');
+  });
+});
+
+describe('draftFailure', () => {
+  it('um desfecho por código, e null dá failed', () => {
+    expect(draftFailure('dm_refused')).toBe('refused');
+    expect(draftFailure('not_found')).toBe('expired');
+    expect(draftFailure('feature_unavailable')).toBe('scope');
+    expect(draftFailure('google_unreachable')).toBe('failed');
+    expect(draftFailure(null)).toBe('failed');
+  });
+});
+
+describe('initialOf', () => {
+  it('primeira letra em maiúscula (pt-BR), ? sem nome', () => {
+    expect(initialOf('  colega novo')).toBe('C');
+    expect(initialOf('ítalo')).toBe('Í');
+    expect(initialOf('   ')).toBe('?');
   });
 });

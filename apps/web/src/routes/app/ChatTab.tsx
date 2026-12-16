@@ -1,27 +1,38 @@
-import type { ChatAttachmentRef, ChatMessage, ChatSpace } from '@faculdoug/core';
+import type { ChatAttachmentRef, ChatMessage, ChatPerson, ChatSpace, DirectMessageSent } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowLeft, Hash, Loader2, Mic, Paperclip, Send, User, Users, X } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { ApiError, fetchChatAttachment, markChatSeen, sendChatMessage, uploadChatAttachment } from '@/lib/api';
+import { ApiError, fetchChatAttachment, lookupDirectMessage, markChatSeen, sendChatMessage, uploadChatAttachment } from '@/lib/api';
 import { CHAT_TRANSFER_BUSY_TEXT, chatFileProblem, previewKind } from '@/lib/attachments';
 import { formatSize } from '@/lib/mail';
 import { canRecord, useAudioRecorder } from '@/lib/recorder';
 import { AttachmentCard } from './AttachmentCard';
 import { RecorderBar } from './RecorderBar';
-import { chatTime, composerRows, groupChatByDay, linkifyChat } from '@/lib/chat';
+import {
+  CHAT_PEOPLE_MIN_QUERY,
+  CHAT_SEARCH_DEBOUNCE_MS,
+  chatTime,
+  composerRows,
+  filterChatSpaces,
+  groupChatByDay,
+  initialOf,
+  linkifyChat,
+  peopleSectionState,
+  visiblePeople,
+} from '@/lib/chat';
 import { featureScopeWarning } from '@/lib/google';
-import { queryKeys, useChatMessages, useChatSpaces, useGoogleStatus } from '@/lib/queries';
+import { queryKeys, useChatMessages, useChatPeople, useChatSpaces, useGoogleStatus } from '@/lib/queries';
+import { useDebounced } from '@/lib/use-debounced';
+import { ChatDraft } from './ChatDraft';
+import { ChatPeople, ChatSearchField } from './ChatSearch';
 import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 
 // Aba Chat (design §12.5 da change add-google-workspace-integration): lista de conversas (360 px) e a conversa ao
 // lado; abaixo de 1024 px a conversa abre por cima, com "Voltar". Texto sempre como texto, links em nova aba.
 
 const TYPE_ICON = { DIRECT_MESSAGE: User, GROUP_CHAT: Users, SPACE: Hash } as const;
-
-/** Primeira letra do primeiro nome, em maiúscula (improve-chat-people §8). */
-const initialOf = (name: string) => (Array.from(name.trim())[0] ?? '?').toLocaleUpperCase('pt-BR');
 
 /**
  * Foto ou inicial da outra pessoa da DM (improve-chat-people §8): a foto é decorativa (`alt=""`), porque o nome já
@@ -78,17 +89,40 @@ function useMobileViewport(active: boolean): { height: number; offsetTop: number
 export default function ChatTab() {
   const { data: status } = useGoogleStatus();
   const [params, setParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const selected = params.get('space');
-  const mobileVv = useMobileViewport(selected !== null);
+  // rascunho de conversa nova (add-chat-search §5.3): `?pessoa=<userId>`
+  const pessoa = params.get('pessoa');
+  const threadOpen = selected !== null || pessoa !== null;
+  const mobileVv = useMobileViewport(threadOpen);
   const allowed = status?.connected === true && status.grantedFeatures.includes('chat');
+  const peopleAllowed = status?.grantedFeatures.includes('pessoas') === true;
   const scopeWarning = featureScopeWarning(status, 'chat');
   const { data: spaces, isPending, isError } = useChatSpaces(allowed);
+  const [search, setSearch] = useState('');
+  const query = search.trim();
+  const debounced = useDebounced(query, CHAT_SEARCH_DEBOUNCE_MS);
+  const people = useChatPeople(debounced, allowed && peopleAllowed && debounced.length >= CHAT_PEOPLE_MIN_QUERY);
+  const [draftPerson, setDraftPerson] = useState<ChatPerson | null>(null);
+  // `pessoa` lido no momento da resposta do envio (§5.3 onSent passo 4)
+  const pessoaRef = useRef(pessoa);
+  pessoaRef.current = pessoa;
+  // segundo clique numa pessoa enquanto a consulta roda é ignorado
+  const picking = useRef(false);
 
   const open = (id: string | null) =>
     setParams((p) => {
       const next = new URLSearchParams(p);
+      next.delete('pessoa');
       if (id) next.set('space', id);
       else next.delete('space');
+      return next;
+    });
+  const openDraft = (person: ChatPerson) =>
+    setParams((p) => {
+      const next = new URLSearchParams(p);
+      next.delete('space');
+      next.set('pessoa', person.userId);
       return next;
     });
 
@@ -107,10 +141,63 @@ export default function ChatTab() {
   }
 
   const space = spaces?.find((s) => s.id === selected) ?? null;
+  const filtered = spaces ? filterChatSpaces(spaces, query) : [];
+  const shownSpaceIds = new Set(filtered.map((s) => s.id));
+  const shownPeople = visiblePeople(people.data ?? [], shownSpaceIds);
+  const peopleState = peopleSectionState({
+    query,
+    debounced,
+    peopleAllowed,
+    isPending: people.isPending,
+    isError: people.isError,
+    visibleCount: shownPeople.length,
+  });
+
+  const pickPerson = async (person: ChatPerson) => {
+    if (person.spaceId) {
+      open(person.spaceId);
+      return;
+    }
+    if (picking.current) return;
+    picking.current = true;
+    try {
+      const { spaceId } = await lookupDirectMessage(person.userId);
+      if (spaceId) {
+        await queryClient.refetchQueries({ queryKey: queryKeys.chatSpaces });
+        // a pessoa agora tem DM e sai da seção
+        void queryClient.invalidateQueries({ queryKey: ['chat', 'people'] });
+        open(spaceId);
+      } else {
+        setDraftPerson(person);
+        openDraft(person);
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'not_found') {
+        void queryClient.invalidateQueries({ queryKey: ['chat', 'people'] });
+        toast('A busca dessa pessoa expirou. Procure de novo.');
+      } else {
+        toast('Não consegui abrir a conversa. Tente de novo em instantes.');
+      }
+    } finally {
+      picking.current = false;
+    }
+  };
+
+  const onSent = async ({ spaceId, message }: DirectMessageSent) => {
+    const sentTo = draftPerson?.userId ?? null;
+    queryClient.setQueryData(queryKeys.chatMessages(spaceId), [message]);
+    await queryClient.refetchQueries({ queryKey: queryKeys.chatSpaces });
+    void queryClient.invalidateQueries({ queryKey: ['chat', 'people'] });
+    // A2: só o rascunho da pessoa do envio é limpo; o rascunho de outra pessoa, aberto durante o envio, fica intacto
+    setDraftPerson((d) => (d?.userId === sentTo ? null : d));
+    // se o aluno saiu do rascunho durante o envio, a conversa só aparece na lista
+    if (sentTo !== null && pessoaRef.current === sentTo) open(spaceId);
+  };
 
   return (
     <div className="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
       <section aria-label="Conversas" data-chat-list className="glass-surface overflow-hidden rounded-[16px] lg:rounded-[14px]">
+        <ChatSearchField value={search} onChange={setSearch} />
         {isPending ? (
           <div aria-busy="true" className="h-64 animate-pulse" />
         ) : isError ? (
@@ -121,31 +208,49 @@ export default function ChatTab() {
           <p data-chat-empty className="p-5 text-[14px]" style={{ color: 'var(--text-muted)' }}>
             Nenhuma conversa ainda.
           </p>
+        ) : filtered.length === 0 ? (
+          <p data-chat-filter-empty className="p-5 text-[14px]" style={{ color: 'var(--text-muted)' }}>
+            Nenhuma conversa com esse nome.
+          </p>
         ) : (
-          <ul className="lg:max-h-[calc(100vh-200px)] lg:min-h-[240px] lg:overflow-y-auto">
-            {spaces.map((s) => (
+          <ul className={query === '' ? 'lg:max-h-[calc(100vh-200px)] lg:min-h-[240px] lg:overflow-y-auto' : 'lg:max-h-[calc(100vh-200px)] lg:overflow-y-auto'}>
+            {filtered.map((s) => (
               <li key={s.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
                 <SpaceItem s={s} selected={s.id === selected} onOpen={() => open(s.id)} />
               </li>
             ))}
           </ul>
         )}
+        {query !== '' && peopleState !== 'none' ? (
+          <ChatPeople state={peopleState} people={shownPeople} selectedId={pessoa} onPick={(p) => void pickPerson(p)} />
+        ) : null}
       </section>
 
       <section
         aria-label="Conversa"
         className={
-          selected
+          threadOpen
             ? 'fixed inset-x-0 top-0 z-40 flex h-[100dvh] flex-col bg-bg lg:static lg:z-auto lg:block lg:h-auto lg:bg-transparent'
             : 'hidden lg:block'
         }
-        style={selected && mobileVv ? { height: `${mobileVv.height}px`, top: `${mobileVv.offsetTop}px` } : undefined}
+        style={threadOpen && mobileVv ? { height: `${mobileVv.height}px`, top: `${mobileVv.offsetTop}px` } : undefined}
       >
         {selected && space ? (
           <Thread key={space.id} space={space} onBack={() => open(null)} />
+        ) : pessoa !== null && draftPerson?.userId === pessoa ? (
+          <ChatDraft
+            key={pessoa}
+            person={draftPerson}
+            canCreate={status?.grantedFeatures.includes('conversas') === true}
+            onBack={() => {
+              setDraftPerson(null);
+              open(null);
+            }}
+            onSent={(sent) => void onSent(sent)}
+          />
         ) : (
           <div className="glass-surface flex h-full min-h-[240px] flex-col rounded-none lg:rounded-[14px]">
-            {selected ? (
+            {threadOpen ? (
               <div
                 className="flex items-center gap-2 border-b px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:hidden"
                 style={{ borderColor: 'var(--border)' }}
@@ -163,7 +268,7 @@ export default function ChatTab() {
               </div>
             ) : null}
             <div className="flex flex-1 items-center justify-center p-6 text-[14px]" style={{ color: 'var(--text-muted)' }}>
-              {selected && spaces ? 'Conversa não encontrada.' : 'Escolha uma conversa.'}
+              {(selected && spaces) || pessoa !== null ? 'Conversa não encontrada.' : 'Escolha uma conversa.'}
             </div>
           </div>
         )}

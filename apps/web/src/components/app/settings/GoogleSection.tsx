@@ -2,7 +2,7 @@ import type { GoogleStatus } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { AlertTriangle, CalendarDays, Check, KeyRound, MessageCircle, Mail, RefreshCw, Unplug, UserRound } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Check, KeyRound, MessageCircle, MessageCirclePlus, Mail, RefreshCw, Unplug, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
@@ -16,7 +16,7 @@ import { safeHttpUrl } from '@/lib/url';
 // visual das outras seções (glass-surface, títulos e botões iguais). Conexão de um clique pelo cliente OAuth Web do
 // servidor, configurado pelo admin (design §12.3 da change add-multi-user-sessions).
 
-const FEATURE_ICON = { agenda: CalendarDays, email: Mail, chat: MessageCircle, pessoas: UserRound } as const;
+const FEATURE_ICON = { agenda: CalendarDays, email: Mail, chat: MessageCircle, pessoas: UserRound, conversas: MessageCirclePlus } as const;
 
 const BTN = 'focus-ring inline-flex h-9 items-center gap-2 rounded-[10px] px-3 text-[13px] font-medium transition-opacity hover:opacity-85';
 const BTN_PRIMARY = 'focus-ring inline-flex h-10 items-center gap-2 rounded-[10px] px-4 text-[14px] font-semibold transition-opacity hover:opacity-90';

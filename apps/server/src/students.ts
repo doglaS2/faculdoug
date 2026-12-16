@@ -75,6 +75,19 @@ export class Students {
     return (await this.lockFor(userId)(() => this.openLocked(userId))).app;
   }
 
+  /** O contexto aberto do aluno, sem abrir nem tomar o lock (o relógio do push, §17). */
+  peek(userId: string): AppContext | null {
+    return this.entries.get(userId)?.ctx ?? null;
+  }
+
+  /**
+   * Toma o lock do aluno e passa só o contexto que já está no mapa, ou `null`, sem abrir (add-push-notifications §17):
+   * depois de um `closeLocked`, nada reabre o contexto nem grava numa base fechada.
+   */
+  withLockIfOpen<T>(userId: string, fn: (ctx: AppContext | null) => Promise<T>): Promise<T> {
+    return this.lockFor(userId)(() => fn(this.entries.get(userId)?.ctx ?? null));
+  }
+
   /** Cópia da lista de contextos abertos. */
   open(): AppContext[] {
     return [...this.entries.values()].map((e) => e.ctx);

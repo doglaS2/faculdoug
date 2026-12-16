@@ -26,6 +26,7 @@ import { openRegistry } from './registry/db';
 import { createRuMenuScheduler } from './ru-menu';
 import type { Scheduler, SyncRunner } from './scheduler';
 import { createSemaphore, type Semaphore } from './semaphore';
+import { ServerPush } from './push/active';
 import { checkServerAlerts, createServerWatch, nodeServerStatusDeps, readServerStatus, serverWatchActive, type ServerStatusDeps, type ServerWatch } from './server-status';
 import { Students } from './students';
 
@@ -58,6 +59,8 @@ export interface ServerContext {
    * sai do processo.
    */
   vapid: VapidKeys | null;
+  /** Push do servidor (envio, presença, conjunto ativo, relógio); `null` sem chave VAPID ou sem origem pública. */
+  push: ServerPush | null;
   /** Cliente do Meu Pergamum (add-push-notifications §16.2), sem cookie e com o throttle de 300 ms do servidor. */
   createPergamumAccountClient(): PergamumAccountClient;
 }
@@ -154,10 +157,15 @@ export async function createServerContext(opts: ServerContextOptions): Promise<S
     logger,
   });
   server.students = new Students(server, opts);
+  server.push =
+    server.vapid === null || config.publicOrigin === null
+      ? null
+      : new ServerPush({ registry, keys: server.vapid, subject: config.publicOrigin, testOrigin: config.pushTestOrigin, logger, contexts: () => server.students });
   return server;
 }
 
 export async function closeServerContext(server: ServerContext): Promise<void> {
+  server.push?.stopClock();
   await server.students.closeAll();
   await server.ruMenu.stop();
   await server.serverWatch.stop();

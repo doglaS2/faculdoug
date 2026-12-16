@@ -28,6 +28,7 @@ import {
   type GoogleStatus,
 } from '@faculdoug/core';
 import type { Logger } from 'pino';
+import type { PushDispatcher } from '../push/dispatcher';
 import { userAgent, type Config } from '../config';
 import { Scheduler } from '../scheduler';
 import type { Semaphore } from '../semaphore';
@@ -40,6 +41,8 @@ const BLOCKED_ERRORS = new Set(['admin_policy_enforced', 'org_internal']);
 export interface GoogleHost {
   readonly db: DbAdapter;
   readonly logger: Logger;
+  /** Despachante de push do aluno (add-push-notifications §4.2), chamado no fim de cada sincronização. */
+  readonly push: PushDispatcher | null;
 }
 
 export type ConnectResult = 'conectado' | 'cancelado' | 'bloqueado' | 'erro';
@@ -155,6 +158,7 @@ export class GoogleAccount {
       if (r.aborted) return;
       if (r.reconnectRequired) this.problem = 'reconnect_required';
       this.host.logger.info({ event: 'google_sync_finished', outcome: r.errorCode ?? 'ok', invites: r.invites }, 'sincronização Google terminada');
+      void this.host.push?.dispatch();
     } finally {
       release();
     }

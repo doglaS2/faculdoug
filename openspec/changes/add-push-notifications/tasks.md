@@ -144,7 +144,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 5. Servidor: despachante e API
 
-- [ ] 5.1 `push/dispatcher.ts`, `push/presence.ts`, relógio de 5 min e ganchos em `context.ts` e `google/account.ts` (design §4.2, §8).
+- [x] 5.1 `push/dispatcher.ts`, `push/presence.ts`, relógio de 5 min e ganchos em `context.ts` e `google/account.ts` (design §4.2, §8).
   - Covers: `push-notifications :: Push Preferences And Quiet Hours :: Quiet night`, `Type off`, `One Message Per Type Per Run`, `Direct Message Notice :: App open and visible`, `Push Event Detection Without Duplicates :: Enabling push does not replay the past`
   - Touch: `apps/server/src/push/dispatcher.ts`, `push/dispatcher.test.ts`, `push/presence.ts`, `context.ts`, `google/account.ts` (inclusive o tipo `GoogleHost`), `main.ts`, `server-context.ts`
   - Verify: `pnpm exec vitest run apps/server/src/push` verde com os casos de design §12.1 e com `close()` esperando a rodada em curso.

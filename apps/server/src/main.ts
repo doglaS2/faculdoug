@@ -122,6 +122,7 @@ export async function startServer(opts: StartOptions = {}): Promise<number | Run
   await serverCtx.students.openAllAtStartup();
   serverCtx.ruMenu.start();
   serverCtx.serverWatch.start();
+  serverCtx.push?.startClock();
   const daily = startDailyJob(serverCtx);
   print(`faculdoug rodando em ${url}`);
   if (opts.open) open(url);

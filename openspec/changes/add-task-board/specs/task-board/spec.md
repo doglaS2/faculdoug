@@ -27,7 +27,7 @@ The app SHALL provide a page at `/app/tarefas`, titled "Tarefas", showing a boar
 
 ### Requirement: Board Fits The Screen Width
 
-On screens at least 640 px wide the six columns SHALL always fit in the available width, sharing it equally, whether the card detail is open or not, and neither the page nor the board SHALL ever scroll horizontally. A card SHALL adapt to its column width and SHALL never overflow it: its title wraps, long words included, and is cut with an ellipsis after three lines, the course name is cut with an ellipsis on one line, and the due date and badges wrap to new lines when they do not fit. 640 px SHALL be the narrowest screen that shows the six columns; narrower screens SHALL use the one-column board, where swiping changes a whole column and the page itself never scrolls horizontally.
+On screens at least 640 px wide the six columns SHALL always fit in the available width, sharing it equally, whether the card detail is open or not, and neither the page nor the board SHALL ever scroll horizontally. A card SHALL adapt to its column width and SHALL never overflow it: its title wraps, long words included, and is cut with an ellipsis after two lines, the course name is cut with an ellipsis on one line, and the due date and badges wrap to new lines when they do not fit. 640 px SHALL be the narrowest screen that shows the six columns; narrower screens SHALL use the one-column board, where swiping changes a whole column and the page itself never scrolls horizontally.
 
 #### Scenario: No horizontal scroll at any supported width
 
@@ -56,7 +56,7 @@ The page `/app/tarefas` SHALL show the app's animated cloud backdrop, the same o
 
 ### Requirement: Moodle Cards Membership
 
-The board SHALL hold one card for each Moodle activity of type assignment (`assign`) or quiz (`quiz`) in the courses of the current term, keyed by course module id, including activities without a due date. A new activity SHALL enter "A fazer" at the top. When an activity is removed from its Moodle course, or its course is no longer in the current term, its card SHALL be removed together with the student's notes on it. Student-created cards SHALL never be removed by synchronization.
+The board SHALL hold one card for each Moodle activity of type assignment (`assign`) or quiz (`quiz`) in the courses of the current term, keyed by course module id, including activities without a due date. A new activity SHALL enter "A fazer" at the top. The app SHALL never delete a card by itself: only the student deletes cards. When a course is no longer in the current term, its cards SHALL stay in the columns where they ended, with the student's notes, frozen and read-only, and SHALL appear only under "Semestres anteriores".
 
 #### Scenario: New assignment enters A fazer
 
@@ -71,15 +71,72 @@ The board SHALL hold one card for each Moodle activity of type assignment (`assi
 - **THEN** its card shows the "sem prazo" badge
 - **AND** it never moves to "Expiradas"
 
-#### Scenario: Activity removed from Moodle
+#### Scenario: Course leaves the current term
 
-- **GIVEN** a Moodle card with notes
-- **WHEN** a synchronization no longer finds the activity in its course
+- **GIVEN** a Moodle card in "Expiradas" with notes, in a course of term 2026/2
+- **WHEN** the current term becomes 2027/1 and a synchronization runs
+- **THEN** the card is not on the current board
+- **AND** under "Semestres anteriores" it is in "Expiradas" with its notes, read-only
+
+### Requirement: Removed From Moodle
+
+When a synchronization reads a current course's activity list without error, with at least one section, and a Moodle activity of a card is absent from it in two such good reads of its course in a row, ignoring synchronizations that could not read the course, the card SHALL stay in its column with the student's notes, gain the badge "removida do Moodle" and stop synchronizing and changing column. A failed read of the course (network, HTTP or session error, unparseable answer) or an answer without sections SHALL NOT count as absence. An activity listed as present but not available to the student SHALL NOT count as absence. The student SHALL be able to hide, show, write notes on and delete such a card, and SHALL NOT be able to move it. When the activity is present again, the badge SHALL go away and synchronization SHALL resume.
+
+#### Scenario: Absent twice
+
+- **GIVEN** a Moodle card in "Fazendo" with notes
+- **WHEN** two synchronizations in a row read its course without the activity
+- **THEN** the card is still in "Fazendo" with its notes and the badge "removida do Moodle"
+- **AND** "Mover para…" lists no destination
+
+#### Scenario: Absent once
+
+- **GIVEN** a Moodle card in "Fazendo"
+- **WHEN** one synchronization reads its course without the activity and the next one reads it with the activity
+- **THEN** the card never shows "removida do Moodle"
+
+#### Scenario: Failed course read
+
+- **GIVEN** a Moodle card in "Fazendo"
+- **WHEN** two synchronizations in a row fail to read its course, or read it without any section
+- **THEN** the card does not show "removida do Moodle" and is unchanged
+
+#### Scenario: Failed read between two absences
+
+- **GIVEN** a Moodle card in "Fazendo"
+- **WHEN** one synchronization reads its course without the activity, the next one fails to read the course, and the next one reads it again without the activity
+- **THEN** the card shows "removida do Moodle"
+
+#### Scenario: Activity back
+
+- **GIVEN** a card with "removida do Moodle"
+- **WHEN** a synchronization finds the activity again
+- **THEN** the badge is gone and the card follows Moodle again
+
+#### Scenario: Delete a removed card
+
+- **GIVEN** a card with "removida do Moodle"
+- **WHEN** the student deletes it and confirms "Excluir esta tarefa?"
 - **THEN** the card is no longer on the board
+
+### Requirement: Past Semesters
+
+The board SHALL show the current term by default and SHALL offer "Semestres anteriores", which shows the cards frozen at the end of earlier terms in the same six columns, each with its term. Those cards SHALL be read-only: no drag, no move, no edit, no hide, no delete; the server SHALL refuse any change to them with 409 `read_only`. A link to one of them (`?cartao=` or `?cmid=`, for example from the calendar) SHALL open "Semestres anteriores" with its detail. A student-created card without a course SHALL always belong to the current term.
+
+#### Scenario: Browse earlier terms
+
+- **GIVEN** a card frozen in "Entregue" from term 2026/1
+- **WHEN** the student picks "Semestres anteriores"
+- **THEN** the card is in "Entregue" with "2026/1" and opens a detail without editable fields
+
+#### Scenario: Earlier term is read-only
+
+- **WHEN** a client sends `PATCH /api/board/cards/<id>` for a card of an earlier term
+- **THEN** the response is 409 `read_only` and nothing changes
 
 ### Requirement: Manual Moves
 
-The board SHALL allow these manual moves and no others: "A fazer" to "Fazendo" or "Travado"; "Fazendo" to "A fazer", "Travado" or "Pronto"; "Travado" to "A fazer" or "Fazendo"; "Pronto" to "Fazendo"; "Pronto" or "Expiradas" to "Entregue" only for a card that accepts manual delivery; "Entregue" to "Pronto" only for a card that is in "Entregue" because of a manual move. A card accepts manual delivery when it is a student-created card, or a Moodle assignment that does not require online submission and has no grade yet. Reordering a card inside its own column SHALL always be allowed. A card that changes column without a chosen place, by an automatic rule or by a move without a target position, SHALL be placed at the top of the destination column. The server SHALL reject any other move with HTTP 409 `move_not_allowed` and change nothing. While a card is being dragged, the columns it cannot move to SHALL look dimmed and SHALL NOT accept the drop.
+The board SHALL allow these manual moves and no others: "A fazer" to "Fazendo" or "Travado"; "Fazendo" to "A fazer", "Travado" or "Pronto"; "Travado" to "A fazer" or "Fazendo"; "Pronto" to "Fazendo"; "Pronto" or "Expiradas" to "Entregue" only for a card that accepts manual delivery; "Entregue" to "Pronto" only for a card that is in "Entregue" because of a manual move. A card accepts manual delivery when it is a student-created card, or a Moodle assignment that does not require online submission and has no grade yet. Reordering a card inside its own column SHALL always be allowed. A card that changes column without a chosen place, by an automatic rule or by a move without a target position, SHALL be placed at the top of the destination column. The server SHALL reject any other move with HTTP 409 `move_not_allowed` and change nothing. While a card is being dragged, the columns it cannot move to SHALL look dimmed, show a lock and SHALL NOT accept the drop, and an allowed column SHALL show "Soltar" while the card is over it. On screens at least 640 px wide each card SHALL have a "Mover" button, shown on hover and on focus, that opens "Mover para…" with only its allowed destinations.
 
 #### Scenario: Allowed drag
 
@@ -273,7 +330,7 @@ The student SHALL be able to create a task with a required title of 1 to 200 cha
 
 ### Requirement: Hide And Delete
 
-Any card SHALL be hideable: a hidden card stays in its column, is shown transparent and still counts in the column number, and can be shown again. Only student-created cards SHALL be deletable; deleting a Moodle card SHALL be refused with 409 `not_own`.
+Any card of the current term SHALL be hideable: a hidden card stays in its column, is shown transparent and still counts in the column number, and can be shown again. Student-created cards and Moodle cards with "removida do Moodle" SHALL be deletable after the confirmation "Excluir esta tarefa?"; deleting any other Moodle card SHALL be refused with 409 `not_own`.
 
 #### Scenario: Hidden card stays transparent
 
@@ -283,12 +340,12 @@ Any card SHALL be hideable: a hidden card stays in its column, is shown transpar
 
 #### Scenario: Moodle card not deletable
 
-- **WHEN** a client sends `DELETE /api/board/cards/<id>` for a Moodle card
+- **WHEN** a client sends `DELETE /api/board/cards/<id>` for a Moodle card without "removida do Moodle"
 - **THEN** the response is 409 `not_own` and the card remains
 
 ### Requirement: Delivered Column Window
 
-The "Entregue" column SHALL show the cards delivered in the last 7 days and collapse older ones behind "Ver todas (+n)". It SHALL offer the filter "7 dias", "14 dias", "30 dias" and "Semestre", where "Semestre" shows every card in "Entregue".
+The "Entregue" column SHALL show the cards delivered in the last 7 days and collapse older ones behind "Ver todas (+n)"; after "Ver todas", "Recolher anteriores" SHALL collapse them again. It SHALL offer the filter "7 dias", "14 dias", "30 dias" and "Semestre", where "Semestre" shows every card of the current term in "Entregue".
 
 #### Scenario: Older deliveries collapsed
 
@@ -309,9 +366,15 @@ The "Entregue" column SHALL show the cards delivered in the last 7 days and coll
 - **WHEN** the student picks "30 dias"
 - **THEN** "Entregue" shows all 8 cards
 
+#### Scenario: Collapse again
+
+- **GIVEN** "Entregue" expanded with "Ver todas"
+- **WHEN** the student picks "Recolher anteriores"
+- **THEN** only the cards of the last 7 days are shown again with "Ver todas (+5)"
+
 ### Requirement: Card Detail
 
-The detail of a Moodle card SHALL show, read-only: type (Tarefa or Questionário), course, badges, the teacher's text, the teacher's attachments with links to Moodle, "Aberta em" only when Moodle shows an opening date, the due date or "sem prazo", the late-submission line of the accepts-late requirement, and an "Abrir no Moodle" link; and an editable private field "Minhas anotações" of up to 5000 characters. Before the activity page was first read it SHALL show "Os detalhes chegam na próxima sincronização.". The detail of a student-created card SHALL show and edit title, due date, course, description, steps, links and observations.
+The detail of a Moodle card SHALL show, read-only: type (Tarefa or Questionário), course, badges, the teacher's text, the teacher's attachments with links to Moodle, "Aberta em" only when Moodle shows an opening date, the due date or "sem prazo", the late-submission line of the accepts-late requirement, and an "Abrir no Moodle" link; and an editable private field "Minhas anotações" of up to 5000 characters. Before the activity page was first read it SHALL show "Os detalhes chegam na próxima sincronização.". The detail of a card with "removida do Moodle" SHALL show "Esta atividade não está mais no Moodle." instead of that text and instead of "Abrir no Moodle". The detail of a student-created card SHALL show and edit title, due date, course, description, steps, links and observations.
 
 #### Scenario: Moodle detail
 
@@ -328,7 +391,7 @@ The detail of a Moodle card SHALL show, read-only: type (Tarefa or Questionário
 
 ### Requirement: Mobile Board
 
-On screens narrower than 640 px the board SHALL show one column at a time across the full width; swiping sideways SHALL change the column; the top SHALL show the current column name, its card count and the position among the six columns. Dragging cards SHALL be disabled. Tapping a card SHALL open its detail in a bottom sheet, and "Mover para…" SHALL list only the allowed destinations of that card.
+On screens narrower than 640 px the board SHALL show one column at a time across the full width; swiping sideways SHALL change the column; the top SHALL show the current column name, its card count, "Coluna anterior" and "Próxima coluna" arrows and six dots with the position, each dot leading to its column. Dragging cards SHALL be disabled. "Nova tarefa" SHALL be a floating button that does not cover the bottom bar. Tapping a card SHALL open its detail in a bottom sheet, and "Mover para…" SHALL list only the allowed destinations of that card.
 
 #### Scenario: Swipe to next column
 
@@ -336,11 +399,38 @@ On screens narrower than 640 px the board SHALL show one column at a time across
 - **WHEN** the student swipes left
 - **THEN** "Fazendo" fills the screen and the top shows "Fazendo" and its count
 
+#### Scenario: Arrows and dots
+
+- **GIVEN** a 390×844 screen on "A fazer"
+- **WHEN** the student taps "Próxima coluna" and then the sixth dot
+- **THEN** "Fazendo" and then "Expiradas" fill the screen
+- **AND** "Coluna anterior" is disabled on "A fazer" and "Próxima coluna" on "Expiradas"
+
 #### Scenario: Move to with allowed destinations only
 
 - **GIVEN** a Moodle assignment card with online submission in "Pronto" on a 390×844 screen
 - **WHEN** the student opens "Mover para…"
 - **THEN** the only destination listed is "Fazendo"
+
+### Requirement: Board Header And Empty Columns
+
+The top of the board SHALL show a chip with today's date and the current term (for example "16 dez · Semestre 2026/2"), the term selector of the past-semesters requirement and "Nova tarefa". "Nova tarefa" SHALL also be in "A fazer". An empty column SHALL stay on screen with its own text: "A fazer" "Nada para começar.", "Fazendo" "Nada em andamento.", "Travado" "Nada travado.", "Pronto" "Nada pronto para entregar.", "Entregue" "Nenhuma entrega nos últimos 7 dias." (with the chosen number of days, or "Nenhuma entrega neste semestre." for "Semestre") and "Expiradas" "Nada vencido.".
+
+#### Scenario: Empty board
+
+- **GIVEN** a synchronized board without any card
+- **WHEN** the student opens `/app/tarefas`
+- **THEN** the six columns are shown, each with its own empty text
+
+### Requirement: Due Today And Tomorrow
+
+A card in a work column whose due date is today in the São Paulo time zone and has not passed SHALL show the pill "Hoje" next to its due date, and a card due tomorrow SHALL show "Amanhã".
+
+#### Scenario: Due later today
+
+- **GIVEN** a card in "Fazendo" due today at 23:59 and another due tomorrow
+- **WHEN** the board loads at 10:00
+- **THEN** the first shows "Hoje" and the second "Amanhã"
 
 ### Requirement: Light Board Synchronization
 

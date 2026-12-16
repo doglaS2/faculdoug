@@ -138,6 +138,30 @@ describe('Caixa de entrada: busca no Chat', () => {
     await snap('chat-rascunho');
   });
 
+  it('4b. A2: enviar no rascunho de A e abrir o de B antes da resposta deixa B aberto', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openChat();
+    await openDraftOfNovo();
+    // segura o envio do primeiro rascunho até o teste liberar
+    await evalJs(
+      "(() => { const real = window.fetch; let release; window.__releaseDm = new Promise((r) => { release = r; }); window.__doRelease = () => release(); window.fetch = async (input, init) => { const url = typeof input === 'string' ? input : input.url; if (url.endsWith('/api/chat/direct-messages') && init && init.method === 'POST') await window.__releaseDm; return real(input, init); }; return true; })()",
+    );
+    await fill('[data-chat-input]', 'Oi! Você tem o material da monitoria?');
+    await press('Enter');
+    await wait('[data-chat-pending="sending"]');
+    await click(`[data-chat-person="${CONVERSA}"]`);
+    await wait(`[data-chat-draft="${CONVERSA}"]`);
+    await evalJs('(window.__doRelease(), true)');
+    await until('conversa nova na lista', async () => (await count('[data-chat-space="dm-criada-1"]')) === 1);
+    await sleep(500);
+    expect(await here()).toBe(`/app/caixa/chat?pessoa=${CONVERSA}`);
+    expect(await count(`[data-chat-draft="${CONVERSA}"]`)).toBe(1);
+    expect(await evalJs<string>("document.querySelector('section[aria-label=\"Conversa\"]').innerText")).not.toContain('Conversa não encontrada.');
+    const s = await mockState();
+    expect([s.counters.chatSetupCalls, s.counters.chatCreateCalls]).toEqual([1, 1]);
+  });
+
   it('5. o Google recusa a conversa: aviso e "Descartar" volta ao texto vazio', async () => {
     await viewport(1440, 900);
     await connectGoogle();

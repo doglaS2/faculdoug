@@ -188,7 +188,8 @@ export default function ChatTab() {
     queryClient.setQueryData(queryKeys.chatMessages(spaceId), [message]);
     await queryClient.refetchQueries({ queryKey: queryKeys.chatSpaces });
     void queryClient.invalidateQueries({ queryKey: ['chat', 'people'] });
-    setDraftPerson(null);
+    // A2: só o rascunho da pessoa do envio é limpo; o rascunho de outra pessoa, aberto durante o envio, fica intacto
+    setDraftPerson((d) => (d?.userId === sentTo ? null : d));
     // se o aluno saiu do rascunho durante o envio, a conversa só aparece na lista
     if (sentTo !== null && pessoaRef.current === sentTo) open(spaceId);
   };

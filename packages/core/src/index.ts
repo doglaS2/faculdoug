@@ -84,3 +84,4 @@ export * from './queries/assignments';
 export * from './queries/mail';
 export * from './push/types';
 export * from './push/webpush';
+export * from './push/endpoint';

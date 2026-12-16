@@ -71,7 +71,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Covers: `push-notifications :: Web Push Message Encryption`
   - Touch: `packages/core/src/push/webpush.ts`, `push/types.ts`, `push/webpush.test.ts`, `packages/core/src/index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/push/webpush.test.ts` verde, com o vetor da RFC 8291 §5 byte a byte, a verificação do JWT e os cabeçalhos de §5.1 (`TTL`, `Urgency`, `Topic` de 32 caracteres).
-- [ ] 1.2 `push/endpoint.ts` (design §5.2).
+- [x] 1.2 `push/endpoint.ts` (design §5.2).
   - Covers: `push-notifications :: Closed List Of Push Endpoints :: Unknown host refused`
   - Touch: `packages/core/src/push/endpoint.ts`, `push/endpoint.test.ts`, `packages/core/src/index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/push/endpoint.test.ts` verde com os casos de design §12.1.

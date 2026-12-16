@@ -67,3 +67,14 @@ describe('inboxDefaultTab', () => {
     expect(inboxDefaultTab(undefined)).toBe('/app/caixa/email');
   });
 });
+
+describe('bloco conversas (add-chat-search §2)', () => {
+  it('reconexão, aviso do rascunho e API desligada', () => {
+    expect(missingFeaturesText(['conversas'])).toBe('Há funcionalidades novas. Reconecte para liberar: Conversas novas no Chat.');
+    expect(featureScopeWarning({ connected: true, missingFeatures: ['conversas'] }, 'conversas')).toBe(
+      'Reconecte sua conta Google em Configurações para liberar as conversas novas no Chat.',
+    );
+    expect(featureScopeWarning({ connected: true, missingFeatures: [] }, 'conversas')).toBeNull();
+    expect(apiDisabledText('api_disabled:conversas')).toBe('A API Google Chat não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.');
+  });
+});

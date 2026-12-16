@@ -88,7 +88,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 4. Web
 
-- [ ] 4.1 Funções puras, API, queries e textos do Google (design §2, §5.1 e §5.2).
+- [x] 4.1 Funções puras, API, queries e textos do Google (design §2, §5.1 e §5.2).
   - Covers: `chat-search :: Conversation List Filter`, `Unipampa Directory People Search :: Short query`, `New Conversations Permission :: Connection made before this feature`
   - Touch: `apps/web/src/lib/chat.ts`, `chat.test.ts`, `lib/google.ts`, `google.test.ts`, `lib/api.ts`, `lib/queries.ts`, `apps/web/src/components/app/settings/GoogleSection.tsx` (só `FEATURE_ICON`, design §2)
   - Verify: `pnpm exec vitest run apps/web/src/lib/chat.test.ts apps/web/src/lib/google.test.ts apps/web/src/lib/queries.test.ts apps/web/src/lib/api.test.ts` verde.

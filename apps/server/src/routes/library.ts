@@ -24,6 +24,7 @@ import {
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context';
+import { smallBody } from './small-body';
 
 const SearchQuery = z
   .object({
@@ -111,7 +112,7 @@ export function libraryRoutes(ctx: AppContext) {
       }));
       return c.json<LibraryLoansResponse>({ status: 'ok', syncedAt, loans });
     })
-    .post('/api/library/loans/renew', async (c) => {
+    .post('/api/library/loans/renew', smallBody(), async (c) => {
       const parsed = RenewBody.safeParse(await c.req.json().catch(() => null));
       if (!parsed.success) return c.json(renewError('invalid_body'), 400);
       const now = Math.floor(Date.now() / 1000);

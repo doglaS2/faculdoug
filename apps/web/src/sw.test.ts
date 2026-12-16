@@ -9,13 +9,22 @@ const ORIGIN = 'https://faculdoug.exemplo.org';
 
 type Handler = (event: unknown) => void;
 
-function load(windows: { url: string }[] = []) {
+function load(windows: { url: string; navigable?: boolean }[] = []) {
   const handlers = new Map<string, Handler>();
   const shown: { title: string; options: Record<string, unknown> }[] = [];
   const posted: unknown[] = [];
   const opened: string[] = [];
   const fetches: { url: string; init: RequestInit }[] = [];
-  const clientWindows = windows.map((w) => ({ ...w, focus: vi.fn(() => Promise.resolve()), postMessage: (m: unknown) => posted.push(m) }));
+  const navigated: string[] = [];
+  const clientWindows = windows.map((w) => {
+    const client = { url: w.url, focus: vi.fn(() => Promise.resolve()), postMessage: (m: unknown) => posted.push(m), navigate: undefined as unknown };
+    // `navigate` só resolve com a janela quando ela é controlada pelo service worker; senão, null.
+    client.navigate = vi.fn((url: string) => {
+      navigated.push(url);
+      return Promise.resolve(w.navigable === false ? null : client);
+    });
+    return client;
+  });
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, fn: Handler) => handlers.set(type, fn),
@@ -45,7 +54,7 @@ function load(windows: { url: string }[] = []) {
     handlers.get(type)!({ ...event, waitUntil: (p: Promise<unknown>) => (wait = p) });
     await wait;
   };
-  return { handlers, shown, posted, opened, fetches, clientWindows, fire, self };
+  return { handlers, shown, posted, opened, navigated, fetches, clientWindows, fire, self };
 }
 
 const pushEvent = (payload: unknown) => ({
@@ -131,6 +140,26 @@ describe('sw.js', () => {
     expect(clientWindows[0]!.focus).toHaveBeenCalled();
     expect(posted).toEqual([{ type: 'faculdoug:navigate', url: '/login?reauth=1' }]);
     expect(opened).toEqual([]);
+  });
+
+  it('prefere a janela do app à da landing; só com landing ou /login, navega de verdade', async () => {
+    const both = load([{ url: `${ORIGIN}/` }, { url: `${ORIGIN}/app/biblioteca` }]);
+    await both.fire('notificationclick', click({ url: '/app/calendario', actions: [] }));
+    expect(both.clientWindows[1]!.focus).toHaveBeenCalled();
+    expect(both.posted).toEqual([{ type: 'faculdoug:navigate', url: '/app/calendario' }]);
+    expect(both.navigated).toEqual([]);
+
+    const landing = load([{ url: `${ORIGIN}/login` }]);
+    await landing.fire('notificationclick', click({ url: '/app/calendario', actions: [] }));
+    expect(landing.navigated).toEqual(['/app/calendario']);
+    expect(landing.clientWindows[0]!.focus).toHaveBeenCalled();
+    expect(landing.posted).toEqual([]);
+    expect(landing.opened).toEqual([]);
+
+    const uncontrolled = load([{ url: `${ORIGIN}/`, navigable: false }, { url: 'https://outra.exemplo.org/app' }]);
+    await uncontrolled.fire('notificationclick', click({ url: '/app/push', actions: [] }));
+    expect(uncontrolled.opened).toEqual(['/app/push']);
+    expect(uncontrolled.posted).toEqual([]);
   });
 
   it('"Marcar como lida" posta com X-Faculdoug e não abre janela; post fora do formato vira toque comum', async () => {

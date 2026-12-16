@@ -93,6 +93,16 @@ describe('GET /api/library/loans', () => {
 });
 
 describe('POST /api/library/loans/renew', () => {
+  it('corpo acima de 4 KiB: 413 payload_too_large, sem chamar o Pergamum', async () => {
+    const big = JSON.stringify({ items: [{ codExemplar: '1', codBibliotecaExemplar: 'x'.repeat(5000) }] });
+    const before = (await (await fetch(`${mock.url}/__state`)).json()) as { pergamumRequests: unknown[] };
+    const res = await t.app.request(`${ORIGIN}/api/library/loans/renew`, { method: 'POST', headers: { ...MUT, 'content-length': String(big.length) }, body: big });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: 'payload_too_large' });
+    const after = (await (await fetch(`${mock.url}/__state`)).json()) as { pergamumRequests: unknown[] };
+    expect(after.pergamumRequests).toHaveLength(before.pergamumRequests.length);
+  });
+
   it('renovação confirmada: uma chamada ao Pergamum com o item e o retrato relido', async () => {
     const [first] = await connect();
     const res = await renew([

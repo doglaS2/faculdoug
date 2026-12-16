@@ -62,19 +62,36 @@ self.addEventListener('push', (event) => {
   event.waitUntil(self.registration.showNotification(data.title, options));
 });
 
+function pathOf(client) {
+  try {
+    const u = new URL(client.url);
+    return u.origin === self.location.origin ? u.pathname : null;
+  } catch {
+    return null;
+  }
+}
+
+// Janela do app (/app) recebe a navegação por mensagem, sem recarregar. Outra janela da origem (landing, /login) não
+// escuta a mensagem: navega de verdade. Sem janela da origem, abre uma nova.
 async function focusOrOpen(url) {
-  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  const open = windows.find((w) => {
-    try {
-      return new URL(w.url).origin === self.location.origin;
-    } catch {
-      return false;
-    }
-  });
-  if (open) {
-    await open.focus();
-    open.postMessage({ type: 'faculdoug:navigate', url });
+  const windows = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((w) => pathOf(w) !== null);
+  const app = windows.find((w) => /^\/app(?:\/|$)/.test(pathOf(w)));
+  if (app) {
+    await app.focus();
+    app.postMessage({ type: 'faculdoug:navigate', url });
     return;
+  }
+  const other = windows[0];
+  if (other && typeof other.navigate === 'function') {
+    try {
+      const moved = await other.navigate(url);
+      if (moved) {
+        await moved.focus();
+        return;
+      }
+    } catch {
+      // janela não controlada pelo service worker: cai no openWindow
+    }
   }
   await self.clients.openWindow(url);
 }

@@ -85,6 +85,16 @@ describe('rotas de push', () => {
     await build();
   });
 
+  it('corpo acima de 4 KiB: 413 payload_too_large nas três rotas que leem corpo, sem gravar nada', async () => {
+    const big = JSON.stringify({ pad: 'x'.repeat(5000) });
+    for (const [method, path] of [['PUT', '/api/push/settings'], ['POST', '/api/push/subscriptions'], ['POST', '/api/push/test']] as const) {
+      const res = await t.app.request(`${ORIGIN}${path}`, { method, headers: { ...MUT, 'content-length': String(big.length) }, body: big });
+      expect(res.status, path).toBe(413);
+      expect(await res.json()).toEqual({ error: 'payload_too_large' });
+    }
+    expect(await t.ctx.pushSubscriptions.list()).toEqual([]);
+  });
+
   it('config devolve a chave pública; inscrever, listar e reinscrever', async () => {
     const config = (await (await req('/api/push/config')).json()) as { enabled: boolean; publicKey: string };
     expect(config.enabled).toBe(true);

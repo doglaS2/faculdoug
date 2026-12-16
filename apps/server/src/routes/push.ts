@@ -5,6 +5,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context';
 import { validSubscriptionKeys } from '../push/subscriptions';
+import { smallBody } from './small-body';
 
 const HALF_HOUR = /^(?:[01]\d|2[0-3]):(?:00|30)$/;
 const Bool = z.boolean();
@@ -42,7 +43,7 @@ export function pushRoutes(ctx: AppContext) {
       const devices = (await ctx.pushSubscriptions.list()).map((d) => ({ id: d.id, label: d.label, createdAt: d.created_at, lastSuccessAt: d.last_success_at }));
       return c.json({ prefs: await getPushPrefs(ctx.db), devices });
     })
-    .put('/api/push/settings', async (c) => {
+    .put('/api/push/settings', smallBody(), async (c) => {
       const parsed = PrefsBody.safeParse(await c.req.json().catch(() => null));
       if (!parsed.success) return c.json({ error: 'invalid_prefs' }, 400);
       const prefs: PushPrefs = parsed.data;
@@ -50,7 +51,7 @@ export function pushRoutes(ctx: AppContext) {
       await ctx.pushStudent?.refresh();
       return c.json({ prefs });
     })
-    .post('/api/push/subscriptions', async (c) => {
+    .post('/api/push/subscriptions', smallBody(), async (c) => {
       const push = ctx.pushStudent;
       if (push === null) return c.json(disabled, 503);
       const parsed = SubscribeBody.safeParse(await c.req.json().catch(() => null));
@@ -68,7 +69,7 @@ export function pushRoutes(ctx: AppContext) {
       await ctx.pushStudent?.refresh();
       return c.body(null, 204);
     })
-    .post('/api/push/test', async (c) => {
+    .post('/api/push/test', smallBody(), async (c) => {
       const push = ctx.pushStudent;
       if (push === null) return c.json(disabled, 503);
       const parsed = TestBody.safeParse(await c.req.json().catch(() => null));

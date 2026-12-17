@@ -17,9 +17,13 @@ describe('ícone e nome do app', () => {
   it('o manifest aponta para ícones que existem em public', () => {
     const manifest = JSON.parse(readFileSync(join(WEB, 'public', 'manifest.webmanifest'), 'utf8')) as {
       name: string;
+      lang: string;
+      dir: string;
       icons: { src: string }[];
     };
     expect(manifest.name).toBe('FaculDoug');
+    expect(manifest.lang).toBe('pt-BR');
+    expect(manifest.dir).toBe('ltr');
     for (const icon of manifest.icons) expect(existsSync(join(WEB, 'public', icon.src))).toBe(true);
     expect(existsSync(join(WEB, 'public', 'favicon.ico'))).toBe(true);
   });

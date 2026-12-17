@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { axe, click, count, evalJs, open, reload, snap, text, theme, viewport, wait } from './support/ab';
+import { syncNow } from './support/fixture';
 
 async function openCourses() {
   await open('/app/cadeiras');
@@ -40,6 +41,9 @@ describe('Cadeiras e detalhe', () => {
 
   it('detalhe mostra as seções em ordem e a tarefa com feedback e nota', async () => {
     await viewport(1440, 900);
+    // A página da tarefa (nota e feedback) é lida por gatilho, até 10 por ciclo (add-task-board): mais dois ciclos.
+    await syncNow();
+    await syncNow();
     await openCourses();
     await click('[data-course-card="m101"]');
     await wait('[data-course-detail="m101"]');

@@ -3,7 +3,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type { BoardCard, BoardColumn } from '@faculdoug/core';
 import { ArrowRightLeft, CalendarClock, Check, Clock, EyeOff } from 'lucide-react';
 import { DropdownMenu as DM } from 'radix-ui';
-import { useCallback, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 import { columnLabel, dueLabel } from '@/lib/board';
 import { courseDot } from './board-ui';
 
@@ -44,7 +44,7 @@ export function MoveDropdown({ card, onMove, trigger }: { card: BoardCard; onMov
   );
 }
 
-export function BoardCardView({
+export const BoardCardView = memo(function BoardCardView({
   card,
   mobile,
   past,
@@ -75,12 +75,6 @@ export function BoardCardView({
     [drag, drop],
   );
   const canMove = !past && card.allowedMoves.length > 0;
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && e.target === e.currentTarget) {
-      e.preventDefault();
-      onOpen(card.id);
-    }
-  };
   const { badges } = card;
   const moveButton = (
     <button
@@ -92,37 +86,32 @@ export function BoardCardView({
         e.stopPropagation();
         if (mobile) onMoveSheet(card);
       }}
-      className="board-card-move focus-ring inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium"
+      className="board-card-move focus-ring relative z-[1] inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium"
     >
       <ArrowRightLeft className="h-3 w-3" aria-hidden="true" />
       <span>Mover</span>
     </button>
   );
   return (
+    // O cartão não é um controle: o título é o botão que abre o detalhe e cobre o cartão (::after), e "Mover" fica
+    // ao lado dele, sem controle dentro de controle. O arrasto usa só os ouvintes de ponteiro do dnd-kit.
     <article
       ref={setRef}
-      {...drag.attributes}
       {...drag.listeners}
-      role="button"
-      tabIndex={0}
-      aria-roledescription="cartão"
-      aria-label={`${card.title}, ${card.origin === 'moodle' ? 'Moodle' : 'Minha'}`}
       data-board-card={card.id}
       data-origin={card.origin}
       data-hidden={card.hidden ? 'true' : 'false'}
       data-dragging={drag.isDragging ? 'true' : undefined}
       data-drop-over={drop.isOver ? 'true' : undefined}
-      onClick={() => onOpen(card.id)}
-      onKeyDown={onKeyDown}
-      className="board-card group focus-ring relative min-w-0 rounded-[16px] px-3 py-2.5"
+      className="board-card group relative min-w-0 rounded-[16px] px-3 py-2.5"
     >
-      <div className="flex min-w-0 items-center justify-between gap-1.5">
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex min-w-0 items-start justify-between gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
           <span data-badge="origin" className={`board-pill shrink-0 ${card.origin === 'moodle' ? 'board-pill-moodle' : 'board-pill-own'}`}>
             {card.origin === 'moodle' ? 'Moodle' : 'Minha'}
           </span>
           {card.courseName ? (
-            <span data-card-course className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-medium" style={{ color: 'var(--board-text-muted)' }}>
+            <span data-card-course className="flex min-w-0 max-w-full items-center gap-1.5 text-[11.5px] font-medium" style={{ color: 'var(--board-text-muted)' }}>
               <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: courseDot(card.courseColor) }} />
               <span className="truncate">{card.courseName}</span>
               {past && card.term ? <span className="shrink-0 tabular-nums">· {card.term}</span> : null}
@@ -135,8 +124,12 @@ export function BoardCardView({
         </div>
         {canMove ? (mobile ? moveButton : <MoveDropdown card={card} onMove={(col) => onMove(card, col)} trigger={moveButton} />) : null}
       </div>
-      <h3 data-card-title className="board-card-title mt-1.5 text-[13.5px] font-semibold leading-[1.35] tracking-[-0.01em]">
-        {card.title}
+      <h3 className="mt-1.5">
+        <button type="button" data-card-open onClick={() => onOpen(card.id)} className="board-card-open focus-ring rounded-[6px] text-left">
+          <span data-card-title className="board-card-title text-[13.5px] font-semibold leading-[1.35] tracking-[-0.01em]">
+            {card.title}
+          </span>
+        </button>
       </h3>
       <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
         {card.dueAt ? (
@@ -191,4 +184,4 @@ export function BoardCardView({
       </div>
     </article>
   );
-}
+});

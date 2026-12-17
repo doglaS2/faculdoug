@@ -2,7 +2,7 @@
 // `setQueryData`, `cancelQueries` com `revert: false` e fila por id.
 import type { BoardCard, BoardCardCreate, BoardCardDetail, BoardCardPatch, BoardColumn } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { ApiError, createBoardCard, deleteBoardCard, patchBoardCard } from '@/lib/api';
 import { moveCard } from '@/lib/board';
@@ -42,7 +42,8 @@ export function useBoardActions() {
   const qc = useQueryClient();
   const chains = useRef(new Map<number, Promise<unknown>>());
   const latest = useRef(new Map<number, number>());
-  const key = queryKeys.board('current');
+  // Chave estável: callbacks estáveis mantêm o debounce do detalhe e o memo dos cartões.
+  const key = useMemo(() => queryKeys.board('current'), []);
 
   const setCards = useCallback(
     (fn: (cards: BoardCard[]) => BoardCard[]) => qc.setQueryData(key, (b: { cards: BoardCard[] } | undefined) => (b ? { ...b, cards: fn(b.cards) } : b)),
@@ -120,7 +121,7 @@ export function useBoardActions() {
     [qc, refresh, setCards],
   );
 
-  return { patch, move, create, remove };
+  return useMemo(() => ({ patch, move, create, remove }), [patch, move, create, remove]);
 }
 
 const subscribeMedia = (query: string) => (cb: () => void) => {

@@ -239,24 +239,43 @@ html.dark .board-col[data-drop-state='allowed'] {
 .board-card[data-drop-over='true'] {
   box-shadow: 0 3px 0 -1px var(--board-brand), var(--board-card-shadow);
 }
+.board-card-open {
+  position: static;
+  display: block;
+  width: 100%;
+  cursor: inherit;
+}
+.board-card-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
 .board-card-title {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   color: var(--board-text);
 }
 .board-card-move {
   background: var(--board-surface-2);
   color: var(--board-text-muted);
 }
-@media (min-width: 640px) {
+/* Desktop com mouse: "Mover" aparece por cima do canto do cartão, sem tomar a linha da disciplina. */
+@media (min-width: 640px) and (hover: hover) {
   .board-card-move {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: var(--board-surface-solid);
+    box-shadow: var(--board-card-shadow);
     opacity: 0;
     transition: opacity 0.15s ease;
   }
   .board-card:hover .board-card-move,
+  .board-card-move:focus-visible,
   .board-card:focus-within .board-card-move,
   .board-card-move[data-state='open'] {
     opacity: 1;

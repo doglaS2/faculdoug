@@ -192,15 +192,21 @@ export function CardDetail({
     if (d && saved.current.draft) Object.assign(body, ownPatch(saved.current.draft, d));
     if (n !== null && n !== saved.current.notes) body.notes = n;
     if (Object.keys(body).length === 0) return;
-    saved.current = { draft: d && saved.current.draft ? { ...d, title: body.title ?? saved.current.draft.title } : saved.current.draft, notes: n };
-    void onPatch(cardId, body);
+    const before = saved.current;
+    saved.current = { draft: d && before.draft ? { ...d, title: body.title ?? before.draft.title } : before.draft, notes: n };
+    // Falhou: o rascunho volta a contar como não salvo, e a próxima edição (ou o fechar) tenta de novo.
+    void onPatch(cardId, body).then((res) => {
+      if (res === null && saved.current !== before) saved.current = before;
+    });
   }, [cardId, onPatch]);
   const schedule = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, SAVE_DELAY);
   }, [flush]);
   // Fechar ou trocar de cartão com gravação pendente grava antes (D16).
-  useEffect(() => () => flush(), [flush]);
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+  useEffect(() => () => flushRef.current(), []);
   const requestClose = useCallback(() => {
     flush();
     onClose();

@@ -77,6 +77,7 @@ function useFitHeight<T extends HTMLElement>(): [React.RefObject<T | null>, numb
 
 function ColumnShell({
   col,
+  mobile,
   count,
   forbidden,
   hint,
@@ -85,6 +86,7 @@ function ColumnShell({
   children,
 }: {
   col: BoardColumn;
+  mobile: boolean;
   count: number;
   forbidden: boolean;
   hint: 'lock' | 'drop' | null;
@@ -102,7 +104,7 @@ function ColumnShell({
       aria-label={columnLabel(col)}
       className="board-col flex min-h-0 min-w-0 flex-col rounded-[20px]"
     >
-      <div className="shrink-0 px-3 pt-3 pb-2 max-sm:hidden">
+      <div className={mobile ? 'sr-only' : 'shrink-0 px-3 pt-3 pb-2'}>
         <div className="flex min-w-0 items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLUMN_DOT[col], boxShadow: `0 0 0 3px color-mix(in srgb, ${COLUMN_DOT[col]} 18%, transparent)` }} />
@@ -126,15 +128,10 @@ function ColumnShell({
             </span>
           ) : null}
         </div>
-        {header}
+        {mobile ? null : header}
       </div>
-      <div className="sm:hidden">
-        {/* No celular o nome e a contagem ficam no topo do quadro; a contagem da coluna continua no DOM. */}
-        <span data-board-count className="sr-only">
-          {count}
-        </span>
-        {header ? <div className="px-3 pt-3">{header}</div> : null}
-      </div>
+      {/* No celular o nome e a contagem da coluna ficam na barra do topo do quadro. */}
+      {mobile && header ? <div className="px-3 pt-3">{header}</div> : null}
       <div data-board-list={col} className="board-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-1 pb-3">
         {children}
       </div>
@@ -190,7 +187,8 @@ export default function TasksPage() {
       cards?.find((c) => (wantedId !== null && String(c.id) === wantedId) || (wantedCmid !== null && String(c.cmid) === wantedCmid));
     if (!current.data) return;
     const inCurrent = match(current.data.cards);
-    if (!inCurrent && !past.data) return;
+    // Semestres anteriores ainda carregando: espera; falhou, conta como não encontrado.
+    if (!inCurrent && !past.data && !past.isError) return;
     lookupDone.current = key;
     const inPast = inCurrent ? undefined : match(past.data?.cards);
     const found = inCurrent ?? inPast;
@@ -209,19 +207,22 @@ export default function TasksPage() {
       },
       { replace: true },
     );
-  }, [wantedId, wantedCmid, current.data, past.data, view, mobile, setParams]);
+  }, [wantedId, wantedCmid, current.data, past.data, past.isError, view, mobile, setParams]);
 
   const openId = wantedId !== null && /^\d+$/.test(wantedId) && !wantedCmid ? Number(wantedId) : null;
-  const openCard = (id: number | null) =>
-    setParams(
+  const openCard = useCallback(
+    (id: number | null) =>
+      setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
         if (id === null) next.delete('cartao');
         else next.set('cartao', String(id));
         return next;
       },
-      { replace: false },
-    );
+        { replace: false },
+      ),
+    [setParams],
+  );
 
   const data: BoardResponse | undefined = board.data;
   const cards = useMemo(() => data?.cards ?? [], [data]);
@@ -231,19 +232,28 @@ export default function TasksPage() {
   const detailMode: DetailMode = mobile ? 'sheet' : docked ? 'docked' : 'overlay';
 
   // Celular: coluna inteira por vez, com snap; setas, pontos e deslizar trocam a coluna.
+  const scrollTarget = useRef<number | null>(null);
+  const setColumnParam = useCallback(
+    (idx: number) =>
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('coluna', BOARD_COLUMNS[idx]!);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
   const goCol = (i: number) => {
     const idx = Math.max(0, Math.min(BOARD_COLUMNS.length - 1, i));
     setActiveCol(idx);
+    setColumnParam(idx);
     const track = trackRef.current;
-    if (track) track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('coluna', BOARD_COLUMNS[idx]!);
-        return next;
-      },
-      { replace: true },
-    );
+    if (!track) return;
+    // Rolagem suave programada: as colunas do meio do caminho não acendem a barra.
+    scrollTarget.current = idx;
+    track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
   };
   useLayoutEffect(() => {
     if (!mobile) return;
@@ -254,7 +264,14 @@ export default function TasksPage() {
     const track = trackRef.current;
     if (!mobile || !track || track.clientWidth === 0) return;
     const idx = Math.round(track.scrollLeft / track.clientWidth);
-    if (idx !== activeCol && idx >= 0 && idx < BOARD_COLUMNS.length) setActiveCol(idx);
+    if (scrollTarget.current !== null) {
+      if (Math.abs(track.scrollLeft - scrollTarget.current * track.clientWidth) < 2) scrollTarget.current = null;
+      return;
+    }
+    if (idx !== activeCol && idx >= 0 && idx < BOARD_COLUMNS.length) {
+      setActiveCol(idx);
+      setColumnParam(idx);
+    }
   };
 
   // Arrasto (≥ 640 px): PointerSensor com 4 px, como as Anotações.
@@ -295,7 +312,8 @@ export default function TasksPage() {
   const header = (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-1 pb-3">
       <div className="flex min-w-0 items-center gap-2.5">
-        <h1 className="text-[22px] leading-none font-semibold tracking-[-0.025em] lg:text-[24px]" style={{ color: 'var(--board-text)' }}>
+        {/* Abaixo de 640 px o título já está na barra do topo. */}
+        <h1 className="text-[22px] leading-none font-semibold tracking-[-0.025em] max-sm:sr-only lg:text-[24px]" style={{ color: 'var(--board-text)' }}>
           Tarefas
         </h1>
         {data ? (
@@ -376,7 +394,7 @@ export default function TasksPage() {
                   aria-pressed={range === r.value}
                   title={r.label}
                   onClick={() => setRange(r.value)}
-                  className="board-range-btn focus-ring min-w-0 flex-1 truncate rounded-[8px] px-1 py-1 text-[11px] font-semibold"
+                  className="board-range-btn focus-ring min-w-0 flex-1 overflow-hidden rounded-[8px] px-0 py-1 text-[10.5px] font-semibold tracking-[-0.02em] whitespace-nowrap"
                 >
                   {r.label.replace(' dias', 'd').replace('Semestre', 'Sem.')}
                 </button>
@@ -386,7 +404,7 @@ export default function TasksPage() {
         ) : undefined;
       return (
         <div key={col} className="board-col-wrap flex min-h-0 min-w-0 flex-col">
-          <ColumnShell col={col} count={all.length} forbidden={forbidden} hint={hint} dropEnabled={!isPast && !mobile && (dragging === null || !forbidden)} header={rangeControl}>
+          <ColumnShell col={col} mobile={mobile} count={all.length} forbidden={forbidden} hint={hint} dropEnabled={!isPast && !mobile && (dragging === null || !forbidden)} header={rangeControl}>
             {win.visible.length === 0 && win.hidden === 0 ? (
               <div data-board-empty className="board-empty flex flex-col items-center justify-center rounded-[16px] px-3 py-8 text-center">
                 <Inbox className="mb-2 h-4 w-4" style={{ color: 'var(--board-text-subtle)' }} aria-hidden="true" />
@@ -491,6 +509,11 @@ export default function TasksPage() {
               data-board-view={view}
               data-dragging={dragging ? 'true' : undefined}
               onScroll={onTrackScroll}
+              onScrollEnd={() => {
+                // Rolagem programada interrompida pelo dedo: a coluna onde parou vale.
+                scrollTarget.current = null;
+                onTrackScroll();
+              }}
               className="board-grid relative min-h-0 min-w-0 flex-1"
             >
               {columns}

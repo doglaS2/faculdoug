@@ -1,5 +1,5 @@
 // Bandejas e pop-ups do quadro (add-task-board design D16, §8.3, §8.6): todos no `HtmlDialog`, que vira bandeja
-// abaixo de 640 px (arrasto pela alça e pelo cabeçalho, toque fora e Esc, sem X).
+// abaixo de 640 px (arrasto pela alça e pelo cabeçalho, toque fora e Esc, sem X) e painel centrado de 640 a 899 px.
 import type { BoardCard, BoardCardCreate, BoardColumn } from '@faculdoug/core';
 import { useState } from 'react';
 import {

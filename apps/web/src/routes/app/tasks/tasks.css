@@ -88,7 +88,7 @@ html.dark {
   --board-neutral-fg: #a3b0cc;
 }
 
-/* Página e quadro: sem fundo próprio (D19), sem rolagem horizontal a partir de 640 px (D18). */
+/* Página e quadro: sem fundo próprio (D19), sem rolagem horizontal; seis colunas a partir de 900 px (D18). */
 .board-page {
   background: none;
   color: var(--board-text);
@@ -109,8 +109,8 @@ html.dark {
   flex: none;
 }
 
-/* Celular: uma coluna por vez, coluna inteira com snap obrigatório. */
-@media (max-width: 639.98px) {
+/* Abaixo de 900 px (MOBILE_QUERY): uma coluna por vez, coluna inteira com snap obrigatório. */
+@media (max-width: 899.98px) {
   .board-grid {
     display: flex;
     gap: 0;
@@ -264,7 +264,7 @@ html.dark .board-col[data-drop-state='allowed'] {
   color: var(--board-text-muted);
 }
 /* Desktop com mouse: "Mover" aparece por cima do canto do cartão, sem tomar a linha da disciplina. */
-@media (min-width: 640px) and (hover: hover) {
+@media (min-width: 900px) and (hover: hover) {
   .board-card-move {
     position: absolute;
     top: 8px;

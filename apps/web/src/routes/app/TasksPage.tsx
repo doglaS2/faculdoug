@@ -1,5 +1,5 @@
 // Quadro de tarefas (change add-task-board, design §8): seis colunas fixas, arrasto com só os destinos permitidos,
-// detalhe sem modal, Semestres anteriores só leitura e, abaixo de 640 px, uma coluna por vez.
+// detalhe sem modal, Semestres anteriores só leitura e, abaixo de 900 px, uma coluna por vez (D18).
 import {
   DndContext,
   DragOverlay,
@@ -275,7 +275,7 @@ export default function TasksPage() {
     }
   };
 
-  // Arrasto (≥ 640 px): PointerSensor com 4 px, como as Anotações.
+  // Arrasto (≥ 900 px): PointerSensor com 4 px, como as Anotações.
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
   const onDragStart = (e: DragStartEvent) => {
     const card = (e.active.data.current as CardDragData | undefined)?.card;
@@ -365,10 +365,11 @@ export default function TasksPage() {
   } else if (!data) {
     content = (
       <div data-board data-board-loading aria-busy="true" className="board-grid grid min-h-0 flex-1 gap-2.5">
-        {BOARD_COLUMNS.map((c) => (
-          <div key={c} className="board-col animate-pulse rounded-[20px] max-sm:hidden" />
+        {(mobile ? BOARD_COLUMNS.slice(0, 1) : BOARD_COLUMNS).map((c) => (
+          <div key={c} className="board-col-wrap">
+            <div className="board-col animate-pulse rounded-[20px]" />
+          </div>
         ))}
-        <div className="board-col animate-pulse rounded-[20px] sm:hidden" />
       </div>
     );
   } else {

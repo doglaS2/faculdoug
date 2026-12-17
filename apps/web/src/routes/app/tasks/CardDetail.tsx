@@ -1,4 +1,4 @@
-// Detalhe do cartão (add-task-board design §8.2, §8.6, D16, D18): ao lado (≥ 1280), flutuando (640–1279) ou em bandeja.
+// Detalhe do cartão (add-task-board design §8.2, §8.6, D16, D18): ao lado (≥ 1280), flutuando (900–1279) ou no HtmlDialog abaixo de 900 px.
 import type { BoardCard, BoardCardDetail, BoardCardPatch, BoardColumn, BoardIntroBlock, BoardIntroRun } from '@faculdoug/core';
 import { formatTz } from '@faculdoug/core';
 import { ArrowRightLeft, ArrowUpRight, Eye, EyeOff, Paperclip, Trash2, X } from 'lucide-react';

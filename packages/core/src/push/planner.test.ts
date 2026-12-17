@@ -185,7 +185,7 @@ describe('prazos (§6.5)', () => {
     await freshMoodle(now);
     await deadline(101, now + 3600, { cmid: 7001, name: 'Apresentação Fictícia' });
     expect(await planDeadlines2h(db, input(now))).not.toEqual([]);
-    expect(JSON.stringify(await planMorning(db, input(now)))).not.toContain('Nenhum prazo nesta semana.');
+    expect(JSON.stringify(await planMorning(db, input(now)))).toContain('1 prazo na semana');
     await db.run(
       "INSERT INTO board_moodle_items (cmid, course_id, modname, name, url, submission_kind, first_seen_at) VALUES (7001, 101, 'assign', 'Apresentação Fictícia', 'u', 'offline', 0)",
     );
@@ -195,7 +195,8 @@ describe('prazos (§6.5)', () => {
     );
     expect(await planDeadlines2h(db, input(now))).toEqual([]);
     expect(await planDeadlines24h(db, input(now))).toEqual([]);
-    expect(JSON.stringify(await planMorning(db, input(now)))).toContain('Nenhum prazo nesta semana.');
+    // O resumo da manhã não conta o prazo entregue (sem aula e sem prazo no dia, nem há resumo).
+    expect((await planMorning(db, input(now)))?.message ?? null).toBeNull();
   });
 
   it('data mudada gera aviso novo', async () => {

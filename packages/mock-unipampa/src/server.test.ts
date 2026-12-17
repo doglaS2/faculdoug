@@ -311,7 +311,7 @@ describe('mock Moodle: quadro de tarefas (add-task-board §9.1)', () => {
     await scenario('board-next-term');
     await guriLogin('0000000000', 'senha-teste');
     const page = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/painel/meusHorarios/` });
-    expect(page.text('latin1')).toMatch(/value="2027"[^>]*selected/);
+    expect(page.text('iso-8859-1')).toMatch(/value="2027"[^>]*selected/);
   });
 
   it('counters.moodleRequests conta todo GET e POST em /moodle/*, inclusive o 303', async () => {

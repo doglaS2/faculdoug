@@ -105,7 +105,8 @@ export async function parseAssignView(html: string, pageUrl?: string): Promise<A
     .flatMap((a) => {
       const url = safeUrl($(a).attr('href'), pageUrl);
       const name = collapse($(a).text());
-      return url && name !== '' && (origin === null || new URL(url).origin === origin) ? [{ name, url }] : [];
+      // Só anexos do próprio Moodle: sem a URL da página não há como conferir a origem.
+      return url && name !== '' && origin !== null && new URL(url).origin === origin ? [{ name, url }] : [];
     });
   return {
     openedText: activityDate($, ['ABERTO', 'ABRE', 'OPENED', 'OPENS']),

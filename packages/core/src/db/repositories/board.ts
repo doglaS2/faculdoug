@@ -78,16 +78,18 @@ export interface BoardJoinRow extends BoardCardRow {
   c_term_period: number | null;
 }
 
-const JOIN_SELECT = `SELECT b.*,
+const JOIN_COLUMNS = `b.*,
   i.course_id AS i_course_id, i.modname AS i_modname, i.name AS i_name, i.url AS i_url, i.due_at AS i_due_at,
   i.opened_at AS i_opened_at, i.submission_kind AS i_submission_kind, i.submitted AS i_submitted, i.late AS i_late,
-  i.accepts_submission AS i_accepts_submission, i.graded AS i_graded, i.intro_json AS i_intro_json,
-  i.intro_truncated AS i_intro_truncated, i.attachments_json AS i_attachments_json, i.page_read_at AS i_page_read_at,
+  i.accepts_submission AS i_accepts_submission, i.graded AS i_graded, i.page_read_at AS i_page_read_at,
   i.removed_at AS i_removed_at,
-  c.id AS c_id, c.shortname AS c_shortname, c.fullname AS c_fullname, c.term_year AS c_term_year, c.term_period AS c_term_period
-  FROM board_cards b
+  c.id AS c_id, c.shortname AS c_shortname, c.fullname AS c_fullname, c.term_year AS c_term_year, c.term_period AS c_term_period`;
+const JOIN_FROM = `FROM board_cards b
   LEFT JOIN board_moodle_items i ON i.cmid = b.cmid
   LEFT JOIN courses c ON c.id = COALESCE(i.course_id, b.course_id)`;
+/** Lista: sem o texto do professor e os anexos, que só o detalhe usa. */
+const JOIN_SELECT = `SELECT ${JOIN_COLUMNS}, NULL AS i_intro_json, NULL AS i_intro_truncated, NULL AS i_attachments_json ${JOIN_FROM}`;
+const DETAIL_SELECT = `SELECT ${JOIN_COLUMNS}, i.intro_json AS i_intro_json, i.intro_truncated AS i_intro_truncated, i.attachments_json AS i_attachments_json ${JOIN_FROM}`;
 
 const COLUMN_ORDER = `CASE b.col WHEN 'todo' THEN 0 WHEN 'doing' THEN 1 WHEN 'blocked' THEN 2 WHEN 'ready' THEN 3 WHEN 'delivered' THEN 4 ELSE 5 END`;
 
@@ -95,8 +97,9 @@ export function listBoardJoin(db: Exec): Promise<BoardJoinRow[]> {
   return db.all<BoardJoinRow>(`${JOIN_SELECT} ORDER BY ${COLUMN_ORDER}, b.position, b.id`);
 }
 
+/** Um cartão com o texto do professor e os anexos (detalhe). */
 export function getBoardJoin(db: Exec, id: number): Promise<BoardJoinRow | undefined> {
-  return db.get<BoardJoinRow>(`${JOIN_SELECT} WHERE b.id = ?`, [id]);
+  return db.get<BoardJoinRow>(`${DETAIL_SELECT} WHERE b.id = ?`, [id]);
 }
 
 export function getBoardCard(db: Exec, id: number): Promise<BoardCardRow | undefined> {

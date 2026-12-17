@@ -433,6 +433,10 @@ describe('parseIntro (add-task-board §5.5)', () => {
     expect(JSON.stringify(r)).not.toContain('alert');
   });
 
+  it('blocos dentro de citação e de item ficam separados por espaço', () => {
+    expect(intro('<blockquote><p>a</p><p>b</p></blockquote>').blocks).toEqual([{ kind: 'quote', runs: [{ text: 'a b' }] }]);
+  });
+
   it('limite de 300 blocos e de 20.000 caracteres', () => {
     const many = intro(Array.from({ length: 320 }, (_, i) => `<p>p${i}</p>`).join(''));
     expect(many.blocks).toHaveLength(300);

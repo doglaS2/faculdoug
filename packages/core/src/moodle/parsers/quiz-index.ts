@@ -3,15 +3,13 @@ import { load } from 'cheerio';
 import { normalizeName } from '../../domain/text';
 import { ParseError } from '../../errors';
 import type { QuizIndexRow } from '../types';
-import { bodyRows, cmidFromCell, headersOf } from './assign-overview';
-import { collapse } from './util';
+import { bodyRows, cmidFromCell, collapse, emptyToNull, headersOf } from './util';
 
 /** A nota do índice só conta quando a parte antes da primeira "/" começa com dígito (design D9). */
 export function isQuizGrade(text: string | null): boolean {
   return /^\d/.test((text ?? '').trim().split('/')[0]!.trim());
 }
 
-const emptyToNull = (s: string) => (s === '' || s === '-' ? null : s);
 /** "Não há Questionários" (pt-BR) / "There are no Quizzes" (en): lista vazia do Moodle. */
 const EMPTY_LIST = /\b(NAO HA|THERE ARE NO)\b/;
 
@@ -26,7 +24,7 @@ export function parseQuizIndex(html: string, pageUrl: string): QuizIndexRow[] {
   }
   const headers = headersOf($, table);
   const iName = headers.indexOf('NOME');
-  const iClose = headers.findIndex((h) => /\b(ENCERRA|FECHA|CLOSES)\b/.test(h));
+  const iClose = headers.findIndex((h) => /ENCERRA|FECHA|CLOSES/.test(h));
   const iGrade = headers.indexOf('NOTA');
   const rows: QuizIndexRow[] = [];
   for (const tr of bodyRows($, table)) {

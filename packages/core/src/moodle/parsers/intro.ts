@@ -93,12 +93,11 @@ export function parseIntro($: CheerioAPI, root: Cheerio<AnyNode>, baseUrl?: stri
         case 'i':
           inline(n.children, { ...style, em: true }, out);
           break;
-        case 'td':
-        case 'th':
-          inline(n.children, style, out);
-          break;
         default:
+          // Bloco dentro de trecho (ex.: parágrafos num blockquote): separa com espaço.
+          if (BLOCKS.has(n.name)) out.push({ text: ' ' });
           inline(n.children, style, out);
+          if (BLOCKS.has(n.name)) out.push({ text: ' ' });
       }
     }
   };
@@ -159,7 +158,7 @@ function tidy(runs: IntroRun[]): IntroRun[] {
     const text = r.text.replace(/\s+/g, ' ');
     if (text === '') continue;
     const last = out.at(-1);
-    if (last && last.href === r.href && !!last.strong === !!r.strong && !!last.em === !!r.em) last.text += text;
+    if (last && last.href === r.href && !!last.strong === !!r.strong && !!last.em === !!r.em) last.text = (last.text + text).replace(/\s+/g, ' ');
     else out.push({ ...r, text });
   }
   // Espaço duplo entre trechos e espaço nas pontas do bloco.

@@ -50,7 +50,7 @@ describe('boardQuery', () => {
     expect(b.term).toBe('2026/2');
     expect(b.view).toBe('current');
     expect(b.moodleSyncedAt).toBe(new Date((NOW - 60) * 1000).toISOString());
-    expect(b.courses.map((c) => c.id)).toEqual([101, 102]);
+    expect(b.courses.map((c) => c.id)).toEqual([101, 102, 301]); // sem termo conhecido = termo atual (D10)
     expect(b.cards.map((c) => [c.title, c.column])).toEqual([
       ['Atividade 5002', 'todo'],
       ['Atividade 5001', 'todo'],

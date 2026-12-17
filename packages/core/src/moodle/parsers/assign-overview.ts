@@ -1,44 +1,10 @@
 // Visão geral de tarefas da cadeira (add-task-board §5.1): /mod/assign/index.php → /course/overview.php.
-import { load, type CheerioAPI } from 'cheerio';
-import type { DomElement as Element } from './util';
+import { load } from 'cheerio';
 import { normalizeName } from '../../domain/text';
 import { ParseError } from '../../errors';
 import type { AssignOverviewRow } from '../types';
-import { collapse } from './util';
+import { bodyRows, cmidFromCell, collapse, emptyToNull, headersOf } from './util';
 
-/** Cabeçalhos normalizados da tabela, na ordem das colunas. */
-export function headersOf($: CheerioAPI, table: Element): string[] {
-  const head = $(table).find('thead tr').first();
-  const row = head.length > 0 ? head : $(table).find('tr').first();
-  return row
-    .children('th, td')
-    .toArray()
-    .map((c) => normalizeName($(c).text()));
-}
-
-/** Linhas de dados (sem o cabeçalho e sem `tr` de tabela aninhada). */
-export function bodyRows($: CheerioAPI, table: Element): Element[] {
-  return $(table)
-    .find('tr')
-    .toArray()
-    .filter((tr) => $(tr).closest('table')[0] === table && $(tr).children('td').length > 0);
-}
-
-/** `cmid` do primeiro link da célula cujo caminho termina em `suffix`, resolvido contra `pageUrl`. */
-export function cmidFromCell($: CheerioAPI, cell: Element | undefined, pageUrl: string, suffix: string): number | null {
-  const href = cell ? $(cell).find('a[href]').first().attr('href') : undefined;
-  if (!href) return null;
-  try {
-    const u = new URL(href, pageUrl);
-    if (!u.pathname.endsWith(suffix)) return null;
-    const id = Number(u.searchParams.get('id'));
-    return Number.isInteger(id) && id > 0 ? id : null;
-  } catch {
-    return null;
-  }
-}
-
-const emptyToNull = (s: string) => (s === '' || s === '-' ? null : s);
 
 export function parseAssignOverview(html: string, pageUrl: string): AssignOverviewRow[] {
   const $ = load(html);

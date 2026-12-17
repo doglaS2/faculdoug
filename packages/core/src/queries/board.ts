@@ -200,7 +200,10 @@ export async function boardQuery(db: DbAdapter, now: number, view: 'current' | '
     const courses = (await tx.all<{ id: number; shortname: string; fullname: string; term_year: number | null; term_period: number | null }>(
       'SELECT id, shortname, fullname, term_year, term_period FROM courses ORDER BY fullname, id',
     ))
-      .filter((c) => isSameTerm(toTerm(c.term_year, c.term_period), current))
+      .filter((c) => {
+        const t = toTerm(c.term_year, c.term_period);
+        return t === null || isSameTerm(t, current);
+      })
       .map((c) => ({ id: c.id, name: displayCourseName(c.shortname, c.fullname), color: courseColor(c.id) }));
     const synced = Number(await getMeta(tx, 'last_moodle_sync_at')) || null;
     return { cards, courses, moodleSyncedAt: iso(synced), term: boardTermLabel(current), view };
@@ -298,8 +301,8 @@ export async function patchBoardCard(db: DbAdapter, id: number, input: BoardCard
     if (moving && !allowedMoves(state, toFacts(row)).includes(target)) return 'move_not_allowed';
     if (input.afterId !== undefined && input.afterId !== null) {
       if (input.afterId === id) return 'invalid_body';
-      const after = await tx.get<{ col: BoardColumn }>('SELECT col FROM board_cards WHERE id = ?', [input.afterId]);
-      if (!after || after.col !== target) return 'invalid_body';
+      const after = await getBoardJoin(tx, input.afterId);
+      if (!after || after.col !== target || isPast(after, current)) return 'invalid_body';
     }
 
     if (row.origin === 'own') {

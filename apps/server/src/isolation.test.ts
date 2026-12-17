@@ -18,9 +18,10 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 const API = { 'X-Faculdoug': '1', Host: `127.0.0.1:${PORT}` };
 const MUT = { ...API, Origin: ORIGIN, 'content-type': 'application/json' };
 const NOTE_A = 'NOTA-DO-ALUNO-A';
+const CARD_A = 'CARTAO-DO-ALUNO-A';
 const RULE_A = 'regra-do-aluno-a@exemplo.org';
 /** Rotas de leitura do aluno; o calendário usa o mês das fixtures, como em queries.test.ts. */
-const READ_ROUTES = ['/api/dashboard', '/api/courses', '/api/calendar?month=2026-12', '/api/notifications', '/api/hours', '/api/academic', '/api/links', '/api/notes', '/api/mail/rules', '/api/push/settings', '/api/library/loans'];
+const READ_ROUTES = ['/api/dashboard', '/api/courses', '/api/calendar?month=2026-12', '/api/notifications', '/api/hours', '/api/academic', '/api/links', '/api/notes', '/api/mail/rules', '/api/push/settings', '/api/library/loans', '/api/board', '/api/board?semestres=anteriores'];
 
 let mock: RunningMock;
 let dataDir: string;
@@ -117,6 +118,19 @@ describe('isolamento entre alunos', () => {
     expect((await req(`/api/notes/${noteId}`, { method: 'PATCH', headers: asMut(cookieB), body: JSON.stringify({ text: 'invadida' }) })).status).toBe(404);
     expect((await req(`/api/notes/${noteId}`, { method: 'DELETE', headers: asMut(cookieB) })).status).toBe(404);
     expect((await json<{ id: number; text: string }[]>('/api/notes', cookieA)).find((n) => n.id === noteId)?.text).toBe(NOTE_A);
+
+    // 3b. Quadro de tarefas (add-task-board §10): o cartão de A não existe para B, com o quadro de B vazio.
+    await b.ctx.db.run('DELETE FROM board_moodle_items');
+    await b.ctx.db.run('DELETE FROM board_cards');
+    const card = await req('/api/board/cards', { method: 'POST', headers: asMut(cookieA), body: JSON.stringify({ title: CARD_A }) });
+    expect(card.status).toBe(201);
+    const cardId = ((await card.json()) as { id: number }).id;
+    expect(JSON.stringify(await json<unknown>('/api/board', cookieB))).not.toContain(CARD_A);
+    expect((await req(`/api/board/cards/${cardId}`, { headers: { ...API, cookie: `faculdoug_session=${cookieB}` } })).status).toBe(404);
+    expect((await req(`/api/board/cards/${cardId}`, { method: 'PATCH', headers: asMut(cookieB), body: JSON.stringify({ title: 'invadida' }) })).status).toBe(404);
+    expect((await req(`/api/board/cards/${cardId}`, { method: 'DELETE', headers: asMut(cookieB) })).status).toBe(404);
+    const boardA = await json<{ cards: { id: number; title: string }[] }>('/api/board', cookieA);
+    expect(boardA.cards.find((c) => c.id === cardId)?.title).toBe(CARD_A);
 
     // 4. A sessão responde a matrícula de cada cookie.
     expect(await json<{ username: string }>('/api/session', cookieA)).toMatchObject({ username: TEST_STUDENT.username });

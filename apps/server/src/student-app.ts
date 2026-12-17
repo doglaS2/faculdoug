@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import type { AppContext } from './context';
 import { academicRoutes } from './routes/academic';
 import { assignmentsRoutes } from './routes/assignments';
+import { boardRoutes } from './routes/board';
 import { calendarRoutes } from './routes/calendar';
 import { chatRoutes } from './routes/chat';
 import { coursesRoutes } from './routes/courses';
@@ -30,6 +31,7 @@ export function createStudentApp(ctx: AppContext): Hono {
   app.route('/', academicRoutes(ctx));
   app.route('/', linksRoutes(ctx));
   app.route('/', notesRoutes(ctx));
+  app.route('/', boardRoutes(ctx));
   app.route('/', assignmentsRoutes(ctx));
   app.route('/', googleRoutes(ctx));
   app.route('/', mailRoutes(ctx));

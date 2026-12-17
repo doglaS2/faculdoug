@@ -27,6 +27,11 @@ describe('textos da seção Conta Google (design §12.2)', () => {
     expect(missingFeaturesText(['email', 'chat'])).toBe('Há funcionalidades novas. Reconecte para liberar: E-mail, Chat.');
   });
 
+  it('add-chat-read-sync: rótulo de leitura e a API desligada', () => {
+    expect(missingFeaturesText(['leitura'])).toBe('Há funcionalidades novas. Reconecte para liberar: Leitura sincronizada no Chat.');
+    expect(apiDisabledText('api_disabled:leitura')).toBe('A API Google Chat não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.');
+  });
+
   it('G5: People desligada, rótulo de pessoas e o aviso de reconexão de quem conectou antes da G5', () => {
     expect(apiDisabledText('api_disabled:pessoas')).toBe('A API People não está ativada no seu projeto. Veja o passo 3 da seção Conta Google do guia de configuração.');
     expect(missingFeaturesText(['pessoas'])).toBe('Há funcionalidades novas. Reconecte para liberar: Nomes e fotos no Chat.');

@@ -15,9 +15,11 @@ export const PAGE_TITLES: Record<string, string> = {
   '/app/push': 'Avisos no celular',
 };
 
-export const BOTTOM_NAV_PATHS = ['/app', '/app/cadeiras', '/app/calendario', '/app/anotacoes'] as const;
+/** Barra de baixo do celular (add-task-board D17): Tarefas no lugar de Cadeiras, que vai para o "Mais". */
+export const BOTTOM_NAV_PATHS = ['/app', '/app/tarefas', '/app/calendario', '/app/anotacoes'] as const;
 
 export const MORE_NAV_PATHS = [
+  '/app/cadeiras',
   '/app/grade',
   '/app/caixa',
   '/app/horas',

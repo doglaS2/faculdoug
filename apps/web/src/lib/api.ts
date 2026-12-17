@@ -2,6 +2,10 @@
 // Na Fase 6, com VITE_RUNTIME=mobile, este módulo passa a reexportar api.mobile.ts.
 import type {
   AcademicRecordResponse,
+  BoardCardCreate,
+  BoardCardDetail,
+  BoardCardPatch,
+  BoardResponse,
   CalendarResponse,
   ChatAttachmentRef,
   ChatMessage,
@@ -128,6 +132,19 @@ export const createNote = (input: NoteInput & Required<Pick<NoteInput, 'text' | 
 export const patchNote = (id: number, input: NoteInput) => request<Note>('PATCH', `/api/notes/${id}`, input);
 
 export const deleteNote = (id: number) => request<void>('DELETE', `/api/notes/${id}`);
+
+// ---------- Quadro de tarefas (design §6 da change add-task-board) ----------
+
+export const getBoard = (view: 'current' | 'past') =>
+  request<BoardResponse>('GET', view === 'past' ? '/api/board?semestres=anteriores' : '/api/board');
+
+export const getBoardCard = (id: number) => request<BoardCardDetail>('GET', `/api/board/cards/${id}`);
+
+export const createBoardCard = (input: BoardCardCreate) => request<BoardCardDetail>('POST', '/api/board/cards', input);
+
+export const patchBoardCard = (id: number, input: BoardCardPatch) => request<BoardCardDetail>('PATCH', `/api/board/cards/${id}`, input);
+
+export const deleteBoardCard = (id: number) => request<void>('DELETE', `/api/board/cards/${id}`);
 
 // ---------- Conta Google (design §5 e §10 da change add-google-workspace-integration) ----------
 

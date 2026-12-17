@@ -22,6 +22,10 @@ describe('DATA_KEYS', () => {
     expect(DATA_KEYS).toContainEqual(['mail']);
   });
 
+  it('o fim da sincronização recarrega o quadro de tarefas (add-task-board §7)', () => {
+    expect(DATA_KEYS).toContainEqual(['board']);
+  });
+
   it('o fim da sincronização recarrega o histórico acadêmico da Grade e das Horas (R1.10 de add-academic-record)', () => {
     expect(DATA_KEYS).toContainEqual(['academic']);
   });

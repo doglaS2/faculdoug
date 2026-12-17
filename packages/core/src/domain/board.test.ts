@@ -239,3 +239,11 @@ describe('badges (§3.4)', () => {
     expect(badges(card({ col: 'expired', dueAt: today2359 + D }), item, NOW).dueTomorrow).toBe(false);
   });
 });
+
+describe('reconcile: entrega desconhecida (questionário sem página lida)', () => {
+  it('não expira enquanto a entrega é desconhecida; conhecida e não entregue, expira', () => {
+    const c = card({ dueAt: NOW - D });
+    expect(reconcile(c, facts({ modname: 'quiz', deliveryUnknown: true }), NOW).col).toBe('todo');
+    expect(reconcile(c, facts({ modname: 'quiz' }), NOW).col).toBe('expired');
+  });
+});

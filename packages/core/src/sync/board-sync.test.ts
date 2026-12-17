@@ -121,6 +121,18 @@ describe('syncBoard: itens, cartões e colunas', () => {
     expect(c.deliveredAt).toBe(c.dueAt);
   });
 
+  it('questionário vencido e finalizado sem nota no índice: não expira antes da página e chega a Entregue sem atraso (D15)', async () => {
+    await sync();
+    // Vencido, a página fica para o fim da fila e não é lida no primeiro ciclo (teto de 10).
+    expect(pageReads()).not.toContain(5113);
+    const before = await card(5113);
+    expect(before.column).toBe('todo');
+    await settle();
+    const c = await card(5113);
+    expect(c).toMatchObject({ column: 'delivered', badges: { late: false } });
+    expect(c.deliveredAt).toBe(c.dueAt);
+  });
+
   it('entrega vista no índice leva a Entregue de qualquer coluna; vinda de Expiradas ganha "entregue com atraso"', async () => {
     await settle();
     const doing = await card(5101);

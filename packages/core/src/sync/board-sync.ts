@@ -194,7 +194,10 @@ export async function syncBoard(ctx: BoardSyncContext, input: BoardSyncInput): P
         i.index_status_text,
       ]);
     }
-    await reconcileBoard(tx, now, input.term, created);
+    // Primeira leitura da página também é primeira observação da entrega (D15): o quiz finalizado só aparece nela.
+    const observed = new Set(created);
+    for (const p of pages) if (original.get(p.cmid)!.page_read_at === null) observed.add(p.cmid);
+    await reconcileBoard(tx, now, input.term, observed);
   });
   return partialParseError;
 }

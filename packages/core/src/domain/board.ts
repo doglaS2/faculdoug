@@ -31,8 +31,13 @@ export interface MoodleFacts {
   graded: boolean;
   /** `latesubmission` na página. */
   late: boolean;
-  /** Item criado nesta sincronização (D15). */
+  /** Item criado nesta sincronização, ou com a página lida pela primeira vez nela (D15). */
   firstObservation: boolean;
+  /**
+   * Entrega ainda desconhecida: questionário sem nota no índice e com a página nunca lida (a tentativa finalizada só
+   * aparece na página). Enquanto isso o cartão não expira, para não ganhar um "entregue com atraso" falso.
+   */
+  deliveryUnknown?: boolean;
 }
 
 const MOVES: Record<WorkColumn, WorkColumn[]> = {
@@ -106,7 +111,7 @@ export function reconcile(card: CardState, facts: MoodleFacts | null, now: numbe
     if (c.deliveredManually) return c;
     c = leaveDelivered(c, c.prevCol ?? 'todo');
   }
-  if (pastDue && isWorkColumn(c.col)) return expire(c);
+  if (pastDue && isWorkColumn(c.col)) return facts?.deliveryUnknown ? c : expire(c);
   if (c.col === 'expired' && !pastDue) return { ...c, col: c.prevCol ?? 'todo' };
   return c;
 }

@@ -69,6 +69,7 @@ export function toFacts(r: BoardJoinRow, firstObservation = false): MoodleFacts 
     graded: r.i_graded === 1,
     late: r.i_late === 1,
     firstObservation,
+    deliveryUnknown: r.i_modname === 'quiz' && r.i_submitted !== 1 && r.i_page_read_at === null,
   };
 }
 

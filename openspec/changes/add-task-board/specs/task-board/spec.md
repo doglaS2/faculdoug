@@ -2,7 +2,7 @@
 
 ### Requirement: Board Columns
 
-The app SHALL provide a page at `/app/tarefas`, titled "Tarefas", showing a board with exactly six columns in this order: "A fazer", "Fazendo", "Travado", "Pronto", "Entregue", "Expiradas". On screens at least 640 px wide all six columns SHALL be side by side, the page itself SHALL NOT scroll, and each column SHALL scroll vertically on its own. Each column SHALL show its name and the number of all cards it holds, including hidden cards and the collapsed ones of "Entregue". A closed card SHALL show its title, due date and time in the São Paulo time zone (or the "sem prazo" badge), course name when it has one, an origin badge ("Moodle" or "Minha") and the badges that apply. Clicking a card SHALL open its detail without a modal while the board stays visible: on screens at least 1280 px wide beside the board, and on screens from 640 px to 1279 px floating over the right part of the board, covering at most half of it.
+The app SHALL provide a page at `/app/tarefas`, titled "Tarefas", showing a board with exactly six columns in this order: "A fazer", "Fazendo", "Travado", "Pronto", "Entregue", "Expiradas". On screens at least 900 px wide all six columns SHALL be side by side, the page itself SHALL NOT scroll, and each column SHALL scroll vertically on its own. Each column SHALL show its name and the number of all cards it holds, including hidden cards and the collapsed ones of "Entregue". A closed card SHALL show its title, due date and time in the São Paulo time zone (or the "sem prazo" badge), course name when it has one, an origin badge ("Moodle" or "Minha") and the badges that apply. Clicking a card SHALL open its detail without a modal while the board stays visible: on screens at least 1280 px wide beside the board, and on screens from 900 px to 1279 px floating over the right part of the board, covering at most half of it.
 
 #### Scenario: Six columns with independent scroll
 
@@ -27,18 +27,18 @@ The app SHALL provide a page at `/app/tarefas`, titled "Tarefas", showing a boar
 
 ### Requirement: Board Fits The Screen Width
 
-On screens at least 640 px wide the six columns SHALL always fit in the available width, sharing it equally, whether the card detail is open or not, and neither the page nor the board SHALL ever scroll horizontally. A card SHALL adapt to its column width and SHALL never overflow it: its title wraps, long words included, and is cut with an ellipsis after two lines, the course name is cut with an ellipsis on one line, and the due date and badges wrap to new lines when they do not fit. 640 px SHALL be the narrowest screen that shows the six columns; narrower screens SHALL use the one-column board, where swiping changes a whole column and the page itself never scrolls horizontally.
+On screens at least 900 px wide the six columns SHALL always fit in the available width, sharing it equally, whether the card detail is open or not, and neither the page nor the board SHALL ever scroll horizontally. A card SHALL adapt to its column width and SHALL never overflow it: its title wraps, long words included, and is cut with an ellipsis after two lines, the course name is cut with an ellipsis on one line, and the due date and badges wrap to new lines when they do not fit. 900 px SHALL be the narrowest screen that shows the six columns; narrower screens SHALL use the one-column board, where swiping changes a whole column and the page itself never scrolls horizontally.
 
 #### Scenario: No horizontal scroll at any supported width
 
 - **GIVEN** a board with a card whose title has 200 characters without spaces
-- **WHEN** the student opens `/app/tarefas` at 640×800, 1024×768, 1280×800 and 1440×900, with the card detail closed and open
+- **WHEN** the student opens `/app/tarefas` at 900×800, 1024×768, 1280×800 and 1440×900, with the card detail closed and open
 - **THEN** at every size the document and the board have no horizontal scroll
 - **AND** the six columns are inside the window
 
 #### Scenario: Below the narrowest width
 
-- **GIVEN** a 600×800 screen
+- **GIVEN** a 640×800 screen
 - **WHEN** the student opens `/app/tarefas`
 - **THEN** the board shows one column at a time
 - **AND** the document has no horizontal scroll
@@ -391,7 +391,7 @@ The detail of a Moodle card SHALL show, read-only: type (Tarefa or Questionário
 
 ### Requirement: Mobile Board
 
-On screens narrower than 640 px the board SHALL show one column at a time across the full width; swiping sideways SHALL change the column; the top SHALL show the current column name, its card count, "Coluna anterior" and "Próxima coluna" arrows and six dots with the position, each dot leading to its column. Dragging cards SHALL be disabled. "Nova tarefa" SHALL be a floating button that does not cover the bottom bar. Tapping a card SHALL open its detail in a bottom sheet, and "Mover para…" SHALL list only the allowed destinations of that card.
+On screens narrower than 900 px the board SHALL show one column at a time across the full width; swiping sideways SHALL change the column; the top SHALL show the current column name, its card count, "Coluna anterior" and "Próxima coluna" arrows and six dots with the position, each dot leading to its column. Dragging cards SHALL be disabled. "Nova tarefa" SHALL be a floating button that does not cover the bottom bar. Tapping a card SHALL open its detail in the app's dialog (a bottom sheet below 640 px), and "Mover para…" SHALL list only the allowed destinations of that card.
 
 #### Scenario: Swipe to next column
 

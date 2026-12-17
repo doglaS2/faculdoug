@@ -139,7 +139,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Largura (design D18): se o arquivo tiver colunas de largura fixa ou rolagem horizontal do quadro, o porte mantém a aparência dos cartões e colunas, mas com as colunas flexíveis de §8.2; isso não é `PARKED_SPEC_DRIFT`.
   - Fundo (design D19): se o arquivo tiver fundo próprio (imagem, gradiente ou cor), o porte não o leva; a página fica sobre o `CloudBackdrop` do app.
   - Touch: `apps/web/src/routes/app/TasksPage.tsx` e componentes novos que o porte pedir
-  - Verify: E2E da task 8.2 verde de novo depois do porte, e conferência visual com o agent-browser em 1440×900, 1024×768, 640×800 e 390×844, temas claro e escuro, contra o arquivo, gravada em `.e2e-screenshots/task-board/`, com o fundo real conferido antes de cada print (regra "Fundo real").
+  - Verify: E2E da task 8.2 verde de novo depois do porte, e conferência visual com o agent-browser em 1440×900, 1024×768, 900×800, 640×800 (uma coluna, corte de 900 px aprovado em 2026-12-17) e 390×844, temas claro e escuro, contra o arquivo, gravada em `.e2e-screenshots/task-board/`, com o fundo real conferido antes de cada print (regra "Fundo real").
 
 ## 8. Documentação e validação
 

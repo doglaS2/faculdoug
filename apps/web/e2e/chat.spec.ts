@@ -67,7 +67,7 @@ describe('Caixa de entrada: aba Chat', () => {
     await click('[data-chat-space="dm-antiga"]');
     await wait('[data-chat-thread="dm-antiga"] [data-chat-message]');
     expect(await attr('[data-chat-thread="dm-antiga"] header [data-chat-avatar-initial]', 'data-chat-avatar-initial')).toBe('C');
-    expect(await evalJs<number>("document.querySelector('[data-chat-thread=\"dm-antiga\"] header [data-chat-avatar-initial]').getBoundingClientRect().width")).toBe(24);
+    expect(await evalJs<number>("document.querySelector('[data-chat-thread=\"dm-antiga\"] header [data-chat-avatar-initial]').getBoundingClientRect().width")).toBe(36);
     expect(await threadText()).toContain('Mandei o relatório por e-mail.');
     await axe();
     await click('[data-chat-space="dm-colega"]');

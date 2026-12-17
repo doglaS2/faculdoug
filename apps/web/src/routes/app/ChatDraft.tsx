@@ -1,14 +1,14 @@
 import type { ChatPerson, DirectMessageSent } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Loader2, Send } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiError, sendDirectMessage } from '@/lib/api';
-import { composerRows, draftFailure } from '@/lib/chat';
+import { draftFailure } from '@/lib/chat';
 import { featureScopeWarning } from '@/lib/google';
 import { queryKeys, useGoogleStatus } from '@/lib/queries';
+import { CHAT_SCROLL_AREA, ChatComposer, ChatHeader } from './ChatComposer';
 import { PersonAvatar } from './ChatSearch';
-import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
 
 // Rascunho de uma conversa nova (change add-chat-search, design §5.5): nada é criado no Google até o primeiro
 // envio. Marcação portada de docs/designs/inbox/chat-busca.html (design §6).
@@ -67,16 +67,8 @@ export function ChatDraft({
   };
 
   return (
-    <article data-chat-draft={person.userId} className="flex h-full min-h-0 flex-1 flex-col bg-bg lg:glass-surface lg:min-h-[480px] lg:rounded-[14px]">
-      <header
-        className="flex shrink-0 items-center gap-2.5 border-b px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:gap-3 lg:px-4 lg:py-3"
-        style={{ borderColor: 'var(--border)' }}
-      >
-        <button type="button" data-chat-back onClick={onBack} className={`${INBOX_BTN} shrink-0 lg:hidden`} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          Voltar
-        </button>
-        <PersonAvatar person={person} size={24} />
+    <article data-chat-draft={person.userId} className="relative flex h-full min-h-0 flex-1 flex-col bg-bg lg:glass-surface lg:min-h-[480px] lg:rounded-[14px]">
+      <ChatHeader onBack={onBack} avatar={<PersonAvatar person={person} size={36} />}>
         <div className="min-w-0">
           <h2 data-chat-thread-name className="min-w-0 truncate text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
             {person.displayName}
@@ -85,9 +77,9 @@ export function ChatDraft({
             {person.email}
           </p>
         </div>
-      </header>
+      </ChatHeader>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3.5 py-3.5 lg:max-h-[calc(100vh-320px)] lg:min-h-[300px] lg:px-4 lg:py-4" aria-live="polite">
+      <div className={CHAT_SCROLL_AREA} aria-live="polite">
         {pending === null ? (
           <p data-chat-draft-empty className="pt-6 text-center text-[14px]" style={{ color: 'var(--text-muted)' }}>
             Vocês ainda não têm uma conversa no Chat. Ela começa quando você enviar a primeira mensagem.
@@ -124,49 +116,19 @@ export function ChatDraft({
       </div>
 
       {canCreate ? (
-        <form
-          className="flex shrink-0 items-end gap-2 border-t px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:px-4 lg:py-3"
-          style={{ borderColor: 'var(--border)' }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <textarea
-            data-chat-input
-            aria-label="Mensagem"
-            placeholder="Escreva a primeira mensagem"
-            value={draft}
-            maxLength={4096}
-            rows={composerRows(draft)}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter envia; Shift+Enter quebra linha
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            className="focus-ring block min-h-10 min-w-0 flex-1 resize-none rounded-[12px] px-3 py-2 text-[16px] leading-relaxed lg:rounded-[10px] lg:text-[14px]"
-            style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-          />
-          <button
-            type="submit"
-            data-chat-send
-            disabled={!canSubmit}
-            className={`${INBOX_BTN_PRIMARY} h-10 shrink-0 rounded-[12px] disabled:opacity-50 lg:rounded-[10px]`}
-            style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
-          >
-            {pending?.status === 'sending' ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-            Enviar
-          </button>
-        </form>
+        <ChatComposer
+          value={draft}
+          onChange={setDraft}
+          onSubmit={submit}
+          canSubmit={canSubmit}
+          sending={pending?.status === 'sending'}
+          placeholder="Escreva a primeira mensagem"
+        />
       ) : (
         <div
           data-chat-draft-scope
           role="status"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:px-4 lg:py-3"
-          style={{ borderColor: 'var(--border)' }}
+          className="absolute inset-x-0 bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 bg-bg px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:static lg:shrink-0 lg:bg-transparent lg:px-4 lg:py-3"
         >
           <p className="flex items-start gap-2 text-[14px]" style={{ color: 'var(--text)' }}>
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden style={{ color: 'var(--warning)' }} />

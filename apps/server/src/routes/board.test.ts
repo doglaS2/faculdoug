@@ -142,6 +142,26 @@ describe('POST /api/board/cards', () => {
   });
 });
 
+describe('limites exatos aceitos (§6)', () => {
+  it('título de 200, textos de 5000, 50 passos, 20 links e horários 00:00 e 23:59 passam; chave desconhecida e cadeira antiga no PATCH não', async () => {
+    const d = await create({
+      title: 't'.repeat(200),
+      description: 'd'.repeat(5000),
+      observations: 'o'.repeat(5000),
+      steps: Array.from({ length: 50 }, (_, i) => ({ text: 's'.repeat(200), done: i % 2 === 0 })),
+      links: Array.from({ length: 20 }, () => ({ label: 'l'.repeat(200), url: ` https://exemplo.invalid/${'a'.repeat(1900)}` })),
+      due: { date: '2026-12-18', time: '00:00' },
+    });
+    expect(d.own!.links[0]!.url.startsWith('https://')).toBe(true);
+    expect((await send('PATCH', `/api/board/cards/${d.id}`, { due: { date: '2026-12-18', time: '23:59' } })).status).toBe(200);
+    const m = await byCmid(5101);
+    expect((await send('PATCH', `/api/board/cards/${m.id}`, { notes: 'n'.repeat(5000) })).status).toBe(200);
+    for (const body of [{ color: 'rosa' }, { courseId: 201 }, { due: { date: '2026-13-01', time: '10:00' } }, { afterId: 0 }]) {
+      expect(await errorOf(await send('PATCH', `/api/board/cards/${d.id}`, body)), JSON.stringify(body)).toEqual({ status: 400, body: { error: 'invalid_body' } });
+    }
+  });
+});
+
 describe('PATCH /api/board/cards/:id', () => {
   it('Moodle com envio online não vai à mão para Entregue: 409 move_not_allowed e fica em Pronto', async () => {
     const c = await byCmid(5101);

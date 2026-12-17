@@ -46,7 +46,7 @@ const fields = {
   courseId: z.number().int().positive().nullable(),
   description: z.string().max(5000),
   steps: z.array(z.object({ text: z.string().trim().min(1).max(200), done: z.boolean() }).strict()).max(50),
-  links: z.array(z.object({ label: z.string().max(200), url: z.string().max(2000).refine(isHttpUrl) }).strict()).max(20),
+  links: z.array(z.object({ label: z.string().max(200), url: z.string().trim().max(2000).refine(isHttpUrl) }).strict()).max(20),
   observations: z.string().max(5000),
 };
 const CreateBody = z

@@ -4,6 +4,7 @@ import {
   CHAT_PEOPLE_MIN_QUERY,
   CHAT_SEARCH_DEBOUNCE_MS,
   chatDayLabel,
+  chatPreviewLine,
   composerRows,
   draftFailure,
   filterChatSpaces,
@@ -258,5 +259,40 @@ describe('initialOf', () => {
     expect(initialOf('  colega novo')).toBe('C');
     expect(initialOf('ítalo')).toBe('Í');
     expect(initialOf('   ')).toBe('?');
+  });
+});
+
+// ---------- Prévia da lista de conversas ----------
+
+describe('chatPreviewLine', () => {
+  const last = (over: Partial<NonNullable<ChatSpace['lastMessage']>>): ChatSpace['lastMessage'] => ({
+    senderName: 'Colega Fictício',
+    mine: false,
+    text: 'Fechado, te vejo na biblioteca.',
+    createdAt: '2026-12-17T12:00:00.000Z',
+    ...over,
+  });
+
+  it('minha mensagem: "Você" no lugar do meu nome, texto inteiro (o corte é do CSS)', () => {
+    const text = 'to dando uma olhada no relatório agora e já te mando o que achei da parte de métodos';
+    expect(chatPreviewLine(last({ senderName: 'Aluno Teste da Silva', mine: true, text }))).toBe(`Você: ${text}`);
+  });
+
+  it('mensagem de outra pessoa mantém o nome do remetente', () => {
+    expect(chatPreviewLine(last({}))).toBe('Colega Fictício: Fechado, te vejo na biblioteca.');
+  });
+
+  it('anexo: a prévia do servidor vai inteira depois de "Você:" ou do nome', () => {
+    expect(chatPreviewLine(last({ mine: true, text: 'Anexo: rascunho.pdf e mais 2' }))).toBe('Você: Anexo: rascunho.pdf e mais 2');
+    expect(chatPreviewLine(last({ text: 'Anexo: foto.png' }))).toBe('Colega Fictício: Anexo: foto.png');
+  });
+
+  it('remetente sem nome: "Alguém" de outra pessoa; minha continua "Você" (decide o id, não o nome)', () => {
+    expect(chatPreviewLine(last({ senderName: 'Alguém', text: 'oi' }))).toBe('Alguém: oi');
+    expect(chatPreviewLine(last({ senderName: 'Alguém', mine: true, text: 'oi' }))).toBe('Você: oi');
+  });
+
+  it('conversa sem mensagem: vazio', () => {
+    expect(chatPreviewLine(null)).toBe('');
   });
 });

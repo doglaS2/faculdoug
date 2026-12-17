@@ -108,6 +108,22 @@ describe('GET /api/chat/spaces', () => {
     expect((await spaces()).body.find((s) => s.id === 'dm-colega')!.avatar).toMatch(/^data:image\/png;base64,/);
   });
 
+  it('lastMessage.mine vem do id do remetente, não do nome: vale para o que já está gravado, sem novo sync', async () => {
+    await connect();
+    const last = async (id: string) => (await spaces()).body.find((s) => s.id === id)!.lastMessage!;
+    const self = `users/${MOCK_ACCOUNT.sub}`;
+    const newest = (space: string) => `(SELECT name FROM chat_messages WHERE space_name = '${space}' ORDER BY create_time DESC, name DESC LIMIT 1)`;
+    // linha antiga gravada com o nome do aluno (ou "Alguém"): o id decide
+    await ctx.db.run(`UPDATE chat_messages SET sender_id = ?, sender_name = 'Alguém' WHERE name = ${newest('spaces/dm-colega')}`, [self]);
+    expect(await last('dm-colega')).toMatchObject({ mine: true, senderName: 'Alguém' });
+    // grupo, só com anexo: a prévia do anexo continua, agora como minha
+    await ctx.db.run(`UPDATE chat_messages SET sender_id = ? WHERE name = ${newest('spaces/grupo-es')}`, [self]);
+    expect(await last('grupo-es')).toMatchObject({ mine: true, text: 'Anexo: rascunho.pdf e mais 2' });
+    // outra pessoa com o mesmo nome do aluno não vira "Você"
+    await ctx.db.run(`UPDATE chat_messages SET sender_name = 'Aluno Teste' WHERE name = ${newest('spaces/dm-antiga')}`);
+    expect(await last('dm-antiga')).toMatchObject({ mine: false, senderName: 'Aluno Teste' });
+  });
+
   it('sem conta, ou sem o escopo do chat: 409 feature_unavailable', async () => {
     expect(await spaces()).toEqual({ status: 409, body: { error: 'feature_unavailable' } });
     await scenario('google-narrow-scope');
@@ -126,8 +142,8 @@ describe('GET /api/chat/spaces', () => {
       ['monitoria-calc', 'SPACE', 'Monitoria de Cálculo', 0],
       ['dm-antiga', 'DIRECT_MESSAGE', 'Colega Dois', 0],
     ]);
-    expect(body[0]!.lastMessage).toMatchObject({ senderName: 'Colega Fictício', text: 'Fechado, te vejo na biblioteca.' });
-    expect(body[3]!.lastMessage).toMatchObject({ senderName: 'Colega Dois', text: 'Mandei o relatório por e-mail.' });
+    expect(body[0]!.lastMessage).toMatchObject({ senderName: 'Colega Fictício', mine: false, text: 'Fechado, te vejo na biblioteca.' });
+    expect(body[3]!.lastMessage).toMatchObject({ senderName: 'Colega Dois', mine: false, text: 'Mandei o relatório por e-mail.' });
     // mensagem nova de outra pessoa depois da primeira sincronização conta como não vista
     const tick = () => new Promise((r) => setTimeout(r, 1100)); // timestamps em segundos
     await tick();
@@ -237,7 +253,7 @@ describe('POST /api/chat/spaces/:id/messages', () => {
     expect(res.status).toBe(201);
     const sent = (await res.json()) as ChatMessage;
     const top = (await spaces()).body[0]!;
-    expect(top).toMatchObject({ id: 'dm-antiga', lastActiveAt: sent.createdAt, lastMessage: { text: 'Recebi, obrigado' } });
+    expect(top).toMatchObject({ id: 'dm-antiga', lastActiveAt: sent.createdAt, lastMessage: { mine: true, text: 'Recebi, obrigado' } });
     expect(await stored()).toBe(before);
   });
 

@@ -13,6 +13,7 @@ import { RecorderBar } from './RecorderBar';
 import {
   CHAT_PEOPLE_MIN_QUERY,
   CHAT_SEARCH_DEBOUNCE_MS,
+  chatPreviewLine,
   chatTime,
   filterChatSpaces,
   groupChatByDay,
@@ -329,8 +330,8 @@ function SpaceItem({ s, selected, onOpen }: { s: ChatSpace; selected: boolean; o
           </span>
         </span>
         <span className="flex items-center justify-between gap-3">
-          <span className="block truncate text-[13px]" style={{ color: 'var(--text-muted)' }}>
-            {s.lastMessage ? `${s.lastMessage.senderName}: ${s.lastMessage.text}` : ''}
+          <span data-chat-space-preview className="block min-w-0 flex-1 truncate text-[13px]" style={{ color: 'var(--text-muted)' }}>
+            {chatPreviewLine(s.lastMessage)}
           </span>
           {s.unseenCount > 0 ? (
             <span data-chat-unseen className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-[999px] px-1.5 text-[11px] font-semibold" style={{ backgroundColor: 'var(--danger)', color: 'var(--primary-fg)' }}>

@@ -16,6 +16,16 @@ export function chatDayLabel(iso: string, now: Date = new Date()): string {
 /** Hora curta da lista e dos balões: `HH:mm`. */
 export const chatTime = (iso: string): string => formatTz(new Date(iso), 'HH:mm');
 
+/**
+ * Linha de prévia da lista de conversas: `Você: <texto>` quando a última mensagem é do próprio aluno (pelo id do
+ * remetente, vindo do servidor como `mine`), senão `<remetente>: <texto>`. Sem corte por caracteres: o CSS trunca
+ * com reticências na largura que sobrar.
+ */
+export function chatPreviewLine(last: ChatSpace['lastMessage']): string {
+  if (!last) return '';
+  return `${last.mine ? 'Você' : last.senderName}: ${last.text}`;
+}
+
 export interface ChatDay {
   label: string;
   items: { message: ChatMessage; showSender: boolean }[];

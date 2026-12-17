@@ -14,12 +14,14 @@ import {
   findLocalDirectMessage,
   GoogleApiError,
   getChatMessage,
+  getChatMarkRead,
   getChatMessageByClientId,
   getChatSpace,
   getMeta,
   isBlockedFilename,
   markChatSpaceSeen,
   openChatMedia,
+  pushSpaceReadState,
   refreshChatSpace,
   saveSentChatMessage,
   searchChatPeople,
@@ -76,6 +78,8 @@ const refKey = (ref: ChatAttachmentRef) => JSON.stringify([ref.resourceName ?? n
 /** Rotas do Chat (design §7.4 e §10 da change add-google-workspace-integration). */
 export function chatRoutes(ctx: AppContext) {
   const sub = async () => (await getMeta(ctx.db, 'google_sub')) ?? '';
+  /** Conversas com PATCH de estado de leitura em voo (add-chat-read-sync §5.1); o app é montado por aluno. */
+  const readStateInFlight = new Set<string>();
   /** Espaço guardado a partir do `:id`; `null` responde 404. */
   const spaceOf = async (c: Context) => {
     const id = c.req.param('id') ?? '';
@@ -361,7 +365,22 @@ export function chatRoutes(ctx: AppContext) {
     })
     .post('/api/chat/spaces/:id/seen', async (c) => {
       const space = await spaceOf(c);
-      if (space) await markChatSpaceSeen(ctx.db, space.name, Math.floor(Date.now() / 1000));
+      if (!space) return c.body(null, 204);
+      await markChatSpaceSeen(ctx.db, space.name, Math.floor(Date.now() / 1000));
+      // Marca como lida no Google também (add-chat-read-sync §5.1), sem a resposta esperar: falha só vai para o log.
+      const client = ctx.google.apiClient();
+      // a vaga é conferida e ocupada sem `await` entre as duas, para dois /seen juntos não mandarem dois PATCH
+      if (client && ctx.google.hasFeature('leitura') && (await getChatMarkRead(ctx.db)) && !readStateInFlight.has(space.name)) {
+        readStateInFlight.add(space.name);
+        void pushSpaceReadState(ctx.db, client, space.name)
+          .catch((err: unknown) => {
+            ctx.logger.warn(
+              { event: 'chat_read_state_failed', error: err instanceof Error ? err.name : 'unknown', status: err instanceof GoogleApiError ? err.status : undefined },
+              'o Google Chat recusou o estado de leitura',
+            );
+          })
+          .finally(() => readStateInFlight.delete(space.name));
+      }
       return c.body(null, 204);
     });
 }

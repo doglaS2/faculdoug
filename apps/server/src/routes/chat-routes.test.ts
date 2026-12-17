@@ -641,3 +641,70 @@ describe('anexos: isolamento entre alunos', () => {
     expect((await upload('grupo-es')).status).toBe(201);
   });
 });
+
+describe('POST /api/chat/spaces/:id/seen e o estado de leitura do Google (add-chat-read-sync §5.1)', () => {
+  const seen = (id = 'dm-colega') => req(`/api/chat/spaces/${id}/seen`, { method: 'POST', headers: MUT });
+  const updates = () => mock.state.google.readStateUpdates;
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  /** O PATCH sai depois da resposta: espera até 2 s pelo número esperado e confere que não passa dele. */
+  async function expectUpdates(n: number) {
+    for (let i = 0; i < 40 && updates().length < n; i++) await sleep(50);
+    await sleep(150);
+    expect(updates()).toHaveLength(n);
+  }
+  const seenAt = async () => (await ctx.db.get<{ s: number | null }>('SELECT seen_at AS s FROM chat_spaces WHERE name = ?', [DM_SPACE]))!.s;
+
+  it('com leitura e chave ligada: 204 e 1 PATCH com newest + 1; de novo sem mensagem nova, nenhum; com mensagem nova, outro', async () => {
+    await connect();
+    const newest = (await ctx.db.get<{ n: number }>('SELECT MAX(create_time) AS n FROM chat_messages WHERE space_name = ?', [DM_SPACE]))!.n;
+    expect((await seen()).status).toBe(204);
+    await expectUpdates(1);
+    expect(updates()[0]).toEqual({ space: DM_SPACE, lastReadTime: new Date((newest + 1) * 1000).toISOString() });
+    expect((await seen()).status).toBe(204);
+    await expectUpdates(1);
+    colegaSays('Mais uma', Date.now() + 2000);
+    await messages('dm-colega', true);
+    expect((await seen()).status).toBe(204);
+    await expectUpdates(2);
+  });
+
+  it('dois /seen simultâneos na mesma conversa: 1 PATCH', async () => {
+    await connect();
+    const [a, b] = await Promise.all([seen(), seen()]);
+    expect([a.status, b.status]).toEqual([204, 204]);
+    await expectUpdates(1);
+  });
+
+  it('chave desligada pelo PUT: 204, seen_at gravado e nenhum PATCH', async () => {
+    await connect();
+    expect((await req('/api/google/chat-mark-read', { method: 'PUT', headers: MUT, body: JSON.stringify({ enabled: false }) })).status).toBe(204);
+    expect((await seen()).status).toBe(204);
+    expect(await seenAt()).not.toBeNull();
+    await expectUpdates(0);
+  });
+
+  it('conexão sem leitura (google-no-leitura-scope): 204 e nenhum PATCH', async () => {
+    await scenario('google-no-leitura-scope');
+    await connect();
+    expect((await seen()).status).toBe(204);
+    await expectUpdates(0);
+  });
+
+  it('google-chat-readstate-down: 204, a conversa sai das não vistas e o log não leva espaço nem horário', async () => {
+    await connect();
+    await new Promise((r) => setTimeout(r, 1100));
+    colegaSays('Chegou a nota!', Date.now());
+    await req('/api/google/sync', { method: 'POST', headers: MUT });
+    await ctx.google.scheduler.idle();
+    expect((await spaces()).body[0]).toMatchObject({ id: 'dm-colega', unseenCount: 1 });
+    await scenario('google-chat-readstate-down');
+    await new Promise((r) => setTimeout(r, 1100));
+    expect((await seen()).status).toBe(204);
+    expect((await spaces()).body[0]!.unseenCount).toBe(0);
+    for (let i = 0; i < 40 && !logs.join('').includes('chat_read_state_failed'); i++) await sleep(50);
+    const log = logs.join('');
+    expect(log).toContain('chat_read_state_failed');
+    expect(log).not.toContain('dm-colega');
+    expect(updates()).toEqual([]);
+  });
+});

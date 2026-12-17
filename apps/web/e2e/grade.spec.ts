@@ -15,7 +15,7 @@ describe('Grade curricular', () => {
     const labels = await evalJs<string[]>(
       "[...document.querySelectorAll('[data-shell-sidebar] nav a')].map(a => a.getAttribute('title'))",
     );
-    expect(labels.slice(0, 4)).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário']);
+    expect(labels.slice(0, 5)).toEqual(['Início', 'Tarefas', 'Cadeiras', 'Grade', 'Calendário']);
     await click('[data-shell-sidebar] a[href="/app/grade"]');
     await wait('[data-grade-page]');
     expect(await evalJs<string>('location.pathname')).toBe('/app/grade');

@@ -28,10 +28,27 @@ export class MoodleClient {
   readonly baseUrl: string;
   readonly http: HttpClient;
   private session: MoodleSession | null = null;
+  private requests = 0;
 
   constructor({ baseUrl = MOODLE_DEFAULT_BASE_URL, userAgent = 'faculdoug', http }: MoodleClientOptions = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
-    this.http = http ?? withThrottle(createFetchHttpClient({ userAgent, redirects: 'same-origin' }), { minIntervalMs: 400 });
+    const base = http ?? withThrottle(createFetchHttpClient({ userAgent, redirects: 'same-origin' }), { minIntervalMs: 400 });
+    // Toda chamada passa por `http.send` (login, restore, ajax, page, logout e entrega): conta 1 por chamada,
+    // com o redirecionamento seguido dentro dela (add-task-board §4.3).
+    this.http = {
+      send: (req) => {
+        this.requests++;
+        return base.send(req);
+      },
+      clearCookies: () => base.clearCookies(),
+      exportCookies: () => base.exportCookies(),
+      importCookies: (serialized) => base.importCookies(serialized),
+    };
+  }
+
+  /** Requisições lógicas feitas por este cliente desde a criação. */
+  get requestCount(): number {
+    return this.requests;
   }
 
   get currentSession(): MoodleSession | null {

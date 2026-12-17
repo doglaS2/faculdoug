@@ -167,6 +167,8 @@ export async function performSync(ctx: AppContext, opts: { sources?: UnipampaSou
 }
 
 async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[]; signal: AbortSignal }): Promise<void> {
+  // Requisições lógicas ao Moodle nesta execução, inclusive a releitura de termo (add-task-board §4.3).
+  const moodleStart = ctx.moodle.requestCount;
   const result = await runSync({
     db: ctx.db,
     moodle: ctx.moodle,
@@ -212,7 +214,10 @@ async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[];
     );
   }
   const outcome = (r: { ran: boolean; errorCode: string | null }) => (r.ran ? (r.errorCode ?? 'ok') : 'skipped');
-  ctx.logger.info({ event: 'sync_finished', moodle: outcome(result.moodle), guri: outcome(result.guri) }, 'sincronização terminada');
+  ctx.logger.info(
+    { event: 'sync_finished', moodle: outcome(result.moodle), guri: outcome(result.guri), moodleRequests: ctx.moodle.requestCount - moodleStart },
+    'sincronização terminada',
+  );
   // Push (add-push-notifications §4.2): depois de atualizar `ctx.authProblem`, sem esperar a rede de push dentro da vaga.
   void ctx.push?.dispatch();
 }

@@ -10,6 +10,7 @@ import {
   GitBranch,
   GraduationCap,
   Home,
+  SquareKanban,
   Inbox,
   LibraryBig,
   Monitor,
@@ -80,6 +81,8 @@ interface SidebarItem {
 
 const SIDEBAR_ITEMS: SidebarItem[] = [
   { to: '/app', label: 'Início', Icon: Home, end: true },
+  // Quadro de tarefas logo depois de Início (add-task-board D17); Cadeiras continua no trilho.
+  { to: '/app/tarefas', label: 'Tarefas', Icon: SquareKanban },
   { to: '/app/cadeiras', label: 'Cadeiras', Icon: GraduationCap },
   // Grade (emenda F5.8): entre Cadeiras e Calendário, como no Detalhe da cadeira e na Grade
   { to: '/app/grade', label: 'Grade', Icon: GitBranch },
@@ -99,7 +102,8 @@ const RAIL_ITEMS: SidebarItem[] = [...SIDEBAR_ITEMS, NOTIFICATIONS_ITEM, SETTING
 
 const BOTTOM_ITEMS: SidebarItem[] = [
   { to: '/app', label: 'Início', Icon: Home, end: true },
-  { to: '/app/cadeiras', label: 'Cadeiras', Icon: GraduationCap },
+  // Tarefas no lugar de Cadeiras, que vai para o "Mais" (add-task-board D17).
+  { to: '/app/tarefas', label: 'Tarefas', Icon: SquareKanban },
   { to: '/app/calendario', label: 'Calendário', Icon: Calendar },
   { to: '/app/anotacoes', label: 'Anotações', Icon: FileText },
 ];
@@ -679,6 +683,8 @@ const MORE_ITEMS: { to: string; label: string; Icon: LucideIcon; id: string; spa
   { to: '/app/grade', label: 'Grade', Icon: GitBranch, id: 'grade', span: 1 },
   { to: '/app/horas', label: 'Horas', Icon: Clock, id: 'horas', span: 1 },
   { to: '/app/biblioteca', label: 'Biblioteca', Icon: LibraryBig, id: 'biblioteca', span: 1 },
+  // Cadeiras saiu da barra de baixo (add-task-board D17): logo antes de Configurações.
+  { to: '/app/cadeiras', label: 'Cadeiras', Icon: GraduationCap, id: 'cadeiras', span: 3, row: true },
   { to: '/app/configuracoes', label: 'Configurações', Icon: Settings, id: 'configuracoes', span: 3, row: true },
   // Avisos no celular logo abaixo de Configurações (change add-push-notifications, design §4.4).
   { to: '/app/push', label: 'Avisos no celular', Icon: BellRing, id: 'push', span: 3, row: true },

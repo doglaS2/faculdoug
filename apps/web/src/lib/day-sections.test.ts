@@ -5,7 +5,7 @@ import { classesSummary, DAY_SECTIONS_DEFAULT, eventsSummary, mealsSummary, read
 type Day = CalendarResponse['days'][number];
 
 const cls = (start: string, end: string) => ({ start, end }) as Day['classes'][number];
-const day = (over: Partial<Day>): Day => ({ date: '2026-12-18', classes: [], meals: [], deadlines: [], events: [], notes: [], ...over });
+const day = (over: Partial<Day>): Day => ({ date: '2026-12-18', classes: [], meals: [], deadlines: [], events: [], notes: [], tasks: [], ...over });
 
 describe('readDaySections', () => {
   it('usa o padrão sem valor salvo ou com JSON inválido', () => {

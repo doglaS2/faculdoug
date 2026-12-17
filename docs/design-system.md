@@ -20,6 +20,7 @@ Este documento descreve o sistema visual do app como ele está implementado hoje
 | `/app/*` | páginas em `apps/web/src/routes/app/`, dentro do `AppShell` (seção 5.1) |
 
 - Cada tela de `/app` com visual próprio tem um id em `screen.ts` e suas variáveis e overrides em `design-screens.css`, sob `[data-screen="<tela>"]`.
+- `/app/tarefas` (quadro de tarefas, change add-task-board) não tem id em `screen.ts`: a aparência vem do design do usuário em `routes/app/tasks/tasks.css`, com tokens `--board-*` próprios em `:root` e `html.dark` (bandejas e menus abrem em portal). O quadro não pinta fundo: o CloudBackdrop aparece entre as colunas. A partir de 900 px as seis colunas cabem na largura; abaixo, uma coluna por vez com setas, pontos e deslize. O detalhe fica ao lado a partir de 1280 px, flutua por cima de 900 a 1279 px e abaixo abre no `HtmlDialog` (bandeja abaixo de 640 px).
 - Telas sem id próprio (Biblioteca, Caixa de entrada) caem em `data-screen-fallback` e usam só os tokens, o vidro e os componentes atuais, sem cor nova.
 - `docs/designs/` guarda só as licenças de código derivado (`LICENSE-react-bits.md`, seção 12, e `LICENSE-scrollcraft.md`, da landing) e o template da imagem de prévia de link (`og-image/og-image.html`, que gera `apps/web/public/og-image.png`).
 
@@ -142,7 +143,7 @@ Seleção de texto usa `--accent` e `--accent-2`.
 ### 5.2 Sidebar em trilho (a partir de 1024 px)
 
 - Fechada, é um trilho fixo de 72 px, com `.glass-sidebar`, altura da janela (`position: sticky; top: 0; height: 100dvh`). Não rola com a página.
-- De cima para baixo: botão de abrir (`aria-label="Abrir menu"`, `aria-expanded`), avatar com a inicial e os itens Início, Cadeiras, Grade, Calendário, Caixa de entrada, Horas, Anotações, Biblioteca, Notificações (com contador de não lidas) e Configurações. Cada item tem `aria-label` e `title` iguais ao rótulo.
+- De cima para baixo: botão de abrir (`aria-label="Abrir menu"`, `aria-expanded`), avatar com a inicial e os itens Início, Tarefas, Cadeiras, Grade, Calendário, Caixa de entrada, Horas, Anotações, Biblioteca, Notificações (com contador de não lidas) e Configurações. Cada item tem `aria-label` e `title` iguais ao rótulo.
 - Aberta, a sidebar completa de 248 px aparece por cima do conteúdo, com fundo sólido `--surface` e sem `backdrop-filter`. Abre em 280 ms (`cubic-bezier(0.22, 1, 0.36, 1)`) e fecha em 220 ms (`cubic-bezier(0.4, 0, 0.2, 1)`), só com `transform` e `opacity` (classes `.shell-drawer` e `.shell-drawer-inner` em `globals.css`).
 - Atrás dela, uma camada a partir dos 72 px do trilho escurece o resto do app com `rgba(4, 11, 36, 0.36)`, sem desfoque (`.shell-backdrop`).
 - Fecha pelo botão, pelo clique na camada, por `Esc` e ao navegar. O foco fica preso dentro enquanto aberta e volta ao botão ao fechar.
@@ -167,9 +168,9 @@ O código do erro nunca aparece na tela: `apps/web/src/lib/sync-errors.ts` tradu
 ### 5.4 Navegação móvel (abaixo de 1024 px)
 
 - A sidebar some. Entra uma cápsula flutuante de vidro, com `meta-glass-pill`, fixa na base (`bottom: max(0.75rem, env(safe-area-inset-bottom))`), com no máximo 366 px de largura e 64 px de altura.
-- Cinco slots: Início, Cadeiras, Calendário, Anotações e Mais. Definidos em `BOTTOM_NAV_PATHS` (`nav.ts`).
+- Cinco slots: Início, Tarefas, Calendário, Anotações e Mais. Definidos em `BOTTOM_NAV_PATHS` (`nav.ts`). Cadeiras fica no Mais (`/app/tarefas` entrou no lugar dela, change add-task-board).
 - "Mais" abre um painel flutuante (`MorePanel` em `AppShell.tsx`, classe `.more-panel` em `globals.css`, design aprovado em `docs/designs/inbox/mais-opcoes.html`). Ele cresce de dentro do slot Mais, com uma mola leve de 560 ms, e fecha encolhendo de volta em 220 ms. A barra de baixo continua à vista. Com movimento reduzido, o painel só esmaece.
-- O painel é um bento de 3 colunas: Caixa de entrada em destaque, em `--accent`, com as conversas do Chat esperando e os e-mails não lidos (os números só aparecem com o Google conectado e a permissão dada), depois Notificações (com contador), Grade, Horas, Biblioteca, Configurações e o bloco "Modo escuro" (interruptor claro/escuro e o botão "Automático", que segue o sistema). No cabeçalho ficam o estado da sincronização e o botão Sincronizar. As rotas são `MORE_NAV_PATHS`, e o slot Mais fica ativo quando a rota atual é uma delas.
+- O painel é um bento de 3 colunas: Caixa de entrada em destaque, em `--accent`, com as conversas do Chat esperando e os e-mails não lidos (os números só aparecem com o Google conectado e a permissão dada), depois Notificações (com contador), Grade, Horas, Biblioteca, Cadeiras, Configurações e o bloco "Modo escuro" (interruptor claro/escuro e o botão "Automático", que segue o sistema). No cabeçalho ficam o estado da sincronização e o botão Sincronizar. As rotas são `MORE_NAV_PATHS`, e o slot Mais fica ativo quando a rota atual é uma delas.
 - Bandejas do celular (o painel Mais e todo `HtmlDialog`, que vira bandeja abaixo de 640 px) não têm X visível. A alça é um botão "Fechar". Arrastar para baixo pela alça ou pelo cabeçalho (`data-sheet-drag`) fecha a bandeja quando passa de 30 % da altura ou quando o gesto é rápido, senão ela volta com mola. Tocar fora e `Esc` também fecham. O gesto fica em `sheet-drag.ts`, usa só pointer events e a propriedade `translate`, e nunca começa no conteúdo que rola.
 - O indicador ativo desliza com mola (`useSpring`) e se deforma levemente com a velocidade. Há uma pílula de hover e um brilho (`bottom-nav-*` em `globals.css`).
 - Com movimento reduzido, o indicador salta direto, sem mola.

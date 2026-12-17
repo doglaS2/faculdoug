@@ -73,6 +73,56 @@ CREATE INDEX idx_push_events_handled ON push_events(handled_at) WHERE handled_at
 CREATE TABLE push_marks (key TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
 CREATE INDEX idx_push_marks_created ON push_marks(created_at);
 CREATE TABLE library_loans (cod_exemplar TEXT NOT NULL, cod_biblioteca_exemplar TEXT NOT NULL, title TEXT NOT NULL, kind TEXT NOT NULL, library TEXT NOT NULL, due_date TEXT NOT NULL, renewals INTEGER NOT NULL, renewals_allowed INTEGER NOT NULL, reserved INTEGER NOT NULL, PRIMARY KEY (cod_exemplar, cod_biblioteca_exemplar));`,
+  // M15 (change add-task-board, design §2)
+  `CREATE TABLE board_moodle_items (
+  cmid INTEGER PRIMARY KEY,
+  course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  modname TEXT NOT NULL CHECK (modname IN ('assign','quiz')),
+  name TEXT NOT NULL,
+  url TEXT NOT NULL,
+  due_at INTEGER,
+  opened_at INTEGER,
+  submission_kind TEXT NOT NULL DEFAULT 'unknown' CHECK (submission_kind IN ('online','offline','unknown')),
+  submitted INTEGER NOT NULL DEFAULT 0,
+  late INTEGER NOT NULL DEFAULT 0,
+  accepts_submission INTEGER,
+  graded INTEGER NOT NULL DEFAULT 0,
+  index_status_text TEXT,
+  index_grade_text TEXT,
+  intro_json TEXT,
+  intro_truncated INTEGER NOT NULL DEFAULT 0,
+  attachments_json TEXT NOT NULL DEFAULT '[]',
+  page_needed INTEGER NOT NULL DEFAULT 1,
+  page_read_at INTEGER,
+  page_error INTEGER NOT NULL DEFAULT 0,
+  missing_count INTEGER NOT NULL DEFAULT 0,
+  removed_at INTEGER,
+  first_seen_at INTEGER NOT NULL
+);
+CREATE TABLE board_cards (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  origin TEXT NOT NULL CHECK (origin IN ('moodle','own')),
+  cmid INTEGER UNIQUE REFERENCES board_moodle_items(cmid) ON DELETE CASCADE,
+  col TEXT NOT NULL CHECK (col IN ('todo','doing','blocked','ready','delivered','expired')),
+  position REAL NOT NULL,
+  prev_col TEXT CHECK (prev_col IS NULL OR prev_col IN ('todo','doing','blocked','ready')),
+  hidden INTEGER NOT NULL DEFAULT 0,
+  delivered_at INTEGER,
+  delivered_manually INTEGER NOT NULL DEFAULT 0,
+  delivered_late INTEGER NOT NULL DEFAULT 0,
+  notes TEXT NOT NULL DEFAULT '' CHECK (length(notes) <= 5000),
+  title TEXT CHECK (title IS NULL OR length(title) BETWEEN 1 AND 200),
+  due_at INTEGER,
+  course_id INTEGER REFERENCES courses(id) ON DELETE SET NULL,
+  description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 5000),
+  steps_json TEXT NOT NULL DEFAULT '[]',
+  links_json TEXT NOT NULL DEFAULT '[]',
+  observations TEXT NOT NULL DEFAULT '' CHECK (length(observations) <= 5000),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  CHECK ((origin = 'moodle' AND cmid IS NOT NULL AND title IS NULL) OR (origin = 'own' AND cmid IS NULL AND title IS NOT NULL))
+);
+CREATE INDEX idx_board_cards_col ON board_cards(col, position);`,
 ];
 
 function splitStatements(sql: string): string[] {

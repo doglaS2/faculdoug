@@ -23,6 +23,8 @@ const TermsPage = lazy(() => import('@/routes/terms/TermsPage'));
 const AdminPage = lazy(() => import('@/routes/admin/AdminPage'));
 // Avisos no celular (change add-push-notifications, design §4.4).
 const PushPage = lazy(() => import('@/routes/app/PushPage'));
+// Quadro de tarefas (change add-task-board, design §8), em chunk próprio com o dnd e o CSS dele.
+const TasksPage = lazy(() => import('@/routes/app/TasksPage'));
 
 const fallback = <div className="min-h-svh bg-bg" aria-busy="true" />;
 
@@ -77,6 +79,14 @@ export const router = createBrowserRouter([
         element: <AppShell />,
         children: [
           { index: true, element: <HomePage /> },
+          {
+            path: 'tarefas',
+            element: (
+              <Suspense fallback={fallback}>
+                <TasksPage />
+              </Suspense>
+            ),
+          },
           { path: 'cadeiras', element: <CoursesPage /> },
           { path: 'cadeiras/:id', element: <CourseDetailPage /> },
           { path: 'grade', element: <GradePage /> },

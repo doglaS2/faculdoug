@@ -2,6 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
+import { renderCurrentTerm } from '../../../mock-unipampa/src/guri-data';
 import { runMigrations } from '../db/migrations';
 import { listAcademicAttempts, listAcademicComponents, listAcademicTotals } from '../db/repositories/academic';
 import { listScheduleSlots } from '../db/repositories/schedule';
@@ -182,7 +183,10 @@ describe('termo atual do GURI e a data do relógio', () => {
     expect(withSections.map((r) => r.course_id)).toEqual([101, 102, 103, 104]);
     const assigns = await db.all<{ cmid: number }>("SELECT a.cmid FROM activities a WHERE a.modname = 'assign'");
     expect(assigns.length).toBeGreaterThan(0);
-    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM assignment_status'))!.n).toBe(assigns.length);
+    // Páginas por gatilho, no máximo 10 por execução (add-task-board §4.2).
+    const status = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM assignment_status'))!.n;
+    expect(status).toBeGreaterThan(0);
+    expect(status).toBeLessThanOrEqual(Math.min(assigns.length, 10));
     expect(await byKind('new_activity')).toEqual([]);
     expect(await byKind('new_assignment')).toEqual([]);
     // A releitura grava uma segunda linha do Moodle, depois da do GURI.
@@ -205,8 +209,8 @@ describe('termo atual do GURI e a data do relógio', () => {
   });
 
   it('com o Moodle terminando com erro parcial, a mudança de termo não dispara a releitura (§6.11: "sem erro")', async () => {
-    const later = Date.parse('2027-03-10T15:00:00Z') / 1000;
-    mock.state.clockNow = later * 1000;
+    // O Moodle roda com o termo da data (2026/2) e lê as páginas do quadro; o GURI traz 2027/1.
+    mock.state.guri.currentTermOverride = renderCurrentTerm(2027, '101');
     const real = createFetchHttpClient({ userAgent: 'test' });
     const broken: HttpClient = {
       send: async (req) => {
@@ -219,10 +223,9 @@ describe('termo atual do GURI e a data do relógio', () => {
       importCookies: (s) => real.importCookies(s),
     };
     moodle = new MoodleClient({ baseUrl: `${mock.url}/moodle`, http: broken });
-    const r = await sync({ now: later });
+    const r = await sync();
     expect(r.moodle.errorCode).toMatch(/^parse_/);
-    expect(await getMeta(db, 'current_term')).toBe('2026-2');
-    expect(await db.get('SELECT COUNT(*) AS n FROM sections')).toEqual({ n: 0 });
+    expect(await getMeta(db, 'current_term')).toBe('2027-1');
     expect(await db.all('SELECT source FROM sync_runs ORDER BY id')).toEqual([{ source: 'moodle' }, { source: 'guri' }]);
   });
 

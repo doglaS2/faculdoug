@@ -239,6 +239,29 @@ describe('Calendário', () => {
     await click(`[data-calendar-day="${date}"]`);
     await wait(`[data-day-deadline="${d.eventId}"]`);
     expect(await count(`[data-day-deadline="${d.eventId}"]`)).toBe(1);
+    // "Ver no quadro" leva ao cartão da atividade (add-task-board, Deadlines And Calendar Lead To The Board).
+    await click(`[data-day-deadline="${d.eventId}"] [data-board-link]`);
+    await wait('[data-board-detail]');
+    expect(await evalJs<string>('location.pathname')).toBe('/app/tarefas');
+  });
+
+  it('tarefa própria com prazo aparece no dia em "Minhas tarefas" e abre o cartão no quadro', async () => {
+    await viewport(1440, 900);
+    await theme('light');
+    const date = todayKey();
+    const res = await apiFetch('/api/board/cards', { method: 'POST', headers: MUT, body: JSON.stringify({ title: 'Levar o pendrive', due: { date, time: '23:00' } }) });
+    expect(res.status).toBe(201);
+    const card = (await res.json()) as { id: number };
+    const cal = await calendarMonth(currentMonthKey());
+    expect(cal.days.find((d) => d.date === date)?.tasks.map((t) => t.id)).toContain(card.id);
+    await open('/app/calendario');
+    await wait(`[data-calendar-day="${date}"]`);
+    expect(Number(await attr(`[data-calendar-day="${date}"]`, 'data-task-count'))).toBeGreaterThanOrEqual(1);
+    await click(`[data-calendar-day="${date}"]`);
+    await wait(`[data-day-task="${card.id}"]`);
+    await click(`[data-day-task="${card.id}"]`);
+    await wait(`[data-board-detail="${card.id}"]`);
+    expect(await evalJs<string>('location.search')).toContain(`cartao=${card.id}`);
   });
 
   it('a semana começa no domingo e há um dia por data do mês', async () => {

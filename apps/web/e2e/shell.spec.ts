@@ -21,7 +21,7 @@ describe('shell de /app', () => {
     await openApp();
     expect(await display('[data-shell-sidebar]')).not.toBe('none');
     expect(await display('[data-shell-bottom-nav]')).toBe('none');
-    expect(await railTitles()).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário', 'Caixa de entrada', 'Horas', 'Anotações', 'Biblioteca', 'Notificações', 'Configurações', 'Avisos no celular']);
+    expect(await railTitles()).toEqual(['Início', 'Tarefas', 'Cadeiras', 'Grade', 'Calendário', 'Caixa de entrada', 'Horas', 'Anotações', 'Biblioteca', 'Notificações', 'Configurações', 'Avisos no celular']);
     expect(await count('header [data-theme-toggle]')).toBe(1);
   });
 
@@ -36,12 +36,28 @@ describe('shell de /app', () => {
     const labels = await evalJs<string[]>(
       "[...document.querySelectorAll('[data-shell-bottom-nav] [data-bottom-item]')].map(e => e.textContent.trim())",
     );
-    expect(labels).toEqual(['Início', 'Cadeiras', 'Calendário', 'Anotações', 'Mais']);
+    expect(labels).toEqual(['Início', 'Tarefas', 'Calendário', 'Anotações', 'Mais']);
     await click('[data-shell-bottom-nav] button[data-bottom-item]');
     await wait('[data-more-theme-toggle]');
     expect(await count('[data-more-sync-button]')).toBe(1);
     await press('Escape');
     await sleep(300);
+  });
+
+  it('em 390 px Cadeiras fica no Mais e o detalhe da cadeira acende o Mais (add-task-board D17)', async () => {
+    await viewport(390, 844);
+    await openApp();
+    await click('[data-shell-bottom-nav] button[data-bottom-item]');
+    await wait('[data-more-item="cadeiras"]');
+    await click('[data-more-item="cadeiras"]');
+    await wait('[data-course-card]');
+    expect(await evalJs<string>('location.pathname')).toBe('/app/cadeiras');
+    await openApp('/app/cadeiras/m101');
+    await wait('[data-course-detail="m101"]');
+    const active = await evalJs<string[]>(
+      "[...document.querySelectorAll('[data-shell-bottom-nav] [data-bottom-item]')].filter(e => e.classList.contains('font-semibold')).map(e => e.textContent.trim())",
+    );
+    expect(active).toEqual(['Mais']);
   });
 
   it('em 390 px o painel Mais não tem X visível e fecha por Esc, pela alça e arrastando a alça para baixo', async () => {
@@ -51,7 +67,7 @@ describe('shell de /app', () => {
     const handle = '[data-more-panel] [data-sheet-handle]';
     await click(more);
     await wait('[data-more-panel]');
-    expect(await count('[data-more-panel] [data-more-item]')).toBe(7);
+    expect(await count('[data-more-panel] [data-more-item]')).toBe(8);
     expect(await evalJs<string[]>("[...document.querySelectorAll('[data-more-panel] button[aria-label]')].map(b => b.getAttribute('aria-label')).filter(l => /fechar/i.test(l))")).toEqual(['Fechar']);
     expect(await attr(handle, 'aria-label')).toBe('Fechar');
     await press('Escape');
@@ -113,7 +129,7 @@ describe('shell de /app', () => {
     expect(await attr('[data-sidebar-open]', 'aria-expanded')).toBe('true');
     expect(await evalJs<string>("getComputedStyle(document.querySelector('[data-sidebar-backdrop]')).backgroundColor")).not.toBe('rgba(0, 0, 0, 0)');
     const labels = await evalJs<string[]>("[...document.querySelectorAll('[data-shell-drawer] nav a')].map(a => a.querySelector('span span').textContent.trim())");
-    expect(labels).toEqual(['Início', 'Cadeiras', 'Grade', 'Calendário', 'Caixa de entrada', 'Horas', 'Anotações', 'Biblioteca', 'Notificações', 'Configurações', 'Avisos no celular']);
+    expect(labels).toEqual(['Início', 'Tarefas', 'Cadeiras', 'Grade', 'Calendário', 'Caixa de entrada', 'Horas', 'Anotações', 'Biblioteca', 'Notificações', 'Configurações', 'Avisos no celular']);
     expect(await text('[data-shell-drawer] [data-sidebar-name]')).toBe('Aluno');
     // foco no primeiro item e preso na sidebar
     expect(await evalJs<string | null>("document.activeElement?.getAttribute('data-sidebar-item') ?? null")).toBe('/app');

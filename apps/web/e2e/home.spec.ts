@@ -43,6 +43,10 @@ describe('Início', () => {
     expect(await text('[data-next-deadline-name]')).toBe('Trabalho de Listas Encadeadas');
     expect(await text('[data-countdown]')).toMatch(/^em (11|12) h/);
     expect(await count('[data-next-deadline] a[target="_blank"]')).toBe(1);
+    // O nome leva ao cartão no quadro (add-task-board, Deadlines And Calendar Lead To The Board).
+    await click('[data-next-deadline-name] [data-board-link]');
+    await wait('[data-board-detail]');
+    expect(await evalJs<string>('location.pathname')).toBe('/app/tarefas');
   });
 
   it('os cinco blocos com o mock: faixa, cadeiras, horas, calendário da semana e novidades', async () => {

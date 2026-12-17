@@ -12,6 +12,7 @@ import {
   GraduationCap,
   MapPin,
   Pin,
+  SquareKanban,
   StickyNote,
   UserRound,
   Utensils,
@@ -35,7 +36,7 @@ import {
 } from '@/lib/day-sections';
 import { dateKey, timeLabel } from '@/lib/format';
 import { featureScopeWarning } from '@/lib/google';
-import { eventTimeLabel, firstEvent, sortEvents } from '@/lib/home';
+import { boardLink, eventTimeLabel, firstEvent, sortEvents } from '@/lib/home';
 import { noteDateLabel } from '@/lib/notes';
 import { useCalendar, useGoogleStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
@@ -236,7 +237,7 @@ export default function CalendarPage() {
     // Dados de outro mês (o novo ainda carregando): espera.
     if (!day) return;
     setPendingLinkedDay(null);
-    if ((day.deadlines.length > 0 || day.notes.length > 0 || day.events.length > 0 || day.meals.length > 0 || day.classes.length > 0)) setSelected(day.date);
+    if ((day.deadlines.length > 0 || day.notes.length > 0 || day.tasks.length > 0 || day.events.length > 0 || day.meals.length > 0 || day.classes.length > 0)) setSelected(day.date);
   }, [data, pendingLinkedDay]);
   const googleStatus = useGoogleStatus().data;
   // Agenda sem escopo com a conta conectada (design §5.3 da change add-google-workspace-integration).
@@ -285,7 +286,7 @@ export default function CalendarPage() {
   }, [isDesktop, month]);
 
   const firstDay = data?.days[0] ? weekdayOf(data.days[0].date) : 0;
-  const markedCount = (data?.days ?? []).filter((d) => d.deadlines.length > 0 || d.notes.length > 0 || d.events.length > 0).length;
+  const markedCount = (data?.days ?? []).filter((d) => d.deadlines.length > 0 || d.notes.length > 0 || d.tasks.length > 0 || d.events.length > 0).length;
 
   let stagger = 0;
 
@@ -595,7 +596,8 @@ export default function CalendarPage() {
               {data.days.map((day) => {
                 const d = Number(day.date.slice(8));
                 const hasDeadlines = day.deadlines.length > 0;
-                const hasNotes = day.notes.length > 0;
+                // Tarefa própria com prazo (add-task-board §7) marca o dia como a anotação.
+                const hasNotes = day.notes.length > 0 || day.tasks.length > 0;
                 const hasEvents = day.events.length > 0;
                 const hasAny = hasDeadlines || hasNotes || hasEvents;
                 // No desktop, RU e aulas ficam no painel: só prazo, agenda e anotação abrem o pop-up (design §8.3).
@@ -611,6 +613,7 @@ export default function CalendarPage() {
                     data-calendar-day={day.date}
                     data-deadline-count={day.deadlines.length}
                     data-note-count={day.notes.length}
+                    data-task-count={day.tasks.length}
                     data-event-count={day.events.length}
                     data-meal-count={day.meals.length}
                     data-day-opens={opens ? 'true' : undefined}
@@ -818,21 +821,65 @@ export default function CalendarPage() {
                         <Clock className="h-3.5 w-3.5" />
                         <span>Até {timeLabel(new Date(dl.dueAt))}</span>
                       </span>
-                      {href ? (
-                        <a
-                          href={href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="moodle-open-btn moodle-cta-btn focus-ring inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold"
-                        >
-                          <span>Abrir no Moodle</span>
-                          <ArrowUpRight className="moodle-arrow h-4 w-4" />
-                        </a>
-                      ) : null}
+                      <span className="flex flex-wrap items-center gap-2">
+                        {boardLink(dl) ? (
+                          <Link
+                            to={boardLink(dl)!}
+                            data-board-link
+                            className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold"
+                            style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+                          >
+                            <SquareKanban className="h-4 w-4" aria-hidden="true" />
+                            <span>Ver no quadro</span>
+                          </Link>
+                        ) : null}
+                        {href ? (
+                          <a
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="moodle-open-btn moodle-cta-btn focus-ring inline-flex h-9 items-center gap-1.5 rounded-[10px] px-3.5 text-[13px] font-semibold"
+                          >
+                            <span>Abrir no Moodle</span>
+                            <ArrowUpRight className="moodle-arrow h-4 w-4" />
+                          </a>
+                        ) : null}
+                      </span>
                     </div>
                   </div>
                 );
               })}
+            </div>
+          ) : null}
+
+          {selectedDay && selectedDay.tasks.length > 0 ? (
+            <div data-day-tasks data-day-section="tasks" className="space-y-2.5">
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider" style={{ color: 'var(--accent-2)' }}>
+                <SquareKanban className="h-3.5 w-3.5" />
+                Minhas tarefas
+              </span>
+              {selectedDay.tasks.map((task) => (
+                <Link
+                  key={task.id}
+                  to={`/app/tarefas?cartao=${task.id}`}
+                  data-day-task={task.id}
+                  data-board-link
+                  className="popup-stagger focus-ring flex items-center justify-between gap-3 rounded-[16px] p-4"
+                  style={{ background: 'var(--modal-item-bg)', boxShadow: 'var(--modal-item-shadow)', animationDelay: `${stagger++ * 70 + 60}ms` }}
+                >
+                  <span className="min-w-0 space-y-1">
+                    <span className="block truncate text-[15px] font-semibold" style={{ color: 'var(--text)' }}>
+                      {task.title}
+                    </span>
+                    <span className="block truncate text-[12px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                      {[task.courseName, `até ${timeLabel(new Date(task.dueAt))}`].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[12px] font-semibold" style={{ color: 'var(--accent-2)' }}>
+                    Ver no quadro
+                  </span>
+                </Link>
+              ))}
             </div>
           ) : null}
 

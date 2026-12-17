@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="pt-br" xml:lang="pt-br">
+<head><title>{{name}}</title></head>
+<body id="page-mod-quiz-view" class="path-mod path-mod-quiz lang-pt_br pagelayout-incourse">
+<div id="page-wrapper"><div id="page" class="container-fluid">
+<div id="page-header"><h1 class="h2">{{name}}</h1></div>
+<div id="region-main">
+<div class="activity-header" data-for="page-activity-header">
+  <div data-region="activity-dates" class="activity-dates">{{dates}}</div>
+  {{intro}}
+</div>
+<div class="box py-3 quizinfo"><p class="text-start">Método de avaliação: Nota mais alta</p></div>
+{{attempts}}
+{{feedback}}
+<div class="box py-3 quizattempt"><div class="continuebutton"><form method="get" action="{{wwwroot}}/course/view.php"><button type="submit" class="btn btn-secondary">Voltar ao curso</button></form></div></div>
+</div>
+</div></div>
+</body>
+</html>

@@ -245,7 +245,16 @@ export interface ClassSession {
 
 export interface CalendarResponse {
   scheduleSynced: boolean;
-  days: { date: string; deadlines: Deadline[]; notes: Note[]; events: GoogleEvent[]; meals: RuMeal[]; classes: ClassSession[] }[];
+  days: {
+    date: string;
+    deadlines: Deadline[];
+    notes: Note[];
+    events: GoogleEvent[];
+    meals: RuMeal[];
+    classes: ClassSession[];
+    /** Tarefas próprias do quadro com prazo no dia (add-task-board §7). */
+    tasks: BoardCalendarTask[];
+  }[];
 }
 
 /** `GET /api/google/status` (design §10 da change add-google-workspace-integration). */
@@ -562,4 +571,114 @@ export interface PushDevice {
 export interface PushSettingsResponse {
   prefs: PushPrefs;
   devices: PushDevice[];
+}
+
+// ---------- Quadro de tarefas (change add-task-board, design §6) ----------
+
+export type BoardColumn = 'todo' | 'doing' | 'blocked' | 'ready' | 'delivered' | 'expired';
+export interface BoardBadges {
+  noDue: boolean;
+  late: boolean;
+  graded: boolean;
+  acceptsLate: boolean;
+  removed: boolean;
+  dueToday: boolean;
+  dueTomorrow: boolean;
+}
+export interface BoardCard {
+  id: number;
+  origin: 'moodle' | 'own';
+  column: BoardColumn;
+  position: number;
+  hidden: boolean;
+  title: string;
+  courseId: number | null;
+  courseName: string | null;
+  courseColor: number | null;
+  dueAt: ISO | null;
+  deliveredAt: ISO | null;
+  deliveredManually: boolean;
+  badges: BoardBadges;
+  allowedMoves: BoardColumn[];
+  cmid: number | null;
+  kind: 'assign' | 'quiz' | null;
+  /** Congelado por fim de semestre (D10). */
+  readOnly: boolean;
+  /** "2026/2", termo da cadeira; `null` na própria sem disciplina. */
+  term: string | null;
+}
+export interface BoardStep {
+  text: string;
+  done: boolean;
+}
+export interface BoardLink {
+  label: string;
+  url: string;
+}
+export interface BoardIntroRun {
+  text: string;
+  href?: string;
+  strong?: boolean;
+  em?: boolean;
+}
+export interface BoardIntroBlock {
+  kind: 'paragraph' | 'heading' | 'item' | 'quote' | 'code';
+  runs: BoardIntroRun[];
+}
+export interface BoardCardDetail extends BoardCard {
+  moodle: null | {
+    url: string;
+    openedAt: ISO | null;
+    offline: boolean;
+    acceptsSubmission: boolean | null;
+    intro: BoardIntroBlock[] | null;
+    introTruncated: boolean;
+    attachments: { name: string; url: string }[];
+    pageReadAt: ISO | null;
+    notes: string;
+  };
+  own: null | { description: string; steps: BoardStep[]; links: BoardLink[]; observations: string };
+}
+export interface BoardResponse {
+  cards: BoardCard[];
+  courses: { id: number; name: string; color: number }[];
+  moodleSyncedAt: ISO | null;
+  term: string;
+  view: 'current' | 'past';
+}
+/** `AAAA-MM-DD`, `HH:MM`, hora de São Paulo. */
+export interface BoardDue {
+  date: string;
+  time: string;
+}
+export interface BoardCardCreate {
+  title: string;
+  due?: BoardDue | null;
+  courseId?: number | null;
+  column?: 'todo' | 'doing' | 'blocked' | 'ready';
+  description?: string;
+  steps?: BoardStep[];
+  links?: BoardLink[];
+  observations?: string;
+}
+export interface BoardCardPatch {
+  column?: BoardColumn;
+  afterId?: number | null;
+  hidden?: boolean;
+  notes?: string;
+  title?: string;
+  due?: BoardDue | null;
+  courseId?: number | null;
+  description?: string;
+  steps?: BoardStep[];
+  links?: BoardLink[];
+  observations?: string;
+}
+/** Tarefa própria com prazo no dia, no calendário (design §7). */
+export interface BoardCalendarTask {
+  id: number;
+  title: string;
+  dueAt: ISO;
+  courseName: string | null;
+  column: BoardColumn;
 }

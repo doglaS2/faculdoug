@@ -2,6 +2,8 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect, useRef } from 'react';
 import {
   getAcademic,
+  getBoard,
+  getBoardCard,
   getCalendar,
   getChatMessages,
   getChatSpaces,
@@ -41,6 +43,8 @@ export const queryKeys = {
   academic: ['academic'] as const,
   links: ['links'] as const,
   notes: ['notes'] as const,
+  board: (view: 'current' | 'past') => ['board', view] as const,
+  boardCard: (id: number) => ['board', 'card', id] as const,
   googleStatus: ['google-status'] as const,
   mailMessages: (f: MailListFilters) => ['mail', 'messages', f] as const,
   mailMessage: (id: string) => ['mail', 'message', id] as const,
@@ -62,7 +66,7 @@ export const queryKeys = {
  * reclassifica os e-mails (design §7.3). `academic` entra para a Grade e as Horas recarregarem o histórico do
  * GURI sem trocar de tela (R1.10 de add-academic-record).
  */
-export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links'], ['notes'], ['mail'], ['academic']] as const;
+export const DATA_KEYS = [['dashboard'], ['courses'], ['course'], ['calendar'], ['notifications'], ['hours'], ['links'], ['notes'], ['mail'], ['academic'], ['board']] as const;
 
 export const useSession = () => useQuery({ queryKey: queryKeys.session, queryFn: getSession });
 
@@ -144,6 +148,14 @@ export const useGoogleStatus = () => useQuery({ queryKey: queryKeys.googleStatus
 
 
 export const useNotes = () => useQuery({ queryKey: queryKeys.notes, queryFn: getNotes });
+
+/** Quadro de tarefas (add-task-board §8): o termo atual ou os semestres anteriores. */
+export const useBoard = (view: 'current' | 'past', enabled = true) =>
+  useQuery({ queryKey: queryKeys.board(view), queryFn: () => getBoard(view), enabled });
+
+/** Detalhe do cartão aberto; `null` não busca. */
+export const useBoardCard = (id: number | null) =>
+  useQuery({ queryKey: queryKeys.boardCard(id ?? 0), queryFn: () => getBoardCard(id!), enabled: id !== null, retry: false });
 
 /** Lista da aba E-mail; só busca com o e-mail liberado (sem ele a API responde 409). */
 export const useMailMessages = (f: MailListFilters, enabled: boolean) =>

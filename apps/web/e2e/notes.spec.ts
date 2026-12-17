@@ -204,7 +204,7 @@ describe('mural de anotações (F3.2)', () => {
     const labels = await evalJs<string[]>(
       "[...document.querySelectorAll('[data-shell-bottom-nav] [data-bottom-item]')].map(e => e.textContent.trim())",
     );
-    expect(labels).toEqual(['Início', 'Cadeiras', 'Calendário', 'Anotações', 'Mais']);
+    expect(labels).toEqual(['Início', 'Tarefas', 'Calendário', 'Anotações', 'Mais']);
     expect(await count('[data-note-board]')).toBe(0);
     const order = await evalJs<string[]>("[...document.querySelectorAll('[data-note-list] [data-note-id]')].map(e => e.getAttribute('data-note-id'))");
     expect(order).toEqual([c.id, a.id, b.id].map(String));

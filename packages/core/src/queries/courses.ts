@@ -12,12 +12,13 @@ import { activitiesWithIsNew } from './activities';
 import { courseColor, loadCurrentTerm, toApiTerm, type Reader } from './common';
 import { toNote } from './notes';
 
-/** Prazos da cadeira cuja tarefa não está `submitted = 1` (design.md §7.4). */
+/** Prazos da cadeira cuja tarefa não está `submitted = 1` nem com o cartão em Entregue (design.md §7.4, add-task-board §7). */
 async function pendingCounts(db: Reader): Promise<Map<number, number>> {
   const rows = await db.all<{ course_id: number; n: number }>(
     `SELECT d.course_id, COUNT(*) AS n FROM deadlines d
      LEFT JOIN assignment_status s ON s.cmid = d.cmid
-     WHERE d.cmid IS NULL OR s.submitted IS NULL OR s.submitted <> 1
+     LEFT JOIN board_cards bc ON bc.cmid = d.cmid
+     WHERE d.cmid IS NULL OR ((s.submitted IS NULL OR s.submitted <> 1) AND (bc.col IS NULL OR bc.col <> 'delivered'))
      GROUP BY d.course_id`,
   );
   return new Map(rows.map((r) => [r.course_id, r.n]));

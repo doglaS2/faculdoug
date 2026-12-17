@@ -34,11 +34,13 @@ export interface DeadlineJoinRow {
   submitted: number | null;
 }
 
+/** `submitted` também é 1 quando o cartão do `cmid` está em Entregue (add-task-board §7). */
 export const DEADLINE_SELECT = `SELECT d.event_id, d.course_id, d.cmid, d.name, d.modname, d.due_at, d.overdue, d.url,
-  c.shortname, c.fullname, s.submitted
+  c.shortname, c.fullname, CASE WHEN bc.col = 'delivered' THEN 1 ELSE s.submitted END AS submitted
   FROM deadlines d
   LEFT JOIN courses c ON c.id = d.course_id
-  LEFT JOIN assignment_status s ON s.cmid = d.cmid`;
+  LEFT JOIN assignment_status s ON s.cmid = d.cmid
+  LEFT JOIN board_cards bc ON bc.cmid = d.cmid`;
 
 export function toDeadline(r: DeadlineJoinRow): Deadline {
   return {

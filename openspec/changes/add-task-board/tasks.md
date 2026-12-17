@@ -48,88 +48,88 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter do operador aprovação explícita para proposal, design e spec.
+- [x] 0.1 Obter do operador aprovação explícita para proposal, design e spec.
   - Verify: a mensagem de aprovação cita o fingerprint `sha256:` desta change.
-- [ ] 0.2 Clonar a `dev` atualizada num diretório novo em `C:\faculdoug-clones\`, criar a branch `feat-task-board` e conferir o fingerprint.
+- [x] 0.2 Clonar a `dev` atualizada num diretório novo em `C:\faculdoug-clones\`, criar a branch `feat-task-board` e conferir o fingerprint.
   - Verify: o comando de fingerprint acima imprime o fingerprint aprovado. Diferente: `PARKED_SPEC_DRIFT`.
 
 ## 1. Mock
 
-- [ ] 1.1 Fixtures e rotas de visão geral de tarefas, índice e página de questionário, extensões de `assign-view.html`, estado `boardCourse`, cenários `board-*` e `state.counters.moodleRequests` (design §9.1).
+- [x] 1.1 Fixtures e rotas de visão geral de tarefas, índice e página de questionário, extensões de `assign-view.html`, estado `boardCourse`, cenários `board-*` e `state.counters.moodleRequests` (design §9.1).
   - Covers: base dos cenários de `task-board :: Automatic Delivery`, `Automatic Expiry And Return`, `Reopened Or Removed Submission`, `Late Delivery Badge`, `Grade Badge`, `Accepts Late Submissions Badge`, `Light Board Synchronization`, `Removed From Moodle`
   - Touch: `packages/mock-unipampa/src/moodle-data.ts`, `src/server.ts`, `src/scenarios.ts`, `fixtures/moodle/course-overview.html`, `quiz-index.html`, `quiz-view.html` (novos), `assign-view.html`, `src/server.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa` verde, com casos novos para o 303 de `/mod/assign/index.php`, as três páginas novas, cada cenário `board-*` e o contador `moodleRequests` (GET e POST, inclusive o 303).
 
 ## 2. Core: dados, datas, parsers e estados
 
-- [ ] 2.1 Migração M15 (design §2).
+- [x] 2.1 Migração M15 (design §2).
   - Touch: `packages/core/src/db/migrations.ts`, `migrations.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/db/migrations.test.ts` verde, com versão 15 e um caso que sobe a M14 com dados e confere que a M15 os preserva.
-- [ ] 2.2 `parseMoodleDate` e `localTimeToUnix` em `domain/time.ts`, reexportado de `push/planner.ts` (design §5.6).
+- [x] 2.2 `parseMoodleDate` e `localTimeToUnix` em `domain/time.ts`, reexportado de `push/planner.ts` (design §5.6).
   - Touch: `packages/core/src/domain/moodle-date.ts`, `moodle-date.test.ts` (novos), `domain/time.ts`, `push/planner.ts`
   - Verify: `pnpm exec vitest run packages/core/src/domain/moodle-date.test.ts packages/core/src/push/planner.test.ts` verde.
-- [ ] 2.3 Parsers `assign-overview`, `quiz-index`, `quiz-view`, `intro` e a extensão de `assign-view`, com a correção da tabela aninhada (design §5.1 a §5.5).
+- [x] 2.3 Parsers `assign-overview`, `quiz-index`, `quiz-view`, `intro` e a extensão de `assign-view`, com a correção da tabela aninhada (design §5.1 a §5.5).
   - Covers: `task-board :: Teacher Text Safety`, `Grade Badge :: Grade column absent`, `Grade Badge :: Quiz not yet graded`, `Automatic Delivery :: Never submitted quiz attempt`
   - Touch: `packages/core/src/moodle/parsers/assign-overview.ts`, `quiz-index.ts`, `quiz-view.ts`, `intro.ts` (novos), `assign-view.ts`, `moodle/types.ts`, `parsers.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/moodle/parsers` verde, com os casos de design §9.2 para parsers.
-- [ ] 2.4 Máquina de estados `allowedMoves`, `reconcile` e `badges` (design §3).
+- [x] 2.4 Máquina de estados `allowedMoves`, `reconcile` e `badges` (design §3).
   - Covers: `task-board :: Manual Moves`, `Automatic Expiry And Return`, `Reopened Or Removed Submission`, `Late Delivery Badge`, `Due Today And Tomorrow`, `Removed From Moodle :: Absent twice` (sem destinos), `Past Semesters` (congelado sem destinos)
   - Touch: `packages/core/src/domain/board.ts`, `board.test.ts` (novos)
   - Verify: `pnpm exec vitest run packages/core/src/domain/board.test.ts` verde, com a tabela completa de movimentos e um caso por regra de design §3.3, mais a idempotência.
-- [ ] 2.5 Repositório e consultas do quadro: leitura de `BoardResponse` e `BoardCardDetail`, criação, edição, posição com `afterId` e renumeração, exclusão, `reconcile` em transação (design §2, §6).
+- [x] 2.5 Repositório e consultas do quadro: leitura de `BoardResponse` e `BoardCardDetail`, criação, edição, posição com `afterId` e renumeração, exclusão, `reconcile` em transação (design §2, §6).
   - Touch: `packages/core/src/db/repositories/board.ts`, `queries/board.ts`, `board.test.ts` (novos), `api-types.ts`, `index.ts`; inclui a leitura de termos anteriores (`readOnly`, `term`) e a exclusão do cartão "removida do Moodle" com o item (design §6)
   - Verify: `pnpm exec vitest run packages/core/src/queries/board.test.ts` verde.
-- [ ] 2.6 Contador `requestCount` no `MoodleClient` (design §4.3).
+- [x] 2.6 Contador `requestCount` no `MoodleClient` (design §4.3).
   - Touch: `packages/core/src/moodle/client.ts`, `moodle/client.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/moodle` verde, com um caso que confere a contagem de `login`, `ajax` e `page`.
 
 ## 3. Sincronização
 
-- [ ] 3.1 `syncBoard` no lugar de `readAssignments`, com índices por cadeira, gatilhos, teto de 10 páginas, `configuration` nos gatilhos de `updates_since`, `requests` no resultado e o log `moodleRequests` (design §4).
+- [x] 3.1 `syncBoard` no lugar de `readAssignments`, com índices por cadeira, gatilhos, teto de 10 páginas, `configuration` nos gatilhos de `updates_since`, `requests` no resultado e o log `moodleRequests` (design §4).
   - Covers: `task-board :: Moodle Cards Membership` (inclusive `Course leaves the current term`), `Removed From Moodle` (ausência, falha de leitura, volta), `Automatic Delivery`, `Automatic Expiry And Return`, `Reopened Or Removed Submission`, `Late Delivery Badge`, `Grade Badge`, `Accepts Late Submissions Badge`, `Light Board Synchronization`
   - Touch: `packages/core/src/sync/board-sync.ts`, `board-sync.test.ts` (novos), `sync/moodle-sync.ts`, `sync/moodle-sync.test.ts`, `sync/engine.ts`, `apps/server/src/context.ts`
   - Verify: `pnpm exec vitest run packages/core/src/sync` verde, com os casos de design §9.2 para a sincronização, inclusive o de custo exato e o teto.
 
 ## 4. Integração
 
-- [ ] 4.1 `Deadline.submitted` com o cartão em Entregue, `tasks` no `CalendarResponse` e lembretes que pulam cartão em Entregue (design §7).
+- [x] 4.1 `Deadline.submitted` com o cartão em Entregue, `tasks` no `CalendarResponse` e lembretes que pulam cartão em Entregue (design §7).
   - Covers: `task-board :: Deadlines And Calendar Lead To The Board :: Own task in the calendar`, `Reminders Skip Delivered Cards`
   - Touch: `packages/core/src/queries/common.ts`, `queries/calendar.ts`, `queries/dashboard.ts`, `queries/courses.ts` (`pendingCounts`), `push/planner.ts`, `sync/moodle-sync.ts` (passo 9), `api-types.ts`, e os testes `queries/*.test.ts`, `push/planner.test.ts`, `sync/moodle-sync.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/queries packages/core/src/push packages/core/src/sync/moodle-sync.test.ts` verde.
 
 ## 5. Servidor
 
-- [ ] 5.1 Rotas `/api/board` (design §6), montadas em `student-app.ts`, e o isolamento.
+- [x] 5.1 Rotas `/api/board` (design §6), montadas em `student-app.ts`, e o isolamento.
   - Covers: `task-board :: Manual Moves :: Moodle card cannot be delivered by hand`, `Blocked never goes straight to Ready`, `Student Tasks`, `Hide And Delete :: Moodle card not deletable`, `Removed From Moodle :: Delete a removed card`, `Past Semesters :: Earlier term is read-only`, `Per-Student Board Isolation`
   - Touch: `apps/server/src/routes/board.ts`, `routes/board.test.ts` (novos), `student-app.ts`, `isolation.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/routes/board.test.ts apps/server/src/isolation.test.ts apps/server/src/routes/queries.test.ts` verde.
 
 ## 6. Web (comportamento, sem o visual final)
 
-- [ ] 6.1 API, queries, `['board']` em `DATA_KEYS`, e funções puras de filtro do Entregue e de estado do arrasto (design §7, §8.4).
+- [x] 6.1 API, queries, `['board']` em `DATA_KEYS`, e funções puras de filtro do Entregue e de estado do arrasto (design §7, §8.4).
   - Covers: `task-board :: Delivered Column Window`
   - Touch: `apps/web/src/lib/api.ts`, `lib/queries.ts`, `lib/board.ts`, `lib/board.test.ts` (novos), `lib/queries.test.ts`
   - Verify: `pnpm exec vitest run apps/web/src/lib/board.test.ts apps/web/src/lib/queries.test.ts` verde.
-- [ ] 6.2 Página `/app/tarefas` funcional com os estados e os atributos de design §8, rota e título em `PAGE_TITLES`, links de Prazos no Início e no Calendário. A navegação fica para a task 6.4.
+- [x] 6.2 Página `/app/tarefas` funcional com os estados e os atributos de design §8, rota e título em `PAGE_TITLES`, links de Prazos no Início e no Calendário. A navegação fica para a task 6.4.
   - Covers: os cenários de interface de `task-board`, verificados pela task 6.5, inclusive `Board Fits The Screen Width` e `Real Animated Backdrop` (design D18, D19, §8.2)
   - Touch: `apps/web/src/router.tsx`, `components/app/nav.ts` (só `PAGE_TITLES`), `routes/app/TasksPage.tsx` (novo), `HomePage.tsx`, `lib/home.ts`, `CalendarPage.tsx`
   - Verify: `pnpm typecheck`, `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes.
-- [ ] 6.3 Bandejas do celular (design D16, §8.3): detalhe, "Mover para…", nova tarefa e filtro do Entregue como `HtmlDialog` em modo bandeja, sem X visível, fechando por arrasto (`useSheetDrag`/`attachSheetDrag`), toque fora e Esc; todo pedido de fechar por `composerCloseAction` com a confirmação "Descartar esta tarefa?"; gravação pendente do detalhe salva antes de fechar.
+- [x] 6.3 Bandejas do celular (design D16, §8.3): detalhe, "Mover para…", nova tarefa e filtro do Entregue como `HtmlDialog` em modo bandeja, sem X visível, fechando por arrasto (`useSheetDrag`/`attachSheetDrag`), toque fora e Esc; todo pedido de fechar por `composerCloseAction` com a confirmação "Descartar esta tarefa?"; gravação pendente do detalhe salva antes de fechar.
   - Covers: `task-board :: Mobile Sheets`
   - Touch: `apps/web/src/routes/app/TasksPage.tsx` e os componentes de bandeja do quadro; nenhuma mudança em `HtmlDialog.tsx`, `sheet-drag.ts` ou `composer-close.ts`
   - Verify: `pnpm exec vitest run apps/web/src/components/app/sheet-drag.test.ts apps/web/src/routes/app/composer-close.test.ts` verde sem mudança nesses testes, e `pnpm typecheck` verde.
-- [ ] 6.4 Navegação (design D17, §7 "Navegação"): Tarefas na barra de baixo no lugar de Cadeiras, Cadeiras no "Mais", Tarefas no trilho depois de Início.
+- [x] 6.4 Navegação (design D17, §7 "Navegação"): Tarefas na barra de baixo no lugar de Cadeiras, Cadeiras no "Mais", Tarefas no trilho depois de Início.
   - Covers: `task-board :: Navigation Placement`
   - Touch: `apps/web/src/components/app/nav.ts`, `nav.test.ts`, `AppShell.tsx`
   - Verify: `pnpm exec vitest run apps/web/src/components/app/nav.test.ts` verde, com a lista nova da barra, do "Mais" e do trilho, e `/app/cadeiras/m101` acendendo o "Mais".
-- [ ] 6.5 E2E (design §9.2).
+- [x] 6.5 E2E (design §9.2).
   - Covers: os cenários de `task-board` com interface: `Board Columns` (inclusive `Card detail floating on a narrower screen`), `Board Fits The Screen Width`, `Real Animated Backdrop`, `Board Header And Empty Columns`, `Due Today And Tomorrow`, `Past Semesters :: Browse earlier terms`, `Removed From Moodle :: Absent twice` (pela tela depois de dois `board-remove`), `Removed From Moodle :: Delete a removed card`, `Delivered Column Window :: Collapse again`, `Mobile Board :: Arrows and dots`, `Manual Moves` (cadeado, "Soltar" e botão "Mover"), `Mobile Sheets`, `Navigation Placement`, `Manual Moves :: Allowed drag`, `Forbidden columns dimmed while dragging`, `Undo a manual delivery`, `Automatic Delivery :: Offline assignment graded` (pela tela depois do cenário `board-grade`), `Student Tasks :: Create with title only`, `Hide And Delete :: Hidden card stays transparent`, `Delivered Column Window`, `Card Detail`, `Mobile Board`, `Accepts Late Submissions Badge :: Still accepting`, `Deadlines And Calendar Lead To The Board` (inclusive `Card no longer on the board`)
   - Touch: `apps/web/e2e/tasks.spec.ts` (novo), `apps/web/e2e/calendar.spec.ts`, `apps/web/e2e/home.spec.ts`, `apps/web/e2e/shell.spec.ts` (`:24`, `:39`, `:54`, `:116` e o caso novo de `/app/cadeiras/m101`), `notes.spec.ts:207`, `library.spec.ts:37` e `:46`, `grade.spec.ts:18`
   - Verify: na task 8.2.
 
 ## 7. Visual
 
-- [ ] 7.1 Portar a aparência do design do usuário para `/app/tarefas`. O design está decidido (design D13 e D20, 2026-12-16); a task não está mais bloqueada.
+- [x] 7.1 Portar a aparência do design do usuário para `/app/tarefas`. O design está decidido (design D13 e D20, 2026-12-16); a task não está mais bloqueada.
   - Arquivo recebido em 2026-12-16: `C:\faculdoug\docs\designs\tarefas\tarefas.html` (original, fora do git, não editar), com cópia em `C:\faculdoug-clones\kanban\.probe\design\tarefas.html`; SHA-256 `69c33efe7a09eadbbf4172f44ae627488aa302ad4480891a354a3f06462c0d42`. O executor copia o arquivo para o clone dele e confere o SHA-256; diferente, para e reporta.
   - Onde o arquivo diverge desta spec, vale a spec (D20). O porte leva cores, tipografia, espaçamento, vidro, sombras, ícones, animações de arrasto e a cor por coluna e por disciplina. Exceções em que o arquivo manda, já na spec: título em até 2 linhas e texto próprio por coluna vazia (design §8.2, §8.7).
   - Entram do arquivo, com o comportamento de design §8: pílulas "Hoje"/"Amanhã", botão "Mover" no cartão, cadeado e "Soltar", "Recolher anteriores", setas e pontos no topo do celular, botão flutuante de nova tarefa no celular, chip de data e semestre.
@@ -139,13 +139,13 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
   - Largura (design D18): se o arquivo tiver colunas de largura fixa ou rolagem horizontal do quadro, o porte mantém a aparência dos cartões e colunas, mas com as colunas flexíveis de §8.2; isso não é `PARKED_SPEC_DRIFT`.
   - Fundo (design D19): se o arquivo tiver fundo próprio (imagem, gradiente ou cor), o porte não o leva; a página fica sobre o `CloudBackdrop` do app.
   - Touch: `apps/web/src/routes/app/TasksPage.tsx` e componentes novos que o porte pedir
-  - Verify: E2E da task 8.2 verde de novo depois do porte, e conferência visual com o agent-browser em 1440×900, 1024×768, 640×800 e 390×844, temas claro e escuro, contra o arquivo, gravada em `.e2e-screenshots/task-board/`, com o fundo real conferido antes de cada print (regra "Fundo real").
+  - Verify: E2E da task 8.2 verde de novo depois do porte, e conferência visual com o agent-browser em 1440×900, 1024×768, 900×800, 640×800 (uma coluna, corte de 900 px aprovado em 2026-12-17) e 390×844, temas claro e escuro, contra o arquivo, gravada em `.e2e-screenshots/task-board/`, com o fundo real conferido antes de cada print (regra "Fundo real").
 
 ## 8. Documentação e validação
 
-- [ ] 8.1 `docs/arquitetura.md` (§4.6 sincronização, §7 tabelas novas, §8 rota) e `docs/design-system.md` (§2 telas, §5.2 sidebar, §5.4 navegação móvel).
+- [x] 8.1 `docs/arquitetura.md` (§4.6 sincronização, §7 tabelas novas, §8 rota) e `docs/design-system.md` (§2 telas, §5.2 sidebar, §5.4 navegação móvel).
   - Verify: `rg -n "board_cards|board_moodle_items|/app/tarefas|moodleRequests" docs/arquitetura.md docs/design-system.md` imprime pelo menos 4 linhas.
-- [ ] 8.2 Gates:
+- [x] 8.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm check:secrets` verdes;
   - E2E só dos afetados, verde: `FACULDOUG_PHASE=task-board pnpm e2e apps/web/e2e/tasks.spec.ts apps/web/e2e/calendar.spec.ts apps/web/e2e/home.spec.ts apps/web/e2e/shell.spec.ts apps/web/e2e/notes.spec.ts apps/web/e2e/library.spec.ts apps/web/e2e/grade.spec.ts apps/web/e2e/mobile-qa-regressions.spec.ts`;
   - `npx openspec validate add-task-board --strict --no-interactive` verde.

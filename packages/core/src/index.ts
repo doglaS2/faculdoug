@@ -90,3 +90,7 @@ export * from './push/messages';
 export * from './push/planner';
 export * from './pergamum/account';
 export * from './db/repositories/library-loans';
+export * from './domain/board';
+export * from './domain/moodle-date';
+export * from './db/repositories/board';
+export * from './queries/board';

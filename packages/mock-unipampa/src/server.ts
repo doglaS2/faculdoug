@@ -11,9 +11,12 @@ import { getCookie, setCookie } from 'hono/cookie';
 import {
   actionEventsData,
   assignViewHtml,
+  courseOverviewHtml,
   courseStateData,
   coursesData,
   popupNotificationsData,
+  quizIndexHtml,
+  quizViewHtml,
   updatesSinceData,
 } from './moodle-data';
 import {
@@ -136,6 +139,7 @@ export function createMockApp(state: MockState = createState()) {
   // ---------- Moodle ----------
   // Fase 4: todo POST em /moodle/* conta como escrita, exceto o login (inclusive caminho desconhecido).
   app.use('/moodle/*', async (c, next) => {
+    state.counters.moodleRequests++;
     if (c.req.method === 'POST' && c.req.path !== '/moodle/login/index.php') state.counters.writes++;
     await next();
   });
@@ -217,6 +221,36 @@ export function createMockApp(state: MockState = createState()) {
       return c.html(confirmSubmitHtml(state, wwwroot(c), s.sesskey, cmid));
     }
     return c.html(html);
+  });
+
+  // ---------- Moodle: quadro de tarefas (add-task-board §9.1), só leitura ----------
+  const courseIdParam = (c: Context) => {
+    const id = Number(c.req.query('id'));
+    return Number.isInteger(id) && id > 0 ? id : null;
+  };
+  // Como no Moodle 4.5/5.x: o índice de tarefas redireciona para a visão geral da cadeira.
+  app.get('/moodle/mod/assign/index.php', (c) => {
+    if (!requireMoodle(c)) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
+    const id = courseIdParam(c);
+    if (id === null) return c.html('<h1>Curso inválido</h1>', 404);
+    return c.redirect(`${wwwroot(c)}/course/overview.php?id=${id}&expand[]=mod_assign`, 303);
+  });
+  app.get('/moodle/course/overview.php', (c) => {
+    if (!requireMoodle(c)) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
+    const id = courseIdParam(c);
+    if (id === null) return c.html('<h1>Curso inválido</h1>', 404);
+    return c.html(courseOverviewHtml(state, id, wwwroot(c)));
+  });
+  app.get('/moodle/mod/quiz/index.php', (c) => {
+    if (!requireMoodle(c)) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
+    const id = courseIdParam(c);
+    if (id === null) return c.html('<h1>Curso inválido</h1>', 404);
+    return c.html(quizIndexHtml(state, id));
+  });
+  app.get('/moodle/mod/quiz/view.php', (c) => {
+    if (!requireMoodle(c)) return c.redirect(`${wwwroot(c)}/login/index.php`, 303);
+    const html = quizViewHtml(state, Number(c.req.query('id')), wwwroot(c));
+    return html === null ? c.html('<h1>Módulo de curso incorreto</h1>', 404) : c.html(html);
   });
 
   // ---------- Moodle: escrita da Fase 4, só nos cenários submission* ----------

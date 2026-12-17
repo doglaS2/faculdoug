@@ -111,6 +111,19 @@ async function syncAs(matricula: string, password: string, scenario?: string, re
   };
 }
 
+describe('log sync_finished (add-task-board §4.3)', () => {
+  it('traz moodleRequests, o número de requisições lógicas ao Moodle, e nenhum título de atividade', async () => {
+    await syncAs('0000000000', 'senha-teste');
+    const finished = logs.filter((l) => l.includes('"event":"sync_finished"'));
+    expect(finished).toHaveLength(1);
+    const line = JSON.parse(finished[0]!) as { moodleRequests: unknown; moodle: string };
+    expect(line.moodle).toBe('ok');
+    expect(typeof line.moodleRequests).toBe('number');
+    expect(line.moodleRequests).toBeGreaterThan(10);
+    for (const title of ['Relatório de Sprint', 'Quiz de UML', 'Trabalho de Listas Encadeadas']) expect(finished[0]).not.toContain(title);
+  });
+});
+
 describe('log do curso lido da Integralização', () => {
   it('mock padrão: uma linha guri_course de ES casada por e-MEC e nenhuma guri_unknown_labels', async () => {
     const { course, unknown } = await syncAs('0000000000', 'senha-teste');

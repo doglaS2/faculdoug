@@ -32,6 +32,24 @@ const COURSES = 'core_course_get_enrolled_courses_by_timeline_classification';
 const coursesArgs = { classification: 'all', limit: 0, offset: 0, sort: 'fullname' };
 
 describe('MoodleClient (contra o mock)', () => {
+  it('requestCount soma cada requisição lógica: login, restore, ajax, page (com redirect) e logout (add-task-board §4.3)', async () => {
+    const m = client();
+    expect(m.requestCount).toBe(0);
+    await m.login('0000000000', 'senha-teste');
+    expect(m.requestCount).toBe(2);
+    await m.restore();
+    expect(m.requestCount).toBe(3);
+    await m.ajax(COURSES, coursesArgs);
+    expect(m.requestCount).toBe(4);
+    const before = (JSON.parse((await control.send({ method: 'GET', url: `${mock.url}/__state` })).text()) as { counters: { moodleRequests: number } }).counters.moodleRequests;
+    await m.page('/mod/assign/index.php?id=104');
+    expect(m.requestCount).toBe(5);
+    const after = (JSON.parse((await control.send({ method: 'GET', url: `${mock.url}/__state` })).text()) as { counters: { moodleRequests: number } }).counters.moodleRequests;
+    expect(after - before).toBe(2);
+    await m.logout();
+    expect(m.requestCount).toBe(6);
+  });
+
   it('login válido expõe sesskey e userId', async () => {
     const m = client();
     const s = await m.login('0000000000', 'senha-teste');

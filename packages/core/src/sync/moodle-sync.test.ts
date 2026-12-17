@@ -10,7 +10,7 @@ import type { HttpClient } from '../http/types';
 import { MoodleClient } from '../moodle/client';
 import { activitiesWithIsNew } from '../queries/activities';
 import { runSync, type RunSyncOptions } from './engine';
-import { MAX_ASSIGN_READS } from './moodle-sync';
+import { MAX_PAGE_READS } from './board-sync';
 
 const NOW = Date.parse('2026-11-26T15:00:00Z') / 1000; // 12:00 em São Paulo, termo 2026/2
 const NO_PAUSE = { moodle: null, guri: null } as const;
@@ -43,6 +43,12 @@ const sync = async (over: Partial<RunSyncOptions> = {}, opts: { login: boolean }
     loggedIn.add(moodle);
   }
   return runSync({ db, moodle, now: NOW, authProblem: { ...NO_PAUSE }, ...over });
+};
+
+/** Sincroniza até não sobrar página pendente do quadro (teto de 10 por execução, add-task-board §4.2). */
+const settle = async () => {
+  await sync();
+  for (let i = 1; i < 6 && (await db.all('SELECT cmid FROM board_moodle_items WHERE page_needed = 1')).length > 0; i++) await sync({ now: NOW + 60 * i });
 };
 
 const notifications = () => db.all<NotificationRow>('SELECT * FROM notifications ORDER BY id');
@@ -94,11 +100,15 @@ describe('syncMoodle: primeira sincronização', () => {
     const withContents = await db.all<{ id: number }>('SELECT id FROM courses WHERE contents_synced_at IS NOT NULL ORDER BY id');
     expect(withContents.map((c) => c.id)).toEqual([101, 102, 103, 104]);
 
+    // Páginas por gatilho (add-task-board §4.2): prazos futuros primeiro, depois as sem prazo, no máximo 10.
     const status = await db.all<{ cmid: number; submitted: number; feedback_hash: string | null }>(
       'SELECT cmid, submitted, feedback_hash FROM assignment_status ORDER BY cmid',
     );
-    expect(status.map((s) => s.cmid)).toEqual([5011, 5012, 5013, 5021, 5031]);
-    expect(status.find((s) => s.cmid === 5012)).toMatchObject({ submitted: 1, feedback_hash: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown });
+    expect(status.map((s) => s.cmid)).toEqual([5011, 5021, 5031, 5101, 5106, 5108]);
+    // A segunda execução lê o resto, inclusive a tarefa entregue e avaliada (prazo passado vem por último).
+    await sync({ now: NOW + 60 });
+    const again = await db.all<{ cmid: number; submitted: number; feedback_hash: string | null }>('SELECT cmid, submitted, feedback_hash FROM assignment_status');
+    expect(again.find((s) => s.cmid === 5012)).toMatchObject({ submitted: 1, feedback_hash: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown });
 
     const ks = await kinds();
     expect(ks).not.toContain('new_activity');
@@ -126,6 +136,15 @@ describe('syncMoodle: primeira sincronização', () => {
       dedupe_key: 'd72:9002',
     });
     expect(list.some((n) => n.dedupe_key.endsWith(':9003'))).toBe(false);
+  });
+
+  it('questionário em Entregue não ganha lembrete de 24 h; o que não foi entregue ganha (add-task-board §7)', async () => {
+    const quiz = (id: number, cmid: number, name: string) => ({ id, courseid: 104, cmid, instance: id, name, modulename: 'quiz', offsetSeconds: 20 * 3600 });
+    mock.state.moodle.extraEvents.push(quiz(9101, 5112, 'Quiz de UML'), quiz(9102, 5111, 'Quiz de Requisitos'));
+    await settle();
+    const d24 = (await notifications()).filter((n) => n.kind === 'deadline_24h').map((n) => n.dedupe_key);
+    expect(d24).toContain('d24:9102');
+    expect(d24).not.toContain('d24:9101');
   });
 
   it('importa a notificação do fórum e descarta assign_due_soon', async () => {
@@ -181,7 +200,7 @@ describe('syncMoodle: idempotência e mudanças', () => {
   });
 
   it('cenário feedback gera feedback com nota', async () => {
-    await sync();
+    await settle();
     await scenario('feedback');
     await sync({ now: NOW + 1800 });
     const fb = (await notifications()).filter((n) => n.kind === 'feedback');
@@ -205,7 +224,7 @@ describe('syncMoodle: idempotência e mudanças', () => {
   });
 
   it('atividade removida do retrato é apagada, perde o status e não é lida', async () => {
-    await sync();
+    await settle();
     expect(await db.get('SELECT cmid FROM assignment_status WHERE cmid = 5013')).toBeDefined();
     mock.state.moodle.removedCms.add(5013);
     requests = [];
@@ -256,7 +275,7 @@ describe('syncMoodle: eventos de push (add-push-notifications §6.2, §6.3)', ()
 
   it('nota nova gera grade sem o valor; a mesma nota lida de novo não gera', async () => {
     await activate();
-    await sync();
+    await settle();
     await scenario('feedback');
     await sync({ now: NOW + 1800 });
     const events = await pushEvents();
@@ -282,19 +301,24 @@ describe('syncMoodle: eventos de push (add-push-notifications §6.2, §6.3)', ()
   });
 });
 
-describe('syncMoodle: limite de leituras de tarefa', () => {
-  it(`lê no máximo ${MAX_ASSIGN_READS} tarefas por execução (fixture com 40 assigns), priorizando os prazos`, async () => {
+describe('syncMoodle: limite de leituras de página', () => {
+  it(`lê no máximo ${MAX_PAGE_READS} páginas por execução (fixture com 40 tarefas novas), prazos futuros primeiro`, async () => {
     mock.state.moodle.bulkAssigns = 40;
     await sync();
-    expect(assignReads()).toBe(MAX_ASSIGN_READS);
+    expect(assignReads()).toBeLessThanOrEqual(MAX_PAGE_READS);
+    expect(requests.filter((r) => /^GET \/moodle\/mod\/(assign|quiz)\/view\.php/.test(r))).toHaveLength(MAX_PAGE_READS);
     const read = (await db.all<{ cmid: number }>('SELECT cmid FROM assignment_status')).map((r) => r.cmid);
-    expect(read).toHaveLength(MAX_ASSIGN_READS);
     expect(read).toEqual(expect.arrayContaining([5011, 5021, 5031]));
-    // a segunda execução lê as de prazo (3) e as 15 que ficaram sem linha
-    requests = [];
-    await sync({ now: NOW + 1800 });
-    expect(assignReads()).toBe(18);
-    expect(await db.all('SELECT cmid FROM assignment_status')).toHaveLength(45);
+    // As execuções seguintes leem o resto, 10 de cada vez, até não sobrar página pendente.
+    let pending = (await db.all('SELECT cmid FROM board_moodle_items WHERE page_needed = 1')).length;
+    for (let i = 1; pending > 0 && i < 10; i++) {
+      requests = [];
+      await sync({ now: NOW + 1800 * i });
+      expect(requests.filter((r) => /^GET \/moodle\/mod\/(assign|quiz)\/view\.php/.test(r)).length).toBeLessThanOrEqual(MAX_PAGE_READS);
+      pending = (await db.all('SELECT cmid FROM board_moodle_items WHERE page_needed = 1')).length;
+    }
+    expect(pending).toBe(0);
+    expect(await db.all('SELECT cmid FROM assignment_status')).toHaveLength(53);
   });
 });
 

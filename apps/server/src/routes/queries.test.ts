@@ -181,6 +181,17 @@ const CalendarResponse = z
           events: z.array(GoogleEvent),
           meals: z.array(RuMeal),
           classes: z.array(ClassSession),
+          tasks: z.array(
+            z
+              .object({
+                id: z.number().int(),
+                title: z.string(),
+                dueAt: ISO,
+                courseName: z.string().nullable(),
+                column: z.enum(['todo', 'doing', 'blocked', 'ready', 'delivered', 'expired']),
+              })
+              .strict(),
+          ),
         })
         .strict(),
     ),
@@ -367,6 +378,7 @@ describe('GET /api/courses', () => {
   });
 
   it('pendingCount conta prazos cuja tarefa não está enviada', async () => {
+    await readAllPages();
     const pending = async () =>
       Object.fromEntries((await getJson('/api/courses?scope=current', z.array(CourseCard))).map((c) => [c.id, c.pendingCount]));
     expect(await pending()).toEqual({ m101: 1, m102: 1, m103: 1, m104: 0, g100001: 0 });
@@ -384,8 +396,18 @@ describe('GET /api/courses', () => {
   });
 });
 
+/** Mais sincronizações até as páginas de todas as atividades serem lidas (10 por execução, add-task-board §4.2). */
+async function readAllPages() {
+  for (let i = 0; i < 3; i++) {
+    await new Promise((r) => setTimeout(r, 1100)); // outro segundo, outra execução
+    ctx.scheduler.trigger('manual');
+    await ctx.scheduler.idle();
+  }
+}
+
 describe('GET /api/courses/:id', () => {
   it('detalhe com seções em ordem, atividades e tarefa com feedback', async () => {
+    await readAllPages();
     const d = await getJson('/api/courses/m101', CourseDetail);
     expect(d.course.id).toBe('m101');
     expect(d.sections.map((s) => s.title)).toEqual(['Geral', 'Unidade 1 — Listas', 'Unidade 2 — Árvores']);

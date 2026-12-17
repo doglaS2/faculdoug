@@ -34,7 +34,7 @@ describe('Biblioteca (/app/biblioteca)', () => {
     const labels = await evalJs<string[]>(
       "[...document.querySelectorAll('[data-shell-bottom-nav] [data-bottom-item]')].map((e) => e.textContent.trim())",
     );
-    expect(labels).toEqual(['Início', 'Cadeiras', 'Calendário', 'Anotações', 'Mais']);
+    expect(labels).toEqual(['Início', 'Tarefas', 'Calendário', 'Anotações', 'Mais']);
     await click('[data-shell-bottom-nav] button[data-bottom-item]');
     await wait('[data-more-item="biblioteca"]');
     await click('[data-more-item="biblioteca"]');
@@ -43,7 +43,7 @@ describe('Biblioteca (/app/biblioteca)', () => {
     const labelsAfter = await evalJs<string[]>(
       "[...document.querySelectorAll('[data-shell-bottom-nav] [data-bottom-item]')].map((e) => e.textContent.trim())",
     );
-    expect(labelsAfter).toEqual(['Início', 'Cadeiras', 'Calendário', 'Anotações', 'Mais']);
+    expect(labelsAfter).toEqual(['Início', 'Tarefas', 'Calendário', 'Anotações', 'Mais']);
   });
 
   it('3. bibliografia mostra AL9001 e AL9003, nota missing cita AL9002 e AL9999, e abrir AL9001 mostra exemplares', async () => {

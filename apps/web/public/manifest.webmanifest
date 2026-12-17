@@ -1,6 +1,8 @@
 {
   "name": "FaculDoug",
   "short_name": "FaculDoug",
+  "lang": "pt-BR",
+  "dir": "ltr",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",

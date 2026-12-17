@@ -1,6 +1,6 @@
 import type { AcademicTotal, CalendarResponse, CourseCard, Deadline, GoogleEvent, Note } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
-import { dayItems, eventTimeLabel, firstEvent, homeCourseRow, homeHours, homeWeek, meterBlocks, weekMonths } from './home';
+import { boardLink, dayItems, eventTimeLabel, firstEvent, homeCourseRow, homeHours, homeWeek, meterBlocks, weekMonths } from './home';
 
 // Horários em America/Sao_Paulo (UTC-3, sem horário de verão).
 const at = (iso: string) => new Date(iso);
@@ -301,5 +301,22 @@ describe('firstEvent', () => {
     ];
     expect(firstEvent(evs).id).toBe('dia');
     expect(firstEvent(evs.slice(0, 2)).id).toBe('a');
+  });
+});
+
+describe('boardLink (add-task-board §7)', () => {
+  it('tarefa e questionário com cmid levam ao quadro; outro módulo ou sem cmid não', () => {
+    expect(boardLink(deadline({ cmid: 5011, modname: 'assign' }))).toBe('/app/tarefas?cmid=5011');
+    expect(boardLink(deadline({ cmid: 5032, modname: 'quiz' }))).toBe('/app/tarefas?cmid=5032');
+    expect(boardLink(deadline({ cmid: 7, modname: 'forum' }))).toBeNull();
+    expect(boardLink(deadline({ cmid: null, modname: 'assign' }))).toBeNull();
+  });
+
+  it('dayItems põe o link do quadro no prazo e mantém a URL do Moodle', () => {
+    const days: CalendarResponse['days'] = [
+      { date: '2026-11-25', deadlines: [deadline({ eventId: 1, cmid: 5011, modname: 'assign' })], notes: [], events: [], meals: [], classes: [], tasks: [] },
+    ];
+    const [item] = dayItems('2026-11-25', days, new Map());
+    expect(item).toMatchObject({ boardTo: '/app/tarefas?cmid=5011', url: expect.any(String) as unknown });
   });
 });

@@ -13,7 +13,7 @@ import { BorderBeam } from '@/components/magicui/border-beam';
 import { NumberTicker } from '@/components/magicui/number-ticker';
 import { getCalendar, patchNote } from '@/lib/api';
 import { ATTENDANCE_STATUS_LABEL, countdownText, shortDateTime } from '@/lib/format';
-import { dayItems, homeCourseRow, homeHours, homeWeek, STATUS_COLORS, weekMonths, type DayItem } from '@/lib/home';
+import { boardLink, dayItems, homeCourseRow, homeHours, homeWeek, STATUS_COLORS, weekMonths, type DayItem } from '@/lib/home';
 import { queryKeys, useAcademic, useCourses, useDashboard, useHours, useNotifications, useSyncStatus } from '@/lib/queries';
 import { toggleNoteDone } from '@/lib/note-done';
 import { safeHttpUrl } from '@/lib/url';
@@ -122,6 +122,14 @@ function AgendaRow({ item, onToggle }: { item: DayItem; onToggle: (item: DayItem
   const className =
     'home-mobile-row focus-ring flex min-h-[50px] w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors active:bg-[var(--surface-2)] lg:min-h-0 lg:rounded-[12px] lg:p-3 lg:transition-opacity lg:hover:opacity-90';
   const href = item.url ? safeHttpUrl(item.url) : null;
+  if (item.boardTo !== undefined) {
+    // Prazo com cartão no quadro (add-task-board §7): abre o cartão no app.
+    return (
+      <Link to={item.boardTo} data-agenda-item={item.id} data-board-link data-done={item.done ? 'true' : 'false'} className={className} style={INSET}>
+        {inner}
+      </Link>
+    );
+  }
   if (item.noteId === undefined) {
     // Prazo ou evento do Google: abre o link em nova aba, sem estado de feito.
     return href ? (
@@ -252,7 +260,13 @@ export default function HomePage() {
                 </span>
               </div>
               <p data-next-deadline-name className="line-clamp-2 text-[16px] font-semibold leading-snug sm:truncate sm:text-[15px]">
-                {priority.name}
+                {boardLink(priority) ? (
+                  <Link to={boardLink(priority)!} data-board-link className="focus-ring rounded-[6px] hover:underline">
+                    {priority.name}
+                  </Link>
+                ) : (
+                  priority.name
+                )}
               </p>
               <p className="truncate text-[13px] sm:text-[12px]" style={{ color: 'var(--text-muted)' }}>
                 {priority.courseName}

@@ -150,7 +150,8 @@ export const useGoogleStatus = () => useQuery({ queryKey: queryKeys.googleStatus
 export const useNotes = () => useQuery({ queryKey: queryKeys.notes, queryFn: getNotes });
 
 /** Quadro de tarefas (add-task-board §8): o termo atual ou os semestres anteriores. */
-export const useBoard = (view: 'current' | 'past') => useQuery({ queryKey: queryKeys.board(view), queryFn: () => getBoard(view) });
+export const useBoard = (view: 'current' | 'past', enabled = true) =>
+  useQuery({ queryKey: queryKeys.board(view), queryFn: () => getBoard(view), enabled });
 
 /** Detalhe do cartão aberto; `null` não busca. */
 export const useBoardCard = (id: number | null) =>

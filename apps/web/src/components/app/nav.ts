@@ -1,6 +1,7 @@
 /** Título de cada rota de /app (o `h1` da topbar; oculto, exceto a saudação do Início). */
 export const PAGE_TITLES: Record<string, string> = {
   '/app': 'Início',
+  '/app/tarefas': 'Tarefas',
   '/app/cadeiras': 'Cadeiras',
   '/app/calendario': 'Calendário',
   '/app/caixa': 'Caixa de entrada',

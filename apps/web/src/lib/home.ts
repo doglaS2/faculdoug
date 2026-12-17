@@ -1,5 +1,5 @@
 // Mapeamento dos dados da API para o novo Início (design.md §13.4 item 12, emenda F5.9).
-import type { AcademicTotal, AttendanceSummary, CalendarResponse, CourseCard, GoogleEvent, HoursResponse } from '@faculdoug/core';
+import type { AcademicTotal, AttendanceSummary, CalendarResponse, CourseCard, Deadline, GoogleEvent, HoursResponse } from '@faculdoug/core';
 import { formatTz, nowInTz } from '@faculdoug/core';
 import { absencesLine, aggregateHourGroups, percentLabel, timeLabel } from './format';
 
@@ -35,6 +35,11 @@ export function homeWeek(now: Date = new Date()): { days: WeekDay[]; selected: s
 /** Meses (`YYYY-MM`) que a semana toca, para os `GET /api/calendar?month=`. */
 export const weekMonths = (days: WeekDay[]): string[] => [...new Set(days.map((d) => d.key.slice(0, 7)))];
 
+/** Prazo de tarefa ou questionário com `cmid` leva ao cartão no quadro (add-task-board §7); os outros, `null`. */
+export function boardLink(d: Pick<Deadline, 'cmid' | 'modname'>): string | null {
+  return d.cmid !== null && (d.modname === 'assign' || d.modname === 'quiz') ? `/app/tarefas?cmid=${d.cmid}` : null;
+}
+
 export interface DayItem {
   id: string;
   tag: 'Agenda' | 'Moodle' | 'Anotação';
@@ -43,6 +48,8 @@ export interface DayItem {
   done: boolean;
   /** Prazo ou evento do Google: abre em nova aba. */
   url?: string;
+  /** Prazo com cartão no quadro: abre `/app/tarefas` no app, no lugar do link do Moodle. */
+  boardTo?: string;
   /** Post-it: o clique alterna `done`. */
   noteId?: number;
 }
@@ -87,6 +94,7 @@ export function dayItems(date: string, days: CalendarResponse['days'], courseNam
       sub: d.submitted === true ? `${d.courseName} · enviada` : `${d.courseName} · ${timeLabel(new Date(d.dueAt))}`,
       done: d.submitted === true,
       url: d.url,
+      boardTo: boardLink(d) ?? undefined,
     }));
   const notes = [...day.notes]
     .sort((a, b) => a.id - b.id)

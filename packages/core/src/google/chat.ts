@@ -15,7 +15,9 @@ import { chatMessageNotification } from '../domain/notification-rules';
 import { unixToIso } from '../domain/time';
 import { CHAT_CHUNK_BYTES, cleanFilename, cleanMimeType } from './attachments';
 import type { GoogleClient } from './client';
-import { GoogleApiError, GoogleParseError } from './errors';
+import { applySpaceReadTime, fetchSpaceReadTime } from './chat-read-state';
+import { GoogleApiError, GoogleAuthError, GoogleParseError } from './errors';
+import { SyncAborted } from '../sync/moodle-sync';
 
 type Exec = Pick<DbTx, 'all' | 'get' | 'run'>;
 
@@ -240,7 +242,7 @@ async function fetchSpace(
  * Sincronização do Chat (passos 1 a 5). Busca os espaços novos, os com `lastActiveTime` maior que o guardado e os
  * já conhecidos ainda sem cursor (improve-chat-people §4). Devolve quantas notificações `chat_message` foram criadas.
  */
-export async function syncChat(db: DbAdapter, client: GoogleClient, now: number, signal?: AbortSignal): Promise<number> {
+export async function syncChat(db: DbAdapter, client: GoogleClient, now: number, signal?: AbortSignal, opts: { readState?: boolean } = {}): Promise<number> {
   const spaces = await listChatSpaces(client, signal);
   const before = new Map(
     (await db.all<{ name: string; last_active_at: number | null; last_synced_create_time: string | null }>('SELECT name, last_active_at, last_synced_create_time FROM chat_spaces')).map(
@@ -255,23 +257,43 @@ export async function syncChat(db: DbAdapter, client: GoogleClient, now: number,
     const activeAgain = stored !== undefined && s.lastActiveAt !== null && (stored.last_active_at === null || s.lastActiveAt > stored.last_active_at);
     if (stored !== undefined && stored.last_synced_create_time !== null && !activeAgain) continue;
     const r = await fetchSpace(db, client, { name: s.name, lastActiveAt: s.lastActiveAt }, signal);
-    if (!r || r.first || r.fresh.length === 0 || r.type === 'SPACE') continue;
-    const last = r.fresh.reduce((a, b) => (b.create_time > a.create_time || (b.create_time === a.create_time && b.name > a.name) ? b : a));
+    if (!r) continue;
+    // Estado de leitura do Google (add-chat-read-sync §4.4): só com mensagem nova de outra pessoa, fora da primeira busca.
+    let readAt: number | null = null;
+    if (opts.readState && !r.first && r.fresh.length > 0) readAt = await readSpaceState(db, client, s.name, signal);
+    const unread = readAt === null ? r.fresh : r.fresh.filter((m) => m.create_time > readAt);
+    if (r.first || unread.length === 0 || r.type === 'SPACE') continue;
+    const last = unread.reduce((a, b) => (b.create_time > a.create_time || (b.create_time === a.create_time && b.name > a.name) ? b : a));
     const spaceId = s.name.slice('spaces/'.length);
     const preview = { ...last, text: chatPreviewText(last.text, last.attachments_json) };
-    if (await insertNotification(db, chatMessageNotification({ last: preview, count: r.fresh.length, displayName: r.displayName, spaceId }, now))) created++;
+    if (await insertNotification(db, chatMessageNotification({ last: preview, count: unread.length, displayName: r.displayName, spaceId }, now))) created++;
     // Push de mensagem direta (add-push-notifications §6.4), logo depois da transação que guardou as mensagens.
     // O texto não entra no evento: o trecho, quando ligado, é lido de chat_messages na hora do envio.
     if (pushActive && r.type === 'DIRECT_MESSAGE') {
       await insertPushEvent(db, {
         kind: 'chat_dm',
         dedupe_key: `dm:${last.name}`,
-        data_json: JSON.stringify({ space: spaceId, sender: last.sender_name, count: r.fresh.length, lastCreateTime: last.create_time, lastMessage: last.name }),
+        data_json: JSON.stringify({ space: spaceId, sender: last.sender_name, count: unread.length, lastCreateTime: last.create_time, lastMessage: last.name }),
         created_at: now,
       });
     }
   }
   return created;
+}
+
+/**
+ * GET do estado de leitura de um espaço e o horário levado ao banco (add-chat-read-sync §4.4). Best effort: só
+ * `SyncAborted` e `GoogleAuthError` sobem; qualquer outro erro devolve `null` e o espaço segue como hoje.
+ */
+async function readSpaceState(db: DbAdapter, client: GoogleClient, spaceName: string, signal?: AbortSignal): Promise<number | null> {
+  try {
+    const readAt = await fetchSpaceReadTime(client, spaceName, signal);
+    if (readAt !== null) await applySpaceReadTime(db, spaceName, readAt);
+    return readAt;
+  } catch (err) {
+    if (err instanceof SyncAborted || err instanceof GoogleAuthError || signal?.aborted) throw err;
+    return null;
+  }
 }
 
 /** `refresh=1` da conversa aberta (passo 6): só o passo 3 daquele espaço, sem notificação. */

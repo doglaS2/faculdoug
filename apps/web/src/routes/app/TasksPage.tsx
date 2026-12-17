@@ -251,7 +251,8 @@ export default function TasksPage() {
     setColumnParam(idx);
     const track = trackRef.current;
     if (!track) return;
-    // Rolagem suave programada: as colunas do meio do caminho não acendem a barra.
+    // Rolagem suave programada: as colunas do meio do caminho não acendem a barra. Já na coluna, não há rolagem.
+    if (Math.abs(track.scrollLeft - idx * track.clientWidth) < 2) return;
     scrollTarget.current = idx;
     track.scrollTo({ left: idx * track.clientWidth, behavior: 'smooth' });
   };

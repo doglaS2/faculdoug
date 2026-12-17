@@ -9,6 +9,7 @@ import { useBoardCard } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 import { MoveDropdown } from './BoardCardView';
 import { courseDot } from './board-ui';
+import { revertFields } from './detail-save';
 import { draftDue, FIELD, OwnFields, type OwnDraft } from './OwnFields';
 import { BACKDROP, BACKDROP_STYLE, DeleteConfirm, PANEL } from './sheets';
 
@@ -171,12 +172,15 @@ export function CardDetail({
   const saved = useRef<{ draft: OwnDraft | null; notes: string | null }>({ draft: null, notes: null });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** Cartão excluído: nada mais é gravado nele. */
+  const deleted = useRef(false);
   const loadedFor = useRef<number | null>(null);
   useEffect(() => {
     if (!detail || loadedFor.current === detail.id) return;
     loadedFor.current = detail.id;
     const d = detail.origin === 'own' ? ownDraftOf(detail) : null;
-    const n = detail.moodle?.notes ?? null;
+    // Anotações só existem no cartão do Moodle; `null` até o detalhe chegar (o campo fica só leitura até lá).
+    const n = detail.moodle ? (detail.moodle.notes ?? '') : null;
     saved.current = { draft: d, notes: n };
     setDraft(d);
     setNotes(n);
@@ -187,6 +191,7 @@ export function CardDetail({
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
+    if (deleted.current) return;
     const body: BoardCardPatch = {};
     const { draft: d, notes: n } = latest.current;
     if (d && saved.current.draft) Object.assign(body, ownPatch(saved.current.draft, d));
@@ -194,9 +199,11 @@ export function CardDetail({
     if (Object.keys(body).length === 0) return;
     const before = saved.current;
     saved.current = { draft: d && before.draft ? { ...d, title: body.title ?? before.draft.title } : before.draft, notes: n };
-    // Falhou: o rascunho volta a contar como não salvo, e a próxima edição (ou o fechar) tenta de novo.
+    // Falhou: só os campos deste PATCH voltam a contar como não salvos (outro PATCH pode ter saído depois), e a
+    // próxima edição ou o fechar tenta de novo.
     void onPatch(cardId, body).then((res) => {
-      if (res === null && saved.current !== before) saved.current = before;
+      if (res !== null || deleted.current) return;
+      saved.current = revertFields(saved.current, before, body);
     });
   }, [cardId, onPatch]);
   const schedule = useCallback(() => {
@@ -220,6 +227,16 @@ export function CardDetail({
     return () => document.removeEventListener('keydown', onKey);
   }, [mode, requestClose]);
 
+  const confirmDeleteCard = () => {
+    if (!card) return;
+    // Gravação pendente não vai para um cartão que está sendo excluído.
+    deleted.current = true;
+    if (timer.current) clearTimeout(timer.current);
+    void onDelete(card.id).then((ok) => {
+      if (ok) onClose();
+      else deleted.current = false;
+    });
+  };
   if (!card) return null;
   const removed = card.badges.removed;
   const editable = !past && !card.readOnly;
@@ -351,7 +368,7 @@ export function CardDetail({
               data-field="notes"
               value={notes ?? ''}
               maxLength={5000}
-              readOnly={!editable}
+              readOnly={!editable || notes === null}
               rows={4}
               onChange={(e) => {
                 setNotes(e.target.value);
@@ -398,7 +415,7 @@ export function CardDetail({
           <HtmlDialogDescription className="sr-only">Detalhe do cartão</HtmlDialogDescription>
           {body}
         </HtmlDialog>
-        <DeleteConfirm open={confirmDelete} onOpenChange={setConfirmDelete} onConfirm={() => void onDelete(card.id).then((ok) => ok && onClose())} />
+        <DeleteConfirm open={confirmDelete} onOpenChange={setConfirmDelete} onConfirm={confirmDeleteCard} />
       </>
     );
   }
@@ -417,7 +434,7 @@ export function CardDetail({
         </button>
       </div>
       <div className="board-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">{body}</div>
-      <DeleteConfirm open={confirmDelete} onOpenChange={setConfirmDelete} onConfirm={() => void onDelete(card.id).then((ok) => ok && onClose())} />
+      <DeleteConfirm open={confirmDelete} onOpenChange={setConfirmDelete} onConfirm={confirmDeleteCard} />
     </aside>
   );
 }

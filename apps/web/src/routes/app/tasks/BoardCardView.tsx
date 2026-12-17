@@ -67,12 +67,14 @@ export const BoardCardView = memo(function BoardCardView({
 }) {
   const drag = useDraggable({ id: `card-${card.id}`, data: { card } satisfies CardDragData, disabled: !dragEnabled });
   const drop = useDroppable({ id: `over-${card.id}`, data: { column: card.column, cardId: card.id } satisfies CardDropData, disabled: !dropEnabled });
+  const { setNodeRef: setDragRef } = drag;
+  const { setNodeRef: setDropRef } = drop;
   const setRef = useCallback(
     (el: HTMLElement | null) => {
-      drag.setNodeRef(el);
-      drop.setNodeRef(el);
+      setDragRef(el);
+      setDropRef(el);
     },
-    [drag, drop],
+    [setDragRef, setDropRef],
   );
   const canMove = !past && card.allowedMoves.length > 0;
   const { badges } = card;

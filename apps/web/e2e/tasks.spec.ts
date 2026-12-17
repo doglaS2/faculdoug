@@ -451,10 +451,10 @@ describe('Quadro de tarefas: links e largura', () => {
     expect(await count('[data-board-detail]')).toBe(0);
   });
 
-  it('a partir de 640 px as seis colunas cabem, com o detalhe fechado e aberto, sem rolagem horizontal', async () => {
+  it('a partir de 900 px as seis colunas cabem, com o detalhe fechado e aberto, sem rolagem horizontal', async () => {
     const long = await createOwn({ title: 'X'.repeat(200) });
     for (const [w, h, mode] of [
-      [640, 800, 'overlay'],
+      [900, 800, 'overlay'],
       [1024, 768, 'overlay'],
       [1280, 800, 'docked'],
       [1440, 900, 'docked'],
@@ -483,6 +483,23 @@ describe('Quadro de tarefas: links e largura', () => {
       }
       await press('Escape');
     }
+  });
+
+  it('abaixo de 900 px (640×800) é o quadro de uma coluna, sem arrasto, e o detalhe abre no diálogo do app', async () => {
+    await viewport(640, 800);
+    await openBoard();
+    expect(await count('[data-col-name]')).toBe(1);
+    expect(await text('[data-col-name]')).toBe('A fazer');
+    expect(await count('[data-board-fab]')).toBe(1);
+    expect(await evalJs<boolean>('document.documentElement.scrollWidth <= document.documentElement.clientWidth')).toBe(true);
+    // Só a coluna atual fica dentro da janela.
+    const inside = await evalJs<number>(
+      "[...document.querySelectorAll('[data-board-column]')].filter((c) => { const r = c.getBoundingClientRect(); return r.left >= -0.5 && r.right <= innerWidth + 0.5; }).length",
+    );
+    expect(inside).toBe(1);
+    const t = await byCmid(5101);
+    await click(card(t.id));
+    await wait(`[data-board-detail="${t.id}"][data-detail-mode="sheet"]`);
   });
 });
 

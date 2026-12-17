@@ -1,6 +1,6 @@
 import type { ChatAttachmentRef, ChatMessage, ChatPerson, ChatSpace, DirectMessageSent } from '@faculdoug/core';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Hash, Loader2, Mic, Paperclip, Send, User, Users, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Hash, Paperclip, User, Users, X } from 'lucide-react';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -14,7 +14,6 @@ import {
   CHAT_PEOPLE_MIN_QUERY,
   CHAT_SEARCH_DEBOUNCE_MS,
   chatTime,
-  composerRows,
   filterChatSpaces,
   groupChatByDay,
   initialOf,
@@ -25,12 +24,13 @@ import {
 import { featureScopeWarning } from '@/lib/google';
 import { queryKeys, useChatMessages, useChatPeople, useChatSpaces, useGoogleStatus } from '@/lib/queries';
 import { useDebounced } from '@/lib/use-debounced';
+import { CHAT_SCROLL_AREA, ChatComposer, ChatHeader, ChatIconButton } from './ChatComposer';
 import { ChatDraft } from './ChatDraft';
 import { ChatPeople, ChatSearchField } from './ChatSearch';
-import { INBOX_BTN, INBOX_BTN_PRIMARY } from './InboxPage';
+import { INBOX_BTN } from './InboxPage';
 
 // Aba Chat (design §12.5 da change add-google-workspace-integration): lista de conversas (360 px) e a conversa ao
-// lado; abaixo de 1024 px a conversa abre por cima, com "Voltar". Texto sempre como texto, links em nova aba.
+// lado; abaixo de 1024 px a conversa abre por cima, com a seta de voltar. Texto sempre como texto, links em nova aba.
 
 const TYPE_ICON = { DIRECT_MESSAGE: User, GROUP_CHAT: Users, SPACE: Hash } as const;
 
@@ -280,19 +280,16 @@ export default function ChatTab() {
         ) : (
           <div className="glass-surface flex h-full min-h-[240px] flex-col rounded-none lg:rounded-[14px]">
             {threadOpen ? (
-              <div
-                className="flex items-center gap-2 border-b px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:hidden"
-                style={{ borderColor: 'var(--border)' }}
-              >
+              <div className="flex items-center px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] lg:hidden">
                 <button
                   type="button"
                   data-chat-back
+                  aria-label="Voltar"
                   onClick={() => open(null)}
-                  className={INBOX_BTN}
-                  style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
+                  className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-full transition-opacity hover:opacity-85"
+                  style={{ color: 'var(--text)' }}
                 >
-                  <ArrowLeft className="h-4 w-4" aria-hidden />
-                  Voltar
+                  <ArrowLeft className="h-5 w-5" aria-hidden />
                 </button>
               </div>
             ) : null}
@@ -359,10 +356,6 @@ interface Pending {
   /** Por que falhou: o Google recusou o arquivo, outra transferência ocupa a vez, ou o resto. */
   failure: 'rejected' | 'busy' | null;
 }
-
-/** Botões de anexar e gravar do compositor do Chat (§8.8). */
-const COMPOSER_ICON_BTN = `${INBOX_BTN} h-10 shrink-0 rounded-[12px] lg:rounded-[10px]`;
-const COMPOSER_ICON_STYLE = { backgroundColor: 'var(--surface-2)', color: 'var(--text)' } as const;
 
 /** Mensagem só com uma imagem, áudio ou vídeo: a bolha perde o padding e a mídia fica quase colada na borda. */
 function mediaOnly(m: ChatMessage): boolean {
@@ -498,23 +491,24 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
   return (
     <article
       data-chat-thread={space.id}
-      className="flex h-full min-h-0 flex-1 flex-col bg-bg lg:glass-surface lg:min-h-[480px] lg:rounded-[14px]"
+      className="relative flex h-full min-h-0 flex-1 flex-col bg-bg lg:glass-surface lg:min-h-[480px] lg:rounded-[14px]"
     >
-      <header
-        className="flex shrink-0 items-center gap-2.5 border-b px-3 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] lg:gap-3 lg:px-4 lg:py-3"
-        style={{ borderColor: 'var(--border)' }}
+      <ChatHeader
+        onBack={onBack}
+        avatar={
+          DmAvatar({ space, size: 36 }) ?? (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-2)' }}>
+              <Icon className="h-4 w-4" aria-hidden />
+            </span>
+          )
+        }
       >
-        <button type="button" data-chat-back onClick={onBack} className={`${INBOX_BTN} shrink-0 lg:hidden`} style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}>
-          <ArrowLeft className="h-4 w-4" aria-hidden />
-          Voltar
-        </button>
-        {DmAvatar({ space, size: 24 }) ?? <Icon className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-2)' }} aria-hidden />}
         <h2 data-chat-thread-name className="min-w-0 truncate text-[16px] font-semibold" style={{ color: 'var(--text)' }}>
           {space.displayName}
         </h2>
-      </header>
+      </ChatHeader>
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-3.5 py-3.5 lg:max-h-[calc(100vh-320px)] lg:min-h-[300px] lg:px-4 lg:py-4" aria-live="polite">
+      <div className={CHAT_SCROLL_AREA} aria-live="polite">
         {isPending ? (
           <div aria-busy="true" className="h-40 animate-pulse rounded-[12px]" style={{ backgroundColor: 'var(--surface-2)' }} />
         ) : isError && !messages ? (
@@ -618,85 +612,55 @@ function Thread({ space, onBack }: { space: ChatSpace; onBack: () => void }) {
         <div ref={endRef} />
       </div>
 
-      {file ? (
-        <ul data-chat-attachment-chip className="mx-3 mb-1 space-y-1.5 rounded-[12px] p-3 lg:mx-4" style={{ backgroundColor: 'var(--surface-2)' }}>
-          <li className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text)' }}>
-            <Paperclip className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
-            <span className="truncate font-medium">{file.name}</span>
-            <span style={{ color: 'var(--text-muted)' }}>{formatSize(file.size)}</span>
-            <button
-              type="button"
-              aria-label="Remover anexo"
-              onClick={() => setFile(null)}
-              className="focus-ring ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[9px] px-2.5 text-[12px] font-semibold disabled:opacity-60"
-              style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
-            >
-              <X className="h-3.5 w-3.5" aria-hidden />
-            </button>
-          </li>
-        </ul>
-      ) : null}
-      <form
-        className="flex shrink-0 items-end gap-2 border-t px-3 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:px-4 lg:py-3"
-        style={{ borderColor: 'var(--border)' }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <button type="button" data-chat-attach aria-label="Anexar arquivo" onClick={() => fileRef.current?.click()} className={COMPOSER_ICON_BTN} style={COMPOSER_ICON_STYLE}>
-          <Paperclip className="h-4 w-4" aria-hidden />
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          className="sr-only"
-          aria-label="Arquivo do anexo"
-          data-chat-file
-          onChange={(e) => {
-            choose(e.target.files?.[0]);
-            e.target.value = '';
-          }}
-        />
-        {recordable && recorder.status === 'idle' ? (
-          <button type="button" data-chat-record aria-label="Gravar áudio" onClick={() => void recorder.start()} className={COMPOSER_ICON_BTN} style={COMPOSER_ICON_STYLE}>
-            <Mic className="h-4 w-4" aria-hidden />
-          </button>
-        ) : null}
-        {recorder.status === 'recording' ? (
-          <RecorderBar seconds={recorder.seconds} onCancel={() => recorder.cancel()} onStop={() => void stopRecording()} />
-        ) : (
-          <textarea
-            data-chat-input
-            aria-label="Mensagem"
-            placeholder="Escreva uma mensagem"
-            value={draft}
-            maxLength={4096}
-            rows={composerRows(draft)}
-            onChange={(e) => setDraft(e.target.value)}
-            onFocus={() => setTimeout(() => endRef.current?.scrollIntoView({ block: 'end' }), 150)}
-            onKeyDown={(e) => {
-              // Enter envia; Shift+Enter quebra linha
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                submit();
-              }
-            }}
-            className="focus-ring block min-h-10 min-w-0 flex-1 resize-none rounded-[12px] px-3 py-2 text-[16px] leading-relaxed lg:rounded-[10px] lg:text-[14px]"
-            style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text)' }}
-          />
-        )}
-        <button
-          type="submit"
-          data-chat-send
-          disabled={!canSubmit}
-          className={`${INBOX_BTN_PRIMARY} h-10 shrink-0 rounded-[12px] disabled:opacity-50 lg:rounded-[10px]`}
-          style={{ backgroundColor: 'var(--primary)', color: 'var(--primary-fg)' }}
-        >
-          {sending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
-          Enviar
-        </button>
-      </form>
+      <ChatComposer
+        value={draft}
+        onChange={setDraft}
+        onSubmit={submit}
+        canSubmit={canSubmit}
+        sending={sending}
+        placeholder="Mensagem"
+        onFocus={() => setTimeout(() => endRef.current?.scrollIntoView({ block: 'end' }), 150)}
+        onRecord={recordable && recorder.status === 'idle' && !sending && draft.trim() === '' && file === null ? () => void recorder.start() : null}
+        recording={recorder.status === 'recording' ? <RecorderBar seconds={recorder.seconds} onCancel={() => recorder.cancel()} onStop={() => void stopRecording()} /> : null}
+        leading={
+          <>
+            <ChatIconButton label="Anexar arquivo" data-chat-attach="" onClick={() => fileRef.current?.click()}>
+              <Paperclip className="h-[18px] w-[18px]" aria-hidden />
+            </ChatIconButton>
+            <input
+              ref={fileRef}
+              type="file"
+              className="sr-only"
+              aria-label="Arquivo do anexo"
+              data-chat-file
+              onChange={(e) => {
+                choose(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+          </>
+        }
+        chip={
+          file ? (
+            <ul data-chat-attachment-chip className="mb-2 space-y-1.5 rounded-[14px] px-3 py-2 lg:mx-1" style={{ backgroundColor: 'var(--surface-2)' }}>
+              <li className="flex items-center gap-2 text-[13px]" style={{ color: 'var(--text)' }}>
+                <Paperclip className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden />
+                <span className="truncate font-medium">{file.name}</span>
+                <span style={{ color: 'var(--text-muted)' }}>{formatSize(file.size)}</span>
+                <button
+                  type="button"
+                  aria-label="Remover anexo"
+                  onClick={() => setFile(null)}
+                  className="focus-ring ml-auto inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                  style={{ backgroundColor: 'var(--surface)', color: 'var(--text)' }}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </li>
+            </ul>
+          ) : null
+        }
+      />
     </article>
   );
 }

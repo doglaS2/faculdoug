@@ -295,6 +295,7 @@ export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<Chat
     display_name: string;
     active_at: number;
     unseen: number;
+    last_sender_id: string | null;
     last_sender: string | null;
     last_text: string | null;
     last_attachments: string | null;
@@ -303,7 +304,7 @@ export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<Chat
   }>(
     `SELECT s.name, s.space_type, s.display_name, MAX(COALESCE(s.last_active_at, 0), COALESCE(l.create_time, 0)) AS active_at,
        (SELECT COUNT(*) FROM chat_messages m WHERE m.space_name = s.name AND m.sender_id <> ? AND m.create_time > COALESCE(s.seen_at, s.first_synced_at)) AS unseen,
-       l.sender_name AS last_sender, l.text AS last_text, l.attachments_json AS last_attachments, l.create_time AS last_time,
+       l.sender_id AS last_sender_id, l.sender_name AS last_sender, l.text AS last_text, l.attachments_json AS last_attachments, l.create_time AS last_time,
        p.photo_data_url AS avatar
      FROM chat_spaces s
      LEFT JOIN chat_messages l ON l.name = (SELECT name FROM chat_messages WHERE space_name = s.name ORDER BY create_time DESC, name DESC LIMIT 1)
@@ -318,7 +319,7 @@ export async function chatSpacesQuery(db: Exec, googleSub: string): Promise<Chat
     type: r.space_type,
     displayName: r.display_name,
     lastActiveAt: r.active_at === 0 ? null : unixToIso(r.active_at),
-    lastMessage: r.last_time === null ? null : { senderName: r.last_sender ?? UNKNOWN_SENDER, text: chatPreviewText(r.last_text ?? '', r.last_attachments ?? '[]'), createdAt: unixToIso(r.last_time) },
+    lastMessage: r.last_time === null ? null : { senderName: r.last_sender ?? UNKNOWN_SENDER, mine: r.last_sender_id === selfId, text: chatPreviewText(r.last_text ?? '', r.last_attachments ?? '[]'), createdAt: unixToIso(r.last_time) },
     unseenCount: r.unseen,
     avatar: r.avatar ?? null,
   }));

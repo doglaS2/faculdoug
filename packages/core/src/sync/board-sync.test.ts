@@ -21,6 +21,8 @@ let db: NodeDb;
 let moodle: MoodleClient;
 let requests: string[];
 let breakPage: ((url: string) => boolean) | null;
+/** Troca o texto da resposta (ex.: tirar uma atividade só do `get_state`). */
+let rewrite: ((url: string, body: string, text: string) => string) | null;
 let clock: number;
 
 function countingHttp(): HttpClient {
@@ -30,7 +32,12 @@ function countingHttp(): HttpClient {
       const u = new URL(req.url);
       requests.push(`${req.method} ${u.pathname}${u.search}`);
       const res = await inner.send(req);
-      return breakPage?.(req.url) ? { ...res, text: () => '<html><body>outra coisa</body></html>' } : res;
+      if (breakPage?.(req.url)) return { ...res, text: () => '<html><body>outra coisa</body></html>' };
+      if (rewrite) {
+        const text = rewrite(req.url, typeof req.body === 'string' ? req.body : '', res.text());
+        return { ...res, text: () => text };
+      }
+      return res;
     },
     clearCookies: () => inner.clearCookies(),
     exportCookies: () => inner.exportCookies(),
@@ -68,6 +75,7 @@ beforeEach(async () => {
   clock = NOW;
   requests = [];
   breakPage = null;
+  rewrite = null;
   db = openNodeDb(':memory:');
   await runMigrations(db);
   await setMeta(db, 'current_term', '2026-2');
@@ -227,7 +235,38 @@ describe('syncBoard: páginas por gatilho', () => {
   });
 });
 
+describe('syncBoard: idempotência (§11)', () => {
+  it('duas sincronizações sem mudança no Moodle não mudam cartão nem item', async () => {
+    await settle();
+    const snapshot = async () => [await db.all('SELECT * FROM board_cards ORDER BY id'), await db.all('SELECT * FROM board_moodle_items ORDER BY cmid')];
+    const before = await snapshot();
+    await sync();
+    await sync();
+    expect(await snapshot()).toEqual(before);
+  });
+});
+
 describe('syncBoard: removida do Moodle (D10)', () => {
+  it('item ausente do get_state não usa fatos do índice, mesmo listado nele', async () => {
+    await settle();
+    mock.state.moodle.boardCourse.quizzes.find((q) => q.cmid === 5111)!.indexGrade = '9,00/10,00';
+    // Só o get_state da cadeira 104 deixa de listar o questionário 5111; o índice continua com ele.
+    rewrite = (url, body, text) => {
+      if (!url.includes('core_courseformat_get_state') || !body.includes('"courseid":104')) return text;
+      const outer = JSON.parse(text) as { data: string }[];
+      const state = JSON.parse(outer[0]!.data) as { cm: { id: string }[] };
+      state.cm = state.cm.filter((c) => c.id !== '5111');
+      outer[0]!.data = JSON.stringify(state);
+      return JSON.stringify(outer);
+    };
+    await sync();
+    expect(await card(5111)).toMatchObject({ column: 'todo', badges: { graded: false, removed: false } });
+    expect(await db.get('SELECT missing_count, graded, index_grade_text FROM board_moodle_items WHERE cmid = 5111')).toEqual({ missing_count: 1, graded: 0, index_grade_text: null });
+    rewrite = null;
+    await sync();
+    expect(await card(5111)).toMatchObject({ column: 'delivered', badges: { graded: true } });
+  });
+
   const removed = async (cmid: number) => (await card(cmid)).badges.removed;
 
   it('ausente numa leitura: nada; ausente na segunda seguida: selo, coluna e anotações ficam', async () => {

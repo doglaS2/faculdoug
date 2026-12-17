@@ -31,7 +31,7 @@ const create = async (body: unknown) => {
   expect(res.status).toBe(201);
   return (await res.json()) as BoardCardDetail;
 };
-const errorOf = async (res: Response) => ({ status: res.status, body: (await res.json()) as unknown });
+const errorOf = async (res: Response) => ({ status: res.status, body: (await res.json()) });
 
 beforeAll(async () => {
   mock = await startMock({ port: 0 });

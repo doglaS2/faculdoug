@@ -203,18 +203,14 @@ export async function upsertBoardItem(
   db: Exec,
   a: { cmid: number; course_id: number; modname: 'assign' | 'quiz'; name: string; url: string },
   now: number,
+  /** Linha já lida pelo chamador; sem ela, lê aqui. */
+  known?: Pick<BoardItemRow, 'name' | 'url' | 'course_id'> | null,
 ): Promise<boolean> {
-  const existing = await db.get<{ cmid: number }>('SELECT cmid FROM board_moodle_items WHERE cmid = ?', [a.cmid]);
+  const existing = known === undefined ? await db.get<Pick<BoardItemRow, 'name' | 'url' | 'course_id'>>('SELECT name, url, course_id FROM board_moodle_items WHERE cmid = ?', [a.cmid]) : known;
   if (existing) {
-    await db.run('UPDATE board_moodle_items SET name = ?, url = ?, course_id = ? WHERE cmid = ? AND (name <> ? OR url <> ? OR course_id <> ?)', [
-      a.name,
-      a.url,
-      a.course_id,
-      a.cmid,
-      a.name,
-      a.url,
-      a.course_id,
-    ]);
+    if (existing.name !== a.name || existing.url !== a.url || existing.course_id !== a.course_id) {
+      await db.run('UPDATE board_moodle_items SET name = ?, url = ?, course_id = ? WHERE cmid = ?', [a.name, a.url, a.course_id, a.cmid]);
+    }
     return false;
   }
   await db.run('INSERT INTO board_moodle_items (cmid, course_id, modname, name, url, first_seen_at) VALUES (?, ?, ?, ?, ?, ?)', [

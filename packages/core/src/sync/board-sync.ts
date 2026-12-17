@@ -70,6 +70,8 @@ export async function syncBoard(ctx: BoardSyncContext, input: BoardSyncInput): P
   const original = new Map([...items].map(([k, v]) => [k, { ...v }]));
   const cards = new Map((await db.all<{ cmid: number; col: string }>('SELECT cmid, col FROM board_cards WHERE cmid IS NOT NULL')).map((c) => [c.cmid, c.col]));
   const active = [...items.values()].filter((i) => currentIds.has(i.course_id) && i.removed_at === null && i.missing_count === 0);
+  // Só itens ativos usam fatos de índice (D10: ausente nesta execução ou removido fica parado).
+  const activeItems = new Map(active.map((i) => [i.cmid, items.get(i.cmid)!]));
   const events = new Map(
     input.deadlines
       .filter((d) => d.cmid !== null && !input.removedCmids.has(d.cmid) && BOARD_MODS.has(d.modname))
@@ -77,6 +79,8 @@ export async function syncBoard(ctx: BoardSyncContext, input: BoardSyncInput): P
   );
   /** `cmid` com linha no índice desta execução. */
   const indexed = new Set<number>();
+  /** `cmid` cujo texto de prazo no índice não foi reconhecido: a página ainda pode dar o prazo (§4.4 passo 3). */
+  const undatedIndex = new Set<number>();
   let partialParseError: string | null = null;
 
   // 2. Índices por cadeira, em sequência, só para quem tem o tipo de atividade.
@@ -87,8 +91,8 @@ export async function syncBoard(ctx: BoardSyncContext, input: BoardSyncInput): P
       if (list.length === 0) continue;
       const page = await call(() => moodle.page(`/mod/${mod}/index.php?id=${course.id}`));
       try {
-        if (mod === 'assign') applyAssignIndex(parseAssignOverview(page.text(), page.url), items, events, indexed);
-        else applyQuizIndex(parseQuizIndex(page.text(), page.url), items, events, indexed);
+        if (mod === 'assign') applyAssignIndex(parseAssignOverview(page.text(), page.url), activeItems, events, indexed, undatedIndex);
+        else applyQuizIndex(parseQuizIndex(page.text(), page.url), activeItems, events, indexed, undatedIndex);
       } catch (err) {
         if (!(err instanceof ParseError)) throw err;
         partialParseError = err.page;
@@ -140,7 +144,8 @@ export async function syncBoard(ctx: BoardSyncContext, input: BoardSyncInput): P
 
   for (const p of pages) {
     const i = items.get(p.cmid)!;
-    const pageDue = (text: string | null) => (events.has(i.cmid) || indexed.has(i.cmid) ? i.due_at : text === null ? i.due_at : (parseMoodleDate(text) ?? i.due_at));
+    const fromIndex = indexed.has(i.cmid) && !undatedIndex.has(i.cmid);
+    const pageDue = (text: string | null) => (events.has(i.cmid) || fromIndex || text === null ? i.due_at : (parseMoodleDate(text) ?? i.due_at));
     const opened = p.view.openedText === null ? null : parseMoodleDate(p.view.openedText);
     const intro = p.view.intro;
     const common = {
@@ -222,22 +227,25 @@ async function syncItems(
 ): Promise<Set<number>> {
   const created = new Set<number>();
   const existing = await listBoardItems(tx);
+  const byCmid = new Map(existing.map((i) => [i.cmid, i]));
   for (const [courseId, presence] of input.presence) {
     if (!currentIds.has(courseId)) continue;
     const present = new Set<number>();
     for (const a of presence.activities) {
       if (a.modname !== 'assign' && a.modname !== 'quiz') continue;
       present.add(a.cmid);
-      if (await upsertBoardItem(tx, { cmid: a.cmid, course_id: courseId, modname: a.modname, name: a.name, url: a.url ?? urlOf(a.cmid, a.modname) }, now)) {
+      if (await upsertBoardItem(tx, { cmid: a.cmid, course_id: courseId, modname: a.modname, name: a.name, url: a.url ?? urlOf(a.cmid, a.modname) }, now, byCmid.get(a.cmid) ?? null)) {
         created.add(a.cmid);
       }
     }
+    // Leitura ruim (sem seção): não soma nem zera a ausência (D10).
+    if (presence.sections === 0) continue;
     for (const i of existing) {
       if (i.course_id !== courseId) continue;
       if (present.has(i.cmid)) {
         if (i.removed_at !== null) await updateItemFacts(tx, i.cmid, { missing_count: 0, removed_at: null, page_needed: 1 });
         else if (i.missing_count !== 0) await updateItemFacts(tx, i.cmid, { missing_count: 0 });
-      } else if (presence.sections > 0 && i.removed_at === null) {
+      } else if (i.removed_at === null) {
         // Ausente numa leitura boa (D10): só a segunda seguida marca "removida do Moodle".
         const missing = i.missing_count + 1;
         await updateItemFacts(tx, i.cmid, missing >= 2 ? { missing_count: missing, removed_at: now } : { missing_count: missing });
@@ -247,12 +255,14 @@ async function syncItems(
   return created;
 }
 
-/** Prazo do item (§4.4): evento, senão o texto do índice; `-`/vazio sem evento = sem prazo. */
-function indexDue(cmid: number, text: string | null, prev: number | null, events: Map<number, number>): number | null {
+/** Prazo do item (§4.4): evento, senão o texto do índice; `-`/vazio sem evento = sem prazo. Texto não reconhecido mantém o anterior. */
+function indexDue(cmid: number, text: string | null, prev: number | null, events: Map<number, number>, undated: Set<number>): number | null {
   const event = events.get(cmid);
   if (event !== undefined) return event;
   if (text === null) return null;
-  return parseMoodleDate(text) ?? prev;
+  const parsed = parseMoodleDate(text);
+  if (parsed === null) undated.add(cmid);
+  return parsed ?? prev;
 }
 
 function markIndexText(i: Item, status: string | null, grade: string | null): void {
@@ -263,19 +273,19 @@ function markIndexText(i: Item, status: string | null, grade: string | null): vo
   }
 }
 
-function applyAssignIndex(rows: AssignOverviewRow[], items: Map<number, Item>, events: Map<number, number>, indexed: Set<number>): void {
+function applyAssignIndex(rows: AssignOverviewRow[], items: Map<number, Item>, events: Map<number, number>, indexed: Set<number>, undated: Set<number>): void {
   for (const r of rows) {
     const i = items.get(r.cmid);
     if (!i || i.modname !== 'assign') continue;
     indexed.add(r.cmid);
     i.submitted = r.submitted ? 1 : 0;
     i.graded = r.gradeText !== null ? 1 : 0;
-    i.due_at = indexDue(r.cmid, r.dueText, i.due_at, events);
+    i.due_at = indexDue(r.cmid, r.dueText, i.due_at, events, undated);
     markIndexText(i, r.statusText, r.gradeText);
   }
 }
 
-function applyQuizIndex(rows: QuizIndexRow[], items: Map<number, Item>, events: Map<number, number>, indexed: Set<number>): void {
+function applyQuizIndex(rows: QuizIndexRow[], items: Map<number, Item>, events: Map<number, number>, indexed: Set<number>, undated: Set<number>): void {
   for (const r of rows) {
     const i = items.get(r.cmid);
     if (!i || i.modname !== 'quiz') continue;
@@ -284,7 +294,7 @@ function applyQuizIndex(rows: QuizIndexRow[], items: Map<number, Item>, events: 
     i.graded = graded ? 1 : 0;
     // Nota no índice é entrega; senão vale o que a página já disse (tentativa "Finalizada").
     if (graded) i.submitted = 1;
-    i.due_at = indexDue(r.cmid, r.closeText, i.due_at, events);
+    i.due_at = indexDue(r.cmid, r.closeText, i.due_at, events, undated);
     markIndexText(i, null, r.gradeText);
   }
 }

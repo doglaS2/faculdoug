@@ -293,6 +293,7 @@ describe('mock Moodle: quadro de tarefas (add-task-board §9.1)', () => {
     expect((await get('/mod/assign/view.php?id=5104')).text()).toContain('latesubmission');
     await scenario('board-reopen');
     expect(overviewRow(await overview(), 5102)).toContain('Nenhum envio');
+    expect(overviewRow(await overview(), 5101)).toContain('Nenhum envio');
     await scenario('board-due-moved');
     expect((await get('/mod/assign/view.php?id=5105')).text()).toMatch(/Vencimento:<\/strong> /);
     await scenario('board-grade');
@@ -304,6 +305,13 @@ describe('mock Moodle: quadro de tarefas (add-task-board §9.1)', () => {
     await http.send({ method: 'POST', url: `${mock.url}/__reset` });
     await moodleLogin('0000000000', 'senha-teste');
     expect(overviewRow(await overview(), 5101)).toContain('Nenhum envio');
+  });
+
+  it('board-next-term faz o GURI informar 2027/1', async () => {
+    await scenario('board-next-term');
+    await guriLogin('0000000000', 'senha-teste');
+    const page = await http.send({ method: 'GET', url: `${mock.url}/guri/pta/painel/meusHorarios/` });
+    expect(page.text('latin1')).toMatch(/value="2027"[^>]*selected/);
   });
 
   it('counters.moodleRequests conta todo GET e POST em /moodle/*, inclusive o 303', async () => {

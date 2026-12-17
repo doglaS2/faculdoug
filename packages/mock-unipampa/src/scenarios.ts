@@ -11,7 +11,7 @@ import {
   type BoardCourseState,
   type EventFixture,
 } from './moodle-data';
-import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO, currentTermHtml } from './guri-data';
+import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO, currentTermHtml, renderCurrentTerm } from './guri-data';
 
 /** Tarefa da Fase 4 (igual a `SUBMISSION_CMID` de submission-data.ts). */
 const SUBMISSION_CMID = 5011;
@@ -94,6 +94,8 @@ export const SCENARIOS = [
   'board-due-moved',
   'board-grade',
   'board-overview-broken',
+  // E2E de Semestres anteriores: o GURI passa a informar o termo seguinte (2027/1), e as cadeiras de 2026/2 ficam para trás.
+  'board-next-term',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -637,7 +639,8 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       Object.assign(assign(BOARD_LATE_SUBMIT_CMID), { submitted: true, late: true });
       break;
     case 'board-reopen':
-      Object.assign(assign(BOARD_REOPEN_CMID), { submitted: false, late: false, accepts: true });
+      // Desfaz as entregas: a de prazo vencido e a que `board-submit` fez no prazo.
+      for (const cmid of [BOARD_REOPEN_CMID, BOARD_SUBMIT_CMID]) Object.assign(assign(cmid), { submitted: false, late: false, accepts: true });
       break;
     case 'board-due-moved':
       assign(BOARD_DUE_MOVED_CMID).dueOffset = 7 * 86400;
@@ -647,6 +650,9 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'board-overview-broken':
       board.overviewBroken = true;
+      break;
+    case 'board-next-term':
+      state.guri.currentTermOverride = renderCurrentTerm(2027, '101');
       break;
     case 'guri-schedule-broken':
       state.guri.currentTermOverride = currentTermHtml().replace(

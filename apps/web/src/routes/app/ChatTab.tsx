@@ -359,8 +359,15 @@ function MessageText({ text }: { text: string }) {
         p.kind === 'text' ? (
           <Fragment key={i}>{p.text}</Fragment>
         ) : (
-          <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-            {p.href}
+          <a
+            key={i}
+            href={p.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2"
+            style={{ overflowWrap: 'anywhere' }}
+          >
+            {p.text}
           </a>
         ),
       )}

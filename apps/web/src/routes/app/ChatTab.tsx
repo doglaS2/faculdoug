@@ -56,7 +56,14 @@ function DmAvatar({ space, size }: { space: ChatSpace; size: 36 | 24 }) {
   );
 }
 
-/** Acompanha `visualViewport` no mobile (<1024px) para manter a conversa encaixada acima do teclado virtual. */
+/**
+ * Acompanha `visualViewport` no mobile (<1024px) para manter a conversa encaixada acima do teclado virtual.
+ *
+ * Enquanto a conversa está aberta, a página de fundo (a lista de conversas) fica travada com o body em
+ * `position: fixed`: sem documento rolável, o iOS não rola o layout viewport ao abrir o teclado nem deixa o
+ * toque arrastar o fundo, e a camada fixa só precisa seguir o `offsetTop`/`height` do visual viewport.
+ * `overflow: hidden` no body não basta no iOS. Ao fechar, a posição de rolagem da lista volta como estava.
+ */
 function useMobileViewport(active: boolean): { height: number; offsetTop: number } | null {
   const [vv, setVv] = useState<{ height: number; offsetTop: number } | null>(null);
   useEffect(() => {
@@ -66,11 +73,31 @@ function useMobileViewport(active: boolean): { height: number; offsetTop: number
     }
     const mq = window.matchMedia('(max-width: 1023px)');
     const viewport = window.visualViewport;
+    const body = document.body.style;
+    let saved: { y: number; position: string; top: string; left: string; right: string; width: string } | null = null;
+    const lock = () => {
+      if (saved) return;
+      saved = { y: window.scrollY, position: body.position, top: body.top, left: body.left, right: body.right, width: body.width };
+      body.position = 'fixed';
+      body.top = `-${saved.y}px`;
+      body.left = '0';
+      body.right = '0';
+      body.width = '100%';
+    };
+    const unlock = () => {
+      if (!saved) return;
+      const { y, position, top, left, right, width } = saved;
+      saved = null;
+      Object.assign(body, { position, top, left, right, width });
+      window.scrollTo({ top: y, behavior: 'instant' });
+    };
     const sync = () => {
       if (!mq.matches) {
+        unlock();
         setVv(null);
         return;
       }
+      lock();
       setVv({ height: Math.round(viewport.height), offsetTop: Math.round(viewport.offsetTop) });
     };
     sync();
@@ -81,6 +108,7 @@ function useMobileViewport(active: boolean): { height: number; offsetTop: number
       viewport.removeEventListener('resize', sync);
       viewport.removeEventListener('scroll', sync);
       mq.removeEventListener('change', sync);
+      unlock();
     };
   }, [active]);
   return vv;
@@ -226,11 +254,12 @@ export default function ChatTab() {
         ) : null}
       </section>
 
+      {/* no celular, o after: pinta o fundo abaixo da conversa: nenhum quadro do teclado abrindo mostra a lista */}
       <section
         aria-label="Conversa"
         className={
           threadOpen
-            ? 'fixed inset-x-0 top-0 z-40 flex h-[100dvh] flex-col bg-bg lg:static lg:z-auto lg:block lg:h-auto lg:bg-transparent'
+            ? 'fixed inset-x-0 top-0 z-40 flex h-[100dvh] flex-col bg-bg after:absolute after:inset-x-0 after:top-full after:h-[100lvh] after:bg-bg lg:static lg:z-auto lg:block lg:h-auto lg:bg-transparent lg:after:hidden'
             : 'hidden lg:block'
         }
         style={threadOpen && mobileVv ? { height: `${mobileVv.height}px`, top: `${mobileVv.offsetTop}px` } : undefined}

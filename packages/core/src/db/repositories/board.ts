@@ -179,6 +179,19 @@ export async function deleteBoardItem(db: Exec, cmid: number): Promise<void> {
   await db.run('DELETE FROM board_moodle_items WHERE cmid = ?', [cmid]);
 }
 
+/** Tarefas próprias com prazo em [from, to), com a cadeira, por prazo (calendário, §7). */
+export function listOwnTasksDue(
+  db: Exec,
+  from: number,
+  to: number,
+): Promise<{ id: number; title: string; due_at: number; col: BoardColumn; shortname: string | null; fullname: string | null }[]> {
+  return db.all(
+    `SELECT b.id, b.title, b.due_at, b.col, c.shortname, c.fullname FROM board_cards b LEFT JOIN courses c ON c.id = b.course_id
+     WHERE b.origin = 'own' AND b.due_at >= ? AND b.due_at < ? ORDER BY b.due_at, b.id`,
+    [from, to],
+  );
+}
+
 // ---------- Itens do Moodle (sincronização) ----------
 
 export function listBoardItems(db: Exec): Promise<BoardItemRow[]> {

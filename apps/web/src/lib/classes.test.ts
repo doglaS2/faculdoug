@@ -17,8 +17,8 @@ const aula = (teachers: ClassSession['teachers'] = []): ClassSession => ({
 const month = (classes: ClassSession[], scheduleSynced = true): CalendarResponse => ({
   scheduleSynced,
   days: [
-    { date: '2026-12-14', deadlines: [], notes: [], events: [], meals: [], classes },
-    { date: '2026-12-15', deadlines: [], notes: [], events: [], meals: [], classes: [] },
+    { date: '2026-12-14', deadlines: [], notes: [], events: [], meals: [], classes, tasks: [] },
+    { date: '2026-12-15', deadlines: [], notes: [], events: [], meals: [], classes: [], tasks: [] },
   ],
 });
 

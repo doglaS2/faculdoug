@@ -63,6 +63,25 @@ async function eventIdsByDay(month: string): Promise<Map<string, string[]>> {
   return new Map(res!.days.map((d) => [d.date, d.events.map((e) => e.id)]));
 }
 
+describe('calendarQuery: tarefas próprias do quadro (add-task-board §7)', () => {
+  it('tarefa própria com prazo aparece no dia dela, em qualquer coluna; sem prazo não aparece', async () => {
+    await db.run("INSERT INTO courses (id, shortname, fullname, view_url, updated_at) VALUES (101, 'CF1', 'Álgebra Fictícia', 'u', 0)");
+    const due = Date.parse('2026-12-18T13:00:00Z') / 1000; // 10:00 em São Paulo
+    const late = Date.parse('2026-12-19T02:30:00Z') / 1000; // 18/12 às 23:30 em São Paulo
+    await db.run(
+      "INSERT INTO board_cards (origin, title, col, position, due_at, course_id, created_at, updated_at) VALUES ('own', 'Imprimir relatório', 'todo', 0, ?, 101, 0, 0), ('own', 'Entregar ficha', 'delivered', 0, ?, NULL, 0, 0), ('own', 'Sem prazo', 'todo', 1, NULL, NULL, 0, 0)",
+      [due, late],
+    );
+    const res = (await calendarQuery(db, '2026-12'))!;
+    const day = res.days.find((d) => d.date === '2026-12-18')!;
+    expect(day.tasks).toEqual([
+      { id: 1, title: 'Imprimir relatório', dueAt: '2026-12-18T13:00:00.000Z', courseName: expect.stringMatching(/lgebra/) as unknown, column: 'todo' },
+      { id: 2, title: 'Entregar ficha', dueAt: '2026-12-19T02:30:00.000Z', courseName: null, column: 'delivered' },
+    ]);
+    expect(res.days.filter((d) => d.date !== '2026-12-18').every((d) => d.tasks.length === 0)).toBe(true);
+  });
+});
+
 describe('calendarQuery: eventos da Agenda', () => {
   it('dia inteiro com start.date = D e end.date = D+2 aparece em D e D+1, e não em D+2', async () => {
     await replaceGoogleEvents(db, [allDay('ferias', '2026-12-14', '2026-12-16')], NOW);

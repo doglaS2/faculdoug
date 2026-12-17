@@ -1,7 +1,8 @@
 import { TZDate } from '@date-fns/tz';
 import { addDays, addMonths } from 'date-fns';
-import type { CalendarResponse, ClassSession, Deadline, GoogleEvent, Note, RuMeal } from '../api-types';
+import type { BoardCalendarTask, CalendarResponse, ClassSession, Deadline, GoogleEvent, Note, RuMeal } from '../api-types';
 import { listDirectoryEmails } from '../db/repositories/directory';
+import { listOwnTasksDue } from '../db/repositories/board';
 import { listGoogleEventsBetween, type GoogleEventRow } from '../db/repositories/google-events';
 import { listNotesByDueDate } from '../db/repositories/notes';
 import { listRuMealsBetween } from '../db/repositories/ru-meals';
@@ -143,6 +144,18 @@ export async function calendarQuery(db: Reader, month: string): Promise<Calendar
     mealsByDate.set(r.date, [...(mealsByDate.get(r.date) ?? []), item]);
   }
   const classes = await classesByDay(db, days.map((d) => d.date));
+  const tasksByDate = new Map<string, BoardCalendarTask[]>();
+  for (const t of await listOwnTasksDue(db, from, to)) {
+    const date = formatTz(t.due_at * 1000, 'yyyy-MM-dd');
+    const item: BoardCalendarTask = {
+      id: t.id,
+      title: t.title,
+      dueAt: unixToIso(t.due_at),
+      courseName: t.shortname !== null ? displayCourseName(t.shortname, t.fullname ?? '') : null,
+      column: t.col,
+    };
+    tasksByDate.set(date, [...(tasksByDate.get(date) ?? []), item]);
+  }
   return {
     scheduleSynced: (await scheduleSyncedAt(db)) !== null,
     days: days.map(({ date }) => ({
@@ -152,6 +165,7 @@ export async function calendarQuery(db: Reader, month: string): Promise<Calendar
       events: google.get(date) ?? [],
       meals: mealsByDate.get(date) ?? [],
       classes: classes.get(date) ?? [],
+      tasks: tasksByDate.get(date) ?? [],
     })),
   };
 }

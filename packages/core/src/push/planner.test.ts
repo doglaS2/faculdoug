@@ -180,6 +180,24 @@ describe('prazos (§6.5)', () => {
     expect(await planDeadlines2h(db, input(now))).toEqual([]);
   });
 
+  it('tarefa sem envio online em Entregue manual: sem 24 h, 2 h nem resumo da manhã (add-task-board §7)', async () => {
+    const now = sp('2026-12-17T07:00:00');
+    await freshMoodle(now);
+    await deadline(101, now + 3600, { cmid: 7001, name: 'Apresentação Fictícia' });
+    expect(await planDeadlines2h(db, input(now))).not.toEqual([]);
+    expect(JSON.stringify(await planMorning(db, input(now)))).not.toContain('Nenhum prazo nesta semana.');
+    await db.run(
+      "INSERT INTO board_moodle_items (cmid, course_id, modname, name, url, submission_kind, first_seen_at) VALUES (7001, 101, 'assign', 'Apresentação Fictícia', 'u', 'offline', 0)",
+    );
+    await db.run(
+      "INSERT INTO board_cards (origin, cmid, col, position, delivered_manually, delivered_at, created_at, updated_at) VALUES ('moodle', 7001, 'delivered', 0, 1, ?, 0, 0)",
+      [now - 60],
+    );
+    expect(await planDeadlines2h(db, input(now))).toEqual([]);
+    expect(await planDeadlines24h(db, input(now))).toEqual([]);
+    expect(JSON.stringify(await planMorning(db, input(now)))).toContain('Nenhum prazo nesta semana.');
+  });
+
   it('data mudada gera aviso novo', async () => {
     const now = sp('2026-12-16T18:00:00');
     await freshMoodle(now);

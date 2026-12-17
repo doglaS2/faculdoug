@@ -245,7 +245,16 @@ export interface ClassSession {
 
 export interface CalendarResponse {
   scheduleSynced: boolean;
-  days: { date: string; deadlines: Deadline[]; notes: Note[]; events: GoogleEvent[]; meals: RuMeal[]; classes: ClassSession[] }[];
+  days: {
+    date: string;
+    deadlines: Deadline[];
+    notes: Note[];
+    events: GoogleEvent[];
+    meals: RuMeal[];
+    classes: ClassSession[];
+    /** Tarefas próprias do quadro com prazo no dia (add-task-board §7). */
+    tasks: BoardCalendarTask[];
+  }[];
 }
 
 /** `GET /api/google/status` (design §10 da change add-google-workspace-integration). */

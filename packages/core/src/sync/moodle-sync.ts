@@ -169,8 +169,9 @@ export async function syncMoodle(opts: MoodleSyncOptions): Promise<MoodleSyncRes
   // 8. Quadro de tarefas (add-task-board §4.2): índices por cadeira e páginas por gatilho, no máximo 10.
   const partialParseError = await syncBoard(ctx, { courses: current, term, presence, deadlines, updates, removedCmids });
 
-  // 9. Lembretes de prazo para tarefas não enviadas.
+  // 9. Lembretes de prazo para tarefas não enviadas nem com o cartão em Entregue (add-task-board §7).
   const submitted = new Set((await listAssignmentStatus(db)).filter((s) => s.submitted === 1).map((s) => s.cmid));
+  for (const r of await db.all<{ cmid: number }>("SELECT cmid FROM board_cards WHERE col = 'delivered' AND cmid IS NOT NULL")) submitted.add(r.cmid);
   check();
   await db.transaction(async (tx) => {
     for (const d of await listDeadlines(tx)) {

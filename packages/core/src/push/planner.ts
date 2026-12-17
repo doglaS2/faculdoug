@@ -130,6 +130,7 @@ async function deadlineCandidates(db: Exec, now: number): Promise<Candidate[]> {
        FROM deadlines d LEFT JOIN activities a ON a.cmid = d.cmid
       WHERE d.modname = 'assign' AND d.due_at > ?
         AND (d.cmid IS NULL OR NOT EXISTS (SELECT 1 FROM assignment_status s WHERE s.cmid = d.cmid AND s.submitted = 1))
+        AND (d.cmid IS NULL OR NOT EXISTS (SELECT 1 FROM board_cards b WHERE b.cmid = d.cmid AND b.col = 'delivered'))
       ORDER BY d.due_at, d.event_id`,
     [now],
   );

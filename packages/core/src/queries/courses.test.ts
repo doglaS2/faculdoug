@@ -42,3 +42,18 @@ describe('coursesQuery past: ordem dos termos', () => {
     expect(past.map((c) => c.id)).toEqual(['m5', 'm3', 'm2', 'm1', 'm4']);
   });
 });
+
+describe('coursesQuery: pendências e o quadro (add-task-board §7)', () => {
+  it('prazo cujo cartão está em Entregue não conta como pendência', async () => {
+    await course(101, 'CADEIRA A', 2026, 2);
+    await db.run(
+      "INSERT INTO deadlines (event_id, course_id, cmid, name, modname, event_type, due_at, overdue, actionable, url, synced_at) VALUES (1, 101, 7001, 'Quiz', 'quiz', 'close', ?, 0, 1, 'u', 0), (2, 101, 7002, 'Tarefa', 'assign', 'due', ?, 0, 1, 'u', 0)",
+      [NOW + 3600, NOW + 7200],
+    );
+    const pending = async () => (await coursesQuery(db, 'current', NOW)).find((c) => c.id === 'm101')!.pendingCount;
+    expect(await pending()).toBe(2);
+    await db.run("INSERT INTO board_moodle_items (cmid, course_id, modname, name, url, first_seen_at) VALUES (7001, 101, 'quiz', 'Quiz', 'u', 0)");
+    await db.run("INSERT INTO board_cards (origin, cmid, col, position, created_at, updated_at) VALUES ('moodle', 7001, 'delivered', 0, 0, 0)");
+    expect(await pending()).toBe(1);
+  });
+});

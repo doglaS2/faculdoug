@@ -9,6 +9,7 @@ import {
   BOARD_SUBMIT_CMID,
   createBoardCourse,
   type BoardCourseState,
+  type EventFixture,
 } from './moodle-data';
 import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO, currentTermHtml } from './guri-data';
 
@@ -168,6 +169,8 @@ export interface MockState {
     hiddenEvents: Set<number>;
     removedCms: Set<number>;
     bulkAssigns: number;
+    /** Gancho dos testes de integração: eventos de calendário extras (add-task-board §9.2). */
+    extraEvents: EventFixture[];
     /** Tarefas e questionários fictícios do quadro (add-task-board §9.1), na cadeira `BOARD_COURSE`. */
     boardCourse: BoardCourseState;
     /** Tarefas que aparecem como "Enviado para avaliação". */
@@ -435,7 +438,7 @@ export function createState(): MockState {
     moodle502NextAjax: false,
     guriExpireNextPage: false,
     slow: false,
-    moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set(), boardCourse: createBoardCourse() },
+    moodle: { newActivity: false, feedback: false, hiddenEvents: new Set(), removedCms: new Set(), bulkAssigns: 0, submittedCms: new Set(), extraEvents: [], boardCourse: createBoardCourse() },
     guri: { extraFaltas: new Map(), currentTermOverride: null, reportPosts: [] },
     submission: { files: new Map(), status: new Map(), drafts: new Map() },
     google: createGoogleState(),

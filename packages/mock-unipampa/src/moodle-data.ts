@@ -19,7 +19,7 @@ interface CourseFixture {
   startdate: number;
   enddate: number;
 }
-interface EventFixture {
+export interface EventFixture {
   id: number;
   courseid: number;
   cmid: number;
@@ -123,7 +123,7 @@ export function coursesData(wwwroot: string) {
 export function actionEventsData(state: MockState, wwwroot: string, args: { timesortfrom?: number; limitnum?: number }) {
   const now = nowSec(state);
   const courses = new Map(json<CourseFixture[]>('courses.json').map((c) => [c.id, c]));
-  const events = json<EventFixture[]>('action-events.json')
+  const events = [...json<EventFixture[]>('action-events.json'), ...state.moodle.extraEvents]
     .filter((e) => !state.moodle.hiddenEvents.has(e.id))
     .map((e) => {
       const timesort = now + e.offsetSeconds;

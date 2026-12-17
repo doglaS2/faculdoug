@@ -181,6 +181,17 @@ const CalendarResponse = z
           events: z.array(GoogleEvent),
           meals: z.array(RuMeal),
           classes: z.array(ClassSession),
+          tasks: z.array(
+            z
+              .object({
+                id: z.number().int(),
+                title: z.string(),
+                dueAt: ISO,
+                courseName: z.string().nullable(),
+                column: z.enum(['todo', 'doing', 'blocked', 'ready', 'delivered', 'expired']),
+              })
+              .strict(),
+          ),
         })
         .strict(),
     ),

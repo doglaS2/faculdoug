@@ -138,6 +138,15 @@ describe('syncMoodle: primeira sincronização', () => {
     expect(list.some((n) => n.dedupe_key.endsWith(':9003'))).toBe(false);
   });
 
+  it('questionário em Entregue não ganha lembrete de 24 h; o que não foi entregue ganha (add-task-board §7)', async () => {
+    const quiz = (id: number, cmid: number, name: string) => ({ id, courseid: 104, cmid, instance: id, name, modulename: 'quiz', offsetSeconds: 20 * 3600 });
+    mock.state.moodle.extraEvents.push(quiz(9101, 5112, 'Quiz de UML'), quiz(9102, 5111, 'Quiz de Requisitos'));
+    await settle();
+    const d24 = (await notifications()).filter((n) => n.kind === 'deadline_24h').map((n) => n.dedupe_key);
+    expect(d24).toContain('d24:9102');
+    expect(d24).not.toContain('d24:9101');
+  });
+
   it('importa a notificação do fórum e descarta assign_due_soon', async () => {
     await sync();
     await sync({ now: NOW + 60 });

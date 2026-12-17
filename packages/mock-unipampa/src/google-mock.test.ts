@@ -937,3 +937,81 @@ describe('mock Google: DMs pelo diretório (add-chat-search §7.2 e §7.3)', () 
     ]);
   });
 });
+
+describe('mock Google: estado de leitura do Chat (add-chat-read-sync)', () => {
+  const READ = '/chat/v1/users/me/spaces/dm-colega/spaceReadState';
+  const patch = (access: string, path: string, body: unknown) =>
+    fetch(`${G}${path}`, { method: 'PATCH', headers: { authorization: `Bearer ${access}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const newestDm = async (access: string) => {
+    const msgs = (await (await api('/chat/v1/spaces/dm-colega/messages', access)).json()) as { messages: { createTime: string }[] };
+    return Date.parse(msgs.messages.map((m) => m.createTime).sort().at(-1)!);
+  };
+
+  it('GET sem registro devolve só o name; espaço desconhecido 404', async () => {
+    const t = await connect();
+    const res = await api(READ, t.access_token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ name: 'users/me/spaces/dm-colega/spaceReadState' });
+    expect((await api('/chat/v1/users/me/spaces/nao-existe/spaceReadState', t.access_token)).status).toBe(404);
+  });
+
+  it('PATCH exige updateMask=lastReadTime e data válida, ajusta à mensagem mais nova e registra o enviado', async () => {
+    const t = await connect();
+    expect((await patch(t.access_token, READ, { lastReadTime: new Date().toISOString() })).status).toBe(400);
+    expect((await patch(t.access_token, `${READ}?updateMask=lastReadTime`, { lastReadTime: 'ontem' })).status).toBe(400);
+    expect((await patch(t.access_token, '/chat/v1/users/me/spaces/nao-existe/spaceReadState?updateMask=lastReadTime', { lastReadTime: new Date().toISOString() })).status).toBe(404);
+    const sent = new Date(Date.now() + 60_000).toISOString();
+    const res = await patch(t.access_token, `${READ}?updateMask=lastReadTime`, { lastReadTime: sent });
+    expect(res.status).toBe(200);
+    const newestMs = await newestDm(t.access_token);
+    const newest = new Date(newestMs).toISOString();
+    expect(await res.json()).toEqual({ name: 'users/me/spaces/dm-colega/spaceReadState', lastReadTime: newest });
+    expect(((await (await api(READ, t.access_token)).json()) as { lastReadTime: string }).lastReadTime).toBe(newest);
+    const older = new Date(newestMs - 60_000).toISOString();
+    await patch(t.access_token, `${READ}?updateMask=lastReadTime`, { lastReadTime: older });
+    expect(((await (await api(READ, t.access_token)).json()) as { lastReadTime: string }).lastReadTime).toBe(older);
+    const state = (await (await fetch(`${mock.url}/__state`)).json()) as { readStateUpdates: { space: string; lastReadTime: string }[] };
+    expect(state.readStateUpdates).toEqual([
+      { space: 'spaces/dm-colega', lastReadTime: sent },
+      { space: 'spaces/dm-colega', lastReadTime: older },
+    ]);
+  });
+
+  it('google-chat-read-elsewhere marca cada espaço lido até a mensagem mais nova, inclusive a do google-new-chat', async () => {
+    const t = await connect();
+    await scenario('google-new-chat');
+    await scenario('google-chat-read-elsewhere');
+    const read = ((await (await api(READ, t.access_token)).json()) as { lastReadTime: string }).lastReadTime;
+    const msgs = (await (await api('/chat/v1/spaces/dm-colega/messages', t.access_token)).json()) as { messages: { createTime: string }[] };
+    expect(read).toBe(msgs.messages.map((m) => m.createTime).sort().at(-1));
+    const group = ((await (await api('/chat/v1/users/me/spaces/grupo-es/spaceReadState', t.access_token)).json()) as { lastReadTime?: string }).lastReadTime;
+    expect(typeof group === 'string' || group === undefined).toBe(true);
+  });
+
+  it('google-chat-readstate-down: GET e PATCH 500; o reset volta tudo', async () => {
+    const t = await connect();
+    await scenario('google-chat-readstate-down');
+    expect((await api(READ, t.access_token)).status).toBe(500);
+    expect((await patch(t.access_token, `${READ}?updateMask=lastReadTime`, { lastReadTime: new Date().toISOString() })).status).toBe(500);
+    await scenario('google-chat-read-elsewhere');
+    await scenario('google-no-leitura-scope');
+    await fetch(`${mock.url}/__reset`, { method: 'POST' });
+    const g = mock.state.google;
+    expect([g.readStateDown, g.noLeituraScopeNext, g.readStates.size, g.readStateUpdates.length]).toEqual([false, false, 0, 0]);
+  });
+
+  it('google-no-leitura-scope tira chat.users.readstate só da próxima troca', async () => {
+    const asked = 'openid email https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.users.readstate';
+    const exchange = async () => {
+      const { verifier, challenge } = pkce();
+      const q = new URLSearchParams({ client_id: CLIENT, redirect_uri: REDIRECT, response_type: 'code', scope: asked, code_challenge: challenge, code_challenge_method: 'S256', state: 's' });
+      const auth = await fetch(`${G}/oauth/auth?${q.toString()}`, { redirect: 'manual' });
+      const code = new URL(auth.headers.get('location')!).searchParams.get('code')!;
+      const res = await tokenCall({ grant_type: 'authorization_code', code, client_id: CLIENT, code_verifier: verifier, redirect_uri: REDIRECT });
+      return ((await res.json()) as { scope: string }).scope.split(' ');
+    };
+    await scenario('google-no-leitura-scope');
+    expect(await exchange()).not.toContain('https://www.googleapis.com/auth/chat.users.readstate');
+    expect(await exchange()).toContain('https://www.googleapis.com/auth/chat.users.readstate');
+  });
+});

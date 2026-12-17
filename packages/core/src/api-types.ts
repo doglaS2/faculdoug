@@ -365,7 +365,8 @@ export interface ChatSpace {
   type: 'DIRECT_MESSAGE' | 'GROUP_CHAT' | 'SPACE';
   displayName: string;
   lastActiveAt: ISO | null;
-  lastMessage: { senderName: string; text: string; createdAt: ISO } | null;
+  /** `mine`: a última mensagem é do próprio aluno (remetente = `users/<googleSub>`); a lista mostra "Você". */
+  lastMessage: { senderName: string; mine: boolean; text: string; createdAt: ISO } | null;
   unseenCount: number;
   /**
    * Foto da outra pessoa da DM, como data URL (improve-chat-people §7): só DM com um único participante guardado

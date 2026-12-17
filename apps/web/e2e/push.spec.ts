@@ -72,6 +72,22 @@ async function remountPushPage(): Promise<void> {
   await wait('[data-push-page] [data-push-section="device"]');
 }
 
+/**
+ * Ativa este aparelho com a inscrição `e2e-<n>`. O beforeEach da fixture apaga todas as contas antes de cada teste, e
+ * a inscrição vai junto: todo teste que precisa do aparelho ativo ativa o seu, sem depender do teste anterior.
+ */
+async function enableDevice(n: number): Promise<void> {
+  await openPushPage();
+  // Inscrição e permissão do teste anterior ficam no sessionStorage da aba.
+  await evalJs('sessionStorage.clear()');
+  await stubPush(n);
+  await remountPushPage();
+  await wait('[data-push-enable]');
+  await click('[data-push-enable]');
+  await wait('[data-push-device-switch]');
+  await until('aparelho na lista', async () => (await count('[data-push-device]')) === 1);
+}
+
 describe('Avisos no celular (/app/push)', () => {
   afterAll(async () => {
     await mockScenario('default');
@@ -100,17 +116,13 @@ describe('Avisos no celular (/app/push)', () => {
 
   it('2. ativar: o aparelho aparece como "este aparelho"', async () => {
     await viewport(1440, 900);
-    await openPushPage();
-    await stubPush(1);
-    await remountPushPage();
-    await wait('[data-push-enable]');
-    await click('[data-push-enable]');
-    await wait('[data-push-device-switch]');
-    await until('aparelho na lista', async () => (await count('[data-push-device]')) === 1);
+    await enableDevice(1);
     expect(await text('[data-push-device]')).toContain('este aparelho');
   });
 
   it('3. enviar teste: o mock recebe um push com TTL 60 e Urgency high', async () => {
+    await viewport(1440, 900);
+    await enableDevice(1);
     await clearPushReceived();
     await click('[data-push-test]');
     await wait('[data-push-test-result]');
@@ -157,9 +169,7 @@ describe('Avisos no celular (/app/push)', () => {
   });
 
   it('5. inscrição morta: com push-gone, "Enviar teste" tira o aparelho da lista', async () => {
-    await openPushPage();
-    await stubPush(1);
-    await remountPushPage();
+    await enableDevice(4);
     await wait('[data-push-test]');
     await mockScenario('push-gone');
     await click('[data-push-test]');

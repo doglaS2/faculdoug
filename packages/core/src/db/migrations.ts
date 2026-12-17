@@ -123,6 +123,8 @@ CREATE TABLE board_cards (
   CHECK ((origin = 'moodle' AND cmid IS NOT NULL AND title IS NULL) OR (origin = 'own' AND cmid IS NULL AND title IS NOT NULL))
 );
 CREATE INDEX idx_board_cards_col ON board_cards(col, position);`,
+  // M16 (change add-chat-read-sync, design §3)
+  `ALTER TABLE chat_spaces ADD COLUMN google_read_at INTEGER;`,
 ];
 
 function splitStatements(sql: string): string[] {

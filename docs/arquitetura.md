@@ -115,7 +115,8 @@ O GURI devolve HTML renderizado no servidor em ISO-8859-1.
 ### 4.6 Sincronização (`sync/`)
 
 - `engine.ts`: `runSync` executa Moodle e depois GURI. As fontes são independentes: a falha de uma não impede a outra, e cada uma grava a própria linha em `sync_runs`. Fonte pausada é pulada sem tentar login.
-- `moodle-sync.ts`: sessão, cursos (upsert, nunca apagados), primeiro nome, prazos (substitui o retrato), notificações, conteúdo das cadeiras do termo atual, novidades desde a última sincronização (`core_course_get_updates_since`), leitura de até 30 tarefas por ciclo e lembretes de prazo (24 h e 72 h).
+- `moodle-sync.ts`: sessão, cursos (upsert, nunca apagados), primeiro nome, prazos (substitui o retrato), notificações, conteúdo das cadeiras do termo atual, novidades desde a última sincronização (`core_course_get_updates_since`), o quadro de tarefas (`syncBoard`) e lembretes de prazo (24 h e 72 h). Tarefa ou questionário já entregue no quadro não gera lembrete.
+- `board-sync.ts` (change add-task-board): por cadeira do termo atual, lê a visão geral das tarefas (o 303 de `mod/assign/index.php` para `course/overview.php` conta como 1 pedido) e o índice de questionários. Páginas de atividade só são lidas por gatilho (sem leitura, prazo, data de abertura ou estado mudou), no máximo 10 por ciclo (`MAX_PAGE_READS`), na ordem prazo futuro crescente, sem prazo (nunca lidas primeiro) e prazo passado decrescente. Página que falha no parser espera 24 h. Custo por ciclo = 3 + 2N + A + Q pedidos ao Moodle (N cadeiras, A e Q páginas lidas). `MoodleClient.requestCount` conta os pedidos, e o log `sync_finished` leva `moodleRequests`. Item ausente em duas leituras boas seguidas de `core_course_get_contents` (com pelo menos uma seção) ganha `removed_at`; leitura com falha ou sem seções nunca conta. Na troca de termo, os cartões ficam congelados em Semestres anteriores.
 - `guri-sync.ts`: sessão, termo atual, turmas de todos os semestres, frequência das turmas do termo atual, horas ACG/ACEE, histórico e integralização, vínculos automáticos entre turma e cadeira.
 
 Códigos de erro gravados em `sync_runs.error_code` (`errorCodeFor` em `engine.ts` e `googleErrorCode` em `google/sync.ts`): `invalid_credentials`, `captcha_required`, `login_unexpected`, `network`, `session_expired`, `parse_<página>`, `ajax_<código>`, `google_rate_limited`, `scope_missing:<função>`, `api_disabled:<função>`, `parse_google_<função>`, `internal`.
@@ -334,6 +335,8 @@ Tabelas principais:
 | `google_directory_emails` | e-mail dos docentes pelo diretório Google, por nome normalizado, com status `found`, `not_found` ou `ambiguous` |
 | `push_events`, `push_marks` | eventos do push a avisar e marcas do que já foi avisado (apagados com 30 dias) |
 | `library_loans` | retrato dos empréstimos do Meu Pergamum |
+| `board_moodle_items` | fatos do Moodle de cada tarefa e questionário do quadro (prazo, entrega, nota, aceita envio, texto do professor em blocos, `missing_count`, `removed_at`) |
+| `board_cards` | cartões do quadro: coluna, posição, oculto, coluna antes da entrega, anotações e os campos da tarefa própria |
 
 No registro do servidor, `push_subscriptions` guarda as inscrições de push de cada aparelho (endpoint único, até 10 por aluno, apagadas junto com o aluno e depois de 90 dias sem envio bem-sucedido).
 
@@ -363,6 +366,7 @@ Rotas:
 | `/`, `/sobre` | landing (ScrollCraft v14; os dois "Entrar" levam a `/login`) |
 | `/login` | login |
 | `/app` | início |
+| `/app/tarefas` | quadro de tarefas (`?cartao=`, `?cmid=`, `?coluna=`); API em `/api/board` e `/api/board/cards/:id` |
 | `/app/cadeiras`, `/app/cadeiras/:id` | cadeiras e detalhe |
 | `/app/grade` | grade curricular e histórico |
 | `/app/calendario` | calendário (Moodle, Google, aulas e RU) |

@@ -48,10 +48,26 @@ const thumb: Record<ThemeName, string> = {
 };
 
 describe('barras de rolagem do app (globals.css)', () => {
-  it('regra global na camada base: scrollbar-color no html e scrollbar-width fina em todo elemento', () => {
+  it('Firefox: na camada base, scrollbar-color no html e scrollbar-width fina em todo elemento', () => {
     const base = css.slice(css.indexOf('@layer base {'));
-    expect(base).toMatch(/\n {2}html \{\n {4}scrollbar-color: var\(--scrollbar-thumb\) var\(--scrollbar-track\);\n {2}\}/);
-    expect(base).toMatch(/\n {2}\* \{\n {4}scrollbar-width: thin;\n {2}\}/);
+    const firefox = base.slice(base.indexOf('@supports not selector(::-webkit-scrollbar) {'));
+    expect(firefox).toMatch(/^[^}]*\n {4}html \{\n {6}scrollbar-color: var\(--scrollbar-thumb\) var\(--scrollbar-track\);\n {4}\}/);
+    expect(firefox).toMatch(/\n {4}\* \{\n {6}scrollbar-width: thin;\n {4}\}/);
+  });
+
+  it('Chromium e Safari: barra global estilizada na camada base, só com ponteiro fino, sem setas', () => {
+    const base = css.slice(css.indexOf('@layer base {'));
+    const webkit = base.slice(base.indexOf('@supports selector(::-webkit-scrollbar) {\n    @media (pointer: fine) {'));
+    expect(webkit).toMatch(/\n {6}::-webkit-scrollbar \{\n {8}width: 12px;\n {8}height: 12px;/);
+    expect(webkit).toMatch(/::-webkit-scrollbar-track:vertical \{\n {8}margin-block: 14px;/);
+    expect(webkit).toMatch(/::-webkit-scrollbar-track:horizontal \{\n {8}margin-inline: 14px;/);
+    expect(webkit).toMatch(/::-webkit-scrollbar-thumb \{[^}]*background: var\(--scrollbar-thumb\) padding-box;/);
+    expect(webkit).toMatch(/::-webkit-scrollbar-button,\n {6}::-webkit-scrollbar-corner \{\n {8}display: none;/);
+  });
+
+  it('nenhuma regra fora da camada base declara scrollbar-color (desligaria a barra estilizada no Chromium)', () => {
+    const outside = css.replace(/@layer base \{[\s\S]*?\n\}\n/, '');
+    expect(outside).not.toMatch(/scrollbar-color/);
   });
 
   it('trilho transparente nos dois temas', () => {

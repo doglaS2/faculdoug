@@ -65,6 +65,10 @@ describe('srcdoc e CSP', () => {
     expect(light).toContain('html{scrollbar-width:thin;scrollbar-color:rgb(65 81 125 / 0.45) transparent}');
     expect(original).toContain('html{scrollbar-width:thin;scrollbar-color:rgb(65 81 125 / 0.45) transparent}');
     expect(dark).toContain('html{scrollbar-width:thin;scrollbar-color:rgb(158 178 232 / 0.4) transparent}');
+    // Chromium: a mesma barra estilizada do app, sem setas, só com ponteiro fino
+    expect(light).toContain('::-webkit-scrollbar-thumb{border:3.5px solid transparent;border-radius:999px;background:rgb(65 81 125 / 0.45) padding-box}');
+    expect(dark).toContain('background:rgb(158 178 232 / 0.4) padding-box');
+    expect(dark).toContain('::-webkit-scrollbar-button,::-webkit-scrollbar-corner{display:none');
     // a aparência nunca afrouxa a segurança: mesma CSP e as tags ativas continuam fora
     for (const doc of [light, dark, original]) {
       expect(doc).toContain("form-action 'none'");

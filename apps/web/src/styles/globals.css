@@ -181,16 +181,52 @@ html.theme-switching *::after {
     color-scheme: dark;
   }
   /*
-   * Barras de rolagem do app inteiro, nos dois temas. scrollbar-color é herdado, então o valor no html
-   * vale para a página e para todo elemento rolável; scrollbar-width não é herdado e vai em cada elemento.
-   * Fica na camada base de propósito: regras fora de camada, como .no-scrollbar e o .grade-board copiado
-   * do design, continuam vencendo sem precisar de especificidade extra.
+   * Barras de rolagem do app inteiro, nos dois temas, num lugar só: fina, sem setas, recuada da borda e com o trilho
+   * afastado das pontas, para não cortar canto arredondado. Fica na camada base de propósito: regras fora de camada,
+   * como .no-scrollbar, continuam vencendo sem especificidade extra.
+   *
+   * Firefox (sem ::-webkit-scrollbar): scrollbar-color é herdado, então o valor no html vale para todo elemento
+   * rolável; scrollbar-width não é herdado e vai em cada elemento.
    */
-  html {
-    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  @supports not selector(::-webkit-scrollbar) {
+    html {
+      scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    }
+    * {
+      scrollbar-width: thin;
+    }
   }
-  * {
-    scrollbar-width: thin;
+  /*
+   * Chromium e Safari: o Chromium ignora ::-webkit-scrollbar quando scrollbar-width ou scrollbar-color saem de auto,
+   * então nenhum componente deve declarar essas duas. Só com ponteiro fino: no toque a barra sobreposta do sistema
+   * continua.
+   */
+  @supports selector(::-webkit-scrollbar) {
+    @media (pointer: fine) {
+      ::-webkit-scrollbar {
+        width: 12px;
+        height: 12px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+      }
+      ::-webkit-scrollbar-track:vertical {
+        margin-block: 14px;
+      }
+      ::-webkit-scrollbar-track:horizontal {
+        margin-inline: 14px;
+      }
+      ::-webkit-scrollbar-thumb {
+        border: 3.5px solid transparent;
+        border-radius: 999px;
+        background: var(--scrollbar-thumb) padding-box;
+      }
+      ::-webkit-scrollbar-button,
+      ::-webkit-scrollbar-corner {
+        display: none;
+        background: transparent;
+      }
+    }
   }
   body {
     @apply bg-background text-foreground;
@@ -410,40 +446,15 @@ html.theme-switching *::after {
 }
 
 /*
- * Rolagem dentro dos pop-ups (HtmlDialog): barra fina recuada da borda, sem setas, e com o trilho afastado dos
- * cantos arredondados, nas cores de --scrollbar-thumb. O Chromium só lê ::-webkit-scrollbar com scrollbar-width e
- * scrollbar-color em auto; o Firefox, que não tem esses pseudo-elementos, segue com a barra fina da camada base.
+ * Corpo de pop-up com cabeçalho fixo (HtmlDialog com `header`): com ponteiro fino a barra da camada base ocupa sempre
+ * os 12 px. Reservados, o conteúdo não pula ao rolar e o lado direito usa `pointer-fine:` no padding para ficar com o
+ * mesmo respiro do esquerdo. Os painéis que rolam inteiros não reservam nada.
  */
 @supports selector(::-webkit-scrollbar) {
-  .dialog-scroll {
-    scrollbar-width: auto;
-    scrollbar-color: auto;
-  }
-  .dialog-scroll::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
-  }
-  .dialog-scroll::-webkit-scrollbar-track {
-    background: transparent;
-    margin-block: 14px;
-  }
-  .dialog-scroll::-webkit-scrollbar-thumb {
-    border: 3.5px solid transparent;
-    border-radius: 999px;
-    background: var(--scrollbar-thumb) padding-box;
-  }
-  /* Corpo com cabeçalho fixo (HtmlDialog com `header`): com ponteiro fino a barra estilizada ocupa sempre os 12 px.
-     Reservados, o conteúdo não pula ao rolar e o lado direito usa `pointer-fine:` no padding para ficar com o mesmo
-     respiro do esquerdo. Os painéis que rolam inteiros não reservam nada, como antes. */
   @media (pointer: fine) {
     [data-dialog-body].dialog-scroll {
       scrollbar-gutter: stable;
     }
-  }
-  .dialog-scroll::-webkit-scrollbar-button,
-  .dialog-scroll::-webkit-scrollbar-corner {
-    display: none;
-    background: transparent;
   }
 }
 

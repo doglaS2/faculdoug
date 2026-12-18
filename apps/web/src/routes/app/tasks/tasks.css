@@ -191,11 +191,6 @@ html.dark .board-col[data-drop-state='allowed'] {
   border: 1px dashed var(--board-border);
   background: color-mix(in srgb, var(--board-surface-2) 38%, transparent);
 }
-.board-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(100, 116, 148, 0.28) transparent;
-}
-
 /* Cartão: até 2 linhas de título, nunca passa da coluna (§8.2). */
 .board-card {
   cursor: grab;

@@ -1680,8 +1680,6 @@ html.svg-glass-ok [data-screen="grade"] .meta-glass-control {
   background-size: 22px 22px;
   box-shadow: var(--glass-card-shadow);
   cursor: grab;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
 }
 
 [data-screen="grade"] .grade-board.is-panning {

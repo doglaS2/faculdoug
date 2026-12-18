@@ -88,7 +88,7 @@ export function HtmlDialog({
    * Cabeçalho fixo (título e X). Com ele, o painel deixa de rolar: só o corpo (`children`) rola, e a barra fica
    * dentro do contorno arredondado, abaixo do cabeçalho. O painel guarda só o respiro de cima; o lateral e o de
    * baixo vão em `headerClassName` e `bodyClassName` (no corpo, com ponteiro fino, o padding direito desconta os
-   * 12 px reservados para a barra; ver .dialog-scroll em globals.css).
+   * 12 px reservados para a barra; ver [data-dialog-body].dialog-scroll em globals.css).
    */
   header?: ReactNode;
   headerClassName?: string;

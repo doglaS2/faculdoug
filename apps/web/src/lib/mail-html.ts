@@ -44,11 +44,22 @@ const BASE_CSS =
   'blockquote{margin:12px 0;padding-left:12px;border-left:3px solid currentColor;opacity:.85}';
 
 /**
- * Barra de rolagem do documento do iframe, que não herda as variáveis do app: mesmos valores de
- * --scrollbar-thumb em globals.css, escritos por extenso. Estilo inline, já permitido pela CSP (`style-src 'unsafe-inline'`).
+ * Barra de rolagem do documento do iframe, que não herda as variáveis nem a camada base do app: a mesma barra de
+ * globals.css (valores de --scrollbar-thumb escritos por extenso). Firefox lê scrollbar-color; Chromium e Safari leem
+ * ::-webkit-scrollbar, só com ponteiro fino. Estilo inline, já permitido pela CSP (`style-src 'unsafe-inline'`).
  */
-const SCROLLBAR_LIGHT_CSS = 'html{scrollbar-width:thin;scrollbar-color:rgb(65 81 125 / 0.45) transparent}';
-const SCROLLBAR_DARK_CSS = 'html{scrollbar-width:thin;scrollbar-color:rgb(158 178 232 / 0.4) transparent}';
+function scrollbarCss(thumb: string): string {
+  return (
+    `@supports not selector(::-webkit-scrollbar){html{scrollbar-width:thin;scrollbar-color:${thumb} transparent}}` +
+    '@supports selector(::-webkit-scrollbar){@media (pointer:fine){' +
+    '::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track{background:transparent}' +
+    '::-webkit-scrollbar-track:vertical{margin-block:14px}::-webkit-scrollbar-track:horizontal{margin-inline:14px}' +
+    `::-webkit-scrollbar-thumb{border:3.5px solid transparent;border-radius:999px;background:${thumb} padding-box}` +
+    '::-webkit-scrollbar-button,::-webkit-scrollbar-corner{display:none;background:transparent}}}'
+  );
+}
+const SCROLLBAR_LIGHT_CSS = scrollbarCss('rgb(65 81 125 / 0.45)');
+const SCROLLBAR_DARK_CSS = scrollbarCss('rgb(158 178 232 / 0.4)');
 
 /** CSS de cada aparência (design §12.4, emenda da auditoria G2–G4). */
 export function mailLookCss(look: MailLook): string {

@@ -6,7 +6,8 @@ import { connectGoogle, googleSyncNow, mockScenario } from './support/fixture';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const spaceIds = () => evalJs<string[]>("[...document.querySelectorAll('[data-chat-space]')].map(e => e.getAttribute('data-chat-space'))");
-const mockState = async () => (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { chatCreateCalls: number; chatUploadChunks: number }; googleRequests: string[] };
+const mockState = async () =>
+  (await (await fetch(`${MOCK_URL}/__state`)).json()) as { counters: { chatCreateCalls: number; chatUploadChunks: number }; googleRequests: string[]; readStateUpdates: { space: string; lastReadTime: string }[] };
 const NOTA = join(REPO_ROOT, 'apps/web/e2e/fixtures/nota.txt');
 
 async function until(what: string, check: () => Promise<boolean>, timeoutMs = 8000): Promise<number> {
@@ -181,6 +182,38 @@ describe('Caixa de entrada: aba Chat', () => {
     await until('badge some', async () => (await count('[data-chat-space="dm-colega"] [data-chat-unseen]')) === 0);
     await sleep(500);
     expect(await count('[data-chat-space="dm-colega"] [data-chat-unseen]')).toBe(0);
+  });
+
+  it('add-chat-read-sync: mensagem já lida no Google Chat oficial não conta nem notifica', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await sleep(1100); // timestamps em segundos: a mensagem nova fica depois da primeira busca
+    await mockScenario('google-new-chat');
+    await mockScenario('google-chat-read-elsewhere');
+    await googleSyncNow();
+    await openChat();
+    await wait('[data-chat-space="dm-colega"]');
+    expect(await count('[data-chat-space="dm-colega"] [data-chat-unseen]')).toBe(0);
+    await open('/app/notificacoes');
+    await sleep(800);
+    expect(await evalJs<string>('document.body.innerText')).not.toContain('Colega Fictício no Chat');
+  });
+
+  it('add-chat-read-sync: abrir a conversa marca como lida no Google uma vez só', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await sleep(1100);
+    await mockScenario('google-new-chat');
+    await googleSyncNow();
+    const dmUpdates = async () => (await mockState()).readStateUpdates.filter((u) => u.space === 'spaces/dm-colega').length;
+    await openChat();
+    await click('[data-chat-space="dm-colega"]');
+    await wait('[data-chat-thread="dm-colega"]');
+    await until('PATCH do estado de leitura', async () => (await dmUpdates()) === 1);
+    await openChat('?space=dm-colega');
+    await wait('[data-chat-thread="dm-colega"]');
+    await sleep(1500);
+    expect(await dmUpdates()).toBe(1);
   });
 
   it('abaixo de 1024 px a conversa abre por cima, com "Voltar"', async () => {

@@ -12,6 +12,7 @@ import {
   type EventFixture,
 } from './moodle-data';
 import { ATTENDANCE_RISK_PLANO, NEW_ABSENCE_PLANO, currentTermHtml, renderCurrentTerm } from './guri-data';
+import { currentSpaces, messageMs } from './chat-data';
 
 /** Tarefa da Fase 4 (igual a `SUBMISSION_CMID` de submission-data.ts). */
 const SUBMISSION_CMID = 5011;
@@ -56,6 +57,10 @@ export const SCENARIOS = [
   'google-chat-setup-reject',
   'google-chat-find-down',
   'google-no-conversas-scope',
+  // add-chat-read-sync (design §7): lida no Google Chat oficial, estado de leitura fora do ar e conexão sem `leitura`.
+  'google-chat-read-elsewhere',
+  'google-chat-readstate-down',
+  'google-no-leitura-scope',
   // add-academic-record (design §11): Integralização sem #data_table2 e redirect para outro host.
   'guri-report-broken',
   'guri-report-bad-redirect',
@@ -306,6 +311,14 @@ export interface MockGoogleState {
   chatFindDown: boolean;
   /** `google-no-conversas-scope`: só a próxima troca de código devolve os escopos sem os de `conversas`. */
   noConversasScopeNext: boolean;
+  /** Estado de leitura do aluno por espaço (`spaces/<id>` para ms), add-chat-read-sync §7. */
+  readStates: Map<string, number>;
+  /** PATCHs de `spaceReadState` recebidos, com o `lastReadTime` como foi enviado. */
+  readStateUpdates: { space: string; lastReadTime: string }[];
+  /** `google-chat-readstate-down`: GET e PATCH de `spaceReadState` respondem 500. */
+  readStateDown: boolean;
+  /** `google-no-leitura-scope`: só a próxima troca de código devolve os escopos sem os de `leitura`. */
+  noLeituraScopeNext: boolean;
   /** DMs criadas por `spaces:setup`, na ordem. */
   chatSetupSpaces: import('./chat-data').MockSpace[];
   /** `requestId` já usado em `spaces:setup` e o nome do espaço devolvido (idempotência). */
@@ -358,6 +371,10 @@ function createGoogleState(): MockGoogleState {
     chatSetupReject: false,
     chatFindDown: false,
     noConversasScopeNext: false,
+    readStates: new Map(),
+    readStateUpdates: [],
+    readStateDown: false,
+    noLeituraScopeNext: false,
     chatSetupSpaces: [],
     chatSetupRequests: new Map(),
     photoAuth: [],
@@ -586,6 +603,18 @@ export function applyScenario(state: MockState, name: ScenarioName): void {
       break;
     case 'google-no-conversas-scope':
       state.google.noConversasScopeNext = true;
+      break;
+    case 'google-chat-read-elsewhere':
+      // Lido no Google Chat oficial até a mensagem mais nova de cada espaço (add-chat-read-sync §7).
+      for (const s of currentSpaces(state)) {
+        if (s.messages.length > 0) state.google.readStates.set(s.name, Math.max(...s.messages.map((m) => messageMs(state, m))));
+      }
+      break;
+    case 'google-chat-readstate-down':
+      state.google.readStateDown = true;
+      break;
+    case 'google-no-leitura-scope':
+      state.google.noLeituraScopeNext = true;
       break;
     case 'pergamum-down':
       state.pergamumFailure = 'down';

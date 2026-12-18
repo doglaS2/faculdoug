@@ -76,7 +76,7 @@ const RUNNERS: Partial<Record<GoogleFeature, FeatureRunner>> = {
     if (signal?.aborted) throw new SyncAborted();
     return { mails: await saveMailSnapshot(db, snap, now) };
   },
-  chat: async ({ db, google, now, signal }) => ({ chats: await syncChat(db, google, now, signal) }),
+  chat: async ({ db, google, now, signal, features }) => ({ chats: await syncChat(db, google, now, signal, { readState: features.includes('leitura') }) }),
   pessoas: async ({ db, google, photos, now, signal }) => {
     await syncPeople(db, google, photos, now, signal);
     return {};

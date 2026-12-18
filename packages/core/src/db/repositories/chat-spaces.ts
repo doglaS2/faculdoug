@@ -20,6 +20,8 @@ export interface ChatSpaceRow {
   api_display_name: string;
   /** `last_active_at` do espaço quando os participantes foram lidos; `null` = nunca lidos (M10). */
   members_synced_at: number | null;
+  /** `lastReadTime` mais novo que o app sabe estar no Google, em segundos Unix; `null` = desconhecido (add-chat-read-sync §3). */
+  google_read_at: number | null;
 }
 
 export function listChatSpaceRows(db: Exec): Promise<ChatSpaceRow[]> {

@@ -12,6 +12,7 @@ import { AttachmentLengthMismatch } from '../errors';
 import { CHAT_CHUNK_BYTES } from './attachments';
 import {
   chatMessagesQuery,
+  chatSpacesQuery,
   chatPreviewText,
   conversationName,
   createChatMessage,
@@ -25,7 +26,8 @@ import {
   uploadChatAttachment,
 } from './chat';
 import { GoogleClient, singleGoogleHttp } from './client';
-import { GoogleApiError, GoogleParseError } from './errors';
+import { GoogleApiError, GoogleAuthError, GoogleParseError } from './errors';
+import { SyncAborted } from '../sync/moodle-sync';
 import { googleEndpoints } from './oauth';
 
 let mock: RunningMock;
@@ -273,6 +275,85 @@ describe('syncChat', () => {
     mock.state.google.chatCreated.push({ space: DM_SPACE, message: { name: `${DM_SPACE}/messages/minha`, sender: { name: SELF_USER, type: 'HUMAN' }, text: 'minha', createdAtMs: Date.now() + 1000, thread: { name: 't' } } });
     mock.state.google.chatCreated.push({ space: SPACE_SPACE, message: { name: `${SPACE_SPACE}/messages/nova`, sender: { ...COLEGA, type: 'HUMAN' }, text: 'no espaço', createdAtMs: Date.now() + 1000, thread: { name: 't' } } });
     expect(await syncChat(db, client, NOW + 300)).toBe(0);
+  });
+});
+
+describe('syncChat com o estado de leitura do Google (add-chat-read-sync §4.4)', () => {
+  const readCalls = () => chatRequests().filter((r) => r.endsWith('/spaceReadState'));
+  const pushEvents = () => db.all<{ data_json: string }>('SELECT data_json FROM push_events ORDER BY id');
+  const chatNotifications = () => db.all<{ body: string }>("SELECT body FROM notifications WHERE kind = 'chat_message' ORDER BY id");
+  const unseen = async () => (await chatSpacesQuery(db, MOCK_ACCOUNT.sub)).find((s) => s.id === 'dm-colega')!.unseenCount;
+
+  it('lido no Google até a última mensagem: seen_at = lastReadTime, contagem 0, sem notificação nem evento de push', async () => {
+    await setMeta(db, 'push_active', '1');
+    await syncChat(db, client, NOW, undefined, { readState: true });
+    expect(readCalls()).toEqual([]);
+    addDmMessages(1, (NOW + 5) * 1000); // depois de first_synced_at, para o seen_at poder subir
+    await scenario('google-chat-read-elsewhere');
+    expect(await syncChat(db, client, NOW + 300, undefined, { readState: true })).toBe(0);
+    expect(readCalls()).toEqual([`/google/chat/v1/users/me/${DM_SPACE}/spaceReadState`]);
+    const readAt = Math.floor(mock.state.google.readStates.get(DM_SPACE)! / 1000);
+    expect((await spaceRow(DM_SPACE))!.seen_at).toBe(readAt);
+    expect((await spaceRow(DM_SPACE))!.google_read_at).toBe(readAt);
+    expect(await unseen()).toBe(0);
+    expect(await chatNotifications()).toEqual([]);
+    expect(await pushEvents()).toEqual([]);
+  });
+
+  it('lido só até a primeira de duas mensagens novas: notificação e evento contam uma', async () => {
+    await setMeta(db, 'push_active', '1');
+    await syncChat(db, client, NOW, undefined, { readState: true });
+    const start = (Math.floor(Date.now() / 1000) + 2) * 1000; // segundo cheio: a leitura cai entre as duas
+    addDmMessages(2, start);
+    mock.state.google.readStates.set(DM_SPACE, start + 200);
+    expect(await syncChat(db, client, NOW + 300, undefined, { readState: true })).toBe(1);
+    expect(await chatNotifications()).toEqual([{ body: 'extra 1' }]);
+    const events = await pushEvents();
+    expect(events).toHaveLength(1);
+    expect((JSON.parse(events[0]!.data_json) as { count: number }).count).toBe(1);
+    expect(await unseen()).toBe(1);
+  });
+
+  it('readState desligado: nenhum GET de estado de leitura, e notifica como hoje', async () => {
+    await syncChat(db, client, NOW);
+    await scenario('google-new-chat');
+    await scenario('google-chat-read-elsewhere');
+    expect(await syncChat(db, client, NOW + 300)).toBe(1);
+    expect(readCalls()).toEqual([]);
+  });
+
+  it('primeira busca, espaço sem atividade e mensagem nova só do aluno: nenhum GET', async () => {
+    await syncChat(db, client, NOW, undefined, { readState: true });
+    await syncChat(db, client, NOW + 300, undefined, { readState: true });
+    mock.state.google.chatCreated.push({ space: DM_SPACE, message: { name: `${DM_SPACE}/messages/minha`, sender: { name: SELF_USER, type: 'HUMAN' }, text: 'minha', createdAtMs: Date.now() + 1000, thread: { name: 't' } } });
+    await syncChat(db, client, NOW + 600, undefined, { readState: true });
+    expect(listCalls().length).toBeGreaterThan(0);
+    expect(readCalls()).toEqual([]);
+  });
+
+  it('GET com 500: a sincronização segue, com notificação e evento como hoje', async () => {
+    await setMeta(db, 'push_active', '1');
+    await syncChat(db, client, NOW, undefined, { readState: true });
+    await scenario('google-new-chat');
+    await scenario('google-chat-readstate-down');
+    expect(await syncChat(db, client, NOW + 300, undefined, { readState: true })).toBe(1);
+    expect(readCalls()).toHaveLength(1);
+    expect(await pushEvents()).toHaveLength(1);
+    expect((await spaceRow(DM_SPACE))!.google_read_at).toBeNull();
+  });
+
+  it('SyncAborted e GoogleAuthError do GET sobem', async () => {
+    await syncChat(db, client, NOW, undefined, { readState: true });
+    await scenario('google-new-chat');
+    const real = client.getJson.bind(client);
+    const spy = vi.spyOn(client, 'getJson').mockImplementation((service, url, signal) =>
+      url.endsWith('/spaceReadState') ? Promise.reject(new SyncAborted()) : real(service, url, signal),
+    );
+    await expect(syncChat(db, client, NOW + 300, undefined, { readState: true })).rejects.toBeInstanceOf(SyncAborted);
+    addDmMessages(1);
+    spy.mockImplementation((service, url, signal) => (url.endsWith('/spaceReadState') ? Promise.reject(new GoogleAuthError('reconnect_required')) : real(service, url, signal)));
+    await expect(syncChat(db, client, NOW + 600, undefined, { readState: true })).rejects.toBeInstanceOf(GoogleAuthError);
+    spy.mockRestore();
   });
 });
 

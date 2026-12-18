@@ -22,6 +22,7 @@ describe('insertChatSpace (add-chat-search §3.2)', () => {
       first_synced_at: 50,
       api_display_name: '',
       members_synced_at: null,
+      google_read_at: null,
     });
   });
 

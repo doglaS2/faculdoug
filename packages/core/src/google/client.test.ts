@@ -243,6 +243,15 @@ describe('GoogleClient: tradução de erros', () => {
     expect(req.headers!['content-type']).toBe('application/json');
   });
 
+  it('patchJson manda PATCH com o corpo como string JSON (add-chat-read-sync §4.1)', async () => {
+    const { client, calls } = fakeClient([{ status: 200, body: { lastReadTime: 't' } }]);
+    expect(await client.patchJson('chat', 'http://g.test/chat/v1/x?updateMask=lastReadTime', { lastReadTime: 't' })).toEqual({ lastReadTime: 't' });
+    const req = calls.at(-1)!;
+    expect(req.method).toBe('PATCH');
+    expect(req.body).toBe('{"lastReadTime":"t"}');
+    expect(req.headers!['content-type']).toBe('application/json');
+  });
+
   it('erro de rede propaga como HttpTransportError', async () => {
     const c = new GoogleClient({ ...CLIENT, refreshToken: 'r', http: singleGoogleHttp(createFetchHttpClient({ userAgent: 't', timeoutMs: 2000 })), endpoints: googleEndpoints('http://127.0.0.1:1/google') });
     expect(await errorOf(c.getJson('calendar', 'http://127.0.0.1:1/google/calendar/v3/x'))).toBeInstanceOf(HttpTransportError);

@@ -372,6 +372,9 @@ export function directoryPerson(resourceName: string): DirectoryPerson | undefin
 /** Escopo da funcionalidade `conversas` (add-chat-search §7.1), que o cenário `google-no-conversas-scope` tira da troca. */
 export const CONVERSAS_SCOPES = ['https://www.googleapis.com/auth/chat.spaces.create'] as const;
 
+/** Escopo da funcionalidade `leitura` (add-chat-read-sync §7), que o cenário `google-no-leitura-scope` tira da troca. */
+export const LEITURA_SCOPES = ['https://www.googleapis.com/auth/chat.users.readstate'] as const;
+
 /** Resposta de `GET /google/photos/:file`, pela parte de `:file` antes do primeiro `=`. */
 export function photoResponse(
   file: string,

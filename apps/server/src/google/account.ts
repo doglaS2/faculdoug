@@ -6,6 +6,7 @@ import {
   createPkce,
   deleteGoogleData,
   exchangeCode,
+  getChatMarkRead,
   getMeta,
   GOOGLE_AUTH_PROBLEM_KEY,
   GoogleClient,
@@ -305,6 +306,7 @@ export class GoogleAccount {
       implementedFeatures: [...IMPLEMENTED_FEATURES],
       grantedFeatures: grantedFeatures(scopes),
       missingFeatures: missingFeatures(scopes),
+      chatMarkRead: await getChatMarkRead(this.host.db),
       lastRun: run ? toSyncRun(run) : null,
     };
   }

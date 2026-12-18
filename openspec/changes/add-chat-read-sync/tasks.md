@@ -44,43 +44,43 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 0. Aprovação e preparo
 
-- [ ] 0.1 Obter do operador aprovação explícita para proposal, design e spec.
+- [x] 0.1 Obter do operador aprovação explícita para proposal, design e spec.
   - Verify: a mensagem de aprovação cita o fingerprint `sha256:` desta change.
-- [ ] 0.2 Atualizar a `dev` no clone, criar a branch `feat-chat-readsync` e conferir a âncora.
+- [x] 0.2 Atualizar a `dev` no clone, criar a branch `feat-chat-readsync` e conferir a âncora.
   - Verify: o comando de fingerprint acima imprime o fingerprint aprovado. Se divergir: `PARKED_SPEC_DRIFT`.
 
 ## 1. Mock
 
-- [ ] 1.1 `LEITURA_SCOPES`, estado, as duas rotas de estado de leitura, a troca de código sem o escopo, os três cenários e `readStateUpdates` no `/__state` (design §7).
+- [x] 1.1 `LEITURA_SCOPES`, estado, as duas rotas de estado de leitura, a troca de código sem o escopo, os três cenários e `readStateUpdates` no `/__state` (design §7).
   - Covers: `chat-read-sync :: Read State Google Feature`, `Mark Read In Google On Open`, `Read State From Google During Sync`
   - Touch: `packages/mock-unipampa/src/google-data.ts`, `src/chat-data.ts`, `src/server.ts`, `src/scenarios.ts`, `src/google-mock.test.ts`
   - Verify: `pnpm exec vitest run packages/mock-unipampa` verde, com os casos de design §8.2 para o mock.
 
 ## 2. Core
 
-- [ ] 2.1 Bloco `leitura`, M16 e `patchJson` (design §2, §3 e §4.1).
+- [x] 2.1 Bloco `leitura`, M16 e `patchJson` (design §2, §3 e §4.1).
   - Covers: `chat-read-sync :: Read State Google Feature`
   - Touch: `packages/core/src/google/oauth.ts`, `oauth.test.ts`, `db/migrations.ts`, `db/migrations.test.ts`, `db/repositories/chat-spaces.ts`, `http/types.ts`, `google/client.ts` (inclusive o tipo do `send` em `:247`), `google/client.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/google/oauth.test.ts packages/core/src/db/migrations.test.ts packages/core/src/google/client.test.ts` verde.
-- [ ] 2.2 `chat-read-state.ts` e a preferência (design §4.2 e §4.3), exportados em `packages/core/src/index.ts`; `chatMarkRead` em `GoogleStatus`.
+- [x] 2.2 `chat-read-state.ts` e a preferência (design §4.2 e §4.3), exportados em `packages/core/src/index.ts`; `chatMarkRead` em `GoogleStatus`.
   - Covers: `chat-read-sync :: Mark Read In Google On Open`, `Mark Read Switch In Settings`
   - Touch: `packages/core/src/google/chat-read-state.ts` (novo), `chat-read-state.test.ts` (novo), `api-types.ts`, `index.ts`
   - Verify: `pnpm exec vitest run packages/core/src/google/chat-read-state.test.ts` verde, com os casos de design §8.1.
-- [ ] 2.3 Estado de leitura na sincronização do Chat (design §4.4).
+- [x] 2.3 Estado de leitura na sincronização do Chat (design §4.4).
   - Covers: `chat-read-sync :: Read State From Google During Sync`
   - Touch: `packages/core/src/google/chat.ts`, `chat.test.ts`, `google/sync.ts`, `google/google-sync.test.ts`
   - Verify: `pnpm exec vitest run packages/core/src/google/chat.test.ts packages/core/src/google/google-sync.test.ts packages/core/src/push` verde.
 
 ## 3. Servidor
 
-- [ ] 3.1 PATCH no `/seen`, `chatMarkRead` no status e `PUT /api/google/chat-mark-read` (design §5).
+- [x] 3.1 PATCH no `/seen`, `chatMarkRead` no status e `PUT /api/google/chat-mark-read` (design §5).
   - Covers: `chat-read-sync :: Mark Read In Google On Open`, `Mark Read Switch In Settings`
   - Touch: `apps/server/src/routes/chat.ts`, `routes/google.ts`, `google/account.ts`, `routes/chat-routes.test.ts`, `routes/google-routes.test.ts`
   - Verify: `pnpm exec vitest run apps/server/src/routes/chat-routes.test.ts apps/server/src/routes/google-routes.test.ts apps/server/src/isolation.test.ts` verde.
 
 ## 4. Web
 
-- [ ] 4.1 Textos do bloco, `setChatMarkRead` e a chave em `GoogleSection` (design §2 e §6).
+- [x] 4.1 Textos do bloco, `setChatMarkRead` e a chave em `GoogleSection` (design §2 e §6).
   - Covers: `chat-read-sync :: Read State Google Feature :: Connection made before this change`, `Mark Read Switch In Settings`
   - Touch: `apps/web/src/lib/google.ts`, `google.test.ts`, `lib/api.ts`, `apps/web/src/components/app/settings/GoogleSection.tsx`
   - Verify: `pnpm exec vitest run apps/web/src/lib/google.test.ts` verde; `pnpm lint` e `pnpm --filter @faculdoug/web build` verdes.
@@ -91,7 +91,7 @@ node -e "const fs=require('fs'),p=require('path'),c=require('crypto');const root
 
 ## 5. Documentação e validação
 
-- [ ] 5.1 `docs/arquitetura.md` (design §10).
+- [x] 5.1 `docs/arquitetura.md` (design §10).
   - Verify: `rg -n "chat.users.readstate|google_read_at|leitura" docs/arquitetura.md` imprime pelo menos 3 linhas, e as listas de funcionalidades e escopos citadas no design §10 trazem `leitura`.
 - [ ] 5.2 Gates:
   - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm --filter @faculdoug/web check:chunks` e `pnpm check:secrets` verdes;

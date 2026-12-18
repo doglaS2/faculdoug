@@ -103,7 +103,8 @@ describe('POST /api/board/cards', () => {
   it('campos completos, prazo em hora de São Paulo, outra coluna de trabalho', async () => {
     const d = await create({
       title: 'Ler capítulo',
-      due: { date: '2026-12-18', time: '10:00' },
+      // Prazo longe no futuro: com a data já vencida o cartão sai da coluna pedida e vai para Expiradas.
+      due: { date: '2030-12-18', time: '10:00' },
       courseId: 101,
       column: 'doing',
       description: 'd',
@@ -111,7 +112,7 @@ describe('POST /api/board/cards', () => {
       links: [{ label: 'Guia', url: 'https://exemplo.invalid/guia' }],
       observations: 'o',
     });
-    expect(d).toMatchObject({ column: 'doing', dueAt: '2026-12-18T13:00:00.000Z', courseId: 101, own: { steps: [{ text: 'um', done: false }] } });
+    expect(d).toMatchObject({ column: 'doing', dueAt: '2030-12-18T13:00:00.000Z', courseId: 101, own: { steps: [{ text: 'um', done: false }] } });
   });
 
   it('corpo inválido = 400 invalid_body e nada é criado', async () => {

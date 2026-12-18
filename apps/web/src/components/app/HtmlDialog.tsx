@@ -61,6 +61,9 @@ export function HtmlDialog({
   mobileSheet = true,
   blurFrame = false,
   onOpenAutoFocus,
+  header,
+  headerClassName = 'px-5',
+  bodyClassName = 'px-5 pb-5 pointer-fine:pr-2',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -81,6 +84,15 @@ export function HtmlDialog({
   blurFrame?: boolean;
   /** Troca o foco inicial do Radix (o primeiro elemento focável), como no `Dialog.Content`. */
   onOpenAutoFocus?: (event: Event) => void;
+  /**
+   * Cabeçalho fixo (título e X). Com ele, o painel deixa de rolar: só o corpo (`children`) rola, e a barra fica
+   * dentro do contorno arredondado, abaixo do cabeçalho. O painel guarda só o respiro de cima; o lateral e o de
+   * baixo vão em `headerClassName` e `bodyClassName` (no corpo, com ponteiro fino, o padding direito desconta os
+   * 12 px reservados para a barra; ver .dialog-scroll em globals.css).
+   */
+  header?: ReactNode;
+  headerClassName?: string;
+  bodyClassName?: string;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -95,12 +107,16 @@ export function HtmlDialog({
   const responsiveBackdrop = mobileSheet
     ? cn(backdropClassName, 'items-end p-0 sm:items-center sm:p-4')
     : backdropClassName;
-  const responsivePanel = mobileSheet
-    ? cn(
-        panelClassName,
-        'max-h-[88dvh] overflow-y-auto rounded-b-none rounded-t-[24px] max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:max-h-[85dvh] sm:rounded-[20px]',
-      )
-    : panelClassName;
+  const scrollBody = header !== undefined;
+  // Respiro do fim da bandeja acima da barra de gestos do iPhone; vai em quem rola.
+  const safeBottom = mobileSheet ? 'max-sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]' : undefined;
+  const responsivePanel = cn(
+    panelClassName,
+    mobileSheet && 'max-h-[88dvh] rounded-b-none rounded-t-[24px] sm:max-h-[85dvh] sm:rounded-[20px]',
+    scrollBody ? 'flex flex-col overflow-hidden px-0 pb-0' : 'dialog-scroll',
+    !scrollBody && mobileSheet && 'overflow-y-auto',
+    !scrollBody && safeBottom,
+  );
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
@@ -124,7 +140,16 @@ export function HtmlDialog({
                 <span aria-hidden="true" className="h-1 w-10 rounded-full opacity-30" style={{ backgroundColor: 'var(--text-muted)' }} />
               </DialogPrimitive.Close>
             ) : null}
-            {children}
+            {scrollBody ? (
+              <>
+                <div className={cn('shrink-0', headerClassName)}>{header}</div>
+                <div data-dialog-body className={cn('dialog-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain', bodyClassName, safeBottom)}>
+                  {children}
+                </div>
+              </>
+            ) : (
+              children
+            )}
           </DialogPrimitive.Content>
         </DialogPrimitive.Overlay>
       </DialogPrimitive.Portal>

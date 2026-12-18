@@ -85,4 +85,27 @@ describe('HtmlDialog', () => {
       expect(s).toContain('pointer-events:none');
     }
   });
+
+  it('sem header o próprio painel rola, com a barra dos pop-ups', () => {
+    const panel = elements(renderTree(base)).find((el) => String(el.props.className).startsWith('popup-card'));
+    expect(String(panel?.props.className).split(' ')).toEqual(expect.arrayContaining(['dialog-scroll', 'overflow-y-auto']));
+  });
+
+  it('com header o painel não rola: o cabeçalho fica fixo e só o corpo rola, dentro do contorno', () => {
+    const tree = renderTree({ ...base, header: <h2>Título</h2> });
+    const all = elements(tree);
+    const panel = all.find((el) => String(el.props.className).startsWith('popup-card'));
+    const classes = String(panel?.props.className).split(' ');
+    expect(classes).toEqual(expect.arrayContaining(['flex', 'flex-col', 'overflow-hidden']));
+    expect(classes).not.toContain('overflow-y-auto');
+    expect(classes).not.toContain('dialog-scroll');
+
+    const body = all.find((el) => el.props['data-dialog-body'] !== undefined);
+    expect(String(body?.props.className).split(' ')).toEqual(expect.arrayContaining(['dialog-scroll', 'overflow-y-auto', 'min-h-0', 'flex-1']));
+    // O título fica fora do corpo; o conteúdo, dentro.
+    const inBody = elements(body?.props.children);
+    expect(inBody.some((el) => el.type === 'p')).toBe(true);
+    expect(inBody.some((el) => el.type === 'h2')).toBe(false);
+    expect(all.some((el) => el.type === 'h2')).toBe(true);
+  });
 });

@@ -176,13 +176,17 @@ export function NewTaskDialog({
         }}
         backdropClassName={BACKDROP}
         backdropStyle={BACKDROP_STYLE}
-        panelClassName={`${PANEL} max-w-[560px] space-y-4 overflow-y-auto sm:max-h-[88dvh]`}
+        panelClassName={`${PANEL} max-w-[560px] space-y-4`}
         contentProps={{ 'data-board-new-dialog': '' }}
+        header={
+          <>
+            <HtmlDialogTitle data-sheet-drag className="text-[17px] font-semibold tracking-[-0.01em]" style={{ color: 'var(--board-text)' }}>
+              Nova tarefa
+            </HtmlDialogTitle>
+            <HtmlDialogDescription className="sr-only">Só o título é obrigatório.</HtmlDialogDescription>
+          </>
+        }
       >
-        <HtmlDialogTitle data-sheet-drag className="text-[17px] font-semibold tracking-[-0.01em]" style={{ color: 'var(--board-text)' }}>
-          Nova tarefa
-        </HtmlDialogTitle>
-        <HtmlDialogDescription className="sr-only">Só o título é obrigatório.</HtmlDialogDescription>
         <form
           className="space-y-4"
           onSubmit={(e) => {

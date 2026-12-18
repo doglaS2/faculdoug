@@ -412,24 +412,30 @@ export function CardDetail({
         backdropClassName={modal ? `${BACKDROP} board-detail-backdrop` : BACKDROP}
         backdropStyle={BACKDROP_STYLE}
         panelClassName={`${PANEL} outline-none ${modal ? 'board-detail-modal max-w-[640px] space-y-5 p-6' : 'max-w-[560px] space-y-4'}`}
+        headerClassName={modal ? 'px-6' : 'px-5'}
+        bodyClassName={modal ? 'space-y-5 px-6 pb-6 pointer-fine:pr-3' : 'space-y-4 px-5 pb-5 pointer-fine:pr-2'}
         contentProps={{ 'data-board-detail': String(card.id), 'data-detail-mode': mode }}
         onOpenAutoFocus={(e) => {
           // O foco começa no próprio pop-up, não no X (nem na alça): o anel aparece só quando o Tab chega lá.
           e.preventDefault();
           (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
         }}
+        header={
+          <>
+            {modal ? (
+              <div className="flex items-start justify-between gap-4">
+                <HtmlDialogTitle className="min-w-0 pt-1">{title}</HtmlDialogTitle>
+                <HtmlDialogClose data-detail-close aria-label="Fechar" className="board-icon-btn board-close-btn focus-ring -mt-1 -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </HtmlDialogClose>
+              </div>
+            ) : (
+              <HtmlDialogTitle data-sheet-drag>{title}</HtmlDialogTitle>
+            )}
+            <HtmlDialogDescription className="sr-only">Detalhe do cartão</HtmlDialogDescription>
+          </>
+        }
       >
-        {modal ? (
-          <div className="flex items-start justify-between gap-4">
-            <HtmlDialogTitle className="min-w-0 pt-1">{title}</HtmlDialogTitle>
-            <HtmlDialogClose data-detail-close aria-label="Fechar" className="board-icon-btn board-close-btn focus-ring -mt-1 -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
-              <X className="h-4 w-4" aria-hidden="true" />
-            </HtmlDialogClose>
-          </div>
-        ) : (
-          <HtmlDialogTitle data-sheet-drag>{title}</HtmlDialogTitle>
-        )}
-        <HtmlDialogDescription className="sr-only">Detalhe do cartão</HtmlDialogDescription>
         {body}
       </HtmlDialog>
       <DeleteConfirm open={confirmDelete} onOpenChange={setConfirmDelete} onConfirm={confirmDeleteCard} />

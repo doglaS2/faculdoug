@@ -133,6 +133,25 @@ describe('runGoogleSync', () => {
   });
 });
 
+describe('runGoogleSync com o estado de leitura do Chat (add-chat-read-sync §2)', () => {
+  const readCalls = () => mock.state.google.requests.filter((r) => r.endsWith('/spaceReadState'));
+  const newChat = () => fetch(`${mock.url}/__scenario`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'google-new-chat' }) });
+
+  it('com leitura concedida, o Chat lê o estado de leitura; sem ela, não', async () => {
+    const google = await client();
+    await runGoogleSync({ db, photos, google, now: NOW, features: ['chat'] });
+    await newChat();
+    await runGoogleSync({ db, photos, google, now: NOW + 300, features: ['chat'] });
+    expect(readCalls()).toEqual([]);
+    mock.state.google.chatCreated.push({
+      space: 'spaces/dm-colega',
+      message: { name: 'spaces/dm-colega/messages/x', sender: { name: 'users/200000000000000000001', displayName: 'Colega Fictício', type: 'HUMAN' }, text: 'x', createdAtMs: Date.now() + 2000, thread: { name: 't' } },
+    });
+    await runGoogleSync({ db, photos, google, now: NOW + 600, features: ['chat', 'leitura'] });
+    expect(readCalls()).toEqual(['/google/chat/v1/users/me/spaces/dm-colega/spaceReadState']);
+  });
+});
+
 describe('runGoogleSync com o e-mail (G2)', () => {
   /** Cadeiras do termo atual, para a regra "assunto cita uma cadeira" casar. */
   async function seedCourses() {

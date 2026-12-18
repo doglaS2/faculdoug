@@ -38,6 +38,7 @@ import {
   OTHER_ACCOUNT,
   PEOPLE_SCOPES,
   CONVERSAS_SCOPES,
+  LEITURA_SCOPES,
   directoryPerson,
   directoryResource,
   personResource,
@@ -48,6 +49,7 @@ import {
   currentSpaces,
   listMessages,
   membershipResource,
+  messageMs,
   messageResource as chatMessageResource,
   MOCK_CHAT_MEDIA,
   MOCK_PIXEL_PNG_BASE64,
@@ -131,6 +133,8 @@ export function createMockApp(state: MockState = createState()) {
       gmailSent: state.google.sent.map((s) => ({ id: s.id, threadId: s.threadId, ...parseSentRaw(s.raw) })),
       // chamadas recebidas em /pergamum/* (add-library §7)
       pergamumRequests: state.pergamumRequests,
+      // PATCHs de spaceReadState com o lastReadTime enviado (add-chat-read-sync §7)
+      readStateUpdates: state.google.readStateUpdates,
     }),
   );
   // axe-core para a auditoria de acessibilidade do E2E (design.md §10.1)
@@ -480,6 +484,9 @@ export function createMockApp(state: MockState = createState()) {
       // google-no-conversas-scope (add-chat-search §7.3): uma conexão anterior ao bloco `conversas`.
       if (state.google.noConversasScopeNext) scopes = scopes.filter((s) => !(CONVERSAS_SCOPES as readonly string[]).includes(s));
       state.google.noConversasScopeNext = false;
+      // google-no-leitura-scope (add-chat-read-sync §7): uma conexão anterior ao bloco `leitura`.
+      if (state.google.noLeituraScopeNext) scopes = scopes.filter((s) => !(LEITURA_SCOPES as readonly string[]).includes(s));
+      state.google.noLeituraScopeNext = false;
       const refresh = `mock-refresh-${token()}`;
       const access = `mock-access-${token()}`;
       state.google.refreshTokens.set(refresh, { clientId: entry.clientId, scopes, sub: account.sub });
@@ -642,6 +649,33 @@ export function createMockApp(state: MockState = createState()) {
     state.google.chatSetupSpaces.push(space);
     if (requestId) state.google.chatSetupRequests.set(requestId, space.name);
     return c.json(spaceResource(state, space));
+  });
+
+  // Estado de leitura do aluno (add-chat-read-sync §7): validação (só o PATCH), espaço desconhecido, fora do ar.
+  const readStateBody = (id: string, ms: number | undefined) => ({ name: `users/me/spaces/${id}/spaceReadState`, ...(ms === undefined ? {} : { lastReadTime: new Date(ms).toISOString() }) });
+  const readStateDown = (c: Context) => c.json({ error: { code: 500, message: 'Internal error', status: 'INTERNAL' } }, 500);
+  const readStateNotFound = (c: Context) => c.json({ error: { code: 404, message: 'Not found', status: 'NOT_FOUND' } }, 404);
+  app.get('/google/chat/v1/users/me/spaces/:id/spaceReadState', (c) => {
+    const s = currentSpaces(state).find((x) => x.name === `spaces/${c.req.param('id')}`);
+    if (!s) return readStateNotFound(c);
+    if (state.google.readStateDown) return readStateDown(c);
+    return c.json(readStateBody(c.req.param('id'), state.google.readStates.get(s.name)));
+  });
+  app.patch('/google/chat/v1/users/me/spaces/:id/spaceReadState', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { lastReadTime?: unknown } | null;
+    const sent = typeof body?.lastReadTime === 'string' ? body.lastReadTime : '';
+    if (c.req.query('updateMask') !== 'lastReadTime' || Number.isNaN(Date.parse(sent))) {
+      return c.json({ error: { code: 400, message: 'Invalid read state.', status: 'INVALID_ARGUMENT' } }, 400);
+    }
+    const s = currentSpaces(state).find((x) => x.name === `spaces/${c.req.param('id')}`);
+    if (!s) return readStateNotFound(c);
+    if (state.google.readStateDown) return readStateDown(c);
+    state.google.readStateUpdates.push({ space: s.name, lastReadTime: sent });
+    // O Google ajusta o lastReadTime para o createTime da mensagem mais nova quando ele passa dela.
+    const newest = s.messages.length > 0 ? Math.max(...s.messages.map((m) => messageMs(state, m))) : Date.parse(sent);
+    const stored = Math.min(Date.parse(sent), newest);
+    state.google.readStates.set(s.name, stored);
+    return c.json(readStateBody(c.req.param('id'), stored));
   });
 
   // Chat (design §9): spaces, spaces.messages.list (filter createTime > e orderBy) e messages.create com requestId.

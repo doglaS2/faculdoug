@@ -266,6 +266,8 @@ export interface GoogleStatus {
   implementedFeatures: GoogleFeature[];
   grantedFeatures: GoogleFeature[];
   missingFeatures: GoogleFeature[];
+  /** Chave "Marcar como lida no Google ao abrir a conversa" (change add-chat-read-sync §5.2). */
+  chatMarkRead: boolean;
   lastRun: SyncRun | null;
 }
 

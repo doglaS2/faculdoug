@@ -17,9 +17,10 @@ export const GOOGLE_FEATURES = {
     'https://www.googleapis.com/auth/directory.readonly',
   ], // G5
   conversas: ['https://www.googleapis.com/auth/chat.spaces.create'], // add-chat-search
+  leitura: ['https://www.googleapis.com/auth/chat.users.readstate'], // add-chat-read-sync
 } as const;
 export type GoogleFeature = keyof typeof GOOGLE_FEATURES;
-export const IMPLEMENTED_FEATURES: GoogleFeature[] = ['agenda', 'email', 'chat', 'pessoas', 'conversas']; // cada etapa acrescenta a sua
+export const IMPLEMENTED_FEATURES: GoogleFeature[] = ['agenda', 'email', 'chat', 'pessoas', 'conversas', 'leitura']; // cada etapa acrescenta a sua
 export const BASE_SCOPES = ['openid', 'email'];
 
 const FEATURE_ORDER = Object.keys(GOOGLE_FEATURES) as GoogleFeature[];

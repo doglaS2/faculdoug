@@ -156,6 +156,8 @@ export const connectGoogle = () => request<{ authUrl: string }>('POST', '/api/go
 export const disconnectGoogle = () => request<void>('DELETE', '/api/google/connection');
 
 export const startGoogleSync = () => request<{ started: true }>('POST', '/api/google/sync');
+/** Chave "Marcar como lida no Google ao abrir a conversa" (add-chat-read-sync §6). */
+export const setChatMarkRead = (enabled: boolean) => request<void>('PUT', '/api/google/chat-mark-read', { enabled });
 
 // ---------- Caixa de entrada: e-mail (design §7.2.1, §7.3 e §10) ----------
 

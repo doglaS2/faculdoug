@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { HtmlAlertAction, HtmlAlertCancel, HtmlAlertDescription, HtmlAlertDialog, HtmlAlertTitle } from '@/components/app/HtmlDialog';
-import { connectGoogle, disconnectGoogle, startGoogleSync } from '@/lib/api';
+import { Switch } from '@/components/ui/switch';
+import { connectGoogle, disconnectGoogle, setChatMarkRead, startGoogleSync } from '@/lib/api';
 import { apiDisabledText, connectResultText, missingFeaturesText, NO_CLIENT_TEXT, RECONNECT_REQUIRED_TEXT } from '@/lib/google';
 import { queryKeys, useGoogleStatus } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
@@ -171,6 +172,24 @@ export function GoogleSection() {
               </button>
             </div>
           </div>
+
+          {s.grantedFeatures.includes('leitura') ? (
+            <div data-google-chat-mark-read className="flex items-start justify-between gap-4 rounded-[12px] p-3.5" style={{ backgroundColor: 'var(--surface-2)' }}>
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold">Marcar como lida no Google ao abrir a conversa</p>
+                <p className="mt-0.5 text-[12.5px]" style={{ color: 'var(--text-muted)' }}>
+                  A outra pessoa pode ver no Google Chat que você visualizou a conversa.
+                </p>
+              </div>
+              <Switch
+                checked={s.chatMarkRead}
+                onCheckedChange={(v) => void run(() => setChatMarkRead(v), 'Não consegui salvar. Tente de novo.')}
+                disabled={busy}
+                aria-label="Marcar como lida no Google ao abrir a conversa"
+                data-google-chat-mark-read-switch
+              />
+            </div>
+          ) : null}
 
           {revoked ? (
             <div data-google-reconnect-required className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] p-3" style={{ backgroundColor: 'var(--surface-2)' }}>

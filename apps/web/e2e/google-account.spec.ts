@@ -165,7 +165,7 @@ describe('Conta Google em Configurações', () => {
     await mockScenario('google-no-people-scope');
     await connectGoogle();
     const s = await getGoogleStatus();
-    expect(s.grantedFeatures).toEqual(['agenda', 'email', 'chat', 'conversas']);
+    expect(s.grantedFeatures).toEqual(['agenda', 'email', 'chat', 'conversas', 'leitura']);
     expect(s.missingFeatures).toEqual(['pessoas']);
     await openSettings();
     await wait('[data-google-missing]');
@@ -216,5 +216,34 @@ describe('Conta Google em Configurações', () => {
       await wait('[data-google-state="connected"]');
       await axe({ include: SECTION });
     }
+  });
+
+  it('add-chat-read-sync: a chave "Marcar como lida no Google" começa ligada, desligar persiste; sem leitura, ela some', async () => {
+    await viewport(1440, 900);
+    await connectGoogle();
+    await openSettings();
+    const sw = `${SECTION} [data-google-chat-mark-read-switch]`;
+    await wait(sw);
+    expect(await text(`${SECTION} [data-google-chat-mark-read]`)).toContain('A outra pessoa pode ver no Google Chat que você visualizou a conversa.');
+    expect(await attr(sw, 'aria-checked')).toBe('true');
+    await click(sw);
+    for (let i = 0; i < 40 && (await getGoogleStatus()).chatMarkRead; i++) await new Promise((r) => setTimeout(r, 100));
+    expect((await getGoogleStatus()).chatMarkRead).toBe(false);
+    await openSettings();
+    await wait(sw);
+    expect(await attr(sw, 'aria-checked')).toBe('false');
+    await axe({ include: SECTION });
+    await snap('google-configuracoes-leitura', { settleMs: 800 });
+  });
+
+  it('add-chat-read-sync: conexão sem leitura (google-no-leitura-scope) pede reconexão e não mostra a chave', async () => {
+    await viewport(1440, 900);
+    await mockScenario('google-no-leitura-scope');
+    await connectGoogle();
+    expect((await getGoogleStatus()).missingFeatures).toEqual(['leitura']);
+    await openSettings();
+    await wait('[data-google-missing]');
+    expect(await text('[data-google-missing]')).toContain('Há funcionalidades novas. Reconecte para liberar: Leitura sincronizada no Chat.');
+    expect(await count(`${SECTION} [data-google-chat-mark-read]`)).toBe(0);
   });
 });

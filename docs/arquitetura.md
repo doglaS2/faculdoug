@@ -102,11 +102,12 @@ O GURI devolve HTML renderizado no servidor em ISO-8859-1.
 
 ### 4.5 Google (`google/`)
 
-- `oauth.ts`: PKCE S256, URL de autorização, troca de código, refresh, revogação e leitura do `id_token`. Define as funcionalidades e seus escopos: `agenda`, `email`, `chat`, `pessoas` e `conversas`.
+- `oauth.ts`: PKCE S256, URL de autorização, troca de código, refresh, revogação e leitura do `id_token`. Define as funcionalidades e seus escopos: `agenda`, `email`, `chat`, `pessoas`, `conversas` e `leitura`.
 - `client.ts`: `GoogleClient` com um `HttpClient` por serviço, cada um com seu throttle (Gmail 250 ms; Agenda, Chat, People e fotos 100 ms) e timeout de 30 s.
 - `calendar.ts`, `gmail.ts`, `chat.ts`, `people.ts`: leitura de cada API e gravação no banco. Gmail e Chat também enviam mensagens.
 - `pessoas` também procura o e-mail dos docentes no diretório do domínio (`people:searchDirectoryPeople`), até 30 nomes por execução. O e-mail só vale com resultado único, nome normalizado igual e domínio `unipampa.edu.br`. Todo resultado fica guardado por 30 dias. Sem `pessoas` rodando, os e-mails guardados são apagados.
 - `chat-directory.ts`: busca de pessoas da Unipampa para o Chat (`people:searchDirectoryPeople`, até 8 pessoas do domínio, sem o próprio aluno, foto só do cache), `findDirectMessage` (`spaces:findDirectMessage`), `setupDirectMessage` (`spaces:setup` com `requestId`) e adoção da DM no banco, com o participante e o nome. Nome, e-mail e consulta nunca vão para log.
+- `chat-read-state.ts`: estado de leitura do próprio aluno no Google Chat (bloco `leitura`, escopo `chat.users.readstate`). O `POST /api/chat/spaces/:id/seen` grava o visto local, responde 204 e dispara um `updateSpaceReadState` (`users/me`) até a mensagem mais nova guardada, com a chave "Marcar como lida no Google" ligada (`meta.chat_mark_read_google`). A coluna `chat_spaces.google_read_at` guarda o último horário que o Google conhece e evita PATCH repetido. Na sincronização, o espaço que trouxe mensagem nova de outra pessoa faz um `getSpaceReadState`. O `seen_at` local fica com o maior valor, e a mensagem já lida no Google não conta, não notifica e não vira push. Falha do Google aqui nunca quebra o `/seen` nem a sincronização.
 - `classify.ts`: classifica e-mails por uma lista ordenada de regras. A primeira que casa vence.
 - `mime.ts`: decodificação e montagem de mensagens MIME.
 - `sync.ts`: `runGoogleSync` roda as funcionalidades concedidas na ordem agenda, e-mail, chat, pessoas e grava uma linha em `sync_runs` com `source = 'google'`.
@@ -256,7 +257,7 @@ Pausa de autenticação (`authProblem`):
 - Conexão Web de um clique: `POST /api/google/connect` devolve o `authUrl` com o `state` do aluno; o Google volta para `GET /api/google/callback` (`routes/google-callback.ts`, global), que adota o token só para o aluno do cookie e com o `state` do fluxo dele, e redireciona para `/app/configuracoes?google=<resultado>`. O endereço de retorno vem de `redirect.ts`.
 - `credentials.ts`: o cliente OAuth Web do servidor (`vault/google-client.enc`, enviado pelo admin) e o token de cada aluno (`users/<userId>/vault/google-token.enc`: refresh token, escopos, e-mail, `sub`).
 - O repositório não traz cliente OAuth: o admin cria um projeto Interno no Google Cloud (ver o guia).
-- Escopos pedidos por funcionalidade: Agenda somente leitura; Gmail com `gmail.modify` (ler, marcar como lido e enviar); Chat com leitura de espaços e mensagens e criação de mensagens; Pessoas com participantes de espaços e diretório. Conversas novas: `chat.spaces.create`, só para criar DM no primeiro envio.
+- Escopos pedidos por funcionalidade: Agenda somente leitura; Gmail com `gmail.modify` (ler, marcar como lido e enviar); Chat com leitura de espaços e mensagens e criação de mensagens; Pessoas com participantes de espaços e diretório. Conversas novas: `chat.spaces.create`, só para criar DM no primeiro envio. Leitura: `chat.users.readstate`, para ler e marcar o estado de leitura do próprio aluno.
 - Concessão parcial é aceita: só as funcionalidades com todos os escopos sincronizam.
 - `invalid_grant` ou token revogado grava `meta.google_auth_problem = reconnect_required` e pausa o Google até nova conexão.
 - Agenda: retrato de janela fixa, com substituição completa a cada ciclo.

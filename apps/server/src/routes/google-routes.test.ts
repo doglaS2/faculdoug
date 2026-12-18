@@ -126,7 +126,7 @@ describe('POST /api/google/connect e GET /api/google/callback', () => {
     expect(u.origin + u.pathname).toBe(`${mock.url}/google/oauth/auth`);
     expect(u.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/google/callback`);
     expect(u.searchParams.get('scope')).toBe(
-      'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.messages.readonly https://www.googleapis.com/auth/chat.messages.create https://www.googleapis.com/auth/chat.memberships.readonly https://www.googleapis.com/auth/directory.readonly https://www.googleapis.com/auth/chat.spaces.create',
+      'openid email https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/chat.spaces.readonly https://www.googleapis.com/auth/chat.messages.readonly https://www.googleapis.com/auth/chat.messages.create https://www.googleapis.com/auth/chat.memberships.readonly https://www.googleapis.com/auth/directory.readonly https://www.googleapis.com/auth/chat.spaces.create https://www.googleapis.com/auth/chat.users.readstate',
     );
     expect(u.searchParams.get('code_challenge_method')).toBe('S256');
     expect(u.searchParams.get('prompt')).toBe('select_account consent');
@@ -134,7 +134,7 @@ describe('POST /api/google/connect e GET /api/google/callback', () => {
     expect(await callback(await authorize(authUrl))).toBe(`${SETTINGS}?google=conectado`);
     await ctx.google.scheduler.idle();
     const s = await status();
-    expect(s).toMatchObject({ connected: true, email: 'aluno.teste@unipampa.edu.br', problem: null, grantedFeatures: ['agenda', 'email', 'chat', 'pessoas', 'conversas'], missingFeatures: [], implementedFeatures: ['agenda', 'email', 'chat', 'pessoas', 'conversas'] });
+    expect(s).toMatchObject({ connected: true, email: 'aluno.teste@unipampa.edu.br', problem: null, grantedFeatures: ['agenda', 'email', 'chat', 'pessoas', 'conversas', 'leitura'], missingFeatures: [], implementedFeatures: ['agenda', 'email', 'chat', 'pessoas', 'conversas', 'leitura'], chatMarkRead: true });
     for (const gone of ['connecting', 'connectError', 'connectMode', 'keyring']) expect(gone in s).toBe(false);
     expect(s.lastRun).toMatchObject({ ok: true });
     expect(await getMeta(ctx.db, 'google_email')).toBe('aluno.teste@unipampa.edu.br');
@@ -298,6 +298,32 @@ describe('POST /api/google/sync', () => {
     expect(again.status).toBe(409);
     expect(await again.json()).toEqual({ error: 'already_running' });
     await ctx.google.scheduler.idle();
+  });
+});
+
+describe('PUT /api/google/chat-mark-read (add-chat-read-sync §5.2)', () => {
+  const put = (body: string) => req('/api/google/chat-mark-read', { method: 'PUT', headers: MUT, body });
+
+  it('chatMarkRead é true por padrão; PUT false e true mudam o status; corpo inválido, 400', async () => {
+    expect((await status()).chatMarkRead).toBe(true);
+    expect((await put(JSON.stringify({ enabled: false }))).status).toBe(204);
+    expect((await status()).chatMarkRead).toBe(false);
+    expect((await put(JSON.stringify({ enabled: true }))).status).toBe(204);
+    expect((await status()).chatMarkRead).toBe(true);
+    for (const bad of ['{}', '{"enabled":"sim"}', '{"enabled":false,"x":1}', 'não é json']) {
+      const res = await put(bad);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: 'invalid_body' });
+    }
+    expect((await status()).chatMarkRead).toBe(true);
+  });
+
+  it('google-no-leitura-scope: leitura fica em missingFeatures', async () => {
+    await scenario('google-no-leitura-scope');
+    await connectFully();
+    const s = await status();
+    expect(s.missingFeatures).toEqual(['leitura']);
+    expect(s.grantedFeatures).not.toContain('leitura');
   });
 });
 

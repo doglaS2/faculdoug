@@ -150,6 +150,11 @@ export class GoogleClient {
     return parseJson<T>(await this.send(service, { method: 'POST', url, body: JSON.stringify(body) }, signal));
   }
 
+  /** PATCH com corpo JSON (add-chat-read-sync §4.1), como o `postJson`. */
+  async patchJson<T>(service: GoogleService, url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+    return parseJson<T>(await this.send(service, { method: 'PATCH', url, body: JSON.stringify(body) }, signal));
+  }
+
   /**
    * Início de upload retomável: POST com corpo JSON `metadata` e os cabeçalhos `x-upload-content-type` e
    * `x-upload-content-length`. Devolve o cabeçalho `location` da resposta 200, que precisa ter a mesma origem de
@@ -244,7 +249,7 @@ export class GoogleClient {
   /** Requisição autenticada que devolve a resposta 2xx (ou com status em `okStatuses`) inteira. */
   private async send(
     service: GoogleService,
-    req: { method: 'GET' | 'POST' | 'PUT'; url: string; body?: string | Uint8Array<ArrayBuffer>; headers?: Record<string, string>; okStatuses?: readonly number[] },
+    req: { method: 'GET' | 'POST' | 'PUT' | 'PATCH'; url: string; body?: string | Uint8Array<ArrayBuffer>; headers?: Record<string, string>; okStatuses?: readonly number[] },
     signal?: AbortSignal,
   ): Promise<HttpResponse> {
     let retried401 = false;

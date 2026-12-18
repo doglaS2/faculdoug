@@ -57,6 +57,7 @@ export * from './google/mime';
 export * from './google/gmail';
 export * from './google/chat';
 export * from './google/chat-directory';
+export * from './google/chat-read-state';
 export * from './google/attachments';
 export * from './google/oauth';
 export * from './google/client';

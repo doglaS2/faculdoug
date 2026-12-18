@@ -12,7 +12,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import type { BoardCard, BoardColumn, BoardResponse } from '@faculdoug/core';
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, ChevronsUp, Inbox, Lock, ArrowDown, Plus, RotateCcw } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronsDown, Inbox, Lock, ArrowDown, Plus, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
@@ -35,11 +35,15 @@ import { BoardCardView, type CardDragData, type CardDropData } from './tasks/Boa
 import { COLUMN_DOT } from './tasks/board-ui';
 import { DOCKED_QUERY, MOBILE_QUERY, useBoardActions, useMedia } from './tasks/board-hooks';
 import { CardDetail, type DetailMode } from './tasks/CardDetail';
+import { SemesterToggle } from './tasks/SemesterToggle';
 import { MoveSheet, NewTaskDialog, RangeSheet } from './tasks/sheets';
+import { Reveal } from './tasks/Reveal';
 import './tasks/tasks.css';
 
 const VIEW_KEY = 'faculdoug.board.view';
 const MISSING = 'Esse cartão não está mais no quadro.';
+// Semestres anteriores são só leitura: os botões de nova tarefa ficam no lugar, desabilitados (layout estável).
+const NO_NEW_IN_PAST = 'Não dá para criar tarefa em semestre anterior';
 
 const readSession = (key: string): string | null => {
   try {
@@ -326,22 +330,9 @@ export default function TasksPage() {
         ) : null}
       </div>
       <div className="flex items-center gap-2">
-        <div role="group" aria-label="Semestre" className="board-segment inline-flex h-9 items-center rounded-full p-[3px]">
-          {(['current', 'past'] as const).map((v) => (
-            <button
-              key={v}
-              type="button"
-              data-board-term={v}
-              aria-pressed={view === v}
-              onClick={() => setView(v)}
-              className="board-segment-btn focus-ring h-[30px] rounded-full px-3 text-[12.5px] font-semibold"
-            >
-              {v === 'current' ? 'Semestre atual' : 'Semestres anteriores'}
-            </button>
-          ))}
-        </div>
-        {!isPast && !mobile ? (
-          <button type="button" data-board-new onClick={() => setNewOpen(true)} className="board-btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold">
+        <SemesterToggle view={view} onChange={setView} />
+        {!mobile ? (
+          <button type="button" data-board-new disabled={isPast} title={isPast ? NO_NEW_IN_PAST : undefined} onClick={() => setNewOpen(true)} className="board-btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold">
             <Plus className="h-4 w-4" strokeWidth={2.4} aria-hidden="true" />
             Nova tarefa
           </button>
@@ -376,8 +367,11 @@ export default function TasksPage() {
   } else {
     const columns = BOARD_COLUMNS.map((col) => {
       const all = byCol.get(col) ?? [];
-      const win = col === 'delivered' && !isPast ? deliveredWindow(all, range, expanded, now) : { visible: all, hidden: 0 };
-      const older = col === 'delivered' && !isPast && expanded ? deliveredWindow(all, range, false, now).hidden : 0;
+      // Entregue: todos os cartões ficam montados; os de fora da janela abrem e fecham animados (Reveal).
+      const recent = col === 'delivered' && !isPast ? deliveredWindow(all, range, false, now) : null;
+      const recentIds = recent ? new Set(recent.visible.map((c) => c.id)) : null;
+      const extra = recent?.hidden ?? 0;
+      let order = 0;
       const forbidden = dragging !== null && col !== dragging.column && !dragging.allowedMoves.includes(col);
       const hint = dragging ? dropHint(dragging, col, overCol) : null;
       const rangeControl =
@@ -408,7 +402,7 @@ export default function TasksPage() {
       return (
         <div key={col} className="board-col-wrap flex min-h-0 min-w-0 flex-col">
           <ColumnShell col={col} mobile={mobile} count={all.length} forbidden={forbidden} hint={hint} dropEnabled={!isPast && !mobile && (dragging === null || !forbidden)} header={rangeControl}>
-            {win.visible.length === 0 && win.hidden === 0 ? (
+            {all.length === 0 ? (
               <div data-board-empty className="board-empty flex flex-col items-center justify-center rounded-[16px] px-3 py-8 text-center">
                 <Inbox className="mb-2 h-4 w-4" style={{ color: 'var(--board-text-subtle)' }} aria-hidden="true" />
                 <p className="text-[12.5px] font-semibold" style={{ color: 'var(--board-text-muted)' }}>
@@ -416,33 +410,44 @@ export default function TasksPage() {
                 </p>
               </div>
             ) : null}
-            {win.visible.map((card) => (
-              <BoardCardView
-                key={card.id}
-                card={card}
-                mobile={mobile}
-                past={isPast}
-                dragEnabled={!isPast && !mobile && !card.readOnly && !card.badges.removed}
-                dropEnabled={!isPast && !mobile && !forbidden && dragging?.id !== card.id}
-                onOpen={openCard}
-                onMove={moveTo}
-                onMoveSheet={setMoveFor}
-              />
-            ))}
-            {win.hidden > 0 ? (
-              <button type="button" data-board-expand onClick={() => setExpanded(true)} className="board-btn focus-ring flex w-full items-center justify-center gap-1.5 rounded-[13px] py-2.5 text-[12px] font-semibold">
-                <ChevronsDown className="h-3.5 w-3.5" aria-hidden="true" />
-                Ver todas (+{win.hidden})
+            {all.map((card) => {
+              const open = recentIds === null || expanded || recentIds.has(card.id);
+              const view = (
+                <BoardCardView
+                  key={card.id}
+                  card={card}
+                  mobile={mobile}
+                  past={isPast}
+                  dragEnabled={open && !isPast && !mobile && !card.readOnly && !card.badges.removed}
+                  dropEnabled={open && !isPast && !mobile && !forbidden && dragging?.id !== card.id}
+                  onOpen={openCard}
+                  onMove={moveTo}
+                  onMoveSheet={setMoveFor}
+                />
+              );
+              if (recentIds === null) return view;
+              return (
+                <Reveal key={card.id} open={open} order={recentIds.has(card.id) ? 0 : order++}>
+                  {view}
+                </Reveal>
+              );
+            })}
+            {extra > 0 ? (
+              // Um só botão que alterna: o foco fica nele ao abrir e ao recolher.
+              <button
+                type="button"
+                data-board-expand={expanded ? undefined : ''}
+                data-board-collapse={expanded ? '' : undefined}
+                aria-expanded={expanded}
+                onClick={() => setExpanded(!expanded)}
+                className="board-btn board-expand-btn focus-ring flex w-full items-center justify-center gap-1.5 rounded-[13px] py-2.5 text-[12px] font-semibold"
+              >
+                <ChevronsDown className="board-expand-icon h-3.5 w-3.5" aria-hidden="true" />
+                {expanded ? 'Recolher anteriores' : `Ver todas (+${extra})`}
               </button>
             ) : null}
-            {older > 0 ? (
-              <button type="button" data-board-collapse onClick={() => setExpanded(false)} className="board-btn focus-ring flex w-full items-center justify-center gap-1.5 rounded-[13px] py-2 text-[12px] font-medium">
-                <ChevronsUp className="h-3.5 w-3.5" aria-hidden="true" />
-                Recolher anteriores
-              </button>
-            ) : null}
-            {col === 'todo' && !isPast ? (
-              <button type="button" data-board-new-col onClick={() => setNewOpen(true)} className="board-add focus-ring flex w-full items-center justify-center gap-1.5 rounded-[13px] py-2 text-[12.5px] font-semibold">
+            {col === 'todo' ? (
+              <button type="button" data-board-new-col disabled={isPast} title={isPast ? NO_NEW_IN_PAST : undefined} onClick={() => setNewOpen(true)} className="board-add focus-ring flex w-full items-center justify-center gap-1.5 rounded-[13px] py-2 text-[12.5px] font-semibold">
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 Nova tarefa
               </button>
@@ -568,8 +573,8 @@ export default function TasksPage() {
           onDelete={actions.remove}
         />
       ) : null}
-      {mobile && !isPast ? (
-        <button type="button" data-board-new data-board-fab aria-label="Nova tarefa" onClick={() => setNewOpen(true)} className="board-btn-primary board-fab focus-ring fixed right-4 z-30 flex h-12 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold">
+      {mobile ? (
+        <button type="button" data-board-new data-board-fab aria-label="Nova tarefa" disabled={isPast} title={isPast ? NO_NEW_IN_PAST : undefined} onClick={() => setNewOpen(true)} className="board-btn-primary board-fab focus-ring fixed right-4 z-30 flex h-12 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold">
           <Plus className="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
           Nova tarefa
         </button>

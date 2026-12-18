@@ -331,7 +331,8 @@ describe('Quadro de tarefas: Entregue', () => {
     const within = (days: number) => delivered.filter((c) => c.deliveredAt === null || Date.now() - new Date(c.deliveredAt).getTime() <= days * 86_400_000).length;
     expect(delivered.length).toBeGreaterThan(within(7));
     await openBoard();
-    const shown = () => count('[data-board-column="delivered"] [data-board-card]');
+    // Os de fora da janela ficam montados, mas recolhidos (inert): conta só os abertos.
+    const shown = () => count('[data-board-column="delivered"] [data-board-card]:not([data-board-collapsed] *)');
     expect(await shown()).toBe(within(7));
     expect(await text('[data-board-expand]')).toContain(`(+${delivered.length - within(7)})`);
     await click('[data-board-expand]');
@@ -397,7 +398,9 @@ describe('Quadro de tarefas: removida do Moodle e Semestres anteriores', () => {
     expect(await columnOf(past.id)).toBe('doing');
     expect(await text(card(past.id))).toContain('2026/2');
     expect(await count('[data-card-move]')).toBe(0);
-    expect(await count('[data-board-new]')).toBe(0);
+    // Nova tarefa fica no lugar, desabilitada (layout estável entre as visões).
+    expect(await evalJs<boolean>("document.querySelector('[data-board-new]').disabled")).toBe(true);
+    expect(await evalJs<boolean>("document.querySelector('[data-board-new-col]').disabled")).toBe(true);
     await click(card(past.id));
     await wait(`[data-board-detail="${past.id}"]`);
     expect(await count('[data-card-hide]')).toBe(0);

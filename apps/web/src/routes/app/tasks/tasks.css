@@ -344,11 +344,17 @@ html.dark .board-col[data-drop-state='allowed'] {
 }
 .board-segment-btn {
   color: var(--board-text-muted);
-  transition: background-color 0.16s ease, color 0.16s ease;
+  transition: color 0.22s ease;
 }
 .board-segment-btn[aria-pressed='true'] {
-  background: var(--board-brand-soft-strong);
   color: var(--board-brand-text);
+}
+/* Destaque do seletor: uma pílula que desliza até o botão ativo (posição e largura vêm do SemesterToggle). */
+.board-segment-pill {
+  background: var(--board-brand-soft-strong);
+}
+.board-segment-pill[data-ready] {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .board-range {
   background: var(--board-surface-2);
@@ -378,7 +384,7 @@ html.dark .board-col[data-drop-state='allowed'] {
   color: var(--board-brand-text);
 }
 .board-btn:hover:not(:disabled),
-.board-add:hover {
+.board-add:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 .board-btn-primary {
@@ -390,6 +396,12 @@ html.dark .board-col[data-drop-state='allowed'] {
 .board-btn-primary:hover:not(:disabled) {
   background: var(--board-brand-hover);
   transform: translateY(-1px);
+}
+.board-btn-primary:disabled,
+.board-add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 .board-btn-danger {
   background: #be123c;
@@ -465,12 +477,72 @@ html.dark .board-col[data-drop-state='allowed'] {
   background: var(--board-surface-solid);
 }
 
+/* Entregue: cartões de fora da janela abrem e fecham com a altura (Reveal.tsx). O gap-2 da lista (0.5rem) é
+   cancelado pela margem negativa do item fechado, então fechar não deixa buraco. Ao abrir, os cartões entram em
+   cascata curta; ao recolher, saem juntos. */
+.board-reveal {
+  --reveal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-top: 0;
+  transition:
+    grid-template-rows 0.48s var(--reveal-ease),
+    margin-top 0.48s var(--reveal-ease);
+  transition-delay: calc(min(var(--reveal-order, 0), 8) * 28ms);
+}
+.board-reveal[data-open='false'] {
+  grid-template-rows: 0fr;
+  margin-top: -0.5rem;
+  transition-duration: 0.36s;
+  transition-delay: 0s;
+}
+.board-reveal-inner {
+  min-height: 0;
+  overflow: hidden;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.36s ease,
+    transform 0.48s var(--reveal-ease);
+  transition-delay: calc(min(var(--reveal-order, 0), 8) * 28ms + 60ms);
+}
+.board-reveal[data-settled='true'] > .board-reveal-inner {
+  overflow: visible;
+}
+.board-reveal[data-open='false'] > .board-reveal-inner {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition-duration: 0.2s, 0.36s;
+  transition-delay: 0s;
+}
+.board-expand-icon {
+  transition: transform 0.36s var(--reveal-ease, ease);
+}
+.board-expand-btn[aria-expanded='true'] .board-expand-icon {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Sem movimento, mas com duração mínima: o transitionend ainda chega e o Reveal sabe que assentou. */
+  .board-reveal,
+  .board-reveal-inner,
+  .board-expand-icon {
+    transition-duration: 1ms !important;
+    transition-delay: 0s !important;
+  }
+  .board-reveal[data-open='false'] > .board-reveal-inner {
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .board-card,
   .board-col,
   .board-dot,
   .board-btn,
-  .board-btn-primary {
+  .board-btn-primary,
+  .board-segment-btn,
+  .board-segment-pill {
     transition: none !important;
   }
 }

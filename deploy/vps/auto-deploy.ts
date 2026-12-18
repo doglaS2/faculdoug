@@ -276,12 +276,17 @@ async function request(url: string, headers: Headers, timeoutMs: number): Promis
   return { status: res.status, body };
 }
 
+const BUILD_NODE_OPTIONS = '--max-old-space-size=1536';
+
 function realDeps({ dir, statePath }: Config): Deps {
   return {
     git: (args) =>
       execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim(),
     run: (cmd, args, timeoutMs) => {
-      execFileSync(cmd, args, { cwd: dir, stdio: 'inherit', timeout: timeoutMs });
+      // A VM tem 887 MB de RAM e o heap padrão do Node (~490 MB) não basta para o vite build: em 2026-12-18 ele estourou
+      // e o deploy voltou. Com 1536 MB o build usa o swap quando precisa. NODE_OPTIONS vale só para os filhos.
+      const env = { ...process.env, NODE_OPTIONS: process.env.NODE_OPTIONS || BUILD_NODE_OPTIONS };
+      execFileSync(cmd, args, { cwd: dir, stdio: 'inherit', timeout: timeoutMs, env });
     },
     fetchJson: (url, headers) => request(url, headers, 30_000),
     health: (url, headers) => request(url, headers, HEALTH_INTERVAL_MS),

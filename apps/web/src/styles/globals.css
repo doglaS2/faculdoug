@@ -409,6 +409,63 @@ html.theme-switching *::after {
   display: none;
 }
 
+/*
+ * Rolagem dentro dos pop-ups (HtmlDialog): barra fina recuada da borda, sem setas, e com o trilho afastado dos
+ * cantos arredondados, nas cores de --scrollbar-thumb. O Chromium só lê ::-webkit-scrollbar com scrollbar-width e
+ * scrollbar-color em auto; o Firefox, que não tem esses pseudo-elementos, segue com a barra fina da camada base.
+ */
+@supports selector(::-webkit-scrollbar) {
+  .dialog-scroll {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .dialog-scroll::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  .dialog-scroll::-webkit-scrollbar-track {
+    background: transparent;
+    margin-block: 14px;
+  }
+  .dialog-scroll::-webkit-scrollbar-thumb {
+    border: 3.5px solid transparent;
+    border-radius: 999px;
+    background: var(--scrollbar-thumb) padding-box;
+  }
+  /* Corpo com cabeçalho fixo (HtmlDialog com `header`): com ponteiro fino a barra estilizada ocupa sempre os 12 px.
+     Reservados, o conteúdo não pula ao rolar e o lado direito usa `pointer-fine:` no padding para ficar com o mesmo
+     respiro do esquerdo. Os painéis que rolam inteiros não reservam nada, como antes. */
+  @media (pointer: fine) {
+    [data-dialog-body].dialog-scroll {
+      scrollbar-gutter: stable;
+    }
+  }
+  .dialog-scroll::-webkit-scrollbar-button,
+  .dialog-scroll::-webkit-scrollbar-corner {
+    display: none;
+    background: transparent;
+  }
+}
+
+/* GlassSelect dentro de um pop-up que rola: o menu fechado (invisível, mas absoluto) esticava a rolagem com um vão
+   em branco depois do último campo. Fechado, ele sai do layout; a transição discreta e o @starting-style mantêm a
+   animação de abrir e fechar. */
+.dialog-scroll .glass-select-menu.glass-select-menu-fit {
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    display 0.22s allow-discrete;
+}
+.dialog-scroll .glass-select-menu:not(.open) {
+  display: none;
+}
+@starting-style {
+  .dialog-scroll .glass-select-menu.open {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.97);
+  }
+}
+
 /* GlassSelect em Configurações e em Avisos no celular: limita altura com rolagem e evita estourar largura no mobile
    (<640px). Sem o limite, o menu fechado (invisível, mas absoluto) estica a rolagem da página. */
 [data-screen="configuracoes"] .glass-select-menu,

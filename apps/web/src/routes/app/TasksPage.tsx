@@ -128,10 +128,11 @@ function ColumnShell({
             </span>
           ) : null}
         </div>
-        {mobile ? null : header}
       </div>
-      {/* No celular o nome e a contagem da coluna ficam na barra do topo do quadro. */}
-      {mobile && header ? <div className="px-3 pt-3">{header}</div> : null}
+      {/* No desktop o controle do topo da coluna usa o mesmo recuo e o mesmo início da lista, para começar na linha do
+          primeiro cartão das colunas vizinhas; o pb-1 somado ao pt-1 da lista dá o gap-2 entre os itens. No celular o nome
+          e a contagem da coluna ficam na barra do topo do quadro. */}
+      {header ? <div className={mobile ? 'px-3 pt-3' : 'shrink-0 px-2 pt-1 pb-1'}>{header}</div> : null}
       <div data-board-list={col} className="board-scroll flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 pt-1 pb-3">
         {children}
       </div>
@@ -387,7 +388,7 @@ export default function TasksPage() {
               <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           ) : (
-            <div role="group" aria-label="Período do Entregue" className="board-range mt-2 flex items-center gap-0.5 rounded-[11px] p-1">
+            <div role="group" aria-label="Período do Entregue" className="board-range flex items-center gap-0.5 rounded-[11px] p-1">
               {BOARD_RANGES.map((r) => (
                 <button
                   key={r.value}

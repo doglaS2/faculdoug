@@ -135,6 +135,7 @@ interface GoogleStatusBody {
   lastRun: { startedAt: string; finishedAt: string | null } | null;
   grantedFeatures: string[];
   missingFeatures: string[];
+  chatMarkRead: boolean;
 }
 
 export async function getGoogleStatus(): Promise<GoogleStatusBody> {

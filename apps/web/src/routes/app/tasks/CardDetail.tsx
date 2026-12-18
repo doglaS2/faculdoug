@@ -1,74 +1,42 @@
-// Detalhe do cartão (add-task-board design §8.2, §8.6, D16, D18): ao lado (≥ 1280), flutuando (900–1279) ou no HtmlDialog abaixo de 900 px.
-import type { BoardCard, BoardCardDetail, BoardCardPatch, BoardColumn, BoardIntroBlock, BoardIntroRun } from '@faculdoug/core';
+// Detalhe do cartão (add-task-board design §8.2, §8.6, D16, D18): pop-up centrado no HtmlDialog a partir de 900 px
+// (fundo desfocado, X no cabeçalho) e bandeja do HtmlDialog abaixo disso.
+import type { BoardCard, BoardCardDetail, BoardCardPatch, BoardColumn } from '@faculdoug/core';
 import { formatTz } from '@faculdoug/core';
-import { ArrowRightLeft, ArrowUpRight, Eye, EyeOff, Paperclip, Trash2, X } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { HtmlDialog, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
+import { AlertTriangle, ArrowRightLeft, ArrowUpRight, Eye, EyeOff, FileText, Trash2, X } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { HtmlDialog, HtmlDialogClose, HtmlDialogDescription, HtmlDialogTitle } from '@/components/app/HtmlDialog';
 import { columnLabel, dueLabel } from '@/lib/board';
 import { useBoardCard } from '@/lib/queries';
 import { safeHttpUrl } from '@/lib/url';
 import { MoveDropdown } from './BoardCardView';
 import { courseDot } from './board-ui';
+import { GuideSections } from './GuideSections';
 import { revertFields } from './detail-save';
 import { draftDue, FIELD, OwnFields, type OwnDraft } from './OwnFields';
 import { BACKDROP, BACKDROP_STYLE, DeleteConfirm, PANEL } from './sheets';
 
-export type DetailMode = 'docked' | 'overlay' | 'sheet';
+export type DetailMode = 'modal' | 'sheet';
 
 /** Salva 800 ms depois da última mudança (§8.6). */
 const SAVE_DELAY = 800;
 
-function Run({ run }: { run: BoardIntroRun }) {
-  let node: ReactNode = run.text;
-  if (run.strong) node = <strong>{node}</strong>;
-  if (run.em) node = <em>{node}</em>;
-  const href = run.href ? safeHttpUrl(run.href) : null;
-  return href ? (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="underline" style={{ color: 'var(--board-brand-text)' }}>
-      {node}
-    </a>
-  ) : (
-    <>{node}</>
+/** Seção do detalhe: título pequeno e o conteúdo logo abaixo. */
+function Section({ title, children, name }: { title: string; children: ReactNode; name: string }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} data-detail-section={name} className="space-y-2">
+      <h3 id={id} className="text-[12.5px] font-semibold" style={{ color: 'var(--board-text-muted)' }}>
+        {title}
+      </h3>
+      {children}
+    </section>
   );
 }
 
-/** Texto do professor em blocos de texto puro (§5.5): nunca HTML. */
-function IntroBlocks({ blocks }: { blocks: BoardIntroBlock[] }) {
-  return (
-    <div data-detail-intro className="space-y-2 text-[13.5px] leading-relaxed break-words" style={{ color: 'var(--board-text)' }}>
-      {blocks.map((b, i) => {
-        const runs = b.runs.map((r, j) => <Run key={j} run={r} />);
-        switch (b.kind) {
-          case 'heading':
-            return (
-              <p key={i} className="font-semibold">
-                {runs}
-              </p>
-            );
-          case 'item':
-            return (
-              <p key={i} className="pl-4 -indent-3">
-                • {runs}
-              </p>
-            );
-          case 'quote':
-            return (
-              <blockquote key={i} className="border-l-2 pl-3" style={{ borderColor: 'var(--board-border)', color: 'var(--board-text-muted)' }}>
-                {runs}
-              </blockquote>
-            );
-          case 'code':
-            return (
-              <pre key={i} className="board-field overflow-x-auto rounded-[10px] p-2 text-[12.5px] whitespace-pre-wrap">
-                {runs}
-              </pre>
-            );
-          default:
-            return <p key={i}>{runs}</p>;
-        }
-      })}
-    </div>
-  );
+/** Nome do arquivo sem a extensão, e a extensão em maiúsculas ("PDF"), para o cartão do anexo. */
+function splitName(name: string): [string, string | null] {
+  const m = /^(.+)\.([a-z0-9]{1,5})$/i.exec(name);
+  return m ? [m[1]!, m[2]!.toUpperCase()] : [name, null];
 }
 
 const ownDraftOf = (d: BoardCardDetail): OwnDraft => {
@@ -121,19 +89,6 @@ function Badges({ card }: { card: BoardCard }) {
             {text}
           </span>
         ))}
-    </div>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 text-[13px]">
-      <span className="shrink-0 font-medium" style={{ color: 'var(--board-text-muted)' }}>
-        {label}
-      </span>
-      <span className="min-w-0 text-right font-semibold tabular-nums" style={{ color: 'var(--board-text)' }}>
-        {children}
-      </span>
     </div>
   );
 }
@@ -214,19 +169,20 @@ export function CardDetail({
   const flushRef = useRef(flush);
   flushRef.current = flush;
   useEffect(() => () => flushRef.current(), []);
+  // Quem abriu o detalhe (o cartão): lido no render, antes de o pop-up puxar o foco, e devolvido quando o detalhe sai
+  // da tela (Esc, fundo, X ou voltar). O Radix só devolve o foco a um `Dialog.Trigger`, que aqui não existe (o
+  // detalhe abre pelo `?cartao=`); o `setTimeout` roda depois de o pop-up soltar o foco.
+  const [opener] = useState(() => (document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null));
+  useEffect(
+    () => () => {
+      if (opener) setTimeout(() => opener.isConnected && opener.focus(), 0);
+    },
+    [opener],
+  );
   const requestClose = useCallback(() => {
     flush();
     onClose();
   }, [flush, onClose]);
-  useEffect(() => {
-    if (mode === 'sheet') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) requestClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [mode, requestClose]);
-
   const confirmDeleteCard = () => {
     if (!card) return;
     // Gravação pendente não vai para um cartão que está sendo excluído.
@@ -304,18 +260,34 @@ export function CardDetail({
       ) : null}
 
       {card.origin === 'moodle' ? (
-        <div className="space-y-4">
-          <div className="board-detail-box space-y-2 rounded-[14px] p-3">
-            <Row label="Tipo">{card.kind === 'quiz' ? 'Questionário' : 'Tarefa'}</Row>
-            <Row label="Coluna">{columnLabel(card.column)}</Row>
-            {moodle?.openedAt ? <Row label="Aberta em">{formatTz(new Date(moodle.openedAt), "dd/MM', 'HH:mm")}</Row> : null}
-            <Row label="Prazo">{card.dueAt ? dueLabel(card.dueAt).replace(/^até /, '') : 'sem prazo'}</Row>
+        <div className="space-y-5">
+          <Section title="Resumo" name="summary">
+            <dl className="board-detail-box grid grid-cols-2 gap-x-4 gap-y-3 rounded-[14px] p-3.5 sm:grid-cols-4">
+              {(
+                [
+                  ['Tipo', card.kind === 'quiz' ? 'Questionário' : 'Tarefa'],
+                  ['Coluna', columnLabel(card.column)],
+                  ['Aberta em', moodle?.openedAt ? formatTz(new Date(moodle.openedAt), "dd/MM', 'HH:mm") : '—'],
+                  ['Prazo', card.dueAt ? dueLabel(card.dueAt).replace(/^até /, '') : 'sem prazo'],
+                ] as const
+              ).map(([k, v]) => (
+                <div key={k} className="min-w-0 space-y-0.5">
+                  <dt className="text-[11.5px] font-medium" style={{ color: 'var(--board-text-muted)' }}>
+                    {k}
+                  </dt>
+                  <dd className="text-[13.5px] font-semibold tabular-nums" style={{ color: 'var(--board-text)' }}>
+                    {v}
+                  </dd>
+                </div>
+              ))}
+            </dl>
             {lateLine ? (
-              <p data-detail-late className="pt-1 text-[12.5px] font-semibold" style={{ color: 'var(--board-warn-fg)' }}>
+              <p data-detail-late className="board-detail-late flex items-center gap-2 rounded-[12px] px-3 py-2 text-[12.5px] font-semibold">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {lateLine}
               </p>
             ) : null}
-          </div>
+          </Section>
           {removed ? (
             <p data-detail-removed className="text-[13px] font-medium" style={{ color: 'var(--board-urgent-fg)' }}>
               Esta atividade não está mais no Moodle.
@@ -325,58 +297,89 @@ export function CardDetail({
               Os detalhes chegam na próxima sincronização.
             </p>
           ) : null}
-          {moodle?.intro && moodle.intro.length > 0 ? <IntroBlocks blocks={moodle.intro} /> : null}
-          {moodle?.introTruncated ? (
-            <p className="text-[12.5px] font-medium" style={{ color: 'var(--board-text-muted)' }}>
-              O texto continua no Moodle.
-            </p>
+          {moodle && ((moodle.intro && moodle.intro.length > 0) || moodle.introTruncated) ? (
+            <Section title="Orientações do professor" name="intro">
+              <div className="space-y-3">
+                {moodle.intro && moodle.intro.length > 0 ? (
+                  <GuideSections blocks={moodle.intro} attachmentUrls={new Set(moodle.attachments.map((a) => a.url))} />
+                ) : null}
+                {moodle.introTruncated ? (
+                  <p className="text-[12.5px] font-medium" style={{ color: 'var(--board-text-muted)' }}>
+                    O texto continua no Moodle.
+                  </p>
+                ) : null}
+              </div>
+            </Section>
           ) : null}
           {moodle && moodle.attachments.length > 0 ? (
-            <ul data-detail-attachments className="space-y-1.5">
-              {moodle.attachments.map((a) => {
-                const href = safeHttpUrl(a.url);
-                return (
-                  <li key={a.url} className="flex min-w-0 items-center gap-2 text-[13px]">
-                    <Paperclip className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--board-text-muted)' }} aria-hidden="true" />
-                    {href ? (
-                      <a href={href} target="_blank" rel="noopener noreferrer" className="truncate font-medium underline" style={{ color: 'var(--board-brand-text)' }}>
-                        {a.name}
-                      </a>
-                    ) : (
-                      <span className="truncate">{a.name}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <Section title="Anexos" name="attachments">
+              <ul data-detail-attachments className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {moodle.attachments.map((a) => {
+                  const href = safeHttpUrl(a.url);
+                  const [base, ext] = splitName(a.name);
+                  const inner = (
+                    <>
+                      <span className="board-attachment-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px]" aria-hidden="true">
+                        <FileText className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold" title={a.name}>
+                          {base}
+                        </span>
+                        {ext ? (
+                          <span className="block text-[11.5px] font-medium" style={{ color: 'var(--board-text-muted)' }}>
+                            {ext}
+                          </span>
+                        ) : null}
+                      </span>
+                      {href ? <ArrowUpRight className="h-4 w-4 shrink-0" style={{ color: 'var(--board-text-muted)' }} aria-hidden="true" /> : null}
+                    </>
+                  );
+                  return (
+                    <li key={a.url} className="min-w-0">
+                      {href ? (
+                        <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${a.name} (abre no Moodle)`} className="board-attachment focus-ring flex items-center gap-2.5 rounded-[12px] px-2.5 py-2">
+                          {inner}
+                        </a>
+                      ) : (
+                        <span className="board-attachment flex items-center gap-2.5 rounded-[12px] px-2.5 py-2">{inner}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Section>
           ) : null}
           {!removed && moodleHref ? (
-            <a
-              href={moodleHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-detail-moodle
-              className="board-btn-primary focus-ring inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold"
-            >
-              Abrir no Moodle
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-            </a>
+            <Section title="Ações" name="actions">
+              <a
+                href={moodleHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-detail-moodle
+                className="board-btn-primary focus-ring inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold"
+              >
+                Abrir no Moodle
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+            </Section>
           ) : null}
-          <label className="block space-y-1.5 text-[12.5px] font-semibold" style={{ color: 'var(--board-text)' }}>
-            Minhas anotações
+          <Section title="Minhas anotações" name="notes">
             <textarea
               data-field="notes"
+              aria-label="Minhas anotações"
               value={notes ?? ''}
               maxLength={5000}
               readOnly={!editable || notes === null}
               rows={4}
+              placeholder={editable ? 'Lembretes, dúvidas, o que falta…' : undefined}
               onChange={(e) => {
                 setNotes(e.target.value);
                 schedule();
               }}
               className={`${FIELD} py-2 leading-relaxed`}
             />
-          </label>
+          </Section>
         </div>
       ) : draft ? (
         <OwnFields
@@ -398,43 +401,38 @@ export function CardDetail({
     </span>
   );
 
-  if (mode === 'sheet') {
-    return (
-      <>
-        <HtmlDialog
-          open
-          onOpenChange={(o) => {
-            if (!o) requestClose();
-          }}
-          backdropClassName={BACKDROP}
-          backdropStyle={BACKDROP_STYLE}
-          panelClassName={`${PANEL} max-w-[560px] space-y-4`}
-          contentProps={{ 'data-board-detail': String(card.id), 'data-detail-mode': 'sheet' }}
-        >
-          <HtmlDialogTitle data-sheet-drag>{title}</HtmlDialogTitle>
-          <HtmlDialogDescription className="sr-only">Detalhe do cartão</HtmlDialogDescription>
-          {body}
-        </HtmlDialog>
-        <DeleteConfirm open={confirmDelete} onOpenChange={setConfirmDelete} onConfirm={confirmDeleteCard} />
-      </>
-    );
-  }
+  const modal = mode === 'modal';
   return (
-    <aside
-      data-board-detail={card.id}
-      data-detail-mode={mode}
-      aria-label={`Detalhe: ${card.title}`}
-      className={`board-detail flex min-h-0 flex-col rounded-[20px] ${mode === 'overlay' ? 'absolute top-0 right-0 bottom-0 z-30' : 'h-full'}`}
-      style={mode === 'overlay' ? { width: 'min(400px, 50%)' } : undefined}
-    >
-      <div className="flex shrink-0 items-start justify-between gap-3 px-4 pt-4 pb-3">
-        <h2 className="min-w-0">{title}</h2>
-        <button type="button" data-detail-close aria-label="Fechar" onClick={requestClose} className="board-icon-btn focus-ring flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
-          <X className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
-      <div className="board-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">{body}</div>
+    <>
+      <HtmlDialog
+        open
+        onOpenChange={(o) => {
+          if (!o) requestClose();
+        }}
+        backdropClassName={modal ? `${BACKDROP} board-detail-backdrop` : BACKDROP}
+        backdropStyle={BACKDROP_STYLE}
+        panelClassName={`${PANEL} outline-none ${modal ? 'board-detail-modal max-w-[640px] space-y-5 p-6' : 'max-w-[560px] space-y-4'}`}
+        contentProps={{ 'data-board-detail': String(card.id), 'data-detail-mode': mode }}
+        onOpenAutoFocus={(e) => {
+          // O foco começa no próprio pop-up, não no X (nem na alça): o anel aparece só quando o Tab chega lá.
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+        }}
+      >
+        {modal ? (
+          <div className="flex items-start justify-between gap-4">
+            <HtmlDialogTitle className="min-w-0 pt-1">{title}</HtmlDialogTitle>
+            <HtmlDialogClose data-detail-close aria-label="Fechar" className="board-icon-btn board-close-btn focus-ring -mt-1 -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full">
+              <X className="h-4 w-4" aria-hidden="true" />
+            </HtmlDialogClose>
+          </div>
+        ) : (
+          <HtmlDialogTitle data-sheet-drag>{title}</HtmlDialogTitle>
+        )}
+        <HtmlDialogDescription className="sr-only">Detalhe do cartão</HtmlDialogDescription>
+        {body}
+      </HtmlDialog>
       <DeleteConfirm open={confirmDelete} onOpenChange={setConfirmDelete} onConfirm={confirmDeleteCard} />
-    </aside>
+    </>
   );
 }

@@ -71,7 +71,7 @@ export function OwnFields({
           className={`${FIELD} h-10`}
         />
       </label>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
         <div className={LABEL} style={{ color: 'var(--board-text)' }}>
           <span id={`${id}-due`}>Prazo</span>
           {readOnly ? (
@@ -92,7 +92,7 @@ export function OwnFields({
             value={draft.dueTime}
             disabled={readOnly || draft.dueDate === null}
             onChange={(e) => onChange({ dueTime: e.target.value })}
-            className={`${FIELD} h-10 w-full sm:w-[120px]`}
+            className={`${FIELD} block h-11 w-[112px] sm:h-10 sm:w-[120px]`}
           />
         </label>
       </div>
@@ -173,9 +173,9 @@ export function OwnFields({
                   addStep();
                 }
               }}
-              className={`${FIELD} h-9`}
+              className={`${FIELD} h-10`}
             />
-            <button type="button" data-step-add onClick={addStep} disabled={stepText.trim() === '' || draft.steps.length >= 50} className="board-btn focus-ring inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold disabled:opacity-50">
+            <button type="button" data-step-add onClick={addStep} disabled={stepText.trim() === '' || draft.steps.length >= 50} className="board-btn focus-ring inline-flex h-10 shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] font-semibold disabled:opacity-50">
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Acrescentar
             </button>
@@ -218,9 +218,9 @@ export function OwnFields({
         ) : null}
         {readOnly ? null : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.4fr_auto]">
-            <input data-field="link-label" value={linkLabel} maxLength={200} placeholder="Rótulo" aria-label="Rótulo do link" onChange={(e) => setLinkLabel(e.target.value)} className={`${FIELD} h-9`} />
-            <input data-field="link-url" value={linkUrl} maxLength={2000} placeholder="https://" aria-label="Endereço do link" inputMode="url" onChange={(e) => setLinkUrl(e.target.value)} className={`${FIELD} h-9`} />
-            <button type="button" data-link-add onClick={addLink} disabled={!linkOk || draft.links.length >= 20} className="board-btn focus-ring inline-flex h-9 items-center justify-center gap-1 rounded-full px-3 text-[12.5px] font-semibold disabled:opacity-50">
+            <input data-field="link-label" value={linkLabel} maxLength={200} placeholder="Rótulo" aria-label="Rótulo do link" onChange={(e) => setLinkLabel(e.target.value)} className={`${FIELD} h-10`} />
+            <input data-field="link-url" value={linkUrl} maxLength={2000} placeholder="https://" aria-label="Endereço do link" inputMode="url" onChange={(e) => setLinkUrl(e.target.value)} className={`${FIELD} h-10`} />
+            <button type="button" data-link-add onClick={addLink} disabled={!linkOk || draft.links.length >= 20} className="board-btn focus-ring inline-flex h-10 items-center justify-center gap-1 rounded-full px-3 text-[12.5px] font-semibold disabled:opacity-50">
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               Link
             </button>

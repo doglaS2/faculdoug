@@ -104,10 +104,6 @@ html.dark {
 .board-col-wrap {
   height: 100%;
 }
-.board-layout.is-docked > .board-detail {
-  width: 400px;
-  flex: none;
-}
 
 /* Abaixo de 900 px (MOBILE_QUERY): uma coluna por vez, coluna inteira com snap obrigatório. */
 @media (max-width: 899.98px) {
@@ -431,7 +427,6 @@ html.dark .board-col[data-drop-state='allowed'] {
 }
 
 /* Detalhe, bandejas e menu */
-.board-detail,
 .board-sheet,
 .board-move-menu {
   background: var(--board-modal-bg);
@@ -535,7 +530,260 @@ html.dark .board-col[data-drop-state='allowed'] {
   }
 }
 
+/* Detalhe da tarefa do Moodle: aviso de atraso, anexos e o texto do professor (blocos de texto puro, §5.5). */
+.board-detail-late {
+  background: var(--board-warn-bg);
+  color: var(--board-warn-fg);
+  border: 1px solid var(--board-warn-border);
+}
+.board-attachment {
+  background: var(--board-surface-2);
+  border: 1px solid var(--board-border);
+  color: var(--board-text);
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+a.board-attachment:hover {
+  background: var(--board-brand-soft);
+  border-color: var(--board-brand-soft-strong);
+}
+.board-attachment-icon {
+  background: var(--board-brand-soft);
+  color: var(--board-brand-text);
+}
+/* Orientações do professor em seções (GuideSections.tsx). Peças comuns às duas variantes. */
+.board-guide {
+  color: var(--board-text);
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.board-guide h4 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  line-height: 1.35;
+  color: var(--board-text);
+}
+.board-guide-body > * + * {
+  margin-top: 12px;
+}
+.board-guide strong {
+  font-weight: 650;
+  background: linear-gradient(transparent 60%, var(--board-brand-soft-strong) 60%);
+  border-radius: 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.board-guide a:not(.board-guide-chip) {
+  color: var(--board-brand-text);
+  font-weight: 550;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.16s ease;
+}
+.board-guide a:not(.board-guide-chip):hover {
+  text-decoration-color: currentColor;
+}
+.board-guide-list {
+  display: grid;
+  gap: 8px;
+}
+.board-guide-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.board-guide-check {
+  margin-top: 3px;
+  color: var(--board-brand-text);
+}
+.board-guide-pairs dl {
+  border: 1px solid var(--board-border);
+  border-radius: 12px;
+  background: var(--board-surface-solid);
+  overflow: hidden;
+}
+.board-guide-legend {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 12px 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--board-text-muted);
+}
+.board-guide-pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+}
+.board-guide-pair + .board-guide-pair {
+  border-top: 1px solid var(--board-border);
+}
+.board-guide-pair dt {
+  min-width: 0;
+  font-weight: 550;
+}
+.board-guide-pair dd {
+  flex: none;
+  border-radius: 999px;
+  background: var(--board-brand-soft-strong);
+  color: var(--board-brand-text);
+  padding: 2px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.board-guide-chip {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--board-brand-soft-strong);
+  background: var(--board-brand-soft);
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--board-brand-text);
+  transition: background-color 0.16s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+a.board-guide-chip:hover {
+  background: var(--board-brand-soft-strong);
+  transform: translateY(-1px);
+}
+.board-guide-callout {
+  display: flex;
+  gap: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--board-warn-border);
+  background: var(--board-warn-bg);
+  padding: 10px 12px;
+  color: var(--board-text);
+  font-size: 13.5px;
+}
+.board-guide-callout > svg {
+  margin-top: 3px;
+  color: var(--board-warn-fg);
+}
+.board-guide-code {
+  border-radius: 10px;
+  border: 1px dashed var(--board-border);
+  background: var(--board-surface-solid);
+  padding: 8px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+
+/* Trilho numerado das orientações, sem caixa nas seções; a linha liga os marcadores. */
+.board-guide-track {
+  display: grid;
+  gap: 22px;
+  list-style: none;
+  padding: 0;
+}
+.board-guide-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 14px;
+}
+.board-guide-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 13.5px;
+  top: 32px;
+  bottom: -18px;
+  width: 1px;
+  background: linear-gradient(var(--board-brand-soft-strong), var(--board-border));
+}
+.board-guide-marker {
+  display: flex;
+  height: 28px;
+  width: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--board-brand);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 4px var(--board-brand-soft);
+}
+.board-guide-track .board-guide-title {
+  font-size: 16px;
+  padding-top: 3px;
+}
+.board-guide-track .board-guide-title + .board-guide-body {
+  margin-top: 10px;
+}
+
+/* Formulário da tarefa própria (detalhe e Nova tarefa): Disciplina com 40 px e o mesmo raio de 12 px dos campos. */
+@media (min-width: 640px) {
+  [data-own-fields] .glass-select-trigger {
+    height: 40px;
+    min-height: 40px;
+  }
+}
+[data-own-fields] .glass-select-trigger,
+[data-own-fields] [data-field='due-date'] button {
+  border-radius: 12px;
+}
+
+/* X do detalhe e setas do celular: o mesmo retorno dos outros botões do quadro, mais o recuo no toque. */
+.board-icon-btn {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+.board-icon-btn:hover:not(:disabled) {
+  background: var(--board-brand-soft);
+  border-color: var(--board-brand);
+  color: var(--board-text);
+  transform: translateY(-1px);
+}
+.board-icon-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+.board-close-btn:hover svg {
+  transform: rotate(90deg);
+}
+.board-close-btn svg {
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Detalhe como pop-up (a partir de 900 px): o fundo entra em fade e o painel sobe e cresce de leve. */
+@keyframes board-detail-fade {
+  from { opacity: 0; }
+}
+@keyframes board-detail-in {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.97); }
+}
+.board-detail-backdrop[data-state='open'] {
+  animation: board-detail-fade 0.18s ease-out;
+}
+.board-detail-modal[data-state='open'] {
+  animation: board-detail-in 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .board-detail-backdrop[data-state='open'],
+  .board-detail-modal[data-state='open'] {
+    animation: none;
+  }
+  .board-icon-btn,
+  .board-close-btn svg,
+  .board-guide-chip {
+    transition: none !important;
+  }
+  .board-icon-btn:hover:not(:disabled),
+  .board-icon-btn:active:not(:disabled),
+  .board-close-btn:hover svg,
+  a.board-guide-chip:hover {
+    transform: none;
+  }
   .board-card,
   .board-col,
   .board-dot,

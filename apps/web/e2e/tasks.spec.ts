@@ -446,7 +446,7 @@ describe('Quadro de tarefas: links e largura', () => {
     const t = await byCmid(5011);
     await wait(`[data-board-detail="${t.id}"]`);
     expect(await evalJs<string>('location.search')).toContain(`cartao=${t.id}`);
-    expect(await evalJs<string | null>(`document.querySelector('[data-board-detail]').getAttribute('data-detail-mode')`)).toBe('docked');
+    expect(await evalJs<string | null>(`document.querySelector('[data-board-detail]').getAttribute('data-detail-mode')`)).toBe('modal');
     await open('/app/tarefas?cmid=9999');
     await wait('[data-board] [data-board-card]');
     await sleep(500);
@@ -456,11 +456,11 @@ describe('Quadro de tarefas: links e largura', () => {
 
   it('a partir de 900 px as seis colunas cabem, com o detalhe fechado e aberto, sem rolagem horizontal', async () => {
     const long = await createOwn({ title: 'X'.repeat(200) });
-    for (const [w, h, mode] of [
-      [900, 800, 'overlay'],
-      [1024, 768, 'overlay'],
-      [1280, 800, 'docked'],
-      [1440, 900, 'docked'],
+    for (const [w, h] of [
+      [900, 800],
+      [1024, 768],
+      [1280, 800],
+      [1440, 900],
     ] as const) {
       await viewport(w, h);
       await openBoard();
@@ -469,7 +469,7 @@ describe('Quadro de tarefas: links e largura', () => {
         if (opened) {
           await click(card(long.id));
           await wait(`[data-board-detail="${long.id}"]`);
-          expect(await evalJs<string | null>(`document.querySelector('[data-board-detail]').getAttribute('data-detail-mode')`), `${w}`).toBe(mode);
+          expect(await evalJs<string | null>(`document.querySelector('[data-board-detail]').getAttribute('data-detail-mode')`), `${w}`).toBe('modal');
         }
         const fit = await evalJs<{ board: boolean; doc: boolean; inside: boolean }>(
           `(() => { const b = document.querySelector('[data-board]'); const cols = [...document.querySelectorAll('[data-board-column]')];
@@ -477,15 +477,56 @@ describe('Quadro de tarefas: links e largura', () => {
               inside: cols.length === 6 && cols.every((c) => { const r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 0.5; }) }; })()`,
         );
         expect(fit, `${w}x${h} detalhe ${opened ? 'aberto' : 'fechado'}`).toEqual({ board: true, doc: true, inside: true });
-        if (opened && mode === 'overlay') {
-          const uncovered = await evalJs<number>(
-            `(() => { const d = document.querySelector('[data-board-detail]').getBoundingClientRect(); return [...document.querySelectorAll('[data-board-column]')].filter((c) => c.getBoundingClientRect().right <= d.left + 0.5).length; })()`,
+        if (opened) {
+          // Pop-up centrado, dentro da janela e sem passar de 640 px.
+          const box = await evalJs<{ centered: boolean; inside: boolean; narrow: boolean }>(
+            `(() => { const r = document.querySelector('[data-board-detail]').getBoundingClientRect();
+              return { centered: Math.abs(r.left + r.width / 2 - innerWidth / 2) <= 1, inside: r.top >= 0 && r.bottom <= innerHeight, narrow: r.width <= 640.5 }; })()`,
           );
-          expect(uncovered, `${w}`).toBeGreaterThanOrEqual(3);
+          expect(box, `${w}`).toEqual({ centered: true, inside: true, narrow: true });
         }
       }
       await press('Escape');
     }
+  });
+
+  it('detalhe no pop-up: foco preso, Esc, fundo e X fecham, o foco volta ao cartão e o fundo não rola', async () => {
+    await viewport(1440, 900);
+    await openBoard();
+    const t = await byCmid(5101);
+    const backOnCard = `document.activeElement?.closest('[data-board-card]')?.getAttribute('data-board-card') === '${t.id}'`;
+    const openDetail = async () => {
+      await click(`${card(t.id)} [data-card-open]`);
+      await wait(`[data-board-detail="${t.id}"][data-detail-mode="modal"]`);
+    };
+    const closed = async () => {
+      await sleep(300);
+      expect(await count('[data-board-detail]')).toBe(0);
+      expect(await evalJs<boolean>(backOnCard)).toBe(true);
+    };
+
+    await openDetail();
+    // O foco começa no painel, não no X; o Tab não sai do pop-up; o corpo fica travado.
+    expect(await evalJs<boolean>("document.activeElement?.hasAttribute('data-board-detail')")).toBe(true);
+    expect(await evalJs<boolean>("document.body.hasAttribute('data-scroll-locked')")).toBe(true);
+    for (let i = 0; i < 12; i++) await press('Tab');
+    expect(await evalJs<boolean>("!!document.activeElement?.closest('[data-board-detail]')")).toBe(true);
+    // Orientações em seções numeradas, sem HTML do Moodle e só com links http(s).
+    expect(await count('[data-detail-intro] .board-guide-step')).toBeGreaterThan(0);
+    expect(await count('[data-detail-intro] img, [data-detail-intro] iframe, [data-detail-intro] script')).toBe(0);
+    expect(await evalJs<boolean>("[...document.querySelectorAll('[data-detail-intro] a')].every((a) => /^https?:/.test(a.getAttribute('href')))")).toBe(true);
+    await press('Escape');
+    await closed();
+
+    await openDetail();
+    await ab(['mouse', 'move', '20', '450']);
+    await ab(['mouse', 'down']);
+    await ab(['mouse', 'up']);
+    await closed();
+
+    await openDetail();
+    await click('[data-detail-close]');
+    await closed();
   });
 
   it('abaixo de 900 px (640×800) é o quadro de uma coluna, sem arrasto, e o detalhe abre no diálogo do app', async () => {

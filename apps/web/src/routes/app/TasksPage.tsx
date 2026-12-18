@@ -33,7 +33,7 @@ import {
 import { useBoard } from '@/lib/queries';
 import { BoardCardView, type CardDragData, type CardDropData } from './tasks/BoardCardView';
 import { COLUMN_DOT } from './tasks/board-ui';
-import { DOCKED_QUERY, MOBILE_QUERY, useBoardActions, useMedia } from './tasks/board-hooks';
+import { MOBILE_QUERY, useBoardActions, useMedia } from './tasks/board-hooks';
 import { CardDetail, type DetailMode } from './tasks/CardDetail';
 import { SemesterToggle } from './tasks/SemesterToggle';
 import { MoveSheet, NewTaskDialog, RangeSheet } from './tasks/sheets';
@@ -147,7 +147,6 @@ function ColumnShell({
 export default function TasksPage() {
   const [params, setParams] = useSearchParams();
   const mobile = useMedia(MOBILE_QUERY, false);
-  const docked = useMedia(DOCKED_QUERY, true);
   const [view, setViewState] = useState<'current' | 'past'>(() => (readSession(VIEW_KEY) === 'past' ? 'past' : 'current'));
   const [range, setRangeState] = useState<BoardRange>(() => readBoardRange(readSession(BOARD_RANGE_KEY)));
   const [expanded, setExpanded] = useState(false);
@@ -234,7 +233,7 @@ export default function TasksPage() {
   const isPast = view === 'past';
   const byCol = useMemo(() => new Map(BOARD_COLUMNS.map((c) => [c, columnCards(cards, c)])), [cards]);
   const openCardData = openId !== null ? cards.find((c) => c.id === openId) : undefined;
-  const detailMode: DetailMode = mobile ? 'sheet' : docked ? 'docked' : 'overlay';
+  const detailMode: DetailMode = mobile ? 'sheet' : 'modal';
 
   // Celular: coluna inteira por vez, com snap; setas, pontos e deslizar trocam a coluna.
   const scrollTarget = useRef<number | null>(null);
@@ -506,7 +505,7 @@ export default function TasksPage() {
             </button>
           </div>
         ) : null}
-        <div className={`board-layout relative flex min-h-0 flex-1 gap-3 ${detailMode === 'docked' && openId !== null ? 'is-docked' : ''}`}>
+        <div className="board-layout relative flex min-h-0 flex-1 gap-3">
           <DndContext sensors={sensors} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => {
               setDragging(null);
               setOverCol(null);
@@ -534,21 +533,6 @@ export default function TasksPage() {
               ) : null}
             </DragOverlay>
           </DndContext>
-          {openId !== null && detailMode !== 'sheet' ? (
-            <CardDetail
-              key={openId}
-              cardId={openId}
-              fallback={openCardData}
-              mode={detailMode}
-              past={isPast}
-              courses={courses}
-              onClose={() => openCard(null)}
-              onPatch={actions.patch}
-              onMove={moveTo}
-              onMoveSheet={setMoveFor}
-              onDelete={actions.remove}
-            />
-          ) : null}
         </div>
       </>
     );
@@ -558,12 +542,12 @@ export default function TasksPage() {
     <main ref={fitRef} data-tasks-page className="board-page flex flex-col px-3 pt-2 sm:px-4 lg:px-5" style={height !== null ? { height } : undefined}>
       {header}
       {content}
-      {openId !== null && detailMode === 'sheet' && data ? (
+      {openId !== null && (detailMode === 'modal' || data) ? (
         <CardDetail
           key={openId}
           cardId={openId}
           fallback={openCardData}
-          mode="sheet"
+          mode={detailMode}
           past={isPast}
           courses={courses}
           onClose={() => openCard(null)}

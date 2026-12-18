@@ -10,8 +10,13 @@ type Exec = Pick<DbTx, 'all' | 'get' | 'run'>;
 
 const CHAT_MARK_READ_KEY = 'chat_mark_read_google';
 
-/** `spaceName` = `spaces/<id>`; o usuário é sempre o `me` do token. */
-const readStateUrl = (client: GoogleClient, spaceName: string) => `${client.endpoints.chat}/users/me/${spaceName}/spaceReadState`;
+const SPACE_NAME = /^spaces\/[A-Za-z0-9_-]{1,128}$/;
+
+/** `spaceName` = `spaces/<id>`; o usuário é sempre o `me` do token. Nome fora do formato não vira caminho. */
+function readStateUrl(client: GoogleClient, spaceName: string): string {
+  if (!SPACE_NAME.test(spaceName)) throw new GoogleParseError('chat');
+  return `${client.endpoints.chat}/users/me/${spaceName}/spaceReadState`;
+}
 
 /** `lastReadTime` do Google em segundos Unix (truncados), ou `null` quando ele não vem. */
 export async function fetchSpaceReadTime(client: GoogleClient, spaceName: string, signal?: AbortSignal): Promise<number | null> {

@@ -80,6 +80,13 @@ describe('fetchSpaceReadTime', () => {
     expect(await fetchSpaceReadTime(client, SPACE)).toBeNull();
   });
 
+  it('nome de espaço fora do formato: GoogleParseError, sem chamada', async () => {
+    const { client, sent } = await cannedClient([]);
+    await expect(fetchSpaceReadTime(client, 'spaces/../x')).rejects.toBeInstanceOf(GoogleParseError);
+    await expect(pushSpaceReadState(db, client, 'spaces/a/b')).resolves.toBe('skipped');
+    expect(sent).toHaveLength(0);
+  });
+
   it('lastReadTime que não é data: GoogleParseError', async () => {
     const { client } = await cannedClient([{ status: 200, body: { lastReadTime: 'ontem' } }]);
     await expect(fetchSpaceReadTime(client, SPACE)).rejects.toBeInstanceOf(GoogleParseError);

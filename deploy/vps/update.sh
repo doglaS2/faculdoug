@@ -7,6 +7,7 @@ set -euo pipefail
 git -C /opt/faculdoug pull --ff-only
 cd /opt/faculdoug
 pnpm install --frozen-lockfile
-pnpm build
+# Heap maior para o vite build caber na VM de 887 MB (usa o swap quando precisa).
+NODE_OPTIONS=--max-old-space-size=1536 pnpm build
 sudo systemctl restart faculdoug
 echo "FaculDoug atualizado para o commit $(git -C /opt/faculdoug rev-parse --short HEAD)."

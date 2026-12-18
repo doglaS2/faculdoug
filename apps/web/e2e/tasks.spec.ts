@@ -331,7 +331,8 @@ describe('Quadro de tarefas: Entregue', () => {
     const within = (days: number) => delivered.filter((c) => c.deliveredAt === null || Date.now() - new Date(c.deliveredAt).getTime() <= days * 86_400_000).length;
     expect(delivered.length).toBeGreaterThan(within(7));
     await openBoard();
-    const shown = () => count('[data-board-column="delivered"] [data-board-card]');
+    // Os de fora da janela ficam montados, mas recolhidos (inert): conta só os abertos.
+    const shown = () => count('[data-board-column="delivered"] [data-board-card]:not([data-board-collapsed] *)');
     expect(await shown()).toBe(within(7));
     expect(await text('[data-board-expand]')).toContain(`(+${delivered.length - within(7)})`);
     await click('[data-board-expand]');

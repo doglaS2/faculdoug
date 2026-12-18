@@ -60,6 +60,7 @@ export function HtmlDialog({
   contentProps,
   mobileSheet = true,
   blurFrame = false,
+  onOpenAutoFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -78,6 +79,8 @@ export function HtmlDialog({
    * de Horas; ver blur-frame.ts). Desligado por padrão.
    */
   blurFrame?: boolean;
+  /** Troca o foco inicial do Radix (o primeiro elemento focável), como no `Dialog.Content`. */
+  onOpenAutoFocus?: (event: Event) => void;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -107,6 +110,7 @@ export function HtmlDialog({
             ref={setContent}
             className={responsivePanel}
             style={panelStyle}
+            onOpenAutoFocus={onOpenAutoFocus}
             {...contentProps}
           >
             {mobileSheet ? (

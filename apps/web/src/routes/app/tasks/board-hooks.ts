@@ -140,7 +140,5 @@ export function useMedia(query: string, server = true): boolean {
   return useSyncExternalStore(sub, () => window.matchMedia(query).matches, () => server);
 }
 
-/** Quadro de uma coluna, sem arrasto e com o detalhe no `HtmlDialog` abaixo de 900 px (D12, D18). */
+/** Quadro de uma coluna, sem arrasto e com o detalhe em bandeja abaixo de 900 px; acima, pop-up centrado (D12, D18). */
 export const MOBILE_QUERY = '(max-width: 899.98px)';
-/** Detalhe ao lado do quadro a partir de 1280 px (D18). */
-export const DOCKED_QUERY = '(min-width: 1280px)';

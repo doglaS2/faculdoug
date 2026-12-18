@@ -397,7 +397,9 @@ describe('Quadro de tarefas: removida do Moodle e Semestres anteriores', () => {
     expect(await columnOf(past.id)).toBe('doing');
     expect(await text(card(past.id))).toContain('2026/2');
     expect(await count('[data-card-move]')).toBe(0);
-    expect(await count('[data-board-new]')).toBe(0);
+    // Nova tarefa fica no lugar, desabilitada (layout estável entre as visões).
+    expect(await evalJs<boolean>("document.querySelector('[data-board-new]').disabled")).toBe(true);
+    expect(await evalJs<boolean>("document.querySelector('[data-board-new-col]').disabled")).toBe(true);
     await click(card(past.id));
     await wait(`[data-board-detail="${past.id}"]`);
     expect(await count('[data-card-hide]')).toBe(0);

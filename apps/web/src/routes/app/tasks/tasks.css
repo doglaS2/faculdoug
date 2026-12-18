@@ -344,11 +344,17 @@ html.dark .board-col[data-drop-state='allowed'] {
 }
 .board-segment-btn {
   color: var(--board-text-muted);
-  transition: background-color 0.16s ease, color 0.16s ease;
+  transition: color 0.22s ease;
 }
 .board-segment-btn[aria-pressed='true'] {
-  background: var(--board-brand-soft-strong);
   color: var(--board-brand-text);
+}
+/* Destaque do seletor: uma pílula que desliza até o botão ativo (posição e largura vêm do SemesterToggle). */
+.board-segment-pill {
+  background: var(--board-brand-soft-strong);
+}
+.board-segment-pill[data-ready] {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .board-range {
   background: var(--board-surface-2);
@@ -378,7 +384,7 @@ html.dark .board-col[data-drop-state='allowed'] {
   color: var(--board-brand-text);
 }
 .board-btn:hover:not(:disabled),
-.board-add:hover {
+.board-add:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 .board-btn-primary {
@@ -390,6 +396,12 @@ html.dark .board-col[data-drop-state='allowed'] {
 .board-btn-primary:hover:not(:disabled) {
   background: var(--board-brand-hover);
   transform: translateY(-1px);
+}
+.board-btn-primary:disabled,
+.board-add:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 .board-btn-danger {
   background: #be123c;
@@ -470,7 +482,9 @@ html.dark .board-col[data-drop-state='allowed'] {
   .board-col,
   .board-dot,
   .board-btn,
-  .board-btn-primary {
+  .board-btn-primary,
+  .board-segment-btn,
+  .board-segment-pill {
     transition: none !important;
   }
 }

@@ -44,7 +44,7 @@
 - [x] 5.2 `openspec validate harden-delta-review-findings --strict --no-interactive`.
   - Verify: imprime `Change 'harden-delta-review-findings' is valid`.
 - [x] 5.3 Revisão de segurança do próprio diff.
-- [ ] 5.4 Push da branch `fix-security-delta` e PR para `dev`, com a tabela critério de aceite, teste ou evidência.
+- [x] 5.4 Push da branch `fix-security-delta` e PR para `dev`, com a tabela critério de aceite, teste ou evidência.
 
 ## Cobertura
 

@@ -259,6 +259,19 @@ describe('trava de repetição na renovação (harden-delta-review-findings)', (
     expect(calls()).toBe(before + 1);
   });
 
+  it('pergamum_reconnect não trava: depois de entrar de novo, o item renova', async () => {
+    const [x] = await renewable();
+    await scenario('pergamum-refresh-denied');
+    const res = await renew([x!]);
+    expect({ status: res.status, body: await res.json() }).toEqual({ status: 409, body: { error: 'pergamum_reconnect' } });
+    await scenario('default');
+    await t.ctx.pergamumLoans.forget();
+    await connect();
+    const before = calls();
+    expect((await renew([x!])).status).toBe(200);
+    expect(calls()).toBe(before + 1);
+  });
+
   it('dois pedidos juntos do mesmo item: um renova, o outro recebe 409 renew_too_soon', async () => {
     const [x] = await renewable();
     const [a, b] = await Promise.all([renew([x!]), renew([x!])]);

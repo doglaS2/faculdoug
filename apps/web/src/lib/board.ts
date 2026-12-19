@@ -1,8 +1,14 @@
 // Funções puras do quadro de tarefas (add-task-board design §8): colunas, textos, janela do Entregue e arrasto.
 import type { BoardCard, BoardColumn } from '@faculdoug/core';
-import { formatTz } from '@faculdoug/core';
+import { BOARD_OWN_TASK_LIMIT, formatTz } from '@faculdoug/core';
 
 export const BOARD_COLUMNS: readonly BoardColumn[] = ['todo', 'doing', 'blocked', 'ready', 'delivered', 'expired'];
+
+/** Teto de tarefas próprias atingido (harden-delta-review-findings, D-1). */
+export const CARD_LIMIT_TEXT = `Você chegou ao limite de ${BOARD_OWN_TASK_LIMIT} tarefas neste semestre. Apague alguma para criar outra.`;
+
+/** Texto do aviso quando criar a tarefa falha: `card_limit` tem o seu; o resto fica com o de quem chama. */
+export const createFailedText = (code: string | null, fallback: string): string => (code === 'card_limit' ? CARD_LIMIT_TEXT : fallback);
 
 const LABELS: Record<BoardColumn, string> = {
   todo: 'A fazer',

@@ -25,10 +25,11 @@ import {
   updateCardState,
   updateOwnFields,
   type BoardJoinRow,
+  type BoardListRow,
   type OwnFields,
 } from '../db/repositories/board';
 import { getMeta } from '../db/repositories/meta';
-import { allowedMoves, badges, manualMove, reconcile, sameState, type CardState, type MoodleFacts } from '../domain/board';
+import { allowedMoves, badges, BOARD_OWN_TASK_LIMIT, manualMove, reconcile, sameState, type CardState, type MoodleFacts } from '../domain/board';
 import { isSameTerm, toTerm, type TermValue } from '../domain/semester';
 import { displayCourseName } from '../domain/text';
 import { localTimeToUnix, unixToIso } from '../domain/time';
@@ -39,15 +40,15 @@ type Exec = Pick<DbTx, 'all' | 'get' | 'run'>;
 /** "2026/2" (termo do quadro, design §6). */
 export const boardTermLabel = (t: TermValue): string => `${t.year}/${t.period}`;
 
-const cardTerm = (r: BoardJoinRow): TermValue | null => toTerm(r.c_term_year, r.c_term_period);
+const cardTerm = (r: BoardListRow): TermValue | null => toTerm(r.c_term_year, r.c_term_period);
 
 /** Cartão de termo anterior (D10): a cadeira tem termo conhecido e ele não é o atual. */
-const isPast = (r: BoardJoinRow, current: TermValue) => {
+const isPast = (r: BoardListRow, current: TermValue) => {
   const t = cardTerm(r);
   return t !== null && !isSameTerm(t, current);
 };
 
-export function toCardState(r: BoardJoinRow, current: TermValue): CardState {
+export function toCardState(r: BoardListRow, current: TermValue): CardState {
   return {
     origin: r.origin,
     col: r.col,
@@ -60,7 +61,7 @@ export function toCardState(r: BoardJoinRow, current: TermValue): CardState {
   };
 }
 
-export function toFacts(r: BoardJoinRow, firstObservation = false): MoodleFacts | null {
+export function toFacts(r: BoardListRow, firstObservation = false): MoodleFacts | null {
   if (r.origin !== 'moodle' || r.i_modname === null) return null;
   return {
     modname: r.i_modname,
@@ -74,7 +75,7 @@ export function toFacts(r: BoardJoinRow, firstObservation = false): MoodleFacts 
 }
 
 /** Grava o estado novo; mudança de coluna vai para o topo do destino (D14). */
-async function saveState(tx: Exec, r: BoardJoinRow, next: CardState, now: number, position?: number): Promise<void> {
+async function saveState(tx: Exec, r: BoardListRow, next: CardState, now: number, position?: number): Promise<void> {
   const pos = position ?? (next.col !== r.col ? await topPosition(tx, next.col, r.id) : r.position);
   await updateCardState(
     tx,
@@ -119,7 +120,7 @@ const parseJson = <T>(text: string | null, fallback: T): T => {
 
 const iso = (s: number | null) => (s === null ? null : unixToIso(s));
 
-export function toBoardCard(r: BoardJoinRow, current: TermValue, now: number): BoardCard {
+export function toBoardCard(r: BoardListRow, current: TermValue, now: number): BoardCard {
   const state = toCardState(r, current);
   const facts = toFacts(r);
   const term = cardTerm(r);
@@ -221,7 +222,7 @@ export async function boardCardQuery(db: DbAdapter, id: number, now: number): Pr
   });
 }
 
-export type BoardWriteError = 'not_found' | 'invalid_body' | 'move_not_allowed' | 'read_only' | 'not_own';
+export type BoardWriteError = 'not_found' | 'invalid_body' | 'move_not_allowed' | 'read_only' | 'not_own' | 'card_limit';
 
 const dueToUnix = (due: BoardDue | null | undefined): number | null => {
   if (!due) return null;
@@ -243,6 +244,10 @@ export async function createBoardCard(db: DbAdapter, input: BoardCardCreate, now
   return db.transaction(async (tx) => {
     const current = await loadCurrentTerm(tx, now);
     if (!(await validCourse(tx, input.courseId, current))) return 'invalid_body';
+    // Teto na mesma transação da inserção (harden-delta-review-findings, D-1): conta toda tarefa própria que não é de
+    // semestre anterior. Cartão do Moodle e tarefa própria antiga (só leitura, não se apaga) ficam de fora.
+    const countable = (await listBoardJoin(tx)).filter((r) => r.origin === 'own' && !isPast(r, current)).length;
+    if (countable >= BOARD_OWN_TASK_LIMIT) return 'card_limit';
     const col = input.column ?? 'todo';
     const fields: OwnFields = {
       title: input.title.trim(),

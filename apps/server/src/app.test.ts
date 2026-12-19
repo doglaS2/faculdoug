@@ -677,3 +677,15 @@ describe('accessLog sem ids de espaço e de mensagem (add-chat-mail-attachments 
     expect(logs.join('')).not.toContain('abc');
   });
 });
+
+describe('accessLog sem o id do aparelho de push (harden-delta-review-findings)', () => {
+  it('troca o id por :id na rota e em qualquer subcaminho; a lista de aparelhos fica igual', async () => {
+    const logger = captureLogger();
+    const app = new Hono().use(accessLog(logger)).all('*', (c) => c.text('ok'));
+    const id = 'ab'.repeat(32);
+    for (const p of [`/api/push/subscriptions/${id}`, `/api/push/subscriptions/${id}/x`, '/api/push/subscriptions']) await app.request(p, { method: 'DELETE' });
+    const logged = logs.map((l) => (JSON.parse(l) as { path: string }).path);
+    expect(logged).toEqual(['/api/push/subscriptions/:id', '/api/push/subscriptions/:id/x', '/api/push/subscriptions']);
+    expect(logs.join('')).not.toContain(id);
+  });
+});

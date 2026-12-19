@@ -140,6 +140,19 @@ export function libraryCopiesErrorText(code: string | null | undefined): string 
 
 // ---------- Empréstimos do Meu Pergamum (design §16.6 da change add-push-notifications) ----------
 
+const RENEW_ERROR_TEXT: Record<string, string> = {
+  not_renewable: 'Esse empréstimo não pode mais ser renovado. Atualize a página.',
+  pergamum_unavailable: 'O Pergamum não respondeu. Nada foi renovado; tente mais tarde.',
+  pergamum_renew_unknown: 'O Pergamum não confirmou a renovação. Confira a data na lista antes de tentar de novo.',
+  // Trava de repetição (harden-delta-review-findings, D-6).
+  renew_too_soon: 'Você acabou de renovar esse empréstimo. Espere um pouco para renovar de novo.',
+};
+
+/** Aviso de uma renovação recusada; código desconhecido fica genérico. */
+export function renewErrorText(code: string | null | undefined): string {
+  return RENEW_ERROR_TEXT[code ?? ''] ?? 'Não foi possível renovar agora.';
+}
+
 export type LoanTag = 'Atrasado' | 'Reservado' | 'Vence amanhã';
 
 /** Etiqueta do empréstimo: atrasado vence reservado, que vence "amanhã" (como no protótipo). */

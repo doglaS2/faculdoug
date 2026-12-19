@@ -24,6 +24,7 @@ import {
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import type { AppContext } from '../context';
+import { createRenewGuard } from '../renew-guard';
 import { smallBody } from './small-body';
 
 const SearchQuery = z
@@ -85,6 +86,8 @@ function handleLibraryError(ctx: AppContext, c: Context, route: LibraryRouteName
 }
 
 export function libraryRoutes(ctx: AppContext) {
+  // Trava de repetição da renovação, deste aluno (harden-delta-review-findings, D-6).
+  const renewGuard = createRenewGuard();
   return new Hono()
     .get('/api/library/loans', async (c) => {
       if (!EmptyQuery.safeParse(c.req.query()).success)
@@ -128,7 +131,20 @@ export function libraryRoutes(ctx: AppContext) {
         ),
       );
       if (!allowed) return c.json(renewError('not_renewable'), 400);
-      const outcome = await ctx.pergamumLoans.renew(parsed.data.items, now);
+      const items = parsed.data.items;
+      if (renewGuard.blocked(items, now)) return c.json(renewError('renew_too_soon'), 409);
+      renewGuard.hold(items, now);
+      const outcome = await ctx.pergamumLoans.renew(items, now);
+      // Os 30 s contam do fim da renovação; o que não foi renovado sai da trava.
+      const done = Math.floor(Date.now() / 1000);
+      const renewed =
+        outcome.kind === 'unknown'
+          ? items
+          : outcome.kind === 'ok'
+            ? items.filter((i) => outcome.results.some((r) => r.ok && r.codExemplar === i.codExemplar))
+            : [];
+      renewGuard.release(items);
+      renewGuard.hold(renewed, done);
       switch (outcome.kind) {
         case 'reconnect':
           return c.json(renewError('pergamum_reconnect'), 409);

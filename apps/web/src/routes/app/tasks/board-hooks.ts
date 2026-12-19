@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { ApiError, createBoardCard, deleteBoardCard, patchBoardCard } from '@/lib/api';
-import { moveCard } from '@/lib/board';
+import { createFailedText, moveCard } from '@/lib/board';
 import { queryKeys } from '@/lib/queries';
 
 /** Telas que mostram o estado de entrega ou a tarefa própria (Início, Calendário, Cadeiras). */
@@ -97,8 +97,9 @@ export function useBoardActions() {
         qc.setQueryData(queryKeys.boardCard(saved.id), saved);
         refresh();
         return saved;
-      } catch {
-        toast(SAVE_FAILED);
+      } catch (err) {
+        // O pop-up continua aberto com o rascunho (onCreate devolve false).
+        toast(createFailedText(err instanceof ApiError ? err.code : null, SAVE_FAILED));
         return null;
       }
     },

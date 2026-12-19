@@ -7,6 +7,9 @@ export const BOARD_COLUMNS: readonly BoardColumn[] = ['todo', 'doing', 'blocked'
 export const WORK_COLUMNS = ['todo', 'doing', 'blocked', 'ready'] as const;
 export type WorkColumn = (typeof WORK_COLUMNS)[number];
 
+/** Teto de tarefas próprias contáveis por aluno no semestre atual (harden-delta-review-findings, D-1). */
+export const BOARD_OWN_TASK_LIMIT = 200;
+
 export const isWorkColumn = (col: string): col is WorkColumn => (WORK_COLUMNS as readonly string[]).includes(col);
 export const isBoardColumn = (col: unknown): col is BoardColumn => typeof col === 'string' && (BOARD_COLUMNS as readonly string[]).includes(col);
 

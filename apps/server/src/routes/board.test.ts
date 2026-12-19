@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createFetchHttpClient, GuriClient, MoodleClient, setMeta, type BoardCard, type BoardCardDetail, type BoardResponse } from '@faculdoug/core';
+import { BOARD_OWN_TASK_LIMIT, createFetchHttpClient, GuriClient, insertOwnCard, MoodleClient, setMeta, type BoardCard, type BoardCardDetail, type BoardResponse } from '@faculdoug/core';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT } from '../config';
@@ -268,5 +268,29 @@ describe('semestres anteriores (D10)', () => {
     const again = await board('?semestres=anteriores');
     expect(again.cards.find((c) => c.id === own.id)).toMatchObject({ title: 'Própria', hidden: false });
     expect((await board()).cards.some((c) => c.id === own.id)).toBe(false);
+  });
+});
+
+describe('teto de tarefas próprias e lista sem texto (harden-delta-review-findings)', () => {
+  it('com o teto cheio: 409 card_limit e nada gravado; apagar uma libera a vaga', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    for (let i = 0; i < BOARD_OWN_TASK_LIMIT - 1; i++) {
+      await insertOwnCard(ctx.db, { title: `T${i}`, due_at: null, course_id: null, description: '', steps_json: '[]', links_json: '[]', observations: '' }, 'todo', -i, now);
+    }
+    const last = await create({ title: 'Última' });
+    const count = async () => (await ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_cards'))!.n;
+    const before = await count();
+    expect(await errorOf(await send('POST', '/api/board/cards', { title: 'Uma a mais' }))).toEqual({ status: 409, body: { error: 'card_limit' } });
+    expect(await count()).toBe(before);
+    expect((await send('DELETE', `/api/board/cards/${last.id}`)).status).toBe(204);
+    await create({ title: 'Cabe de novo' });
+  });
+
+  it('o detalhe devolve descrição, passos, links e observações iguais ao gravado', async () => {
+    const own = { description: 'Ler o capítulo 3', steps: [{ text: 'Resumo', done: false }], links: [{ label: 'Guia', url: 'https://exemplo.invalid/guia' }], observations: 'Levar caderno' };
+    const card = await create({ title: 'Completa', ...own });
+    const detail = (await (await get(`/api/board/cards/${card.id}`)).json()) as BoardCardDetail;
+    expect(detail.own).toEqual(own);
+    expect((await board()).cards.find((c) => c.id === card.id)).not.toHaveProperty('own');
   });
 });

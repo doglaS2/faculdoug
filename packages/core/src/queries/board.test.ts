@@ -2,9 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openNodeDb, type NodeDb } from '../../../../apps/server/src/db-node';
 import { runMigrations } from '../db/migrations';
-import { updateItemFacts, upsertBoardItem } from '../db/repositories/board';
+import { insertOwnCard, listBoardJoin, updateItemFacts, upsertBoardItem } from '../db/repositories/board';
 import { upsertCourse } from '../db/repositories/courses';
 import { setMeta } from '../db/repositories/meta';
+import { BOARD_OWN_TASK_LIMIT } from '../domain/board';
 import { boardCardQuery, boardQuery, createBoardCard, patchBoardCard, removeBoardCard } from './board';
 
 const NOW = Date.parse('2026-12-11T14:40:00Z') / 1000; // 11:40 em São Paulo
@@ -235,5 +236,69 @@ describe('patchBoardCard', () => {
     const a = await own('A');
     const d = await patch(a.id, { steps: [{ text: 'um', done: true }], links: [{ label: 'Guia', url: 'https://exemplo.invalid' }], description: 'd', observations: 'o' });
     expect(d).toMatchObject({ own: { steps: [{ text: 'um', done: true }], links: [{ label: 'Guia', url: 'https://exemplo.invalid' }], description: 'd', observations: 'o' } });
+  });
+});
+
+describe('teto de tarefas próprias (harden-delta-review-findings)', () => {
+  /** Tarefas próprias gravadas direto no repositório, sem passar pelo teto. */
+  const seed = async (n: number, courseId: number | null = null, hidden = 0) => {
+    for (let i = 0; i < n; i++) {
+      const id = await insertOwnCard(db, { title: `T${i}`, due_at: null, course_id: courseId, description: '', steps_json: '[]', links_json: '[]', observations: '' }, 'todo', -i, NOW);
+      if (hidden) await db.run('UPDATE board_cards SET hidden = 1 WHERE id = ?', [id]);
+    }
+  };
+  const rows = async () => (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_cards'))!.n;
+
+  it('o teto é 200', () => {
+    expect(BOARD_OWN_TASK_LIMIT).toBe(200);
+  });
+
+  it('com o teto cheio: card_limit e nada gravado; um abaixo cria', async () => {
+    await seed(BOARD_OWN_TASK_LIMIT - 1);
+    expect(await createBoardCard(db, { title: 'última' }, NOW)).toMatchObject({ title: 'última' });
+    const before = await rows();
+    expect(await createBoardCard(db, { title: 'uma a mais', description: 'd' }, NOW)).toBe('card_limit');
+    expect(await rows()).toBe(before);
+  });
+
+  it('com o teto cheio, apagar uma libera a vaga', async () => {
+    await seed(BOARD_OWN_TASK_LIMIT);
+    expect(await createBoardCard(db, { title: 'x' }, NOW)).toBe('card_limit');
+    const one = (await db.get<{ id: number }>("SELECT id FROM board_cards WHERE origin = 'own' LIMIT 1"))!.id;
+    expect(await removeBoardCard(db, one, NOW)).toBe('deleted');
+    expect(await createBoardCard(db, { title: 'x' }, NOW)).toMatchObject({ title: 'x' });
+  });
+
+  it('contam ocultas, de qualquer coluna, com ou sem cadeira; Moodle e semestre anterior não contam', async () => {
+    await item(5001, 101);
+    await item(5002, 201);
+    await seed(5, 102); // vira semestre anterior abaixo
+    await db.run('UPDATE courses SET term_year = 2026, term_period = 1 WHERE id = 102');
+    await seed(BOARD_OWN_TASK_LIMIT - 3, null);
+    await seed(1, 101, 1); // oculta, cadeira atual
+    await seed(1, 301); // cadeira sem termo conhecido: atual
+    await db.run("UPDATE board_cards SET col = 'delivered' WHERE id = (SELECT MAX(id) FROM board_cards WHERE origin = 'own')");
+    expect(await createBoardCard(db, { title: 'cabe' }, NOW)).toMatchObject({ title: 'cabe' });
+    expect(await createBoardCard(db, { title: 'não cabe' }, NOW)).toBe('card_limit');
+  });
+});
+
+describe('lista do quadro sem o texto dos cartões (harden-delta-review-findings)', () => {
+  it('a linha da lista não traz os quatro campos de texto; o detalhe traz', async () => {
+    const steps = [{ text: 'passo', done: true }];
+    const links = [{ label: 'Guia', url: 'https://exemplo.invalid/a' }];
+    const a = await own('Completa', { description: 'desc', steps, links, observations: 'obs' });
+    const row = (await listBoardJoin(db)).find((r) => r.id === a.id)!;
+    for (const k of ['description', 'observations', 'steps_json', 'links_json']) expect(row).not.toHaveProperty(k);
+    // @ts-expect-error a linha da lista não tem o texto da tarefa
+    void row.description;
+    // @ts-expect-error idem
+    void row.observations;
+    // @ts-expect-error idem
+    void row.steps_json;
+    // @ts-expect-error idem
+    void row.links_json;
+    expect(row).toMatchObject({ id: a.id, origin: 'own', title: 'Completa' });
+    expect(await boardCardQuery(db, a.id, NOW)).toMatchObject({ own: { description: 'desc', steps, links, observations: 'obs' } });
   });
 });

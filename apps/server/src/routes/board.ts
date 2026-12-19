@@ -81,6 +81,7 @@ const STATUS: Record<BoardWriteError, 400 | 404 | 409> = {
   move_not_allowed: 409,
   read_only: 409,
   not_own: 409,
+  card_limit: 409,
 };
 const fail = (c: Context, error: BoardWriteError) => c.json({ error }, STATUS[error]);
 

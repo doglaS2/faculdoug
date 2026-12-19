@@ -53,8 +53,11 @@ export interface BoardCardRow {
   updated_at: number;
 }
 
-/** Cartão com o item do Moodle (quando houver) e a cadeira efetiva (do item, ou a do cartão próprio). */
-export interface BoardJoinRow extends BoardCardRow {
+/** Campos de texto da tarefa própria: só o detalhe de um cartão os lê (harden-delta-review-findings, D-2). */
+type OwnTextColumn = 'description' | 'steps_json' | 'links_json' | 'observations';
+
+/** Cartão da lista, com o item do Moodle (quando houver) e a cadeira efetiva (do item, ou a do cartão próprio). */
+export interface BoardListRow extends Omit<BoardCardRow, OwnTextColumn> {
   i_course_id: number | null;
   i_modname: 'assign' | 'quiz' | null;
   i_name: string | null;
@@ -78,7 +81,13 @@ export interface BoardJoinRow extends BoardCardRow {
   c_term_period: number | null;
 }
 
-const JOIN_COLUMNS = `b.*,
+/** Cartão do detalhe: a linha da lista mais o texto da tarefa própria. */
+export interface BoardJoinRow extends BoardListRow, Pick<BoardCardRow, OwnTextColumn> {}
+
+/** Colunas de `board_cards` que a lista lê: todas, menos o texto da tarefa própria. */
+const LIST_CARD_COLUMNS = `b.id, b.origin, b.cmid, b.col, b.position, b.prev_col, b.hidden, b.delivered_at, b.delivered_manually,
+  b.delivered_late, b.notes, b.title, b.due_at, b.course_id, b.created_at, b.updated_at`;
+const JOIN_COLUMNS = `
   i.course_id AS i_course_id, i.modname AS i_modname, i.name AS i_name, i.url AS i_url, i.due_at AS i_due_at,
   i.opened_at AS i_opened_at, i.submission_kind AS i_submission_kind, i.submitted AS i_submitted, i.late AS i_late,
   i.accepts_submission AS i_accepts_submission, i.graded AS i_graded, i.page_read_at AS i_page_read_at,
@@ -87,14 +96,14 @@ const JOIN_COLUMNS = `b.*,
 const JOIN_FROM = `FROM board_cards b
   LEFT JOIN board_moodle_items i ON i.cmid = b.cmid
   LEFT JOIN courses c ON c.id = COALESCE(i.course_id, b.course_id)`;
-/** Lista: sem o texto do professor e os anexos, que só o detalhe usa. */
-const JOIN_SELECT = `SELECT ${JOIN_COLUMNS}, NULL AS i_intro_json, NULL AS i_intro_truncated, NULL AS i_attachments_json ${JOIN_FROM}`;
-const DETAIL_SELECT = `SELECT ${JOIN_COLUMNS}, i.intro_json AS i_intro_json, i.intro_truncated AS i_intro_truncated, i.attachments_json AS i_attachments_json ${JOIN_FROM}`;
+/** Lista: sem o texto da tarefa própria, o texto do professor e os anexos, que só o detalhe usa. */
+const JOIN_SELECT = `SELECT ${LIST_CARD_COLUMNS}, ${JOIN_COLUMNS}, NULL AS i_intro_json, NULL AS i_intro_truncated, NULL AS i_attachments_json ${JOIN_FROM}`;
+const DETAIL_SELECT = `SELECT b.*, ${JOIN_COLUMNS}, i.intro_json AS i_intro_json, i.intro_truncated AS i_intro_truncated, i.attachments_json AS i_attachments_json ${JOIN_FROM}`;
 
 const COLUMN_ORDER = `CASE b.col WHEN 'todo' THEN 0 WHEN 'doing' THEN 1 WHEN 'blocked' THEN 2 WHEN 'ready' THEN 3 WHEN 'delivered' THEN 4 ELSE 5 END`;
 
-export function listBoardJoin(db: Exec): Promise<BoardJoinRow[]> {
-  return db.all<BoardJoinRow>(`${JOIN_SELECT} ORDER BY ${COLUMN_ORDER}, b.position, b.id`);
+export function listBoardJoin(db: Exec): Promise<BoardListRow[]> {
+  return db.all<BoardListRow>(`${JOIN_SELECT} ORDER BY ${COLUMN_ORDER}, b.position, b.id`);
 }
 
 /** Um cartão com o texto do professor e os anexos (detalhe). */

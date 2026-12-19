@@ -2,6 +2,8 @@ import type { BoardCard } from '@faculdoug/core';
 import { describe, expect, it } from 'vitest';
 import {
   BOARD_COLUMNS,
+  CARD_LIMIT_TEXT,
+  createFailedText,
   boardChip,
   columnLabel,
   deliveredWindow,
@@ -115,5 +117,14 @@ describe('estado do arrasto (§8.2)', () => {
     expect(top.filter((k) => k.column === 'doing').sort((p, q) => p.position - q.position).map((k) => k.id)).toEqual([x.id, y.id, z.id]);
     const after = moveCard([x, y, z], x.id, 'doing', y.id);
     expect(after.filter((k) => k.column === 'doing').sort((p, q) => p.position - q.position).map((k) => k.id)).toEqual([y.id, x.id, z.id]);
+  });
+});
+
+describe('teto de tarefas próprias (harden-delta-review-findings)', () => {
+  it('card_limit tem texto próprio; outro erro fica com o texto de quem chama', () => {
+    expect(CARD_LIMIT_TEXT).toBe('Você chegou ao limite de 200 tarefas neste semestre. Apague alguma para criar outra.');
+    expect(createFailedText('card_limit', 'genérico')).toBe(CARD_LIMIT_TEXT);
+    expect(createFailedText('invalid_body', 'genérico')).toBe('genérico');
+    expect(createFailedText(null, 'genérico')).toBe('genérico');
   });
 });

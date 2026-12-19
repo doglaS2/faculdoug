@@ -9,19 +9,13 @@ import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { HtmlAlertAction, HtmlAlertCancel, HtmlAlertDescription, HtmlAlertDialog, HtmlAlertTitle } from '@/components/app/HtmlDialog';
 import { ApiError, getLibraryLoans, renewLibraryLoans } from '@/lib/api';
-import { dayMonthIso, loansDueTomorrow, loanTag, renewResultLine, type LoanTag } from '@/lib/library';
+import { dayMonthIso, loansDueTomorrow, loanTag, renewErrorText, renewResultLine, type LoanTag } from '@/lib/library';
 import { queryKeys, useLibraryLoans } from '@/lib/queries';
 
 const TAG_COLOR: Record<LoanTag, string> = {
   Atrasado: 'var(--danger)',
   Reservado: 'var(--text-muted)',
   'Vence amanhã': 'var(--warning)',
-};
-
-const RENEW_ERROR_TEXT: Record<string, string> = {
-  not_renewable: 'Esse empréstimo não pode mais ser renovado. Atualize a página.',
-  pergamum_unavailable: 'O Pergamum não respondeu. Nada foi renovado; tente mais tarde.',
-  pergamum_renew_unknown: 'O Pergamum não confirmou a renovação. Confira a data na lista antes de tentar de novo.',
 };
 
 type ResultLine = { ok: boolean; text: string };
@@ -71,7 +65,7 @@ export function LoansSection() {
     } catch (err) {
       const code = err instanceof ApiError ? err.code : null;
       if (code === 'pergamum_reconnect') await qc.invalidateQueries({ queryKey: queryKeys.libraryLoans });
-      else toast(RENEW_ERROR_TEXT[code ?? ''] ?? 'Não foi possível renovar agora.');
+      else toast(renewErrorText(code));
     } finally {
       setBusy(false);
       setPending(null);

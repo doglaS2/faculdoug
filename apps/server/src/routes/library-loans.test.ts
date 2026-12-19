@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFetchHttpClient, getMeta, PergamumAccountClient, setMeta } from '@faculdoug/core';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMock, type RunningMock } from '../../../../packages/mock-unipampa/src/server';
 import { loadConfig, REPO_ROOT } from '../config';
 import { createTestApp, type TestApp } from '../test-support/context';
@@ -198,5 +198,88 @@ describe('POST /api/library/loans/renew com itens repetidos', () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: 'invalid_body' });
     expect(mock.state.pergamumAccount.renewCalls).toBe(0);
+  });
+});
+
+describe('trava de repetição na renovação (harden-delta-review-findings)', () => {
+  type Key = { codExemplar: string; codBibliotecaExemplar: string };
+  const keyOf = (l: Key): Key => ({ codExemplar: l.codExemplar, codBibliotecaExemplar: l.codBibliotecaExemplar });
+  const renewable = async () => (await connect()).filter((l) => l.renewable).map(keyOf);
+  const calls = () => mock.state.pergamumAccount.renewCalls;
+  const tooSoon = async (items: Key[]) => {
+    const before = calls();
+    const res = await renew(items);
+    expect({ status: res.status, body: await res.json() }).toEqual({ status: 409, body: { error: 'renew_too_soon' } });
+    expect(calls()).toBe(before);
+  };
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('item ok: 409 renew_too_soon por 30 s sem chamar o Pergamum, pedido com um item travado recusado inteiro; depois volta', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const [x, y] = await renewable();
+    expect(y).toBeDefined();
+    expect((await renew([x!])).status).toBe(200);
+    expect(calls()).toBe(1);
+    await tooSoon([x!]);
+    await tooSoon([y!, x!]);
+    vi.setSystemTime(Date.now() + 29_000);
+    await tooSoon([x!]);
+    vi.setSystemTime(Date.now() + 1_000);
+    expect((await renew([x!])).status).toBe(200);
+    expect(calls()).toBe(2);
+  });
+
+  it('resultado desconhecido trava; pergamum_unavailable e item não ok não travam', async () => {
+    const [x, y] = await renewable();
+    const base = account;
+    account = () => {
+      const c = base();
+      c.renew = () => Promise.reject(new Error('timeout'));
+      return c;
+    };
+    expect((await renew([x!])).status).toBe(502);
+    await tooSoon([x!]);
+    account = () => {
+      const c = base();
+      c.refresh = () => Promise.reject(new Error('rede'));
+      return c;
+    };
+    expect((await renew([y!])).status).toBe(502);
+    account = () => {
+      const c = base();
+      c.renew = (_token, items) => Promise.resolve(items.map((i) => ({ codExemplar: i.codExemplar, ok: false, message: 'Recusado.' })));
+      return c;
+    };
+    expect((await renew([y!])).status).toBe(200);
+    account = base;
+    const before = calls();
+    expect((await renew([y!])).status).toBe(200);
+    expect(calls()).toBe(before + 1);
+  });
+
+  it('dois pedidos juntos do mesmo item: um renova, o outro recebe 409 renew_too_soon', async () => {
+    const [x] = await renewable();
+    const [a, b] = await Promise.all([renew([x!]), renew([x!])]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect(calls()).toBe(1);
+  });
+
+  it('a trava é do aluno: outro aluno com o mesmo exemplar renova', async () => {
+    const [x] = await renewable();
+    expect((await renew([x!])).status).toBe(200);
+    await tooSoon([x!]);
+    const b = await t.addStudent('0000000001');
+    b.ctx.pergamumTokens.save({ refresh: (await account().login('0000000000', 'senha-teste')).refreshToken, savedAt: 0 });
+    await b.ctx.pergamumLoans.maybeRun(Math.floor(Date.now() / 1000));
+    const before = calls();
+    const res = await t.app.request(`${ORIGIN}/api/library/loans/renew`, {
+      method: 'POST',
+      headers: { ...MUT, cookie: `faculdoug_session=${b.cookie}` },
+      body: JSON.stringify({ items: [x] }),
+    });
+    expect(res.status).toBe(200);
+    expect(calls()).toBe(before + 1);
   });
 });

@@ -558,7 +558,13 @@ export interface LibraryLoansResponse {
 export interface LibraryRenewResponse {
   results: { codExemplar: string; ok: boolean; message: string }[];
 }
-export type LibraryRenewError = 'invalid_body' | 'not_renewable' | 'pergamum_reconnect' | 'pergamum_unavailable' | 'pergamum_renew_unknown';
+export type LibraryRenewError =
+  | 'invalid_body'
+  | 'not_renewable'
+  | 'renew_too_soon'
+  | 'pergamum_reconnect'
+  | 'pergamum_unavailable'
+  | 'pergamum_renew_unknown';
 
 // Push (design §9.3 da change add-push-notifications).
 export interface PushConfigResponse {

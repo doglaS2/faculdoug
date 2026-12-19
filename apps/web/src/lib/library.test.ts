@@ -5,6 +5,7 @@ import {
   dayMonthIso,
   loansDueTomorrow,
   loanTag,
+  renewErrorText,
   renewResultLine,
   deriveSearchSuggestions,
   formatAlegrete,
@@ -258,5 +259,15 @@ describe('empréstimos (add-push-notifications §16.6)', () => {
     expect(renewResultLine({ codExemplar: '1', ok: true, message: '' }, [base], [])).toBe('Livro Fictício: Renovado');
     expect(renewResultLine({ codExemplar: '1', ok: false, message: 'Exemplar com reserva.' }, [base], after)).toBe('Livro Fictício: Exemplar com reserva.');
     expect(renewResultLine({ codExemplar: '7', ok: false, message: '' }, [base], after)).toBe('7: Não renovado.');
+  });
+});
+
+describe('renewErrorText (harden-delta-review-findings)', () => {
+  it('renew_too_soon pede para esperar; os textos de antes ficam; desconhecido é genérico', () => {
+    expect(renewErrorText('renew_too_soon')).toBe('Você acabou de renovar esse empréstimo. Espere um pouco para renovar de novo.');
+    expect(renewErrorText('not_renewable')).toBe('Esse empréstimo não pode mais ser renovado. Atualize a página.');
+    expect(renewErrorText('pergamum_unavailable')).toBe('O Pergamum não respondeu. Nada foi renovado; tente mais tarde.');
+    expect(renewErrorText('pergamum_renew_unknown')).toBe('O Pergamum não confirmou a renovação. Confira a data na lista antes de tentar de novo.');
+    expect(renewErrorText(null)).toBe('Não foi possível renovar agora.');
   });
 });

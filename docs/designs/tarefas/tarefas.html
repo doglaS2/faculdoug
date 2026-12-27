@@ -1,0 +1,3212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>FACULDOUG — Tarefas (Kanban)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #F3F6FC;
+      --surface: rgba(255, 255, 255, 0.80);
+      --surface-solid: #FFFFFF;
+      --surface-2: rgba(235, 240, 252, 0.72);
+      --col-bg: rgba(255, 255, 255, 0.50);
+      --col-border: rgba(255, 255, 255, 0.82);
+      --col-shadow: 0 12px 34px -16px rgba(10, 24, 68, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+      --card-bg: rgba(255, 255, 255, 0.84);
+      --card-bg-hover: rgba(255, 255, 255, 0.96);
+      --card-border: rgba(15, 30, 74, 0.075);
+      --card-shadow: 0 6px 20px -10px rgba(10, 24, 68, 0.11), 0 1px 2px rgba(10, 24, 68, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      --card-shadow-hover: 0 14px 28px -12px rgba(0, 51, 204, 0.16), 0 2px 6px rgba(10, 24, 68, 0.05), inset 0 1px 0 rgba(255, 255, 255, 1);
+      --card-shadow-drag: 0 26px 52px -12px rgba(0, 51, 204, 0.28), 0 8px 20px -6px rgba(10, 24, 68, 0.16), 0 0 0 1.5px rgba(0, 51, 204, 0.36);
+
+      --text: #0C1326;
+      --text-muted: #525E7A;
+      --text-subtle: #7884A0;
+      --border: rgba(15, 30, 74, 0.09);
+
+      --brand: #0033CC;
+      --brand-hover: #0029A8;
+      --brand-soft: rgba(0, 51, 204, 0.09);
+      --brand-soft-strong: rgba(0, 51, 204, 0.15);
+      --brand-fg: #FFFFFF;
+      --brand-text: #0033CC;
+
+      --lime: #A8EE24;
+      --lime-icon: #4D8B00;
+      --lime-nav-bg: linear-gradient(135deg, rgba(168, 238, 36, 0.36) 0%, rgba(132, 204, 22, 0.20) 100%);
+      --lime-nav-ring: rgba(114, 188, 12, 0.42);
+      --lime-nav-shadow: 0 8px 20px -8px rgba(114, 188, 12, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+
+      --moodle-bg: rgba(0, 51, 204, 0.10);
+      --moodle-fg: #0033CC;
+      --minha-bg: rgba(132, 204, 22, 0.18);
+      --minha-fg: #3B6E00;
+
+      --urgent-bg: rgba(225, 29, 72, 0.11);
+      --urgent-fg: #BE123C;
+      --urgent-border: rgba(225, 29, 72, 0.26);
+
+      --warn-bg: rgba(217, 119, 6, 0.12);
+      --warn-fg: #B45309;
+      --warn-border: rgba(217, 119, 6, 0.26);
+
+      --ok-bg: rgba(5, 150, 105, 0.12);
+      --ok-fg: #047857;
+      --ok-border: rgba(5, 150, 105, 0.24);
+
+      --neutral-pill-bg: rgba(15, 30, 74, 0.06);
+      --neutral-pill-fg: #525E7A;
+
+      --rail-bg: rgba(255, 255, 255, 0.64);
+      --rail-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.85), 8px 0 30px -16px rgba(10, 24, 68, 0.08);
+      --control-bg: rgba(255, 255, 255, 0.72);
+      --control-shadow: 0 4px 14px -6px rgba(10, 24, 68, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+      --modal-bg: rgba(250, 252, 255, 0.93);
+      --backdrop: rgba(8, 16, 38, 0.30);
+      --dock-bg: rgba(255, 255, 255, 0.72);
+      --dock-shadow: 0 14px 36px -8px rgba(10, 24, 68, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+
+      --blob-blue-1: rgba(0, 51, 204, 0.26);
+      --blob-blue-2: rgba(59, 130, 246, 0.20);
+      --blob-lime-1: rgba(168, 238, 36, 0.34);
+      --blob-lime-2: rgba(132, 204, 22, 0.24);
+    }
+
+    html.dark {
+      --bg: #070B14;
+      --surface: rgba(18, 26, 46, 0.78);
+      --surface-solid: #10182B;
+      --surface-2: rgba(26, 37, 64, 0.72);
+      --col-bg: rgba(15, 23, 42, 0.56);
+      --col-border: rgba(255, 255, 255, 0.075);
+      --col-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      --card-bg: rgba(22, 32, 55, 0.76);
+      --card-bg-hover: rgba(28, 41, 70, 0.90);
+      --card-border: rgba(255, 255, 255, 0.085);
+      --card-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --card-shadow-hover: 0 16px 34px -12px rgba(0, 51, 204, 0.36), 0 4px 12px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      --card-shadow-drag: 0 30px 60px -12px rgba(0, 0, 0, 0.75), 0 10px 24px -6px rgba(0, 51, 204, 0.42), 0 0 0 1.5px rgba(102, 144, 255, 0.55);
+
+      --text: #F2F5FC;
+      --text-muted: #98A5C2;
+      --text-subtle: #6E7B99;
+      --border: rgba(255, 255, 255, 0.09);
+
+      --brand: #0033CC;
+      --brand-hover: #1448E6;
+      --brand-soft: rgba(59, 114, 255, 0.16);
+      --brand-soft-strong: rgba(59, 114, 255, 0.24);
+      --brand-fg: #FFFFFF;
+      --brand-text: #7AA2FF;
+
+      --lime: #B6F52B;
+      --lime-icon: #B6F52B;
+      --lime-nav-bg: linear-gradient(135deg, rgba(182, 245, 43, 0.22) 0%, rgba(132, 204, 22, 0.10) 100%);
+      --lime-nav-ring: rgba(182, 245, 43, 0.36);
+      --lime-nav-shadow: 0 10px 24px -8px rgba(182, 245, 43, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+
+      --moodle-bg: rgba(74, 125, 255, 0.18);
+      --moodle-fg: #8CB0FF;
+      --minha-bg: rgba(182, 245, 43, 0.15);
+      --minha-fg: #C5FA4D;
+
+      --urgent-bg: rgba(251, 113, 133, 0.16);
+      --urgent-fg: #FDA4AF;
+      --urgent-border: rgba(251, 113, 133, 0.32);
+
+      --warn-bg: rgba(251, 191, 36, 0.15);
+      --warn-fg: #FCD34D;
+      --warn-border: rgba(251, 191, 36, 0.30);
+
+      --ok-bg: rgba(52, 211, 153, 0.15);
+      --ok-fg: #6EE7B7;
+      --ok-border: rgba(52, 211, 153, 0.28);
+
+      --neutral-pill-bg: rgba(255, 255, 255, 0.07);
+      --neutral-pill-fg: #A3B0CC;
+
+      --rail-bg: rgba(12, 18, 34, 0.72);
+      --rail-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06), 10px 0 36px -16px rgba(0, 0, 0, 0.65);
+      --control-bg: rgba(20, 30, 52, 0.76);
+      --control-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      --modal-bg: rgba(14, 21, 38, 0.94);
+      --backdrop: rgba(2, 5, 14, 0.62);
+      --dock-bg: rgba(14, 21, 38, 0.78);
+      --dock-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+
+      --blob-blue-1: rgba(0, 51, 204, 0.38);
+      --blob-blue-2: rgba(37, 99, 235, 0.22);
+      --blob-lime-1: rgba(168, 238, 36, 0.16);
+      --blob-lime-2: rgba(132, 204, 22, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Geist', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    /* Native View Transitions API wave */
+    ::view-transition-group(root) { animation: none; }
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+      overflow: clip;
+    }
+    ::view-transition-old(root) { z-index: 1; }
+    ::view-transition-new(root) { z-index: 9999; will-change: clip-path; }
+
+    html.theme-switching *,
+    html.theme-switching *::before,
+    html.theme-switching *::after {
+      transition: none !important;
+      animation-play-state: paused !important;
+    }
+
+    /* Ambient blurred blue + lime blobs */
+    .ambient-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .ambient-blob {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(88px);
+      will-change: transform;
+      transform: translateZ(0);
+    }
+    .blob-1 {
+      width: 560px;
+      height: 560px;
+      top: -160px;
+      left: -80px;
+      background: radial-gradient(circle, var(--blob-blue-1) 0%, transparent 72%);
+      animation: driftA 22s ease-in-out infinite alternate;
+    }
+    .blob-2 {
+      width: 520px;
+      height: 520px;
+      top: -120px;
+      right: -100px;
+      background: radial-gradient(circle, var(--blob-lime-1) 0%, transparent 72%);
+      animation: driftB 26s ease-in-out infinite alternate;
+    }
+    .blob-3 {
+      width: 500px;
+      height: 500px;
+      bottom: -180px;
+      left: 34%;
+      background: radial-gradient(circle, var(--blob-blue-2) 0%, transparent 72%);
+      animation: driftC 24s ease-in-out infinite alternate;
+    }
+    .blob-4 {
+      width: 440px;
+      height: 440px;
+      bottom: -140px;
+      right: 6%;
+      background: radial-gradient(circle, var(--blob-lime-2) 0%, transparent 72%);
+      animation: driftA 20s ease-in-out infinite alternate-reverse;
+    }
+    @keyframes driftA {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(34px, 24px, 0) scale(1.06); }
+    }
+    @keyframes driftB {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(-30px, 28px, 0) scale(1.08); }
+    }
+    @keyframes driftC {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(22px, -24px, 0) scale(1.05); }
+    }
+
+    /* Glass surfaces */
+    .glass-rail {
+      background: var(--rail-bg);
+      box-shadow: var(--rail-shadow);
+      backdrop-filter: blur(20px) saturate(165%);
+      -webkit-backdrop-filter: blur(20px) saturate(165%);
+    }
+    .glass-control {
+      background: var(--control-bg);
+      box-shadow: var(--control-shadow);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px) saturate(160%);
+      -webkit-backdrop-filter: blur(14px) saturate(160%);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+    .glass-control:hover { transform: translateY(-1px); }
+    .glass-control:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: var(--brand);
+      color: var(--brand-fg);
+      box-shadow: 0 8px 22px -6px rgba(0, 51, 204, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .btn-primary:hover {
+      background: var(--brand-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 12px 26px -6px rgba(0, 51, 204, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    }
+    .btn-primary:active { transform: scale(0.97); }
+
+    /* Sidebar nav active = lime green */
+    .rail-item {
+      color: var(--text-muted);
+      transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+    }
+    .rail-item:hover:not(.rail-active) {
+      background: var(--control-bg);
+      color: var(--text);
+      box-shadow: var(--control-shadow);
+    }
+    .rail-active {
+      background: var(--lime-nav-bg);
+      color: var(--lime-icon);
+      box-shadow: var(--lime-nav-shadow), inset 0 0 0 1px var(--lime-nav-ring);
+    }
+
+    /* Kanban column */
+    .kanban-col {
+      background: var(--col-bg);
+      border: 1px solid var(--col-border);
+      box-shadow: var(--col-shadow);
+      backdrop-filter: blur(18px) saturate(155%);
+      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.20s ease,
+                  box-shadow 0.22s ease,
+                  background-color 0.22s ease,
+                  filter 0.22s ease;
+    }
+
+    /* Drag state column highlights */
+    .kanban-col[data-drop-state="allowed"] {
+      border-color: rgba(0, 51, 204, 0.42);
+      box-shadow: 0 0 0 2px rgba(0, 51, 204, 0.16), var(--col-shadow);
+      background: color-mix(in srgb, var(--col-bg) 88%, #0033CC 12%);
+    }
+    html.dark .kanban-col[data-drop-state="allowed"] {
+      border-color: rgba(122, 162, 255, 0.48);
+      box-shadow: 0 0 0 2px rgba(74, 125, 255, 0.22), var(--col-shadow);
+    }
+    .kanban-col[data-drop-state="allowed"][data-drop-over="true"] {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 2.5px rgba(0, 51, 204, 0.34), 0 18px 40px -14px rgba(0, 51, 204, 0.24);
+      transform: translateY(-2px);
+    }
+    html.dark .kanban-col[data-drop-state="allowed"][data-drop-over="true"] {
+      border-color: #7AA2FF;
+      box-shadow: 0 0 0 2.5px rgba(122, 162, 255, 0.38), 0 22px 44px -14px rgba(0, 51, 204, 0.42);
+    }
+    .kanban-col[data-drop-state="forbidden"] {
+      opacity: 0.35;
+      filter: saturate(0.42);
+      transform: scale(0.99);
+    }
+    .kanban-col[data-drop-state="forbidden"][data-drop-over="true"] {
+      opacity: 0.46;
+      border-color: rgba(225, 29, 72, 0.45);
+    }
+
+    /* Kanban card */
+    .task-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--card-shadow);
+      backdrop-filter: blur(12px) saturate(145%);
+      -webkit-backdrop-filter: blur(12px) saturate(145%);
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.20s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.20s ease,
+                  background-color 0.16s ease,
+                  border-color 0.18s ease,
+                  opacity 0.20s ease;
+    }
+    @media (hover: hover) {
+      .task-card:hover {
+        background: var(--card-bg-hover);
+        box-shadow: var(--card-shadow-hover);
+        border-color: rgba(0, 51, 204, 0.18);
+        transform: translateY(-2px);
+      }
+      html.dark .task-card:hover {
+        border-color: rgba(122, 162, 255, 0.26);
+      }
+    }
+    .task-card:active {
+      transform: scale(0.988);
+    }
+    .task-card.is-hidden-card {
+      opacity: 0.46;
+      border-style: dashed;
+      border-color: var(--text-subtle);
+      background: color-mix(in srgb, var(--card-bg) 72%, transparent);
+    }
+    .task-card.is-hidden-card:hover {
+      opacity: 0.72;
+    }
+    .task-card.is-drag-origin {
+      opacity: 0 !important;
+      pointer-events: none;
+    }
+
+    /* Tactile landing pop ("zip" settle) */
+    @keyframes cardLand {
+      0% { transform: scale(1.028); box-shadow: 0 0 0 2px rgba(0, 51, 204, 0.34), var(--card-shadow-hover); }
+      60% { transform: scale(0.992); }
+      100% { transform: scale(1); box-shadow: var(--card-shadow); }
+    }
+    .card-landed {
+      animation: cardLand 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes cardEnter {
+      0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .card-enter {
+      animation: cardEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      45% { transform: translateX(5px); }
+      70% { transform: translateX(-3px); }
+      85% { transform: translateX(2px); }
+    }
+    .card-shake {
+      animation: gentleShake 0.32s ease;
+    }
+
+    /* Drag ghost floating above board */
+    .drag-ghost {
+      position: fixed !important;
+      z-index: 120 !important;
+      pointer-events: none !important;
+      margin: 0 !important;
+      will-change: transform;
+      background: var(--card-bg-hover);
+      border: 1.5px solid rgba(0, 51, 204, 0.42);
+      box-shadow: var(--card-shadow-drag);
+      backdrop-filter: blur(18px) saturate(180%);
+      -webkit-backdrop-filter: blur(18px) saturate(180%);
+      transform-origin: center center;
+      transition: none !important;
+    }
+    html.dark .drag-ghost {
+      border-color: rgba(122, 162, 255, 0.52);
+    }
+    .drag-ghost.is-settling {
+      transition: transform 0.22s cubic-bezier(0.22, 1.12, 0.36, 1),
+                  box-shadow 0.22s ease,
+                  border-color 0.22s ease,
+                  opacity 0.18s ease !important;
+    }
+
+    /* Translucent insertion slot placeholder */
+    .drop-placeholder {
+      border-radius: 16px;
+      border: 1.5px dashed rgba(0, 51, 204, 0.44);
+      background: rgba(0, 51, 204, 0.07);
+      transition: height 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, margin 0.18s ease;
+      pointer-events: none;
+    }
+    html.dark .drop-placeholder {
+      border-color: rgba(122, 162, 255, 0.50);
+      background: rgba(74, 125, 255, 0.11);
+    }
+
+    /* Count bump animation */
+    @keyframes countBump {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.22); }
+      100% { transform: scale(1); }
+    }
+    .count-bump {
+      animation: countBump 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Column custom thin scrollbar */
+    .col-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(100, 116, 148, 0.28) transparent;
+    }
+    .col-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .col-scroll::-webkit-scrollbar-track { background: transparent; }
+    .col-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 148, 0.24);
+      border-radius: 999px;
+    }
+    .col-scroll:hover::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 148, 0.44);
+    }
+
+    /* Board track: desktop 6 columns visible on 1440px+, horizontal scroll if narrower; mobile Jira-style single-column snap */
+    .board-track {
+      display: flex;
+      gap: 10px;
+      height: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 4px 14px 14px 14px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(100, 116, 148, 0.24) transparent;
+    }
+    .board-col-wrap {
+      flex: 1 1 0;
+      max-width: 320px;
+      min-width: 204px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 1023px) {
+      .board-track {
+        scroll-snap-type: x mandatory;
+        scroll-behavior: smooth;
+        gap: 0;
+        padding: 4px 0 92px 0;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .board-track::-webkit-scrollbar { display: none; }
+      .board-col-wrap {
+        flex: 0 0 100%;
+        width: 100%;
+        max-width: 100%;
+        min-width: 100%;
+        scroll-snap-align: center;
+        scroll-snap-stop: always;
+        padding: 0 14px;
+      }
+    }
+
+    /* Modals & Mobile Bottom Sheet */
+    .modal-backdrop {
+      background: var(--backdrop);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+    .modal-backdrop.is-open { opacity: 1; }
+
+    .modal-panel {
+      background: var(--modal-bg);
+      border: 1px solid var(--border);
+      box-shadow: 0 28px 64px -16px rgba(8, 16, 38, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      transform: translateY(18px) scale(0.975);
+      opacity: 0;
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease;
+    }
+    .modal-backdrop.is-open .modal-panel {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    @media (max-width: 767px) {
+      .modal-panel.is-sheet {
+        position: fixed;
+        inset-inline: 0;
+        bottom: 0;
+        max-height: 91dvh;
+        border-radius: 24px 24px 0 0;
+        border-bottom: none;
+        transform: translateY(100%);
+        opacity: 1;
+        transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .modal-backdrop.is-open .modal-panel.is-sheet {
+        transform: translateY(0);
+      }
+    }
+
+    /* Mobile glass bottom dock */
+    .mobile-dock {
+      background: var(--dock-bg);
+      box-shadow: var(--dock-shadow);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px) saturate(175%);
+      -webkit-backdrop-filter: blur(18px) saturate(175%);
+    }
+
+    /* Theme slider dot */
+    .theme-slider-dot {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: var(--brand-soft-strong);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    /* Toast */
+    .toast-pill {
+      background: var(--modal-bg);
+      border: 1px solid var(--border);
+      box-shadow: 0 16px 36px -10px rgba(8, 16, 38, 0.28);
+      backdrop-filter: blur(18px) saturate(170%);
+      -webkit-backdrop-filter: blur(18px) saturate(170%);
+      animation: toastIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Form inputs */
+    .field-input {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    .field-input:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px var(--brand-soft);
+      background: var(--surface-solid);
+    }
+
+    /* Meta-Glass Floating Popovers (Select & Date Picker) */
+    .meta-glass-popover {
+      position: fixed;
+      z-index: 160;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        0 22px 54px -14px rgba(10, 24, 68, 0.24),
+        0 4px 16px -4px rgba(10, 24, 68, 0.08),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.96),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.40);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
+      transform-origin: top center;
+      animation: popoverPop 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    html.dark .meta-glass-popover {
+      background: rgba(16, 24, 44, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow:
+        0 26px 60px -14px rgba(0, 0, 0, 0.78),
+        0 6px 18px -6px rgba(0, 51, 204, 0.26),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+        inset 0 -1px 0 0 rgba(255, 255, 255, 0.06);
+    }
+    @keyframes popoverPop {
+      from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .glass-opt {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 11px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+      text-align: left;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+    .glass-opt:hover {
+      background: var(--brand-soft);
+    }
+    .glass-opt.is-selected {
+      background: var(--brand-soft-strong);
+      color: var(--brand-text);
+      font-weight: 600;
+    }
+    .dp-day {
+      display: flex;
+      height: 34px;
+      width: 34px;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+    }
+    .dp-day:hover:not(.is-selected) {
+      background: var(--brand-soft);
+    }
+    .dp-day:active { transform: scale(0.92); }
+    .dp-day.is-outside { opacity: 0.38; }
+    .dp-day.is-today:not(.is-selected) {
+      box-shadow: inset 0 0 0 1.5px var(--brand-text);
+      color: var(--brand-text);
+    }
+    .dp-day.is-selected {
+      background: var(--brand);
+      color: var(--brand-fg);
+      box-shadow: 0 6px 16px -4px rgba(0, 51, 204, 0.55);
+    }
+    .glass-trigger-open .select-chevron {
+      transform: rotate(180deg);
+    }
+    .select-chevron {
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .focus-ring:focus-visible {
+      outline: 2px solid var(--brand);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ambient-blob, .card-landed, .card-enter, .card-shake, .count-bump, .toast-pill { animation: none !important; }
+      .task-card, .kanban-col, .modal-panel, .theme-slider-dot, .drag-ghost { transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Ambient blue & lime blurred shapes -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="ambient-blob blob-1"></div>
+    <div class="ambient-blob blob-2"></div>
+    <div class="ambient-blob blob-3"></div>
+    <div class="ambient-blob blob-4"></div>
+  </div>
+
+  <!-- App Shell (locked viewport height on desktop so only columns scroll) -->
+  <div class="relative z-10 flex h-[100dvh] w-full overflow-hidden">
+    <!-- Desktop Left Icon Rail (72px) -->
+    <aside aria-label="Navegação principal" class="glass-rail hidden lg:flex h-full w-[72px] shrink-0 flex-col items-center justify-between py-5">
+      <div class="flex flex-col items-center gap-5">
+        <div
+          title="Douglas · Engenharia de Software"
+          class="flex h-10 w-10 items-center justify-center rounded-full text-[14px] font-semibold tracking-tight select-none"
+          style="background: var(--brand); color: var(--brand-fg); box-shadow: 0 8px 18px -6px rgba(0, 51, 204, 0.55);"
+        >
+          D
+        </div>
+        <nav aria-label="Menu" class="flex flex-col items-center gap-1.5">
+          <button type="button" title="Início" class="rail-item focus-ring flex h-10 w-10 items-center justify-center rounded-[12px]">
+            <i data-lucide="home" class="h-[18px] w-[18px]"></i>
+          </button>
+          <button type="button" title="Cadeiras" class="rail-item focus-ring flex h-10 w-10 items-center justify-center rounded-[12px]">
+            <i data-lucide="graduation-cap" class="h-[18px] w-[18px]"></i>
+          </button>
+          <button type="button" title="Tarefas" aria-current="page" class="rail-item rail-active focus-ring flex h-10 w-10 items-center justify-center rounded-[12px]">
+            <i data-lucide="clipboard-check" class="h-[18px] w-[18px]" stroke-width="2.1"></i>
+          </button>
+          <button type="button" title="Grade Curricular" class="rail-item focus-ring flex h-10 w-10 items-center justify-center rounded-[12px]">
+            <i data-lucide="git-branch" class="h-[18px] w-[18px]"></i>
+          </button>
+          <button type="button" title="Calendário" class="rail-item focus-ring flex h-10 w-10 items-center justify-center rounded-[12px]">
+            <i data-lucide="calendar" class="h-[18px] w-[18px]"></i>
+          </button>
+          <button type="button" title="Horas" class="rail-item focus-ring flex h-10 w-10 items-center justify-center rounded-[12px]">
+            <i data-lucide="clock" class="h-[18px] w-[18px]"></i>
+          </button>
+          <button type="button" title="Anotações" class="rail-item focus-ring flex h-10 w-10 items-center justify-center rounded-[12px]">
+            <i data-lucide="file-text" class="h-[18px] w-[18px]"></i>
+          </button>
+        </nav>
+      </div>
+      <div class="flex flex-col items-center gap-1.5">
+        <button type="button" title="Notificações" class="rail-item focus-ring relative flex h-10 w-10 items-center justify-center rounded-[12px]">
+          <i data-lucide="bell" class="h-[18px] w-[18px]"></i>
+          <span class="absolute right-2 top-2 h-2 w-2 rounded-full" style="background: var(--lime); box-shadow: 0 0 0 2px var(--bg);"></span>
+        </button>
+        <button type="button" title="Configurações" class="rail-item focus-ring flex h-10 w-10 items-center justify-center rounded-[12px]">
+          <i data-lucide="settings" class="h-[18px] w-[18px]"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex min-w-0 flex-1 flex-col h-full overflow-hidden">
+      <!-- Top Header -->
+      <header class="flex shrink-0 items-center justify-between gap-3 px-4 pt-3.5 pb-2.5 lg:px-5 lg:pt-4 lg:pb-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <h1 class="text-[22px] lg:text-[24px] font-semibold tracking-[-0.025em] leading-none" style="color: var(--text);">
+            Tarefas
+          </h1>
+          <span id="header-date-chip" class="hidden sm:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium tabular-nums" style="background: var(--control-bg); color: var(--text-muted); border: 1px solid var(--border);">
+            <i data-lucide="calendar-days" class="h-3.5 w-3.5" style="color: var(--brand-text);"></i>
+            16 dez · Semestre 2026/2
+          </span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- Toggle empty-state preview (so empty board state #11 is always 1 click away) -->
+          <button
+            id="btn-toggle-empty-demo"
+            type="button"
+            title="Alternar prévia de quadro vazio"
+            class="glass-control focus-ring hidden md:inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12px] font-medium"
+            style="color: var(--text-muted);"
+          >
+            <i data-lucide="layout-template" class="h-3.5 w-3.5"></i>
+            <span id="empty-demo-label">Simular vazio</span>
+          </button>
+
+          <!-- Show/Hide hidden cards -->
+          <button
+            id="btn-toggle-hidden"
+            type="button"
+            aria-pressed="false"
+            class="glass-control focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium"
+            style="color: var(--text-muted);"
+          >
+            <i id="hidden-icon" data-lucide="eye-off" class="h-3.5 w-3.5 shrink-0"></i>
+            <span class="hidden sm:inline" id="hidden-btn-text">Mostrar ocultos</span>
+            <span id="hidden-count-badge" class="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-semibold tabular-nums" style="background: var(--neutral-pill-bg); color: var(--text-muted);">0</span>
+          </button>
+
+          <!-- Theme toggle (Light / Dark) -->
+          <div role="group" aria-label="Alternar tema" class="glass-control relative inline-flex h-9 items-center rounded-full p-[3px]">
+            <span id="theme-dot" class="theme-slider-dot" aria-hidden="true"></span>
+            <button
+              id="btn-theme-light"
+              type="button"
+              aria-label="Tema claro"
+              title="Tema claro"
+              class="focus-ring relative z-10 flex h-[30px] w-[30px] items-center justify-center rounded-full transition-colors"
+            >
+              <i data-lucide="sun" class="h-3.5 w-3.5"></i>
+            </button>
+            <button
+              id="btn-theme-dark"
+              type="button"
+              aria-label="Tema escuro"
+              title="Tema escuro"
+              class="focus-ring relative z-10 flex h-[30px] w-[30px] items-center justify-center rounded-full transition-colors"
+            >
+              <i data-lucide="moon" class="h-3.5 w-3.5"></i>
+            </button>
+          </div>
+
+          <!-- New task button (desktop; mobile uses always-accessible FAB) -->
+          <button
+            id="btn-new-task"
+            type="button"
+            class="btn-primary focus-ring hidden lg:inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold"
+          >
+            <i data-lucide="plus" class="h-4 w-4" stroke-width="2.4"></i>
+            <span>Nova tarefa</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Mobile Jira-Style Column Header + Position Indicator (< 1024px) -->
+      <div id="mobile-col-bar" class="lg:hidden shrink-0 px-4 pb-2">
+        <div class="glass-control flex items-center justify-between rounded-[16px] px-2.5 py-2">
+          <button id="mob-prev-col" type="button" aria-label="Coluna anterior" class="focus-ring flex h-8 w-8 items-center justify-center rounded-full transition-opacity disabled:opacity-25" style="color: var(--text-muted);">
+            <i data-lucide="chevron-left" class="h-4 w-4"></i>
+          </button>
+          <div class="flex flex-col items-center gap-1.5 min-w-0">
+            <div class="flex items-center gap-2">
+              <span id="mob-col-dot" class="h-2 w-2 rounded-full"></span>
+              <span id="mob-col-name" class="text-[14px] font-semibold tracking-[-0.01em]" style="color: var(--text);">A fazer</span>
+              <span id="mob-col-count" class="inline-flex h-5 min-w-[22px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums" style="background: var(--neutral-pill-bg); color: var(--text-muted);">0</span>
+            </div>
+            <div id="mob-col-dots" class="flex items-center gap-1.5" role="tablist" aria-label="Colunas do quadro"></div>
+          </div>
+          <button id="mob-next-col" type="button" aria-label="Próxima coluna" class="focus-ring flex h-8 w-8 items-center justify-center rounded-full transition-opacity disabled:opacity-25" style="color: var(--text-muted);">
+            <i data-lucide="chevron-right" class="h-4 w-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Board Area (fills remaining viewport height; page never scrolls) -->
+      <main id="board-viewport" class="relative min-h-0 flex-1 overflow-hidden">
+        <!-- Columns Track -->
+        <div id="board-track" class="board-track" role="region" aria-label="Quadro Kanban de tarefas"></div>
+
+        <!-- Full Board Empty State (#11) -->
+        <div id="board-empty-state" class="hidden absolute inset-0 flex items-center justify-center p-6">
+          <div class="kanban-col max-w-[400px] w-full rounded-[24px] p-8 text-center">
+            <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-[18px]" style="background: var(--brand-soft); color: var(--brand-text);">
+              <i data-lucide="clipboard-check" class="h-7 w-7"></i>
+            </div>
+            <h2 class="text-[18px] font-semibold tracking-[-0.02em]" style="color: var(--text);">
+              Nenhuma tarefa por aqui
+            </h2>
+            <p class="mt-2 text-[13.5px] leading-relaxed" style="color: var(--text-muted);">
+              Suas entregas do Moodle aparecem automaticamente quando sincronizadas, ou você pode criar uma tarefa própria agora.
+            </p>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+              <button id="btn-empty-new-task" type="button" class="btn-primary focus-ring inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-[13.5px] font-semibold">
+                <i data-lucide="plus" class="h-4 w-4"></i>
+                Nova tarefa
+              </button>
+              <button id="btn-empty-restore" type="button" class="glass-control focus-ring inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium" style="color: var(--text-muted);">
+                <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+                Restaurar exemplo
+              </button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Always-Accessible FAB for "Nova tarefa" (#16) -->
+  <button
+    id="mob-fab-new"
+    type="button"
+    aria-label="Nova tarefa"
+    class="btn-primary focus-ring lg:hidden fixed right-4 bottom-[86px] z-30 flex h-12 items-center gap-2 rounded-full px-4 text-[13.5px] font-semibold"
+  >
+    <i data-lucide="plus" class="h-4 w-4" stroke-width="2.5"></i>
+    <span>Nova tarefa</span>
+  </button>
+
+  <!-- Mobile Bottom Tab Bar -->
+  <div class="lg:hidden fixed inset-x-0 bottom-[max(0.65rem,env(safe-area-inset-bottom))] z-30 flex justify-center px-3 pointer-events-none">
+    <nav aria-label="Navegação inferior" class="mobile-dock pointer-events-auto grid h-[60px] w-full max-w-[372px] grid-cols-5 items-center rounded-full p-1.5">
+      <button type="button" class="flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium" style="color: var(--text-muted);">
+        <i data-lucide="home" class="h-[17px] w-[17px]"></i>
+        <span>Início</span>
+      </button>
+      <button type="button" class="flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium" style="color: var(--text-muted);">
+        <i data-lucide="graduation-cap" class="h-[17px] w-[17px]"></i>
+        <span>Cadeiras</span>
+      </button>
+      <button type="button" aria-current="page" class="flex h-full flex-col items-center justify-center gap-0.5 rounded-full text-[10.5px] font-semibold" style="background: var(--lime-nav-bg); color: var(--lime-icon); box-shadow: inset 0 0 0 1px var(--lime-nav-ring);">
+        <i data-lucide="clipboard-check" class="h-[17px] w-[17px]" stroke-width="2.2"></i>
+        <span>Tarefas</span>
+      </button>
+      <button type="button" class="flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium" style="color: var(--text-muted);">
+        <i data-lucide="calendar" class="h-[17px] w-[17px]"></i>
+        <span>Calendário</span>
+      </button>
+      <button type="button" class="flex flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium" style="color: var(--text-muted);">
+        <i data-lucide="more-horizontal" class="h-[17px] w-[17px]"></i>
+        <span>Mais</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Modal / Sheet Root (Task Detail, New Task, Move To) -->
+  <div id="modal-root"></div>
+
+  <!-- Meta-Glass Floating Popover Root (Select & Date Picker) -->
+  <div id="popover-root"></div>
+
+  <!-- Toast Stack -->
+  <div id="toast-root" class="pointer-events-none fixed bottom-20 lg:bottom-5 left-1/2 z-[150] flex -translate-x-1/2 flex-col items-center gap-2 px-4 w-full max-w-[420px]"></div>
+
+  <script>
+    (() => {
+      // Reference "Today": 16 de dezembro de 2026
+      const TODAY_STR = '2026-12-16';
+      const TODAY_DATE = new Date('2026-12-16T12:00:00');
+
+      const COLUMNS = [
+        { id: 'todo',      name: 'A fazer',   dot: '#0033CC', emptyTitle: 'Nada pendente', emptyHint: 'Crie uma tarefa ou aguarde novas atividades.' },
+        { id: 'doing',     name: 'Fazendo',   dot: '#0EA5E9', emptyTitle: 'Nenhuma em andamento', emptyHint: 'Arraste um cartão de A fazer para começar.' },
+        { id: 'blocked',   name: 'Travado',   dot: '#F59E0B', emptyTitle: 'Sem bloqueios', emptyHint: 'Ótimo sinal — nada travado por enquanto.' },
+        { id: 'ready',     name: 'Pronto',    dot: '#84CC16', emptyTitle: 'Nada aguardando entrega', emptyHint: 'Mova de Fazendo quando finalizar.' },
+        { id: 'delivered', name: 'Entregue',  dot: '#10B981', emptyTitle: 'Nenhuma entrega no período', emptyHint: 'Ajuste o filtro ou conclua uma tarefa.' },
+        { id: 'expired',   name: 'Expiradas', dot: '#E11D48', emptyTitle: 'Nenhuma tarefa vencida', emptyHint: 'Tudo em dia neste semestre.' },
+      ];
+
+      const COURSES = [
+        { name: 'Estruturas de Dados II',   color: '#0033CC' },
+        { name: 'Sistemas Operacionais',    color: '#0284C7' },
+        { name: 'Engenharia de Software I', color: '#7C3AED' },
+        { name: 'Banco de Dados II',        color: '#059669' },
+        { name: 'Redes de Computadores',    color: '#D97706' },
+        { name: 'Compiladores',             color: '#DB2777' },
+        { name: 'Cálculo Numérico',         color: '#4F46E5' },
+      ];
+
+      function courseColor(name) {
+        const found = COURSES.find((c) => c.name === name);
+        return found ? found.color : '#64748B';
+      }
+
+      // Exact movement rules from specification
+      function getAllowedTargets(task) {
+        if (task.column === 'todo') return ['doing', 'blocked'];
+        if (task.column === 'doing') return ['todo', 'blocked', 'ready'];
+        if (task.column === 'blocked') return ['todo', 'doing'];
+        if (task.column === 'ready') {
+          return task.source === 'minha' ? ['doing', 'delivered'] : ['doing'];
+        }
+        if (task.column === 'expired') {
+          return task.source === 'minha' ? ['delivered'] : [];
+        }
+        // delivered
+        return task.source === 'minha' ? ['ready', 'doing'] : [];
+      }
+
+      function getForbiddenReason(task, targetColId) {
+        if (targetColId === 'delivered' && task.source === 'moodle') {
+          return 'Tarefa do Moodle vai sozinha para Entregue ao enviar no Moodle.';
+        }
+        if (targetColId === 'expired') {
+          return 'Expiradas é preenchida automaticamente quando o prazo vence.';
+        }
+        if (task.column === 'blocked' && targetColId === 'ready') {
+          return 'Travado não vai direto para Pronto. Mova para Fazendo primeiro.';
+        }
+        if (task.column === 'todo' && targetColId === 'ready') {
+          return 'Mova para Fazendo antes de marcar como Pronto.';
+        }
+        if (task.column === 'todo' && targetColId === 'delivered') {
+          return 'Passe por Fazendo e Pronto antes de entregar.';
+        }
+        if (task.column === 'doing' && targetColId === 'delivered') {
+          return 'Passe por Pronto antes de mover para Entregue.';
+        }
+        if (task.column === 'ready' && (targetColId === 'todo' || targetColId === 'blocked')) {
+          return 'De Pronto, só é possível voltar para Fazendo' + (task.source === 'minha' ? ' ou entregar.' : '.');
+        }
+        if (task.column === 'expired' && task.source === 'moodle') {
+          return 'Envie no Moodle para mover automaticamente para Entregue (com atraso).';
+        }
+        if (task.column === 'delivered' && task.source === 'moodle') {
+          return 'Entrega confirmada pelo Moodle não pode ser movida manualmente.';
+        }
+        return 'Movimento não permitido por regra do quadro.';
+      }
+
+      // Initial realistic fictitious CS data (December 2026)
+      function createInitialTasks() {
+        return [
+          // A FAZER
+          {
+            id: 't1',
+            source: 'moodle',
+            column: 'todo',
+            title: 'Implementação de Árvore Rubro-Negra em C',
+            course: 'Estruturas de Dados II',
+            postedAt: '2026-12-09',
+            dueAt: '2026-12-16',
+            cutoffAt: '2026-12-19',
+            teacherText: 'Implemente inserção, remoção e balanceamento de uma Árvore Rubro-Negra em C99. O código deve compilar sem warnings com -Wall -Wextra e passar nos 12 casos de teste do enunciado. Envie um único arquivo .zip com Makefile e relatório curto de complexidade.',
+            attachments: [
+              { name: 'enunciado-arvore-rn.pdf', size: '420 KB' },
+              { name: 'casos-teste-publicos.zip', size: '86 KB' },
+            ],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=84120',
+            personalNotes: 'Falta revisar rotação dupla no caso 3 da remoção. Conferir valgrind antes de zipar.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't2',
+            source: 'moodle',
+            column: 'todo',
+            title: 'Análise de Escalonador Round-Robin vs CFS',
+            course: 'Sistemas Operacionais',
+            postedAt: '2026-12-10',
+            dueAt: '2026-12-17',
+            cutoffAt: '2026-12-20',
+            teacherText: 'Compare o tempo médio de espera e turnaround entre Round-Robin (quantum 4ms e 10ms) e o modelo simplificado do CFS usando o trace fornecido. Entregue PDF de até 4 páginas com gráficos.',
+            attachments: [
+              { name: 'trace-processos-2026.csv', size: '112 KB' },
+              { name: 'roteiro-lab06.pdf', size: '295 KB' },
+            ],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=84195',
+            personalNotes: '',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't3',
+            source: 'minha',
+            column: 'todo',
+            title: 'Revisar resumo de Autômatos Finitos para P2',
+            course: 'Compiladores',
+            dueAt: '',
+            description: 'Consolidar minimização de AFD e conversão de expressão regular via construção de Thompson antes da revisão em grupo.',
+            steps: [
+              { id: 's1', text: 'Refazer lista 3 de AFN → AFD', done: true },
+              { id: 's2', text: 'Anotar exceções de gramáticas ambíguas', done: false },
+              { id: 's3', text: 'Resolver prova antiga de 2024/2', done: false },
+            ],
+            links: [
+              { id: 'l1', label: 'Slides da aula 11 (Drive)', url: 'https://drive.google.com' },
+            ],
+            observations: 'Bom estudar no bloco silencioso da biblioteca.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't4',
+            source: 'moodle',
+            column: 'todo',
+            title: 'Modelagem de Índices B+ e Plano de Execução',
+            course: 'Banco de Dados II',
+            postedAt: '2026-12-11',
+            dueAt: '2026-12-21',
+            cutoffAt: '2026-12-23',
+            teacherText: 'A partir do dump do PostgreSQL disponibilizado, rode EXPLAIN ANALYZE nas 5 consultas lentas, proponha índices compostos adequados e justifique o ganho observado.',
+            attachments: [
+              { name: 'consultas-atividade-04.sql', size: '18 KB' },
+            ],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=84210',
+            personalNotes: '',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't5',
+            source: 'minha',
+            column: 'todo',
+            title: 'Organizar pasta de exercícios opcionais de Sockets',
+            course: 'Redes de Computadores',
+            dueAt: '2026-12-22',
+            description: 'Limpar scripts antigos de cliente/servidor UDP que não valem nota.',
+            steps: [],
+            links: [],
+            observations: 'Ocultei porque só vou mexer depois das entregas obrigatórias.',
+            hidden: true,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+
+          // FAZENDO
+          {
+            id: 't6',
+            source: 'moodle',
+            column: 'doing',
+            title: 'Documento de Arquitetura e Casos de Uso (Sprint 3)',
+            course: 'Engenharia de Software I',
+            postedAt: '2026-12-06',
+            dueAt: '2026-12-17',
+            cutoffAt: '2026-12-18',
+            teacherText: 'Entregue o documento atualizado contendo diagramas de sequência dos dois fluxos críticos, decisões arquiteturais (ADRs) e matriz de rastreabilidade dos requisitos.',
+            attachments: [
+              { name: 'template-arquitetura-es1.docx', size: '64 KB' },
+              { name: 'rubrica-avaliacao-s3.pdf', size: '190 KB' },
+            ],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=84088',
+            personalNotes: 'Diagrama de autenticação já fechado com o grupo. Falta revisar ADR-03 de persistência.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't7',
+            source: 'minha',
+            column: 'doing',
+            title: 'Implementar cliente TCP com controle de timeout',
+            course: 'Redes de Computadores',
+            dueAt: '2026-12-19',
+            description: 'Montar protótipo em Python usando asyncio para testar retransmissão e desconexão abrupta na apresentação da sexta.',
+            steps: [
+              { id: 's4', text: 'Criar servidor echo com atraso artificial', done: true },
+              { id: 's5', text: 'Tratar timeout e backoff exponencial', done: true },
+              { id: 's6', text: 'Gravar captura no Wireshark para slides', done: false },
+            ],
+            links: [
+              { id: 'l2', label: 'RFC 9293 — TCP Spec', url: 'https://datatracker.ietf.org/doc/html/rfc9293' },
+              { id: 'l3', label: 'Repositório da dupla', url: 'https://github.com' },
+            ],
+            observations: 'Lembrar de testar na rede da faculdade porque a porta 9000 pode estar bloqueada.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't8',
+            source: 'moodle',
+            column: 'doing',
+            title: 'Lista 5: Interpolação Polinomial e Splines Cúbicas',
+            course: 'Cálculo Numérico',
+            postedAt: '2026-12-08',
+            dueAt: '2026-12-20',
+            cutoffAt: '2026-12-22',
+            teacherText: 'Resolva os exercícios 1 a 6 apresentando o desenvolvimento completo e os scripts em Python/Octave utilizados para plotar os erros de interpolação.',
+            attachments: [
+              { name: 'lista-05-interpolacao.pdf', size: '310 KB' },
+            ],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=84140',
+            personalNotes: 'Exercícios 1 a 4 prontos no notebook Jupyter.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+
+          // TRAVADO
+          {
+            id: 't9',
+            source: 'moodle',
+            column: 'blocked',
+            title: 'Analisador Léxico com Flex para Mini-Pascal',
+            course: 'Compiladores',
+            postedAt: '2026-12-05',
+            dueAt: '2026-12-18',
+            cutoffAt: '2026-12-21',
+            teacherText: 'Escreva as regras léxicas em Flex reconhecendo palavras reservadas, identificadores, números reais e comentários aninhados. Relate linha e coluna de erros léxicos.',
+            attachments: [
+              { name: 'especificacao-minipascal.pdf', size: '512 KB' },
+            ],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=84012',
+            personalNotes: 'Travado no comentário multilinha não fechado gerando EOF inesperado. Tirar dúvida com o professor na monitoria de quinta.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't10',
+            source: 'minha',
+            column: 'blocked',
+            title: 'Subir container Postgres com extensão pg_stat_statements',
+            course: 'Banco de Dados II',
+            dueAt: '2026-12-18',
+            description: 'Configurar ambiente local para coletar métricas das consultas da atividade 4.',
+            steps: [
+              { id: 's7', text: 'Ajustar shared_preload_libraries no compose', done: true },
+              { id: 's8', text: 'Importar dump de 1.2M linhas', done: false },
+            ],
+            links: [],
+            observations: 'Aguardando o professor corrigir o link corrompido do dump no Moodle.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+
+          // PRONTO
+          {
+            id: 't11',
+            source: 'minha',
+            column: 'ready',
+            title: 'Slides da apresentação de Semáforos e Deadlock',
+            course: 'Sistemas Operacionais',
+            dueAt: '2026-12-17',
+            description: 'Apresentação de 12 minutos com demonstração do algoritmo do banqueiro e prevenção de espera circular.',
+            steps: [
+              { id: 's9', text: 'Montar animação dos 4 requisitos de Coffman', done: true },
+              { id: 's10', text: 'Exportar backup em PDF', done: true },
+            ],
+            links: [
+              { id: 'l4', label: 'Deck no Figma Slides', url: 'https://figma.com' },
+            ],
+            observations: 'Pronto! Só falta marcar como Entregue depois que eu apresentar amanhã.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't12',
+            source: 'moodle',
+            column: 'ready',
+            title: 'Relatório de Benchmark: Quicksort vs Mergesort',
+            course: 'Estruturas de Dados II',
+            postedAt: '2026-12-07',
+            dueAt: '2026-12-16',
+            cutoffAt: '2026-12-18',
+            teacherText: 'Compare desempenho em vetores aleatórios, quase ordenados e invertidos de 10k a 1M de elementos.',
+            attachments: [
+              { name: 'modelo-sbc-relatorio.zip', size: '148 KB' },
+            ],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=84099',
+            personalNotes: 'PDF revisado e pronto na pasta Downloads. Só fazer o upload no Moodle hoje à noite.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+
+          // ENTREGUE (mix de <=7d, 8-14d, 15-30d e semestre, para testar recolher + filtro!)
+          {
+            id: 't13',
+            source: 'moodle',
+            column: 'delivered',
+            title: 'Lab 05: Gerenciamento de Memória e Paginação',
+            course: 'Sistemas Operacionais',
+            postedAt: '2026-12-04',
+            dueAt: '2026-12-14',
+            cutoffAt: '2026-12-15',
+            deliveredAt: '2026-12-14',
+            teacherText: 'Simule algoritmos FIFO, LRU e Ótimo sobre a sequência de referências fornecida.',
+            attachments: [{ name: 'lab05-paginacao.pdf', size: '240 KB' }],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=83990',
+            personalNotes: 'Nota 9,5! Professor elogiou o gráfico de anomalia de Belady.',
+            hidden: false,
+            gradeReleased: true,
+            lateDelivered: false,
+          },
+          {
+            id: 't14',
+            source: 'moodle',
+            column: 'delivered',
+            title: 'Questionário de Camada de Enlace e Ethernet',
+            course: 'Redes de Computadores',
+            postedAt: '2026-12-06',
+            dueAt: '2026-12-12',
+            cutoffAt: '2026-12-14',
+            deliveredAt: '2026-12-13',
+            teacherText: 'Atividade sobre CRC, CSMA/CD e tabela MAC em switches.',
+            attachments: [],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=83955',
+            personalNotes: 'Entreguei no dia seguinte, ainda dentro da janela de atraso.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: true,
+          },
+          {
+            id: 't15',
+            source: 'minha',
+            column: 'delivered',
+            title: 'Checklist de testes E2E do módulo de notas',
+            course: 'Engenharia de Software I',
+            dueAt: '2026-12-11',
+            deliveredAt: '2026-12-11',
+            description: 'Validar cenários de aprovação e exame final com a dupla.',
+            steps: [
+              { id: 's11', text: 'Rodar suíte Playwright local', done: true },
+              { id: 's12', text: 'Subir PR da sprint 2', done: true },
+            ],
+            links: [],
+            observations: 'Tudo verde no CI.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          // > 7 dias (8–14 dias atrás: 02/12 a 08/12)
+          {
+            id: 't16',
+            source: 'moodle',
+            column: 'delivered',
+            title: 'Normalização até BCNF e Decomposição sem Perdas',
+            course: 'Banco de Dados II',
+            postedAt: '2026-11-26',
+            dueAt: '2026-12-06',
+            cutoffAt: '2026-12-07',
+            deliveredAt: '2026-12-06',
+            teacherText: 'Identifique dependências funcionais e normalize o esquema da clínica universitária.',
+            attachments: [{ name: 'esquema-clinica.pdf', size: '185 KB' }],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=83812',
+            personalNotes: 'Nota 10,0.',
+            hidden: false,
+            gradeReleased: true,
+            lateDelivered: false,
+          },
+          {
+            id: 't17',
+            source: 'moodle',
+            column: 'delivered',
+            title: 'Lista 4: Sistemas Lineares — Gauss-Seidel',
+            course: 'Cálculo Numérico',
+            postedAt: '2026-11-25',
+            dueAt: '2026-12-04',
+            cutoffAt: '2026-12-05',
+            deliveredAt: '2026-12-04',
+            teacherText: 'Verifique critério de Sassenfeld e implemente iteração até erro relativo < 10^-5.',
+            attachments: [{ name: 'lista-04.pdf', size: '215 KB' }],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=83790',
+            personalNotes: '',
+            hidden: false,
+            gradeReleased: true,
+            lateDelivered: false,
+          },
+          // 15–30 dias atrás (17/11 a 01/12)
+          {
+            id: 't18',
+            source: 'moodle',
+            column: 'delivered',
+            title: 'Tabela Hash com Endereçamento Aberto',
+            course: 'Estruturas de Dados II',
+            postedAt: '2026-11-18',
+            dueAt: '2026-11-28',
+            cutoffAt: '2026-11-30',
+            deliveredAt: '2026-11-29',
+            teacherText: 'Compare sondagem linear, quadrática e hashing duplo com fator de carga 0.5 a 0.9.',
+            attachments: [{ name: 'enunciado-hash.pdf', size: '275 KB' }],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=83610',
+            personalNotes: 'Atrasou 1 dia mas a nota já saiu: 8,8.',
+            hidden: false,
+            gradeReleased: true,
+            lateDelivered: true,
+          },
+          {
+            id: 't19',
+            source: 'minha',
+            column: 'delivered',
+            title: 'Resumo de Gramáticas Livres de Contexto',
+            course: 'Compiladores',
+            dueAt: '2026-11-24',
+            deliveredAt: '2026-11-24',
+            description: 'Mapa mental de eliminação de recursão à esquerda.',
+            steps: [],
+            links: [],
+            observations: '',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          // Semestre (> 30 dias atrás)
+          {
+            id: 't20',
+            source: 'moodle',
+            column: 'delivered',
+            title: 'Especificação de Requisitos (IEEE 830)',
+            course: 'Engenharia de Software I',
+            postedAt: '2026-10-15',
+            dueAt: '2026-10-30',
+            cutoffAt: '2026-11-01',
+            deliveredAt: '2026-10-29',
+            teacherText: 'Elabore o documento inicial de requisitos funcionais e não funcionais do projeto do semestre.',
+            attachments: [{ name: 'guia-ieee830.pdf', size: '340 KB' }],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=83102',
+            personalNotes: 'Nota 9,2.',
+            hidden: false,
+            gradeReleased: true,
+            lateDelivered: false,
+          },
+          {
+            id: 't21',
+            source: 'moodle',
+            column: 'delivered',
+            title: 'Lab 01: Chamadas de Sistema fork() e exec()',
+            course: 'Sistemas Operacionais',
+            postedAt: '2026-09-18',
+            dueAt: '2026-09-29',
+            cutoffAt: '2026-10-01',
+            deliveredAt: '2026-09-28',
+            teacherText: 'Implemente um mini-shell capaz de executar comandos com pipes simples.',
+            attachments: [],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=82805',
+            personalNotes: 'Nota 10,0.',
+            hidden: false,
+            gradeReleased: true,
+            lateDelivered: false,
+          },
+
+          // EXPIRADAS
+          {
+            id: 't22',
+            source: 'moodle',
+            column: 'expired',
+            title: 'Exercício de Sub-redes IPv4 e Máscara VLSM',
+            course: 'Redes de Computadores',
+            postedAt: '2026-12-03',
+            dueAt: '2026-12-14',
+            cutoffAt: '2026-12-19',
+            teacherText: 'Divida o bloco 172.16.0.0/20 conforme a topologia dos 5 laboratórios descritos no PDF. Entregas após 14/12 têm desconto de 10% até 19/12.',
+            attachments: [{ name: 'topologia-vlsm.pdf', size: '220 KB' }],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=83980',
+            personalNotes: 'Ainda aceita até 19/12! Fazer hoje depois de ED II.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't23',
+            source: 'moodle',
+            column: 'expired',
+            title: 'Quiz: Isolamento de Transações e MVCC',
+            course: 'Banco de Dados II',
+            postedAt: '2026-12-01',
+            dueAt: '2026-12-10',
+            cutoffAt: '2026-12-10',
+            teacherText: 'Questionário avaliativo sobre níveis de isolamento SQL e anomalias de leitura.',
+            attachments: [],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/assign/view.php?id=83899',
+            personalNotes: 'Fechou sem prazo de tolerância.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't24',
+            source: 'minha',
+            column: 'expired',
+            title: 'Revisar prova P1 corrigida com monitor',
+            course: 'Cálculo Numérico',
+            dueAt: '2026-12-13',
+            description: 'Conferir critério de arredondamento da questão 3 na monitoria.',
+            steps: [
+              { id: 's13', text: 'Levar folha de prova impressa', done: false },
+            ],
+            links: [],
+            observations: 'Perdi o horário de sexta; posso remarcar o prazo para esta semana.',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+          {
+            id: 't25',
+            source: 'moodle',
+            column: 'expired',
+            title: 'Fórum de apresentação da disciplina (opcional)',
+            course: 'Engenharia de Software I',
+            postedAt: '2026-09-02',
+            dueAt: '2026-09-12',
+            cutoffAt: '2026-09-12',
+            teacherText: 'Poste uma breve apresentação no fórum inicial.',
+            attachments: [],
+            moodleUrl: 'https://moodle.unipampa.edu.br/mod/forum/view.php?id=82101',
+            personalNotes: '',
+            hidden: true,
+            gradeReleased: false,
+            lateDelivered: false,
+          },
+        ];
+      }
+
+      // Application State
+      const state = {
+        tasks: createInitialTasks(),
+        showHidden: false,
+        deliveredFilter: '7d', // '7d' | '14d' | '30d' | 'semester'
+        deliveredExpanded: false,
+        emptyDemo: false,
+        savedTasksBackup: null,
+        activeMobileCol: 0,
+        theme: 'light',
+        lastLandedId: null,
+      };
+
+      // Date helpers
+      function parseISO(str) {
+        if (!str) return null;
+        return new Date(str + 'T12:00:00');
+      }
+      function daysDiff(isoStr) {
+        const d = parseISO(isoStr);
+        if (!d) return null;
+        return Math.round((d.getTime() - TODAY_DATE.getTime()) / 86400000);
+      }
+      function formatShortDate(isoStr) {
+        if (!isoStr) return '';
+        const [y, m, d] = isoStr.split('-');
+        return `${d}/${m}`;
+      }
+      function formatFullDate(isoStr) {
+        if (!isoStr) return '—';
+        const [y, m, d] = isoStr.split('-');
+        return `${d}/${m}/${y}`;
+      }
+      function escapeHtml(s) {
+        return String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Toast helper
+      function showToast(message, tone = 'info') {
+        const root = document.getElementById('toast-root');
+        const el = document.createElement('div');
+        el.className = 'toast-pill pointer-events-auto flex items-center gap-2.5 rounded-full px-4 py-2.5 text-[13px] font-medium';
+        const iconName = tone === 'warn' ? 'shield-alert' : tone === 'success' ? 'check-circle-2' : 'info';
+        const iconColor = tone === 'warn' ? 'var(--urgent-fg)' : tone === 'success' ? 'var(--ok-fg)' : 'var(--brand-text)';
+        el.innerHTML = `<i data-lucide="${iconName}" class="h-4 w-4 shrink-0" style="color:${iconColor}"></i><span style="color:var(--text)">${escapeHtml(message)}</span>`;
+        root.innerHTML = '';
+        root.appendChild(el);
+        lucide.createIcons({ nodes: [el] });
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => {
+          el.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(8px)';
+          setTimeout(() => el.remove(), 220);
+        }, 3100);
+      }
+
+      // Visible cards logic
+      function getVisibleTasksInColumn(colId) {
+        const all = state.tasks.filter((t) => t.column === colId && (state.showHidden || !t.hidden));
+        if (colId !== 'delivered') return { visible: all, collapsedCount: 0, totalMatching: all.length };
+
+        const limitDays = { '7d': 7, '14d': 14, '30d': 30, semester: 999 }[state.deliveredFilter];
+        const sorted = [...all].sort((a, b) => (b.deliveredAt || '').localeCompare(a.deliveredAt || ''));
+
+        if (state.deliveredFilter === '7d') {
+          const recent = sorted.filter((t) => {
+            const age = -(daysDiff(t.deliveredAt || TODAY_STR) ?? 0);
+            return age <= 7;
+          });
+          const older = sorted.filter((t) => {
+            const age = -(daysDiff(t.deliveredAt || TODAY_STR) ?? 0);
+            return age > 7;
+          });
+          if (state.deliveredExpanded) {
+            return { visible: sorted, collapsedCount: 0, canCollapse: older.length > 0, olderCount: older.length, totalMatching: sorted.length };
+          }
+          return { visible: recent, collapsedCount: older.length, canCollapse: false, olderCount: older.length, totalMatching: sorted.length };
+        }
+
+        const filtered = sorted.filter((t) => {
+          const age = -(daysDiff(t.deliveredAt || TODAY_STR) ?? 0);
+          return age <= limitDays;
+        });
+        return { visible: filtered, collapsedCount: 0, canCollapse: false, olderCount: 0, totalMatching: filtered.length };
+      }
+
+      // Build Closed Card HTML (strictly max 3 lines of information!)
+      function buildCardHTML(task) {
+        const isMoodle = task.source === 'moodle';
+        const isExpired = task.column === 'expired';
+        const isDelivered = task.column === 'delivered';
+        const diff = task.dueAt ? daysDiff(task.dueAt) : null;
+        const isUrgentDue = !isDelivered && !isExpired && diff !== null && (diff === 0 || diff === 1);
+
+        // Line 3: Deadline + status badges
+        let dateHtml = '';
+        if (isExpired) {
+          dateHtml = `<span class="inline-flex items-center gap-1 text-[11.5px] font-medium tabular-nums" style="color: var(--urgent-fg);">
+            <i data-lucide="calendar-x" class="h-3 w-3 shrink-0"></i>
+            Venceu ${formatShortDate(task.dueAt)}
+          </span>`;
+        } else if (isDelivered) {
+          dateHtml = `<span class="inline-flex items-center gap-1 text-[11.5px] font-medium tabular-nums" style="color: var(--text-muted);">
+            <i data-lucide="check" class="h-3 w-3 shrink-0" style="color: var(--ok-fg);"></i>
+            ${formatShortDate(task.deliveredAt || TODAY_STR)}
+          </span>`;
+        } else if (!task.dueAt) {
+          dateHtml = `<span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium" style="background: var(--neutral-pill-bg); color: var(--neutral-pill-fg);">sem prazo</span>`;
+        } else if (isUrgentDue) {
+          const label = diff === 0 ? 'Hoje · ' + formatShortDate(task.dueAt) : 'Amanhã · ' + formatShortDate(task.dueAt);
+          dateHtml = `<span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums" style="background: var(--urgent-bg); color: var(--urgent-fg); border: 1px solid var(--urgent-border);">
+            <i data-lucide="clock" class="h-3 w-3 shrink-0"></i>
+            ${label}
+          </span>`;
+        } else {
+          dateHtml = `<span class="inline-flex items-center gap-1 text-[11.5px] font-medium tabular-nums" style="color: var(--text-muted);">
+            <i data-lucide="calendar" class="h-3 w-3 shrink-0"></i>
+            ${formatShortDate(task.dueAt)}
+          </span>`;
+        }
+
+        const badges = [];
+        if (isDelivered && task.lateDelivered) {
+          badges.push(`<span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold" style="background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border);">entregue com atraso</span>`);
+        }
+        if (isDelivered && task.gradeReleased) {
+          badges.push(`<span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold" style="background: var(--ok-bg); color: var(--ok-fg); border: 1px solid var(--ok-border);">Nota saiu</span>`);
+        }
+        if (isExpired && isMoodle && task.cutoffAt && (daysDiff(task.cutoffAt) ?? -1) >= 0) {
+          badges.push(`<span class="inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums" style="background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-border);">ainda aceita até ${formatShortDate(task.cutoffAt)}</span>`);
+        }
+        if (task.hidden) {
+          badges.push(`<span class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10.5px] font-medium" style="background: var(--neutral-pill-bg); color: var(--text-subtle);"><i data-lucide="eye-off" class="h-2.5 w-2.5"></i>oculta</span>`);
+        }
+
+        const canMove = getAllowedTargets(task).length > 0 || isMoodle;
+        const landedClass = state.lastLandedId === task.id ? ' card-landed' : '';
+
+        return `
+          <article
+            class="task-card group relative rounded-[16px] px-3.5 py-3 cursor-grab active:cursor-grabbing${task.hidden ? ' is-hidden-card' : ''}${landedClass}"
+            data-task-id="${task.id}"
+            data-column-id="${task.column}"
+            tabindex="0"
+            role="button"
+            aria-label="${escapeHtml(task.title)} — ${isMoodle ? 'Moodle' : 'Minha'}"
+          >
+            <!-- Line 1: Origin badge + Course + Quick Move (always visible on mobile, hover on desktop) -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span
+                  class="inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold tracking-[0.01em]"
+                  style="background: ${isMoodle ? 'var(--moodle-bg)' : 'var(--minha-bg)'}; color: ${isMoodle ? 'var(--moodle-fg)' : 'var(--minha-fg)'};"
+                >${isMoodle ? 'Moodle' : 'Minha'}</span>
+                ${task.course ? `
+                  <span class="flex items-center gap-1.5 min-w-0 text-[11.5px] font-medium truncate" style="color: var(--text-muted);">
+                    <span class="h-1.5 w-1.5 shrink-0 rounded-full" style="background:${courseColor(task.course)};"></span>
+                    <span class="truncate">${escapeHtml(task.course)}</span>
+                  </span>
+                ` : ''}
+              </div>
+              ${canMove ? `
+                <button
+                  type="button"
+                  data-quick-move="${task.id}"
+                  title="Mover para…"
+                  aria-label="Mover ${escapeHtml(task.title)}"
+                  class="focus-ring inline-flex lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100 h-7 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-medium transition-opacity"
+                  style="background: var(--surface-2); color: var(--text-muted);"
+                >
+                  <i data-lucide="arrow-right-left" class="h-3 w-3"></i>
+                  <span class="lg:hidden">Mover</span>
+                </button>
+              ` : ''}
+            </div>
+
+            <!-- Line 2: Title -->
+            <h3 class="mt-2 text-[13.5px] font-semibold leading-[1.35] tracking-[-0.01em] line-clamp-2" style="color: var(--text);">
+              ${escapeHtml(task.title)}
+            </h3>
+
+            <!-- Line 3: Deadline + Status Badges -->
+            <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+              ${dateHtml}
+              ${badges.join('')}
+            </div>
+          </article>
+        `;
+      }
+
+      // Render Entire Board
+      function renderBoard(bumpedColId = null) {
+        const track = document.getElementById('board-track');
+        const emptyState = document.getElementById('board-empty-state');
+        const mobBar = document.getElementById('mobile-col-bar');
+
+        // Hidden counter button
+        const hiddenCount = state.tasks.filter((t) => t.hidden).length;
+        const hiddenBtn = document.getElementById('btn-toggle-hidden');
+        const hiddenText = document.getElementById('hidden-btn-text');
+        const hiddenBadge = document.getElementById('hidden-count-badge');
+        const hiddenIcon = document.getElementById('hidden-icon');
+        hiddenBtn.setAttribute('aria-pressed', String(state.showHidden));
+        hiddenText.textContent = state.showHidden ? 'Esconder ocultos' : 'Mostrar ocultos';
+        hiddenBadge.textContent = String(hiddenCount);
+        hiddenIcon.setAttribute('data-lucide', state.showHidden ? 'eye' : 'eye-off');
+        if (state.showHidden) {
+          hiddenBtn.style.borderColor = 'var(--brand)';
+          hiddenBtn.style.color = 'var(--brand-text)';
+        } else {
+          hiddenBtn.style.borderColor = 'var(--border)';
+          hiddenBtn.style.color = 'var(--text-muted)';
+        }
+
+        // Demo empty button label
+        document.getElementById('empty-demo-label').textContent = state.emptyDemo ? 'Restaurar exemplo' : 'Simular vazio';
+
+        // Check total visible tasks for Full Board Empty State (#11)
+        const totalVisible = state.tasks.filter((t) => state.showHidden || !t.hidden).length;
+        if (totalVisible === 0) {
+          track.classList.add('hidden');
+          mobBar.classList.add('hidden');
+          emptyState.classList.remove('hidden');
+          lucide.createIcons();
+          return;
+        } else {
+          track.classList.remove('hidden');
+          mobBar.classList.remove('hidden');
+          emptyState.classList.add('hidden');
+        }
+
+        // Preserve column scroll positions across re-renders
+        const scrollMap = {};
+        track.querySelectorAll('[data-col-list]').forEach((el) => {
+          scrollMap[el.dataset.colList] = el.scrollTop;
+        });
+
+        track.innerHTML = COLUMNS.map((col) => {
+          const { visible, collapsedCount, canCollapse, olderCount, totalMatching } = getVisibleTasksInColumn(col.id);
+          const countDisplay = col.id === 'delivered' ? totalMatching : visible.length;
+
+          const deliveredControls = col.id === 'delivered' ? `
+            <div class="lg:mt-2.5 flex items-center gap-0.5 rounded-[11px] p-1" style="background: var(--surface-2);">
+              ${[
+                { id: '7d', label: '7d', title: 'Últimos 7 dias' },
+                { id: '14d', label: '14d', title: 'Últimos 14 dias' },
+                { id: '30d', label: '30d', title: 'Últimos 30 dias' },
+                { id: 'semester', label: 'Sem.', title: 'Todo o semestre' },
+              ].map((f) => {
+                const active = state.deliveredFilter === f.id;
+                return `<button
+                  type="button"
+                  data-delivered-filter="${f.id}"
+                  title="${f.title}"
+                  aria-label="${f.title}"
+                  class="focus-ring flex-1 rounded-[8px] px-1 py-1 text-[11px] font-semibold transition-all whitespace-nowrap"
+                  style="${active
+                    ? 'background: var(--brand); color: var(--brand-fg); box-shadow: 0 3px 10px -4px rgba(0,51,204,0.55);'
+                    : 'color: var(--text-muted);'}"
+                >${f.label}</button>`;
+              }).join('')}
+            </div>
+          ` : '';
+
+          const cardsHtml = visible.length > 0
+            ? visible.map((t) => buildCardHTML(t)).join('')
+            : `
+              <div class="flex flex-1 flex-col items-center justify-center rounded-[16px] border border-dashed px-4 py-10 text-center" style="border-color: var(--border); background: color-mix(in srgb, var(--surface-2) 38%, transparent);">
+                <span class="mb-2 flex h-9 w-9 items-center justify-center rounded-full" style="background: var(--surface-2); color: var(--text-subtle);">
+                  <i data-lucide="inbox" class="h-4 w-4"></i>
+                </span>
+                <p class="text-[12.5px] font-semibold" style="color: var(--text-muted);">${col.emptyTitle}</p>
+                <p class="mt-1 text-[11.5px] leading-snug" style="color: var(--text-subtle);">${col.emptyHint}</p>
+              </div>
+            `;
+
+          const collapseBtnHtml = col.id === 'delivered' && collapsedCount > 0 ? `
+            <button
+              type="button"
+              data-toggle-delivered-all
+              class="glass-control focus-ring mt-1 flex w-full items-center justify-center gap-1.5 rounded-[13px] py-2.5 text-[12px] font-semibold"
+              style="color: var(--brand-text);"
+            >
+              <i data-lucide="chevrons-down" class="h-3.5 w-3.5"></i>
+              Ver todas (+${collapsedCount} com mais de 7 dias)
+            </button>
+          ` : col.id === 'delivered' && canCollapse ? `
+            <button
+              type="button"
+              data-toggle-delivered-all
+              class="glass-control focus-ring mt-1 flex w-full items-center justify-center gap-1.5 rounded-[13px] py-2 text-[12px] font-medium"
+              style="color: var(--text-muted);"
+            >
+              <i data-lucide="chevrons-up" class="h-3.5 w-3.5"></i>
+              Recolher anteriores (+7 dias)
+            </button>
+          ` : '';
+
+          return `
+            <section class="board-col-wrap" data-col-wrap="${col.id}">
+              <div class="kanban-col flex h-full flex-col rounded-[20px] overflow-hidden" data-col="${col.id}">
+                <!-- Column Header (title hidden on mobile since Jira top bar shows it) -->
+                <div class="shrink-0 ${col.id === 'delivered' ? 'px-3 pt-3 pb-2' : 'hidden lg:block px-3 pt-3 pb-2'}">
+                  <div class="hidden lg:flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:${col.dot}; box-shadow: 0 0 0 3px color-mix(in srgb, ${col.dot} 18%, transparent);"></span>
+                      <h2 class="truncate text-[13.5px] font-semibold tracking-[-0.015em]" style="color: var(--text);">${col.name}</h2>
+                      <span
+                        data-col-count="${col.id}"
+                        class="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums${bumpedColId === col.id ? ' count-bump' : ''}"
+                        style="background: var(--neutral-pill-bg); color: var(--text-muted);"
+                      >${countDisplay}</span>
+                    </div>
+                    <span data-drop-hint="${col.id}" class="hidden items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold shrink-0"></span>
+                  </div>
+                  ${deliveredControls}
+                </div>
+
+                <!-- Column Scrollable Cards List -->
+                <div
+                  class="col-scroll flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-2.5 pb-3.5 ${col.id === 'delivered' ? 'pt-0.5' : 'pt-3 lg:pt-0.5'}"
+                  data-col-list="${col.id}"
+                >
+                  ${cardsHtml}
+                  ${collapseBtnHtml}
+                </div>
+              </div>
+            </section>
+          `;
+        }).join('');
+
+        // Restore scroll positions
+        track.querySelectorAll('[data-col-list]').forEach((el) => {
+          const id = el.dataset.colList;
+          if (scrollMap[id]) el.scrollTop = scrollMap[id];
+        });
+
+        state.lastLandedId = null;
+        lucide.createIcons();
+        renderMobileColHeader();
+      }
+
+      // Mobile Jira-Style Column Bar & Position Indicator
+      function renderMobileColHeader() {
+        const col = COLUMNS[state.activeMobileCol] || COLUMNS[0];
+        const { visible, totalMatching } = getVisibleTasksInColumn(col.id);
+        const count = col.id === 'delivered' ? totalMatching : visible.length;
+
+        document.getElementById('mob-col-dot').style.background = col.dot;
+        document.getElementById('mob-col-name').textContent = col.name;
+        document.getElementById('mob-col-count').textContent = String(count);
+        document.getElementById('mob-prev-col').disabled = state.activeMobileCol <= 0;
+        document.getElementById('mob-next-col').disabled = state.activeMobileCol >= COLUMNS.length - 1;
+
+        const dots = document.getElementById('mob-col-dots');
+        dots.innerHTML = COLUMNS.map((c, idx) => {
+          const active = idx === state.activeMobileCol;
+          return `<button
+            type="button"
+            role="tab"
+            aria-selected="${active}"
+            aria-label="${c.name}"
+            data-mob-dot="${idx}"
+            class="h-[5px] rounded-full transition-all duration-300"
+            style="width:${active ? '22px' : '6px'}; background:${active ? 'var(--brand)' : 'var(--text-subtle)'}; opacity:${active ? '1' : '0.35'};"
+          ></button>`;
+        }).join('');
+      }
+
+      function scrollToMobileCol(idx) {
+        const clamped = Math.max(0, Math.min(COLUMNS.length - 1, idx));
+        state.activeMobileCol = clamped;
+        const track = document.getElementById('board-track');
+        track.scrollTo({ left: clamped * track.clientWidth, behavior: 'smooth' });
+        renderMobileColHeader();
+      }
+
+      // Sync mobile active index on horizontal swipe
+      let scrollSyncRaf = 0;
+      document.getElementById('board-track').addEventListener('scroll', (e) => {
+        if (window.innerWidth >= 1024) return;
+        cancelAnimationFrame(scrollSyncRaf);
+        scrollSyncRaf = requestAnimationFrame(() => {
+          const track = e.target;
+          if (!track.clientWidth) return;
+          const idx = Math.round(track.scrollLeft / track.clientWidth);
+          if (idx !== state.activeMobileCol && idx >= 0 && idx < COLUMNS.length) {
+            state.activeMobileCol = idx;
+            renderMobileColHeader();
+          }
+        });
+      }, { passive: true });
+
+      document.getElementById('mob-prev-col').addEventListener('click', () => scrollToMobileCol(state.activeMobileCol - 1));
+      document.getElementById('mob-next-col').addEventListener('click', () => scrollToMobileCol(state.activeMobileCol + 1));
+      document.getElementById('mob-col-dots').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mob-dot]');
+        if (btn) scrollToMobileCol(Number(btn.dataset.mobDot));
+      });
+
+      // ============================================================
+      // FLUID POINTER DRAG & DROP WITH PHYSICS + FLIP + ZIP SETTLE
+      // ============================================================
+      const drag = {
+        active: false,
+        started: false,
+        pointerId: null,
+        task: null,
+        originEl: null,
+        originRect: null,
+        ghostEl: null,
+        placeholderEl: null,
+        allowedCols: [],
+        offsetX: 0,
+        offsetY: 0,
+        startX: 0,
+        startY: 0,
+        targetX: 0,
+        targetY: 0,
+        curX: 0,
+        curY: 0,
+        curTilt: 0,
+        lastX: 0,
+        overColId: null,
+        insertBeforeId: null,
+        raf: 0,
+      };
+
+      function startDragVisuals() {
+        drag.started = true;
+        document.body.style.cursor = 'grabbing';
+
+        const rect = drag.originRect;
+        drag.curX = rect.left;
+        drag.curY = rect.top;
+        drag.targetX = rect.left;
+        drag.targetY = rect.top;
+        drag.lastX = drag.startX;
+        drag.curTilt = 0;
+
+        // Create floating glass ghost card
+        const ghost = drag.originEl.cloneNode(true);
+        ghost.classList.remove('card-landed', 'card-enter', 'is-drag-origin', 'relative');
+        ghost.classList.add('drag-ghost');
+        ghost.style.position = 'fixed';
+        ghost.style.zIndex = '120';
+        ghost.style.width = rect.width + 'px';
+        ghost.style.left = '0px';
+        ghost.style.top = '0px';
+        ghost.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0) scale(1.045) rotate(0deg)`;
+        document.body.appendChild(ghost);
+        drag.ghostEl = ghost;
+
+        // Create sleek insertion placeholder
+        const ph = document.createElement('div');
+        ph.className = 'drop-placeholder shrink-0';
+        ph.style.height = rect.height + 'px';
+        drag.placeholderEl = ph;
+
+        // Hide origin & put placeholder in its place
+        drag.originEl.classList.add('is-drag-origin');
+        drag.originEl.parentNode.insertBefore(ph, drag.originEl);
+        drag.originEl.style.display = 'none';
+        drag.overColId = drag.task.column;
+
+        // Highlight allowed columns & dim forbidden columns
+        document.querySelectorAll('[data-col]').forEach((colEl) => {
+          const cid = colEl.dataset.col;
+          const hint = colEl.querySelector(`[data-drop-hint="${cid}"]`);
+          if (cid === drag.task.column) {
+            colEl.dataset.dropState = 'source';
+            if (hint) hint.classList.add('hidden');
+          } else if (drag.allowedCols.includes(cid)) {
+            colEl.dataset.dropState = 'allowed';
+            if (hint) {
+              hint.classList.remove('hidden');
+              hint.classList.add('inline-flex');
+              hint.style.background = 'var(--brand-soft-strong)';
+              hint.style.color = 'var(--brand-text)';
+              hint.innerHTML = `<i data-lucide="arrow-down" class="h-3 w-3"></i> Soltar`;
+              lucide.createIcons({ nodes: [hint] });
+            }
+          } else {
+            colEl.dataset.dropState = 'forbidden';
+            if (hint) {
+              hint.classList.remove('hidden');
+              hint.classList.add('inline-flex');
+              hint.style.background = 'var(--neutral-pill-bg)';
+              hint.style.color = 'var(--text-subtle)';
+              hint.innerHTML = `<i data-lucide="lock" class="h-3 w-3"></i>`;
+              lucide.createIcons({ nodes: [hint] });
+            }
+          }
+        });
+
+        // Smooth 60fps physics loop for floating card
+        const tick = () => {
+          if (!drag.active) return;
+          const dx = drag.targetX - drag.curX;
+          const dy = drag.targetY - drag.curY;
+          drag.curX += dx * 0.42;
+          drag.curY += dy * 0.42;
+          const targetTilt = Math.max(-4.5, Math.min(4.5, dx * 0.16));
+          drag.curTilt += (targetTilt - drag.curTilt) * 0.25;
+
+          if (drag.ghostEl) {
+            drag.ghostEl.style.transform = `translate3d(${drag.curX.toFixed(1)}px, ${drag.curY.toFixed(1)}px, 0) scale(1.038) rotate(${drag.curTilt.toFixed(2)}deg)`;
+          }
+          drag.raf = requestAnimationFrame(tick);
+        };
+        drag.raf = requestAnimationFrame(tick);
+      }
+
+      // FLIP animation helper when moving placeholder inside a column
+      function movePlaceholderWithFlip(targetList, beforeNode) {
+        const cards = Array.from(targetList.querySelectorAll('.task-card:not(.is-drag-origin)'));
+        const firstRects = new Map();
+        cards.forEach((c) => firstRects.set(c, c.getBoundingClientRect().top));
+
+        if (beforeNode) {
+          targetList.insertBefore(drag.placeholderEl, beforeNode);
+        } else {
+          // Insert before collapse button if any
+          const collapseBtn = targetList.querySelector('[data-toggle-delivered-all]');
+          if (collapseBtn) targetList.insertBefore(drag.placeholderEl, collapseBtn);
+          else targetList.appendChild(drag.placeholderEl);
+        }
+
+        // Hide empty-column box while placeholder is inside
+        const emptyBox = targetList.querySelector('.border-dashed:not(.drop-placeholder)');
+        if (emptyBox) emptyBox.style.display = 'none';
+
+        cards.forEach((c) => {
+          const prevTop = firstRects.get(c);
+          const nextTop = c.getBoundingClientRect().top;
+          const delta = prevTop - nextTop;
+          if (Math.abs(delta) > 1) {
+            c.style.transition = 'none';
+            c.style.transform = `translate3d(0, ${delta}px, 0)`;
+            c.getBoundingClientRect();
+            c.style.transition = 'transform 0.20s cubic-bezier(0.22, 1, 0.36, 1)';
+            c.style.transform = '';
+          }
+        });
+      }
+
+      function updateDropTarget(clientX, clientY) {
+        // Find hovered column
+        let hoveredColId = null;
+        document.querySelectorAll('[data-col]').forEach((colEl) => {
+          const r = colEl.getBoundingClientRect();
+          const inside = clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+          if (inside) hoveredColId = colEl.dataset.col;
+          colEl.dataset.dropOver = inside ? 'true' : 'false';
+        });
+
+        drag.overColId = hoveredColId;
+
+        if (!hoveredColId) return;
+        const canDropHere = hoveredColId === drag.task.column || drag.allowedCols.includes(hoveredColId);
+        if (!canDropHere) return;
+
+        const targetList = document.querySelector(`[data-col-list="${hoveredColId}"]`);
+        if (!targetList) return;
+
+        // Restore any empty boxes in other columns
+        document.querySelectorAll('[data-col-list]').forEach((list) => {
+          if (list !== targetList) {
+            const eb = list.querySelector('.border-dashed:not(.drop-placeholder)');
+            if (eb) eb.style.display = '';
+          }
+        });
+
+        // Compute insertion point
+        const siblings = Array.from(targetList.querySelectorAll('.task-card:not(.is-drag-origin)'));
+        let beforeNode = null;
+        for (const sib of siblings) {
+          const r = sib.getBoundingClientRect();
+          if (clientY < r.top + r.height * 0.5) {
+            beforeNode = sib;
+            break;
+          }
+        }
+
+        const currentNext = drag.placeholderEl.nextElementSibling;
+        const alreadyInSpot = drag.placeholderEl.parentNode === targetList &&
+          ((beforeNode && currentNext === beforeNode) || (!beforeNode && (!currentNext || currentNext.hasAttribute('data-toggle-delivered-all'))));
+
+        if (!alreadyInSpot) {
+          movePlaceholderWithFlip(targetList, beforeNode);
+        }
+        drag.insertBeforeId = beforeNode ? beforeNode.dataset.taskId : null;
+      }
+
+      function finishDrag() {
+        cancelAnimationFrame(drag.raf);
+        document.body.style.cursor = '';
+
+        const targetColId = drag.overColId;
+        const isAllowedMove = targetColId && targetColId !== drag.task.column && drag.allowedCols.includes(targetColId);
+        const isForbiddenDrop = targetColId && targetColId !== drag.task.column && !drag.allowedCols.includes(targetColId);
+
+        // Compute destination rect for the "zip" settle animation
+        let destRect = drag.placeholderEl ? drag.placeholderEl.getBoundingClientRect() : drag.originRect;
+        if (!isAllowedMove && drag.originEl) {
+          // Put placeholder back to origin column so ghost zips cleanly home
+          const originList = document.querySelector(`[data-col-list="${drag.task.column}"]`);
+          if (originList && drag.originEl.parentNode === originList) {
+            originList.insertBefore(drag.placeholderEl, drag.originEl);
+            destRect = drag.placeholderEl.getBoundingClientRect();
+          }
+        }
+
+        const ghost = drag.ghostEl;
+        const task = drag.task;
+        const insertBeforeId = drag.insertBeforeId;
+
+        // Clear column highlight states right away
+        document.querySelectorAll('[data-col]').forEach((colEl) => {
+          delete colEl.dataset.dropState;
+          delete colEl.dataset.dropOver;
+          const hint = colEl.querySelector(`[data-drop-hint="${colEl.dataset.col}"]`);
+          if (hint) {
+            hint.classList.add('hidden');
+            hint.classList.remove('inline-flex');
+          }
+        });
+
+        // Animate ghost zipping into its exact final slot
+        if (ghost && destRect) {
+          ghost.classList.add('is-settling');
+          ghost.style.transform = `translate3d(${destRect.left}px, ${destRect.top}px, 0) scale(1) rotate(0deg)`;
+          ghost.style.boxShadow = 'var(--card-shadow)';
+        }
+
+        drag.active = false;
+
+        setTimeout(() => {
+          if (ghost) ghost.remove();
+          if (drag.placeholderEl) drag.placeholderEl.remove();
+
+          if (isAllowedMove) {
+            moveTask(task.id, targetColId, insertBeforeId, true);
+          } else {
+            if (isForbiddenDrop) {
+              showToast(getForbiddenReason(task, targetColId), 'warn');
+            }
+            renderBoard();
+          }
+
+          drag.started = false;
+          drag.task = null;
+          drag.originEl = null;
+          drag.ghostEl = null;
+          drag.placeholderEl = null;
+        }, 215);
+      }
+
+      // Pointer listeners for drag & click on cards
+      const boardTrack = document.getElementById('board-track');
+
+      boardTrack.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        // Ignore buttons inside card (e.g. "Mover") or filter buttons
+        if (e.target.closest('button')) return;
+
+        const cardEl = e.target.closest('.task-card');
+        if (!cardEl) return;
+
+        // On mobile touch, keep swipe smooth — use tap for detail & "Mover" button for moving
+        if (window.innerWidth < 1024 && e.pointerType === 'touch') return;
+
+        const task = state.tasks.find((t) => t.id === cardEl.dataset.taskId);
+        if (!task) return;
+
+        drag.active = true;
+        drag.started = false;
+        drag.pointerId = e.pointerId;
+        drag.task = task;
+        drag.originEl = cardEl;
+        drag.originRect = cardEl.getBoundingClientRect();
+        drag.allowedCols = getAllowedTargets(task);
+        drag.startX = e.clientX;
+        drag.startY = e.clientY;
+        drag.offsetX = e.clientX - drag.originRect.left;
+        drag.offsetY = e.clientY - drag.originRect.top;
+        drag.overColId = task.column;
+        drag.insertBeforeId = null;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!drag.active || e.pointerId !== drag.pointerId) return;
+        const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+
+        if (!drag.started) {
+          if (dist < 6) return;
+          // If card has zero manual destinations (e.g. Moodle in Delivered/Expired), shake & explain!
+          if (drag.allowedCols.length === 0) {
+            drag.active = false;
+            drag.originEl.classList.remove('card-shake');
+            void drag.originEl.offsetWidth;
+            drag.originEl.classList.add('card-shake');
+            const msg = drag.task.column === 'expired'
+              ? 'Tarefa do Moodle vencida vai sozinha para Entregue quando enviada no Moodle.'
+              : 'Tarefa do Moodle já entregue não pode ser movida manualmente.';
+            showToast(msg, 'info');
+            return;
+          }
+          startDragVisuals();
+        }
+
+        e.preventDefault();
+        drag.targetX = e.clientX - drag.offsetX;
+        drag.targetY = e.clientY - drag.offsetY;
+        updateDropTarget(e.clientX, e.clientY);
+      }, { passive: false });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!drag.active || e.pointerId !== drag.pointerId) return;
+        if (drag.started) {
+          finishDrag();
+        } else {
+          // It was a clean click — open task detail!
+          const clickedId = drag.task.id;
+          drag.active = false;
+          openTaskDetailModal(clickedId);
+        }
+      });
+
+      window.addEventListener('pointercancel', () => {
+        if (drag.active && drag.started) finishDrag();
+        else drag.active = false;
+      });
+
+      // Delegated clicks inside board (mobile tap, quick move, delivered filter, ver todas)
+      boardTrack.addEventListener('click', (e) => {
+        const filterBtn = e.target.closest('[data-delivered-filter]');
+        if (filterBtn) {
+          state.deliveredFilter = filterBtn.dataset.deliveredFilter;
+          state.deliveredExpanded = false;
+          renderBoard();
+          return;
+        }
+        const toggleAll = e.target.closest('[data-toggle-delivered-all]');
+        if (toggleAll) {
+          state.deliveredExpanded = !state.deliveredExpanded;
+          renderBoard();
+          return;
+        }
+        const quickMove = e.target.closest('[data-quick-move]');
+        if (quickMove) {
+          e.stopPropagation();
+          openMoveModal(quickMove.dataset.quickMove);
+          return;
+        }
+        // On mobile touch, pointerdown skipped drag so click opens detail
+        if (window.innerWidth < 1024) {
+          const cardEl = e.target.closest('.task-card');
+          if (cardEl) openTaskDetailModal(cardEl.dataset.taskId);
+        }
+      });
+
+      // Keyboard open card
+      boardTrack.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          const cardEl = e.target.closest('.task-card');
+          if (cardEl && e.target === cardEl) {
+            e.preventDefault();
+            openTaskDetailModal(cardEl.dataset.taskId);
+          }
+        }
+      });
+
+      // Move task core function
+      function moveTask(taskId, targetColId, insertBeforeId = null, silent = false) {
+        const idx = state.tasks.findIndex((t) => t.id === taskId);
+        if (idx === -1) return;
+        const task = state.tasks[idx];
+        const allowed = getAllowedTargets(task);
+        if (!allowed.includes(targetColId)) {
+          showToast(getForbiddenReason(task, targetColId), 'warn');
+          return;
+        }
+
+        const wasExpired = task.column === 'expired';
+        task.column = targetColId;
+        if (targetColId === 'delivered') {
+          task.deliveredAt = TODAY_STR;
+          if (wasExpired || (task.dueAt && daysDiff(task.dueAt) < 0)) {
+            task.lateDelivered = true;
+          }
+        }
+
+        // Reorder array if drop position specified
+        state.tasks.splice(idx, 1);
+        if (insertBeforeId) {
+          const targetIdx = state.tasks.findIndex((t) => t.id === insertBeforeId);
+          if (targetIdx !== -1) state.tasks.splice(targetIdx, 0, task);
+          else state.tasks.unshift(task);
+        } else {
+          state.tasks.unshift(task);
+        }
+
+        state.lastLandedId = task.id;
+        renderBoard(targetColId);
+
+        const colName = COLUMNS.find((c) => c.id === targetColId)?.name || '';
+        if (!silent) {
+          showToast(`Movida para ${colName}.`, 'success');
+        }
+      }
+
+      // ============================================================
+      // MODALS, MOBILE BOTTOM SHEETS & META-GLASS POPOVERS
+      // ============================================================
+      const modalRoot = document.getElementById('modal-root');
+      const popoverRoot = document.getElementById('popover-root');
+      let activePopoverCleanup = null;
+
+      function closePopover() {
+        if (activePopoverCleanup) {
+          activePopoverCleanup();
+          activePopoverCleanup = null;
+        }
+        popoverRoot.innerHTML = '';
+      }
+
+      function positionPopover(panel, anchorEl, preferredWidth = null) {
+        const r = anchorEl.getBoundingClientRect();
+        const pad = 10;
+        const w = preferredWidth ? Math.min(preferredWidth, window.innerWidth - pad * 2) : Math.max(r.width, 210);
+        panel.style.width = w + 'px';
+        panel.style.left = Math.max(pad, Math.min(r.left, window.innerWidth - w - pad)) + 'px';
+
+        // Measure after setting width
+        const ph = panel.offsetHeight;
+        const spaceBelow = window.innerHeight - r.bottom - pad;
+        const spaceAbove = r.top - pad;
+        if (spaceBelow >= ph || spaceBelow >= spaceAbove) {
+          panel.style.top = Math.min(r.bottom + 6, window.innerHeight - ph - pad) + 'px';
+          panel.style.transformOrigin = 'top center';
+        } else {
+          panel.style.top = Math.max(pad, r.top - ph - 6) + 'px';
+          panel.style.transformOrigin = 'bottom center';
+        }
+      }
+
+      // Meta-Glass Course Select Controller
+      function attachGlassCourseSelect(triggerBtn, initialValue, onChange) {
+        let current = initialValue || '';
+        const updateLabel = () => {
+          const found = COURSES.find((c) => c.name === current);
+          triggerBtn.dataset.value = current;
+          triggerBtn.innerHTML = `
+            <span class="flex items-center gap-2 min-w-0">
+              ${found
+                ? `<span class="h-2 w-2 shrink-0 rounded-full" style="background:${found.color};"></span><span class="truncate" style="color:var(--text);">${escapeHtml(found.name)}</span>`
+                : `<span class="truncate" style="color:var(--text-muted);">Sem disciplina</span>`
+              }
+            </span>
+            <i data-lucide="chevron-down" class="select-chevron h-4 w-4 shrink-0" style="color:var(--text-muted);"></i>
+          `;
+          lucide.createIcons({ nodes: [triggerBtn] });
+        };
+        updateLabel();
+
+        triggerBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const wasOpen = triggerBtn.classList.contains('glass-trigger-open');
+          closePopover();
+          if (wasOpen) return;
+
+          triggerBtn.classList.add('glass-trigger-open');
+          const panel = document.createElement('div');
+          panel.className = 'meta-glass-popover p-1.5 max-h-[280px] overflow-y-auto col-scroll';
+          panel.setAttribute('role', 'listbox');
+          panel.setAttribute('aria-label', 'Disciplina');
+
+          const options = [{ name: '', label: 'Sem disciplina', color: null }, ...COURSES.map((c) => ({ name: c.name, label: c.name, color: c.color }))];
+          panel.innerHTML = options.map((opt) => {
+            const selected = opt.name === current;
+            return `
+              <button type="button" role="option" aria-selected="${selected}" data-opt-val="${escapeHtml(opt.name)}" class="glass-opt${selected ? ' is-selected' : ''}">
+                <span class="flex items-center gap-2.5 min-w-0">
+                  ${opt.color
+                    ? `<span class="h-2 w-2 shrink-0 rounded-full" style="background:${opt.color};"></span>`
+                    : `<span class="h-2 w-2 shrink-0 rounded-full opacity-35" style="background:var(--text-muted);"></span>`
+                  }
+                  <span class="truncate">${escapeHtml(opt.label)}</span>
+                </span>
+                ${selected ? `<i data-lucide="check" class="h-3.5 w-3.5 shrink-0" style="color:var(--brand-text);"></i>` : ''}
+              </button>
+            `;
+          }).join('');
+
+          popoverRoot.appendChild(panel);
+          lucide.createIcons({ nodes: [panel] });
+          positionPopover(panel, triggerBtn);
+
+          panel.addEventListener('click', (ev) => {
+            const btn = ev.target.closest('[data-opt-val]');
+            if (!btn) return;
+            current = btn.dataset.optVal;
+            updateLabel();
+            onChange(current);
+            closePopover();
+          });
+
+          const onOutside = (ev) => {
+            if (!panel.contains(ev.target) && !triggerBtn.contains(ev.target)) closePopover();
+          };
+          const onResize = () => closePopover();
+          setTimeout(() => {
+            document.addEventListener('pointerdown', onOutside);
+            window.addEventListener('resize', onResize);
+          }, 0);
+          activePopoverCleanup = () => {
+            triggerBtn.classList.remove('glass-trigger-open');
+            document.removeEventListener('pointerdown', onOutside);
+            window.removeEventListener('resize', onResize);
+          };
+        });
+
+        return { getValue: () => current, setValue: (v) => { current = v || ''; updateLabel(); } };
+      }
+
+      // Meta-Glass Calendar Date Picker Controller
+      const MONTHS_PT = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+      const WEEKDAYS_PT = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+
+      function toISODate(y, m, d) {
+        return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+
+      function attachGlassDatePicker(triggerBtn, initialValue, onChange) {
+        let current = initialValue || '';
+        const updateLabel = () => {
+          triggerBtn.dataset.value = current;
+          triggerBtn.innerHTML = `
+            <span class="tabular-nums truncate" style="color:${current ? 'var(--text)' : 'var(--text-muted)'};">${current ? formatFullDate(current) : 'Sem prazo'}</span>
+            <i data-lucide="calendar-days" class="h-4 w-4 shrink-0" style="color:var(--text-muted);"></i>
+          `;
+          lucide.createIcons({ nodes: [triggerBtn] });
+        };
+        updateLabel();
+
+        triggerBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const wasOpen = triggerBtn.classList.contains('glass-trigger-open');
+          closePopover();
+          if (wasOpen) return;
+
+          triggerBtn.classList.add('glass-trigger-open');
+          const seed = parseISO(current || TODAY_STR);
+          let viewYear = seed.getFullYear();
+          let viewMonth = seed.getMonth();
+
+          const panel = document.createElement('div');
+          panel.className = 'meta-glass-popover p-3.5';
+          panel.setAttribute('role', 'dialog');
+          panel.setAttribute('aria-label', 'Escolher data');
+
+          const renderCalendar = () => {
+            const firstDow = new Date(viewYear, viewMonth, 1).getDay();
+            const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+            const prevDays = new Date(viewYear, viewMonth, 0).getDate();
+            const cells = [];
+
+            for (let i = firstDow - 1; i >= 0; i--) {
+              const d = prevDays - i;
+              const dt = new Date(viewYear, viewMonth - 1, d);
+              cells.push({ iso: toISODate(dt.getFullYear(), dt.getMonth(), dt.getDate()), num: d, outside: true });
+            }
+            for (let d = 1; d <= daysInMonth; d++) {
+              cells.push({ iso: toISODate(viewYear, viewMonth, d), num: d, outside: false });
+            }
+            let nextDay = 1;
+            while (cells.length % 7 !== 0 || cells.length < 35) {
+              const dt = new Date(viewYear, viewMonth + 1, nextDay);
+              cells.push({ iso: toISODate(dt.getFullYear(), dt.getMonth(), dt.getDate()), num: nextDay, outside: true });
+              nextDay++;
+            }
+
+            panel.innerHTML = `
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <button type="button" data-dp-prev aria-label="Mês anterior" class="glass-control focus-ring flex h-8 w-8 items-center justify-center rounded-full" style="color:var(--text);">
+                  <i data-lucide="chevron-left" class="h-4 w-4"></i>
+                </button>
+                <span class="text-[13.5px] font-semibold tracking-[-0.01em]" style="color:var(--text);">${MONTHS_PT[viewMonth]} ${viewYear}</span>
+                <button type="button" data-dp-next aria-label="Próximo mês" class="glass-control focus-ring flex h-8 w-8 items-center justify-center rounded-full" style="color:var(--text);">
+                  <i data-lucide="chevron-right" class="h-4 w-4"></i>
+                </button>
+              </div>
+              <div class="grid grid-cols-7 gap-1 mb-1">
+                ${WEEKDAYS_PT.map((w) => `<span class="flex h-6 items-center justify-center text-[11px] font-semibold" style="color:var(--text-subtle);">${w}</span>`).join('')}
+              </div>
+              <div class="grid grid-cols-7 gap-1 place-items-center">
+                ${cells.map((c) => {
+                  const sel = c.iso === current;
+                  const isToday = c.iso === TODAY_STR;
+                  return `<button type="button" data-dp-day="${c.iso}" class="dp-day focus-ring${c.outside ? ' is-outside' : ''}${isToday ? ' is-today' : ''}${sel ? ' is-selected' : ''}" style="${sel ? '' : 'color:var(--text);'}">${c.num}</button>`;
+                }).join('')}
+              </div>
+              <div class="mt-3 flex items-center justify-between gap-2 pt-1">
+                <button type="button" data-dp-clear class="focus-ring rounded-full px-2.5 py-1 text-[12px] font-medium transition-opacity hover:opacity-80" style="color:var(--text-muted);">Sem prazo</button>
+                <button type="button" data-dp-today class="focus-ring rounded-full px-3 py-1 text-[12px] font-semibold" style="background:var(--brand-soft); color:var(--brand-text);">Hoje (16/12)</button>
+              </div>
+            `;
+            lucide.createIcons({ nodes: [panel] });
+          };
+
+          popoverRoot.appendChild(panel);
+          renderCalendar();
+          positionPopover(panel, triggerBtn, 286);
+
+          panel.addEventListener('click', (ev) => {
+            if (ev.target.closest('[data-dp-prev]')) {
+              viewMonth -= 1;
+              if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+              renderCalendar();
+              return;
+            }
+            if (ev.target.closest('[data-dp-next]')) {
+              viewMonth += 1;
+              if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+              renderCalendar();
+              return;
+            }
+            if (ev.target.closest('[data-dp-clear]')) {
+              current = '';
+              updateLabel();
+              onChange(current);
+              closePopover();
+              return;
+            }
+            if (ev.target.closest('[data-dp-today]')) {
+              current = TODAY_STR;
+              updateLabel();
+              onChange(current);
+              closePopover();
+              return;
+            }
+            const dayBtn = ev.target.closest('[data-dp-day]');
+            if (dayBtn) {
+              current = dayBtn.dataset.dpDay;
+              updateLabel();
+              onChange(current);
+              closePopover();
+            }
+          });
+
+          const onOutside = (ev) => {
+            if (!panel.contains(ev.target) && !triggerBtn.contains(ev.target)) closePopover();
+          };
+          const onResize = () => closePopover();
+          setTimeout(() => {
+            document.addEventListener('pointerdown', onOutside);
+            window.addEventListener('resize', onResize);
+          }, 0);
+          activePopoverCleanup = () => {
+            triggerBtn.classList.remove('glass-trigger-open');
+            document.removeEventListener('pointerdown', onOutside);
+            window.removeEventListener('resize', onResize);
+          };
+        });
+
+        return { getValue: () => current, setValue: (v) => { current = v || ''; updateLabel(); } };
+      }
+
+      function closeModal() {
+        closePopover();
+        const backdrop = modalRoot.querySelector('.modal-backdrop');
+        if (!backdrop) return;
+        backdrop.classList.remove('is-open');
+        setTimeout(() => { modalRoot.innerHTML = ''; }, 240);
+      }
+
+      function mountModal(innerHtml, maxWidth = 'max-w-[540px]', isSheet = true) {
+        modalRoot.innerHTML = `
+          <div class="modal-backdrop fixed inset-0 z-[100] flex items-end md:items-center justify-center md:p-5" data-modal-backdrop>
+            <div class="modal-panel${isSheet ? ' is-sheet' : ''} w-full ${maxWidth} max-h-[90dvh] md:rounded-[24px] flex flex-col overflow-hidden" role="dialog" aria-modal="true">
+              <div class="md:hidden flex justify-center pt-2.5 pb-1 shrink-0" aria-hidden="true">
+                <span class="h-1 w-10 rounded-full" style="background: var(--border);"></span>
+              </div>
+              ${innerHtml}
+            </div>
+          </div>
+        `;
+        lucide.createIcons({ nodes: [modalRoot] });
+        requestAnimationFrame(() => {
+          const bd = modalRoot.querySelector('.modal-backdrop');
+          if (bd) bd.classList.add('is-open');
+        });
+
+        modalRoot.querySelector('[data-modal-backdrop]').addEventListener('click', (e) => {
+          if (e.target === e.currentTarget) closeModal();
+        });
+        modalRoot.querySelectorAll('[data-close-modal]').forEach((btn) => btn.addEventListener('click', closeModal));
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (popoverRoot.children.length > 0) closePopover();
+          else closeModal();
+        }
+      });
+
+      // ---- 10. "Mover para…" Modal / Sheet ----
+      function openMoveModal(taskId) {
+        const task = state.tasks.find((t) => t.id === taskId);
+        if (!task) return;
+        const allowed = getAllowedTargets(task);
+        const curCol = COLUMNS.find((c) => c.id === task.column);
+
+        const destinationsHtml = allowed.length > 0
+          ? allowed.map((cid) => {
+              const c = COLUMNS.find((x) => x.id === cid);
+              return `
+                <button
+                  type="button"
+                  data-move-dest="${cid}"
+                  class="glass-control focus-ring flex w-full items-center justify-between rounded-[14px] px-4 py-3 text-left"
+                >
+                  <span class="flex items-center gap-3">
+                    <span class="h-2.5 w-2.5 rounded-full" style="background:${c.dot};"></span>
+                    <span class="text-[14px] font-semibold" style="color: var(--text);">${c.name}</span>
+                  </span>
+                  <i data-lucide="arrow-right" class="h-4 w-4" style="color: var(--brand-text);"></i>
+                </button>
+              `;
+            }).join('')
+          : `<div class="rounded-[14px] px-4 py-3.5 text-[13px]" style="background: var(--surface-2); color: var(--text-muted);">
+              Nenhum movimento manual disponível a partir de <strong>${curCol.name}</strong>.
+            </div>`;
+
+        const moodleNotice = task.source === 'moodle' && task.column !== 'delivered' ? `
+          <div class="mt-3 flex items-start gap-2.5 rounded-[14px] p-3.5 text-[12.5px] leading-relaxed" style="background: var(--brand-soft); color: var(--brand-text); border: 1px solid rgba(0, 51, 204, 0.16);">
+            <i data-lucide="info" class="h-4 w-4 shrink-0 mt-0.5"></i>
+            <span>Tarefas do <strong>Moodle</strong> vão sozinhas para <strong>Entregue</strong> assim que você enviar a atividade no Moodle${task.column === 'expired' ? ' (com o selo entregue com atraso)' : ''}.</span>
+          </div>
+        ` : '';
+
+        mountModal(`
+          <div class="flex items-center justify-between gap-3 px-5 pt-5 pb-1">
+            <div class="min-w-0">
+              <p class="text-[11.5px] font-semibold uppercase tracking-[0.04em]" style="color: var(--text-subtle);">Mover para…</p>
+              <h2 class="truncate text-[16px] font-semibold mt-0.5" style="color: var(--text);">${escapeHtml(task.title)}</h2>
+            </div>
+            <button type="button" data-close-modal aria-label="Fechar" class="focus-ring flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style="background: var(--surface-2); color: var(--text-muted);">
+              <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+          </div>
+          <div class="px-5 pt-3 pb-5 overflow-y-auto col-scroll">
+            <p class="mb-3 text-[12.5px]" style="color: var(--text-muted);">
+              Coluna atual: <strong style="color: var(--text);">${curCol.name}</strong> · Destinos permitidos:
+            </p>
+            <div class="space-y-2">
+              ${destinationsHtml}
+            </div>
+            ${moodleNotice}
+          </div>
+        `, 'max-w-[420px]');
+
+        modalRoot.querySelectorAll('[data-move-dest]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const dest = btn.dataset.moveDest;
+            closeModal();
+            moveTask(task.id, dest);
+            // On mobile, smoothly slide to destination column so user sees the card land!
+            if (window.innerWidth < 1024) {
+              const colIdx = COLUMNS.findIndex((c) => c.id === dest);
+              if (colIdx >= 0) setTimeout(() => scrollToMobileCol(colIdx), 120);
+            }
+          });
+        });
+      }
+
+      // ---- 5 & 6. Task Detail Modal (Moodle Read-Only vs Own Editable) ----
+      function openTaskDetailModal(taskId) {
+        const task = state.tasks.find((t) => t.id === taskId);
+        if (!task) return;
+        if (task.source === 'moodle') renderMoodleDetail(task);
+        else renderOwnDetail(task);
+      }
+
+      function renderMoodleDetail(task) {
+        const col = COLUMNS.find((c) => c.id === task.column);
+        const attachmentsHtml = (task.attachments && task.attachments.length > 0)
+          ? task.attachments.map((att) => `
+              <a href="${escapeHtml(task.moodleUrl)}" target="_blank" rel="noopener noreferrer"
+                class="glass-control flex items-center justify-between gap-3 rounded-[12px] px-3 py-2.5 text-[13px] no-underline"
+                style="color: var(--text);"
+              >
+                <span class="flex items-center gap-2.5 min-w-0">
+                  <i data-lucide="paperclip" class="h-4 w-4 shrink-0" style="color: var(--brand-text);"></i>
+                  <span class="truncate font-medium">${escapeHtml(att.name)}</span>
+                </span>
+                <span class="shrink-0 text-[11.5px] tabular-nums" style="color: var(--text-muted);">${escapeHtml(att.size)}</span>
+              </a>
+            `).join('')
+          : `<p class="text-[12.5px]" style="color: var(--text-subtle);">Sem anexos enviados pelo professor.</p>`;
+
+        mountModal(`
+          <div class="flex items-start justify-between gap-3 px-5 pt-5 pb-2 shrink-0">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-2">
+                <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background: var(--moodle-bg); color: var(--moodle-fg);">Moodle</span>
+                <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium" style="background: var(--surface-2); color: var(--text-muted);">
+                  <span class="h-1.5 w-1.5 rounded-full" style="background:${col.dot};"></span>
+                  ${col.name}
+                </span>
+                ${task.course ? `<span class="text-[12px] font-medium" style="color: var(--text-muted);">${escapeHtml(task.course)}</span>` : ''}
+              </div>
+              <h2 class="text-[17px] font-semibold leading-snug tracking-[-0.015em]" style="color: var(--text);">
+                ${escapeHtml(task.title)}
+              </h2>
+            </div>
+            <button type="button" data-close-modal aria-label="Fechar" class="focus-ring flex h-8 w-8 shrink-0 items-center justify-center rounded-full" style="background: var(--surface-2); color: var(--text-muted);">
+              <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto col-scroll px-5 py-3.5 space-y-5">
+            <!-- Dates (fixed) -->
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="rounded-[14px] p-3" style="background: var(--surface-2);">
+                <p class="text-[11px] font-medium" style="color: var(--text-subtle);">Postada em</p>
+                <p class="mt-0.5 text-[13px] font-semibold tabular-nums" style="color: var(--text);">${formatFullDate(task.postedAt)}</p>
+              </div>
+              <div class="rounded-[14px] p-3" style="background: var(--surface-2);">
+                <p class="text-[11px] font-medium" style="color: var(--text-subtle);">Prazo</p>
+                <p class="mt-0.5 text-[13px] font-semibold tabular-nums" style="color: var(--text);">${formatFullDate(task.dueAt)}</p>
+              </div>
+              <div class="rounded-[14px] p-3" style="background: var(--surface-2);">
+                <p class="text-[11px] font-medium" style="color: var(--text-subtle);">Data limite</p>
+                <p class="mt-0.5 text-[13px] font-semibold tabular-nums" style="color: var(--text);">${formatFullDate(task.cutoffAt)}</p>
+              </div>
+            </div>
+
+            <!-- Teacher description (fixed) -->
+            <div>
+              <p class="mb-1.5 text-[12px] font-semibold" style="color: var(--text-muted);">Enunciado do professor</p>
+              <div class="rounded-[14px] p-3.5 text-[13.5px] leading-relaxed" style="background: var(--surface-2); color: var(--text);">
+                ${escapeHtml(task.teacherText)}
+              </div>
+            </div>
+
+            <!-- Attachments (fixed) -->
+            <div>
+              <p class="mb-2 text-[12px] font-semibold" style="color: var(--text-muted);">Anexos</p>
+              <div class="space-y-2">${attachmentsHtml}</div>
+            </div>
+
+            <!-- Open in Moodle link -->
+            <a
+              href="${escapeHtml(task.moodleUrl)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-primary focus-ring flex w-full items-center justify-center gap-2 rounded-[14px] py-2.5 text-[13.5px] font-semibold no-underline"
+            >
+              <span>Abrir no Moodle</span>
+              <i data-lucide="external-link" class="h-4 w-4"></i>
+            </a>
+
+            <!-- Editable personal notes (student only) -->
+            <div>
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <label for="moodle-notes-input" class="text-[12px] font-semibold" style="color: var(--text-muted);">Minhas anotações</label>
+                <span id="moodle-notes-status" class="inline-flex items-center gap-1 text-[11px]" style="color: var(--text-subtle);">
+                  <i data-lucide="lock" class="h-3 w-3"></i>
+                  Visível só para você
+                </span>
+              </div>
+              <textarea
+                id="moodle-notes-input"
+                rows="3"
+                placeholder="Anote lembretes, dúvidas para a monitoria ou links pessoais..."
+                class="field-input w-full rounded-[14px] p-3 text-[13.5px] leading-relaxed resize-none"
+              >${escapeHtml(task.personalNotes || '')}</textarea>
+            </div>
+          </div>
+
+          <!-- Footer Actions: Mover para… & Ocultar -->
+          <div class="flex items-center justify-between gap-2 px-5 pt-2 pb-5 shrink-0">
+            <button id="detail-hide-btn" type="button" class="glass-control focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium" style="color: var(--text-muted);">
+              <i data-lucide="${task.hidden ? 'eye' : 'eye-off'}" class="h-3.5 w-3.5"></i>
+              <span>${task.hidden ? 'Reexibir' : 'Ocultar'}</span>
+            </button>
+            <button id="detail-move-btn" type="button" class="glass-control focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold" style="color: var(--brand-text);">
+              <i data-lucide="arrow-right-left" class="h-3.5 w-3.5"></i>
+              <span>Mover para…</span>
+            </button>
+          </div>
+        `, 'max-w-[560px]');
+
+        // Live save student notes
+        const notesInput = document.getElementById('moodle-notes-input');
+        const notesStatus = document.getElementById('moodle-notes-status');
+        notesInput.addEventListener('input', () => {
+          task.personalNotes = notesInput.value;
+          notesStatus.innerHTML = `<i data-lucide="check" class="h-3 w-3" style="color:var(--ok-fg)"></i> Salvo (só você vê)`;
+          lucide.createIcons({ nodes: [notesStatus] });
+        });
+
+        document.getElementById('detail-move-btn').addEventListener('click', () => {
+          openMoveModal(task.id);
+        });
+        document.getElementById('detail-hide-btn').addEventListener('click', () => {
+          task.hidden = !task.hidden;
+          closeModal();
+          renderBoard();
+          showToast(task.hidden ? 'Tarefa ocultada.' : 'Tarefa visível novamente.');
+        });
+      }
+
+      // ---- 6. Own Task Editable Detail ----
+      function renderOwnDetail(task) {
+        const col = COLUMNS.find((c) => c.id === task.column);
+        if (!task.steps) task.steps = [];
+        if (!task.links) task.links = [];
+
+        mountModal(`
+          <div class="flex items-center justify-between gap-3 px-5 pt-5 pb-1.5 shrink-0">
+            <div class="flex items-center gap-2">
+              <span class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style="background: var(--minha-bg); color: var(--minha-fg);">Minha</span>
+              <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium" style="background: var(--surface-2); color: var(--text-muted);">
+                <span class="h-1.5 w-1.5 rounded-full" style="background:${col.dot};"></span>
+                ${col.name}
+              </span>
+            </div>
+            <button type="button" data-close-modal aria-label="Fechar" class="focus-ring flex h-8 w-8 items-center justify-center rounded-full" style="background: var(--surface-2); color: var(--text-muted);">
+              <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+          </div>
+
+          <form id="own-detail-form" class="flex-1 overflow-y-auto col-scroll px-5 py-3.5 space-y-4">
+            <!-- Title (required) -->
+            <div>
+              <label for="own-title" class="mb-1 block text-[12px] font-semibold" style="color: var(--text-muted);">Título <span style="color:var(--urgent-fg)">*</span></label>
+              <input id="own-title" type="text" required value="${escapeHtml(task.title)}" class="field-input w-full rounded-[12px] px-3 py-2 text-[14.5px] font-semibold" />
+              <p id="own-title-err" class="hidden mt-1 text-[11.5px] font-medium" style="color: var(--urgent-fg);">Informe um título para a tarefa.</p>
+            </div>
+
+            <!-- Deadline & Course (Meta-Glass Pickers) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="own-due-trigger" class="mb-1 block text-[12px] font-semibold" style="color: var(--text-muted);">Prazo (opcional)</label>
+                <button id="own-due-trigger" type="button" class="field-input focus-ring flex h-[38px] w-full items-center justify-between gap-2 rounded-[12px] px-3 text-[13px] font-medium"></button>
+              </div>
+              <div>
+                <label for="own-course-trigger" class="mb-1 block text-[12px] font-semibold" style="color: var(--text-muted);">Disciplina (opcional)</label>
+                <button id="own-course-trigger" type="button" class="field-input focus-ring flex h-[38px] w-full items-center justify-between gap-2 rounded-[12px] px-3 text-[13px] font-medium"></button>
+              </div>
+            </div>
+
+            <!-- Description -->
+            <div>
+              <label for="own-desc" class="mb-1 block text-[12px] font-semibold" style="color: var(--text-muted);">Descrição</label>
+              <textarea id="own-desc" rows="2" placeholder="Detalhes da tarefa..." class="field-input w-full rounded-[12px] p-3 text-[13px] resize-none">${escapeHtml(task.description || '')}</textarea>
+            </div>
+
+            <!-- Steps (Checklist) -->
+            <div>
+              <p class="mb-2 text-[12px] font-semibold" style="color: var(--text-muted);">Passos</p>
+              <div id="own-steps-list" class="space-y-1.5"></div>
+              <div class="mt-2 flex gap-2">
+                <input id="own-new-step" type="text" placeholder="Adicionar passo..." class="field-input flex-1 rounded-[11px] px-3 py-1.5 text-[13px]" />
+                <button id="own-add-step-btn" type="button" class="glass-control focus-ring rounded-[11px] px-3 text-[12.5px] font-semibold" style="color: var(--brand-text);">Adicionar</button>
+              </div>
+            </div>
+
+            <!-- Links -->
+            <div>
+              <p class="mb-2 text-[12px] font-semibold" style="color: var(--text-muted);">Links</p>
+              <div id="own-links-list" class="space-y-1.5"></div>
+              <div class="mt-2 grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2">
+                <input id="own-link-label" type="text" placeholder="Rótulo (ex: Slides)" class="field-input rounded-[11px] px-3 py-1.5 text-[12.5px]" />
+                <input id="own-link-url" type="url" placeholder="https://..." class="field-input rounded-[11px] px-3 py-1.5 text-[12.5px]" />
+                <button id="own-add-link-btn" type="button" class="glass-control focus-ring rounded-[11px] px-3 py-1.5 text-[12.5px] font-semibold" style="color: var(--brand-text);">Incluir</button>
+              </div>
+            </div>
+
+            <!-- Observations -->
+            <div>
+              <label for="own-obs" class="mb-1 block text-[12px] font-semibold" style="color: var(--text-muted);">Observações</label>
+              <textarea id="own-obs" rows="2" placeholder="Anotações extras..." class="field-input w-full rounded-[12px] p-3 text-[13px] resize-none">${escapeHtml(task.observations || '')}</textarea>
+            </div>
+          </form>
+
+          <!-- Footer Actions: Mover para…, Ocultar, Excluir, Salvar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-5 pt-2 pb-5 shrink-0">
+            <div class="flex items-center gap-1.5">
+              <button id="own-delete-btn" type="button" class="glass-control focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium" style="color: var(--urgent-fg);">
+                <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                <span id="own-delete-label">Excluir</span>
+              </button>
+              <button id="own-hide-btn" type="button" class="glass-control focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium" style="color: var(--text-muted);">
+                <i data-lucide="${task.hidden ? 'eye' : 'eye-off'}" class="h-3.5 w-3.5"></i>
+                <span>${task.hidden ? 'Reexibir' : 'Ocultar'}</span>
+              </button>
+              <button id="own-move-btn" type="button" class="glass-control focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold" style="color: var(--brand-text);">
+                <i data-lucide="arrow-right-left" class="h-3.5 w-3.5"></i>
+                <span>Mover para…</span>
+              </button>
+            </div>
+            <button id="own-save-btn" type="button" class="btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold">
+              <i data-lucide="check" class="h-3.5 w-3.5"></i>
+              Salvar
+            </button>
+          </div>
+        `, 'max-w-[580px]');
+
+        // Draft steps & links
+        let draftSteps = task.steps.map((s) => ({ ...s }));
+        let draftLinks = task.links.map((l) => ({ ...l }));
+
+        function drawSteps() {
+          const list = document.getElementById('own-steps-list');
+          if (!draftSteps.length) {
+            list.innerHTML = `<p class="text-[12px]" style="color:var(--text-subtle);">Nenhum passo adicionado.</p>`;
+            return;
+          }
+          list.innerHTML = draftSteps.map((s) => `
+            <div class="flex items-center justify-between gap-2 rounded-[11px] px-3 py-2" style="background: var(--surface-2);">
+              <label class="flex flex-1 items-center gap-2.5 cursor-pointer min-w-0">
+                <input type="checkbox" data-step-toggle="${s.id}" ${s.done ? 'checked' : ''} class="h-4 w-4 rounded accent-[#0033CC]" />
+                <span class="truncate text-[13px] ${s.done ? 'line-through opacity-55' : ''}" style="color: var(--text);">${escapeHtml(s.text)}</span>
+              </label>
+              <button type="button" data-step-del="${s.id}" aria-label="Remover passo" class="p-1 rounded-full hover:opacity-80" style="color: var(--text-subtle);">
+                <i data-lucide="x" class="h-3.5 w-3.5"></i>
+              </button>
+            </div>
+          `).join('');
+          lucide.createIcons({ nodes: [list] });
+        }
+
+        function drawLinks() {
+          const list = document.getElementById('own-links-list');
+          if (!draftLinks.length) {
+            list.innerHTML = `<p class="text-[12px]" style="color:var(--text-subtle);">Nenhum link anexado.</p>`;
+            return;
+          }
+          list.innerHTML = draftLinks.map((l) => `
+            <div class="flex items-center justify-between gap-2 rounded-[11px] px-3 py-2" style="background: var(--surface-2);">
+              <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 min-w-0 text-[13px] font-medium no-underline hover:underline" style="color: var(--brand-text);">
+                <i data-lucide="link-2" class="h-3.5 w-3.5 shrink-0"></i>
+                <span class="truncate">${escapeHtml(l.label || l.url)}</span>
+              </a>
+              <button type="button" data-link-del="${l.id}" aria-label="Remover link" class="p-1 rounded-full hover:opacity-80" style="color: var(--text-subtle);">
+                <i data-lucide="x" class="h-3.5 w-3.5"></i>
+              </button>
+            </div>
+          `).join('');
+          lucide.createIcons({ nodes: [list] });
+        }
+
+        drawSteps();
+        drawLinks();
+
+        document.getElementById('own-steps-list').addEventListener('change', (e) => {
+          const cb = e.target.closest('[data-step-toggle]');
+          if (!cb) return;
+          const s = draftSteps.find((x) => x.id === cb.dataset.stepToggle);
+          if (s) s.done = cb.checked;
+          drawSteps();
+        });
+        document.getElementById('own-steps-list').addEventListener('click', (e) => {
+          const del = e.target.closest('[data-step-del]');
+          if (!del) return;
+          draftSteps = draftSteps.filter((x) => x.id !== del.dataset.stepDel);
+          drawSteps();
+        });
+        document.getElementById('own-add-step-btn').addEventListener('click', () => {
+          const inp = document.getElementById('own-new-step');
+          const txt = inp.value.trim();
+          if (!txt) return;
+          draftSteps.push({ id: 's_' + Date.now(), text: txt, done: false });
+          inp.value = '';
+          drawSteps();
+        });
+
+        document.getElementById('own-links-list').addEventListener('click', (e) => {
+          const del = e.target.closest('[data-link-del]');
+          if (!del) return;
+          draftLinks = draftLinks.filter((x) => x.id !== del.dataset.linkDel);
+          drawLinks();
+        });
+        document.getElementById('own-add-link-btn').addEventListener('click', () => {
+          const lInp = document.getElementById('own-link-label');
+          const uInp = document.getElementById('own-link-url');
+          const url = uInp.value.trim();
+          if (!url) return;
+          draftLinks.push({ id: 'l_' + Date.now(), label: lInp.value.trim() || url, url: /^https?:\/\//.test(url) ? url : 'https://' + url });
+          lInp.value = '';
+          uInp.value = '';
+          drawLinks();
+        });
+
+        const ownDuePicker = attachGlassDatePicker(document.getElementById('own-due-trigger'), task.dueAt || '', () => {});
+        const ownCourseSelect = attachGlassCourseSelect(document.getElementById('own-course-trigger'), task.course || '', () => {});
+
+        document.getElementById('own-save-btn').addEventListener('click', () => {
+          const titleVal = document.getElementById('own-title').value.trim();
+          const err = document.getElementById('own-title-err');
+          if (!titleVal) {
+            err.classList.remove('hidden');
+            document.getElementById('own-title').focus();
+            return;
+          }
+          task.title = titleVal;
+          task.dueAt = ownDuePicker.getValue();
+          task.course = ownCourseSelect.getValue();
+          task.description = document.getElementById('own-desc').value.trim();
+          task.observations = document.getElementById('own-obs').value.trim();
+          task.steps = draftSteps;
+          task.links = draftLinks;
+
+          // Rule: own task with deadline past today outside Pronto/Entregue moves to Expiradas
+          if (task.dueAt && (daysDiff(task.dueAt) ?? 0) < 0 && !['ready', 'delivered', 'expired'].includes(task.column)) {
+            task.column = 'expired';
+            showToast('Prazo vencido: tarefa movida para Expiradas.', 'warn');
+          } else {
+            showToast('Alterações salvas.', 'success');
+          }
+          closeModal();
+          renderBoard();
+        });
+
+        document.getElementById('own-move-btn').addEventListener('click', () => openMoveModal(task.id));
+        document.getElementById('own-hide-btn').addEventListener('click', () => {
+          task.hidden = !task.hidden;
+          closeModal();
+          renderBoard();
+          showToast(task.hidden ? 'Tarefa ocultada.' : 'Tarefa visível novamente.');
+        });
+
+        let confirmDelete = false;
+        document.getElementById('own-delete-btn').addEventListener('click', () => {
+          if (!confirmDelete) {
+            confirmDelete = true;
+            document.getElementById('own-delete-label').textContent = 'Confirmar?';
+            document.getElementById('own-delete-btn').style.background = 'var(--urgent-bg)';
+            return;
+          }
+          state.tasks = state.tasks.filter((t) => t.id !== task.id);
+          closeModal();
+          renderBoard();
+          showToast('Tarefa excluída.');
+        });
+      }
+
+      // ---- 7. New Task Short Form ----
+      function openNewTaskModal() {
+        mountModal(`
+          <div class="flex items-center justify-between gap-3 px-5 pt-5 pb-1 shrink-0">
+            <div>
+              <h2 class="text-[16.5px] font-semibold tracking-[-0.015em]" style="color: var(--text);">Nova tarefa</h2>
+              <p class="text-[12px]" style="color: var(--text-muted);">Só o título é obrigatório. O resto você preenche se quiser.</p>
+            </div>
+            <button type="button" data-close-modal aria-label="Fechar" class="focus-ring flex h-8 w-8 items-center justify-center rounded-full" style="background: var(--surface-2); color: var(--text-muted);">
+              <i data-lucide="x" class="h-4 w-4"></i>
+            </button>
+          </div>
+
+          <form id="new-task-form" class="px-5 pt-3.5 pb-5 space-y-4 overflow-y-auto col-scroll">
+            <div>
+              <label for="new-title" class="mb-1 block text-[12px] font-semibold" style="color: var(--text-muted);">Título <span style="color:var(--urgent-fg)">*</span></label>
+              <input id="new-title" type="text" required placeholder="Ex: Revisar lista de árvores AVL" class="field-input w-full rounded-[12px] px-3.5 py-2.5 text-[14px] font-medium" />
+              <p id="new-title-err" class="hidden mt-1 text-[11.5px] font-medium" style="color: var(--urgent-fg);">Digite o título da tarefa.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="new-course-trigger" class="mb-1 block text-[12px] font-semibold" style="color: var(--text-muted);">Disciplina (opcional)</label>
+                <button id="new-course-trigger" type="button" class="field-input focus-ring flex h-[38px] w-full items-center justify-between gap-2 rounded-[12px] px-3 text-[13px] font-medium"></button>
+              </div>
+              <div>
+                <label for="new-due-trigger" class="mb-1 block text-[12px] font-semibold" style="color: var(--text-muted);">Prazo (opcional)</label>
+                <button id="new-due-trigger" type="button" class="field-input focus-ring flex h-[38px] w-full items-center justify-between gap-2 rounded-[12px] px-3 text-[13px] font-medium"></button>
+              </div>
+            </div>
+
+            <div>
+              <label for="new-desc" class="mb-1 block text-[12px] font-semibold" style="color: var(--text-muted);">Descrição (opcional)</label>
+              <textarea id="new-desc" rows="2" placeholder="Alguma anotação rápida..." class="field-input w-full rounded-[12px] p-3 text-[13px] resize-none"></textarea>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button type="button" data-close-modal class="glass-control focus-ring h-9 rounded-full px-4 text-[13px] font-medium" style="color: var(--text-muted);">Cancelar</button>
+              <button type="submit" class="btn-primary focus-ring inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-[13px] font-semibold">
+                <i data-lucide="plus" class="h-4 w-4"></i>
+                Criar tarefa
+              </button>
+            </div>
+          </form>
+        `, 'max-w-[460px]');
+
+        const newCourseSelect = attachGlassCourseSelect(document.getElementById('new-course-trigger'), '', () => {});
+        const newDuePicker = attachGlassDatePicker(document.getElementById('new-due-trigger'), '', () => {});
+
+        setTimeout(() => document.getElementById('new-title')?.focus(), 60);
+
+        document.getElementById('new-task-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const title = document.getElementById('new-title').value.trim();
+          if (!title) {
+            document.getElementById('new-title-err').classList.remove('hidden');
+            return;
+          }
+          const dueAt = newDuePicker.getValue();
+          const isPast = dueAt && (daysDiff(dueAt) ?? 0) < 0;
+          const colId = isPast ? 'expired' : 'todo';
+
+          const newTask = {
+            id: 't_' + Date.now(),
+            source: 'minha',
+            column: colId,
+            title,
+            course: newCourseSelect.getValue(),
+            dueAt,
+            description: document.getElementById('new-desc').value.trim(),
+            steps: [],
+            links: [],
+            observations: '',
+            hidden: false,
+            gradeReleased: false,
+            lateDelivered: false,
+          };
+
+          if (state.emptyDemo) {
+            state.emptyDemo = false;
+            state.savedTasksBackup = null;
+          }
+          state.tasks.unshift(newTask);
+          state.lastLandedId = newTask.id;
+          closeModal();
+          renderBoard(colId);
+          if (window.innerWidth < 1024) {
+            scrollToMobileCol(isPast ? 5 : 0);
+          }
+          showToast(isPast ? 'Criada em Expiradas (prazo anterior a hoje).' : 'Tarefa criada em A fazer.', 'success');
+        });
+      }
+
+      // ============================================================
+      // TOP CONTROLS & THEME SWITCHING (VIEW TRANSITION WAVE)
+      // ============================================================
+      function updateThemeToggleUI() {
+        const isDark = state.theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        document.getElementById('theme-dot').style.transform = `translate3d(${isDark ? 30 : 0}px, 0, 0)`;
+        document.getElementById('btn-theme-light').style.color = !isDark ? 'var(--brand-text)' : 'var(--text-muted)';
+        document.getElementById('btn-theme-dark').style.color = isDark ? 'var(--brand-text)' : 'var(--text-muted)';
+      }
+
+      function switchTheme(nextTheme, event) {
+        if (state.theme === nextTheme) return;
+        const apply = () => {
+          state.theme = nextTheme;
+          updateThemeToggleUI();
+        };
+
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (!document.startViewTransition || reduced) {
+          apply();
+          return;
+        }
+
+        const x = event?.clientX ?? window.innerWidth - 100;
+        const y = event?.clientY ?? 28;
+        const endRadius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+
+        document.documentElement.classList.add('theme-switching');
+        const vt = document.startViewTransition(() => apply());
+        vt.ready.then(() => {
+          document.documentElement.animate(
+            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+            { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', pseudoElement: '::view-transition-new(root)' }
+          );
+        });
+        vt.finished.finally(() => {
+          document.documentElement.classList.remove('theme-switching');
+        });
+      }
+
+      document.getElementById('btn-theme-light').addEventListener('click', (e) => switchTheme('light', e));
+      document.getElementById('btn-theme-dark').addEventListener('click', (e) => switchTheme('dark', e));
+
+      document.getElementById('btn-toggle-hidden').addEventListener('click', () => {
+        state.showHidden = !state.showHidden;
+        renderBoard();
+      });
+
+      document.getElementById('btn-new-task').addEventListener('click', openNewTaskModal);
+      document.getElementById('mob-fab-new').addEventListener('click', openNewTaskModal);
+      document.getElementById('btn-empty-new-task').addEventListener('click', openNewTaskModal);
+
+      document.getElementById('btn-toggle-empty-demo').addEventListener('click', () => {
+        if (!state.emptyDemo) {
+          state.savedTasksBackup = state.tasks;
+          state.tasks = [];
+          state.emptyDemo = true;
+        } else {
+          state.tasks = state.savedTasksBackup || createInitialTasks();
+          state.savedTasksBackup = null;
+          state.emptyDemo = false;
+        }
+        renderBoard();
+      });
+
+      document.getElementById('btn-empty-restore').addEventListener('click', () => {
+        state.tasks = state.savedTasksBackup || createInitialTasks();
+        state.savedTasksBackup = null;
+        state.emptyDemo = false;
+        renderBoard();
+      });
+
+      // Init
+      updateThemeToggleUI();
+      renderBoard();
+    })();
+  </script>
+</body>
+</html>

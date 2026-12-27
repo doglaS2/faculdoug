@@ -8,3 +8,12 @@ onlyBuiltDependencies:
 
 overrides:
   css-what: 8.1.0
+  parse5: 8.1.1
+
+# domutils 3.x (dependência do cheerio 1.2.0) não tem versão corrigida, e a 4.x quebra os parsers. O cheerio só lê
+# HTML do Moodle e do GURI, nunca HTML enviado por terceiros (e-mail não passa por ele). Rever quando o cheerio
+# publicar versão com domutils >= 4.1.0.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-42h4-gpjh-8xhf
+    - GHSA-67qx-9g9r-35qr

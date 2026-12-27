@@ -158,6 +158,8 @@ export interface MockState {
   guriSessions: Map<string, { authenticated: boolean; username: string | null }>;
   /** `expired-session`: a próxima chamada AJAX do Moodle devolve `servicerequireslogin`. */
   moodleExpireNextAjax: boolean;
+  /** Cadeiras cujo acesso o Moodle recusa com a sessão viva: `get_state` e `updates_since` devolvem `requireloginerror`. */
+  moodleDeniedCourses: Set<number>;
   /** `moodle-ajax-reject-once`: próxima chamada AJAX devolve `servicerequireslogin` sem apagar a sessão. */
   moodleRejectNextAjaxKeepSession: boolean;
   /** `moodle-ajax-502-once`: próxima chamada AJAX responde 502 HTML. */
@@ -453,6 +455,7 @@ export function createState(): MockState {
     moodleSessions: new Map(),
     guriSessions: new Map(),
     moodleExpireNextAjax: false,
+    moodleDeniedCourses: new Set(),
     moodleRejectNextAjaxKeepSession: false,
     moodle502NextAjax: false,
     guriExpireNextPage: false,

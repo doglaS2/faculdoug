@@ -322,10 +322,12 @@ export function createMockApp(state: MockState = createState()) {
           case 'message_popup_get_popup_notifications':
             return { error: false, data: popupNotificationsData(state, root) };
           case 'core_courseformat_get_state': {
+            if (state.moodleDeniedCourses.has(Number(args.courseid))) return ajaxError('requireloginerror')[0];
             const data = courseStateData(state, root, Number(args.courseid));
             return data === null ? ajaxError('invalidrecord')[0] : { error: false, data };
           }
           case 'core_course_get_updates_since':
+            if (state.moodleDeniedCourses.has(Number(args.courseid))) return ajaxError('requireloginerror')[0];
             return { error: false, data: updatesSinceData(state, Number(args.courseid)) };
           default:
             return ajaxError('servicenotavailable')[0];

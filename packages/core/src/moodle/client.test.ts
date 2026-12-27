@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { startMock, type RunningMock } from '../../../mock-unipampa/src/server';
-import { AuthError, MoodleAjaxError, SessionExpired } from '../errors';
+import { AuthError, MoodleAjaxError, MoodleCourseDenied, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { startTestServer } from '../http/test-server';
 import { HttpTransportError, type HttpClient, type HttpResponse } from '../http/types';
@@ -111,6 +111,17 @@ describe('MoodleClient (contra o mock)', () => {
     expect(JSON.stringify(trail)).not.toContain('id=2');
     for (let i = 0; i < 6; i++) await m.restore().catch(() => undefined);
     expect(m.recentRequests).toHaveLength(6);
+  });
+
+  it('requireloginerror com courseid lança MoodleCourseDenied, guarda o errorcode no trail e não restaura', async () => {
+    const m = client();
+    await m.login('0000000000', 'senha-teste');
+    mock.state.moodleDeniedCourses.add(101);
+    const err = await m.withSession(() => m.ajax('core_courseformat_get_state', { courseid: 101 })).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(MoodleCourseDenied);
+    expect(err).toMatchObject({ courseId: 101, errorcode: 'requireloginerror' });
+    expect(m.recentRequests.at(-1)).toMatchObject({ target: '/moodle/lib/ajax/service.php#core_courseformat_get_state', moodleError: 'requireloginerror' });
+    expect(m.recentRequests.some((t) => t.target === '/moodle/my/')).toBe(false);
   });
 
   it('restore com cookie válido devolve sesskey e userId do login', async () => {

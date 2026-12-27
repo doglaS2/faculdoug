@@ -9,3 +9,4 @@ whatsapp-auth/
 .env*
 client_secret*.json
 .e2e-screenshots/
+*.tsbuildinfo

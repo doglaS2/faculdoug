@@ -1,4 +1,4 @@
-import { AuthError, MoodleAjaxError, SessionExpired } from '../errors';
+import { AuthError, MoodleAjaxError, MoodleCourseDenied, SessionExpired } from '../errors';
 import { createFetchHttpClient } from '../http/fetch-client';
 import { withThrottle } from '../http/throttle';
 import { HttpTransportError, type HttpClient, type HttpResponse } from '../http/types';
@@ -25,14 +25,23 @@ export interface MoodleRequestTrace {
   status: number;
   /** Caminho final quando o redirect levou a outro lugar; `null` quando terminou no próprio alvo. */
   landed: string | null;
-  /** Código de erro do Moodle achado na página HTML (`/error/moodle/<código>`), ou `errorbox`; `null` sem erro. */
+  /** `errorcode` da resposta AJAX, ou código de erro da página HTML (`/error/moodle/<código>`, `errorbox`); `null` sem erro. */
   moodleError: string | null;
 }
 
 const cap = (value: string): string => value.slice(0, 120);
 
 function moodleErrorIn(res: HttpResponse): string | null {
-  if (!(res.headers['content-type'] ?? '').includes('text/html')) return null;
+  const type = res.headers['content-type'] ?? '';
+  if (type.includes('json')) {
+    try {
+      const code: unknown = (JSON.parse(res.text()) as AjaxResult<unknown>[] | null)?.[0]?.exception?.errorcode;
+      return typeof code === 'string' ? cap(code) : null;
+    } catch {
+      return null;
+    }
+  }
+  if (!type.includes('text/html')) return null;
   const html = res.text();
   const code = /\/error\/moodle\/([a-z0-9_]{1,40})/.exec(html)?.[1];
   if (code) return code;
@@ -166,6 +175,8 @@ export class MoodleClient {
     if (!first) throw new HttpTransportError('network', 'moodle_ajax_empty');
     if (first.error) {
       const code = first.exception?.errorcode ?? 'unknown';
+      // Com `courseid`, `requireloginerror` vem do `require_login` da cadeira: a sessão segue viva.
+      if (code === 'requireloginerror' && typeof args.courseid === 'number') throw new MoodleCourseDenied(args.courseid);
       if (SESSION_ERRORS.has(code)) throw new SessionExpired();
       throw new MoodleAjaxError(code);
     }

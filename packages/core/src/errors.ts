@@ -27,6 +27,17 @@ export class MoodleAjaxError extends Error {
   }
 }
 
+/**
+ * `requireloginerror` numa chamada AJAX de uma cadeira: com a sessão viva, o Moodle recusou o acesso à cadeira
+ * (matrícula suspensa ou encerrada, cadeira oculta). Não é sessão expirada: a sincronização pula só essa cadeira.
+ */
+export class MoodleCourseDenied extends MoodleAjaxError {
+  constructor(readonly courseId: number) {
+    super('requireloginerror');
+    this.name = 'MoodleCourseDenied';
+  }
+}
+
 export function isAuthCode(code: string): code is AuthCode {
   return code === 'invalid_credentials' || code === 'captcha_required' || code === 'session_expired';
 }

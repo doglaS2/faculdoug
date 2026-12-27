@@ -10,6 +10,48 @@ export const MOODLE_DEFAULT_BASE_URL = 'https://moodle.unipampa.edu.br/moodle';
 
 const SESSION_ERRORS = new Set(['servicerequireslogin', 'invalidsesskey', 'requireloginerror']);
 
+/** Quantas requisições recentes o cliente guarda para diagnosticar uma sessão perdida. */
+const TRAIL_SIZE = 6;
+
+/**
+ * Uma requisição recente ao Moodle, para o log de sessão perdida. Guarda só o caminho, o `info` do AJAX (nome do
+ * método), o status, o caminho onde o redirect terminou e o código de erro do Moodle na página: nunca query, sesskey,
+ * cookie nem corpo.
+ */
+export interface MoodleRequestTrace {
+  /** Segundos Unix do fim da requisição. */
+  at: number;
+  target: string;
+  status: number;
+  /** Caminho final quando o redirect levou a outro lugar; `null` quando terminou no próprio alvo. */
+  landed: string | null;
+  /** Código de erro do Moodle achado na página HTML (`/error/moodle/<código>`), ou `errorbox`; `null` sem erro. */
+  moodleError: string | null;
+}
+
+const cap = (value: string): string => value.slice(0, 120);
+
+function moodleErrorIn(res: HttpResponse): string | null {
+  if (!(res.headers['content-type'] ?? '').includes('text/html')) return null;
+  const html = res.text();
+  const code = /\/error\/moodle\/([a-z0-9_]{1,40})/.exec(html)?.[1];
+  if (code) return code;
+  return html.includes('errorbox') ? 'errorbox' : null;
+}
+
+function traceOf(url: string, res: HttpResponse): MoodleRequestTrace {
+  const req = new URL(url);
+  const info = req.searchParams.get('info');
+  const landed = new URL(res.url).pathname;
+  return {
+    at: Math.floor(Date.now() / 1000),
+    target: cap(info ? `${req.pathname}#${info}` : req.pathname),
+    status: res.status,
+    landed: landed === req.pathname ? null : cap(landed),
+    moodleError: moodleErrorIn(res),
+  };
+}
+
 export interface MoodleClientOptions {
   baseUrl?: string;
   userAgent?: string;
@@ -29,6 +71,7 @@ export class MoodleClient {
   readonly http: HttpClient;
   private session: MoodleSession | null = null;
   private requests = 0;
+  private trail: MoodleRequestTrace[] = [];
 
   constructor({ baseUrl = MOODLE_DEFAULT_BASE_URL, userAgent = 'faculdoug', http }: MoodleClientOptions = {}) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
@@ -36,14 +79,22 @@ export class MoodleClient {
     // Toda chamada passa por `http.send` (login, restore, ajax, page, logout e entrega): conta 1 por chamada,
     // com o redirecionamento seguido dentro dela (add-task-board §4.3).
     this.http = {
-      send: (req) => {
+      send: async (req) => {
         this.requests++;
-        return base.send(req);
+        const res = await base.send(req);
+        this.trail.push(traceOf(req.url, res));
+        if (this.trail.length > TRAIL_SIZE) this.trail.shift();
+        return res;
       },
       clearCookies: () => base.clearCookies(),
       exportCookies: () => base.exportCookies(),
       importCookies: (serialized) => base.importCookies(serialized),
     };
+  }
+
+  /** As últimas requisições deste cliente, da mais antiga para a mais nova (ver `MoodleRequestTrace`). */
+  get recentRequests(): MoodleRequestTrace[] {
+    return [...this.trail];
   }
 
   /** Requisições lógicas feitas por este cliente desde a criação. */

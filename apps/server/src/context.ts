@@ -187,6 +187,11 @@ async function syncWithSlot(ctx: AppContext, opts: { sources?: UnipampaSource[];
   if (ctx.config.moodleProxyUrl !== null && result.moodle.errorCode === 'network') {
     ctx.logger.warn({ event: 'moodle_proxy_error' }, 'Moodle inacessível pelo proxy');
   }
+  // Sessão do Moodle perdida no meio da execução: as últimas requisições (só caminho, status, destino do redirect e
+  // código de erro do Moodle; nunca query, sesskey ou cookie) mostram onde ela caiu.
+  if (result.moodle.ran && result.moodle.authCode === 'session_expired') {
+    ctx.logger.warn({ event: 'moodle_session_lost', trail: ctx.moodle.recentRequests }, 'sessão do Moodle perdida na sincronização');
+  }
   if (result.moodle.authCode) ctx.authProblem = { ...ctx.authProblem, moodle: result.moodle.authCode };
   if (result.guri.authCode) ctx.authProblem = { ...ctx.authProblem, guri: result.guri.authCode };
   // design.md §16: count_mismatch vira warning no log, só com a contagem (sem dados pessoais).

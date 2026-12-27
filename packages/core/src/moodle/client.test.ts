@@ -94,6 +94,25 @@ describe('MoodleClient (contra o mock)', () => {
     await expect(m.page('/user/profile.php')).rejects.toBeInstanceOf(SessionExpired);
   });
 
+  it('recentRequests guarda caminho, método AJAX, status e destino do redirect, sem query nem sesskey', async () => {
+    const m = client();
+    const s = await m.login('0000000000', 'senha-teste');
+    await m.ajax(COURSES, coursesArgs);
+    await scenario('expired-session');
+    await expect(m.page('/user/profile.php?id=2')).rejects.toBeInstanceOf(SessionExpired);
+    const trail = m.recentRequests;
+    expect(trail.map((t) => [t.target, t.status, t.landed])).toEqual([
+      ['/moodle/login/index.php', 200, null],
+      ['/moodle/login/index.php', 200, '/moodle/'],
+      [`/moodle/lib/ajax/service.php#${COURSES}`, 200, null],
+      ['/moodle/user/profile.php', 200, '/moodle/login/index.php'],
+    ]);
+    expect(JSON.stringify(trail)).not.toContain(s.sesskey);
+    expect(JSON.stringify(trail)).not.toContain('id=2');
+    for (let i = 0; i < 6; i++) await m.restore().catch(() => undefined);
+    expect(m.recentRequests).toHaveLength(6);
+  });
+
   it('restore com cookie válido devolve sesskey e userId do login', async () => {
     const m = client();
     const s = await m.login('0000000000', 'senha-teste');

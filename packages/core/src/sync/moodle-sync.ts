@@ -1,5 +1,6 @@
 // Sincronização do Moodle, na ordem exata de design.md §6.11.
 import type { DbAdapter } from '../db/adapter';
+import { MoodleCourseDenied } from '../errors';
 import { getMeta, setMeta } from '../db/repositories/meta';
 import { listCourses, setContentsSyncedAt, upsertCourse, type CourseRow } from '../db/repositories/courses';
 import {
@@ -156,18 +157,20 @@ export async function syncMoodle(opts: MoodleSyncOptions): Promise<MoodleSyncRes
   const names = await courseNameMap(db);
   const ctx: StepContext = { db, moodle, now, call, check, names, pushActive: await getPushActive(db) };
   const { removedCmids, presence } = await syncContents(ctx, current);
+  // Cadeira com acesso recusado (sem `get_state` lido) fica com o que já estava gravado.
+  const reachable = current.filter((c) => presence.has(c.id));
 
   // 7. Novidades desde a última sincronização.
   const lastSync = Number(await getMeta(db, 'last_moodle_sync_at')) || null;
   const since = lastSync ?? now - 30 * DAY;
   const updates = new Map<number, string[]>();
-  for (const course of current) {
+  for (const course of reachable) {
     const list = parseUpdatesSince(await call(() => moodle.ajax('core_course_get_updates_since', { courseid: course.id, since })));
     for (const [cmid, areas] of list) updates.set(cmid, areas);
   }
 
   // 8. Quadro de tarefas (add-task-board §4.2): índices por cadeira e páginas por gatilho, no máximo 10.
-  const partialParseError = await syncBoard(ctx, { courses: current, term, presence, deadlines, updates, removedCmids });
+  const partialParseError = await syncBoard(ctx, { courses: reachable, term, presence, deadlines, updates, removedCmids });
 
   // 9. Lembretes de prazo para tarefas não enviadas nem com o cartão em Entregue (add-task-board §7).
   const submitted = new Set((await listAssignmentStatus(db)).filter((s) => s.submitted === 1).map((s) => s.cmid));
@@ -206,9 +209,10 @@ export async function resyncMoodleContents(opts: Omit<MoodleSyncOptions, 'creden
   const courses = (await listCourses(db)).filter((c) => isSameTerm(toTerm(c.term_year, c.term_period), term));
   const ctx: StepContext = { db, moodle, now, call, check, names: await courseNameMap(db), pushActive: await getPushActive(db) };
   const { removedCmids, presence } = await syncContents(ctx, courses);
-  const ids = new Set(courses.map((c) => c.id));
+  const reachable = courses.filter((c) => presence.has(c.id));
+  const ids = new Set(reachable.map((c) => c.id));
   const deadlines = (await listDeadlines(db)).filter((d) => ids.has(d.course_id));
-  const partialParseError = await syncBoard(ctx, { courses, term, presence, deadlines, updates: new Map(), removedCmids });
+  const partialParseError = await syncBoard(ctx, { courses: reachable, term, presence, deadlines, updates: new Map(), removedCmids });
   return { partialParseError, term, requests: moodle.requestCount - startRequests };
 }
 
@@ -233,7 +237,14 @@ async function syncContents(ctx: StepContext, courses: CourseRow[]): Promise<{ r
   const removedCmids = new Set<number>();
   const presence = new Map<number, CoursePresence>();
   for (const course of courses) {
-    const state = parseCourseState(await call(() => moodle.ajax<string>('core_courseformat_get_state', { courseid: course.id })));
+    let raw: string;
+    try {
+      raw = await call(() => moodle.ajax<string>('core_courseformat_get_state', { courseid: course.id }));
+    } catch (err) {
+      if (err instanceof MoodleCourseDenied) continue;
+      throw err;
+    }
+    const state = parseCourseState(raw);
     presence.set(course.id, { sections: state.sections.length, activities: state.activities });
     await db.transaction(async (tx) => {
       const wasSynced = course.contents_synced_at !== null;

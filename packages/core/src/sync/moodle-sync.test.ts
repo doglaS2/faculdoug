@@ -339,6 +339,23 @@ describe('runSync: erros e pausas', () => {
     expect(mock.state.counters.moodleLoginPosts).toBe(posts);
   });
 
+  it('requireloginerror numa cadeira com a sessão viva: pula só ela, sem restore e sem session_expired', async () => {
+    await sync();
+    const before = await db.all('SELECT cmid FROM activities WHERE course_id = 101 ORDER BY cmid');
+    mock.state.moodleDeniedCourses.add(101);
+    requests = [];
+    const r = await sync({ now: NOW + 1800 });
+    expect(r.moodle).toEqual({ ran: true, errorCode: null, authCode: null });
+    expect(await getMeta(db, 'auth_problem_moodle')).toBeNull();
+    expect(requests.filter((q) => q.startsWith('GET /moodle/my/'))).toHaveLength(0);
+    expect(requests.filter((q) => q.includes('info=core_course_get_updates_since'))).toHaveLength(3);
+    expect(requests.some((q) => q.includes('index.php?id=101'))).toBe(false);
+    // O conteúdo já gravado da cadeira recusada fica como estava; as outras seguem atualizadas.
+    expect(await db.all('SELECT cmid FROM activities WHERE course_id = 101 ORDER BY cmid')).toEqual(before);
+    expect(await db.get<{ contents_synced_at: number }>('SELECT contents_synced_at FROM courses WHERE id = 101')).toEqual({ contents_synced_at: NOW });
+    expect(await db.get<{ contents_synced_at: number }>('SELECT contents_synced_at FROM courses WHERE id = 102')).toEqual({ contents_synced_at: NOW + 1800 });
+  });
+
   it('sessão morta no servidor', async () => {
     await sync();
     await scenario('expired-session');
